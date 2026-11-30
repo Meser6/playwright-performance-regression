@@ -7,6 +7,28 @@ export type {
   StatsIssue,
   StatsIssueCode,
 } from './aggregator.ts';
+export {
+  ENV_FACTOR_MIN_KEYS,
+  MAX_PASS_MEDIANS,
+  approximateTolerance,
+  environmentFactor,
+  keyBaseline,
+  kindBaselines,
+  passExceedance,
+  shrunkSpread,
+  tolerance,
+  typicalSpread,
+} from './baseline.ts';
+export type {
+  BaselineClass,
+  EnvironmentFactorValue,
+  KeyBaseline,
+  KeyPasses,
+  MethodSettings,
+  PassData,
+  PassExceedance,
+  TypicalSpread,
+} from './baseline.ts';
 export { ABORT_FAILURE_TEXTS, compileStatusMatcher, requestStatusLabel } from './classification.ts';
 export { WILSON_Z, apdex, apdexCounts, exceedingShare, wilsonBounds } from './functions.ts';
 export { isFailedTest, resultId, sampleId, testIdentity } from './identity.ts';
@@ -24,6 +46,7 @@ export {
   histogramEdge,
 } from './histogram.ts';
 export type { Histogram } from './histogram.ts';
+export { LN2, LOG_FLOOR_MS, SQRT2, SQRT_HALF, exp, ln, logMs } from './log.ts';
 export { percentile, percentileNames } from './percentile.ts';
 export { BottomK } from './sampling.ts';
 export {

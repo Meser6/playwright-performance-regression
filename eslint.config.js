@@ -85,6 +85,11 @@ export default tseslint.config(
         'error',
         { object: 'Date', property: 'now', message: 'Inject the clock (01-REQ-02).' },
         { object: 'Math', property: 'random', message: 'Inject the seed (01-REQ-02).' },
+        ...['log', 'log2', 'log10', 'log1p', 'exp', 'expm1', 'pow'].map((property) => ({
+          object: 'Math',
+          property,
+          message: 'Engine-dependent result: use ln/exp from core/stats/log (08-REQ-27).',
+        })),
       ],
       'no-restricted-imports': [
         'error',
