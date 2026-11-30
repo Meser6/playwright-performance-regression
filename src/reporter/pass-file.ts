@@ -100,8 +100,8 @@ export class JournalAggregator extends Aggregator {
     this.journal?.push(['e', meta]);
   }
 
-  override startSegment(): void {
-    super.startSegment();
+  override startSegment(pass?: number): void {
+    super.startSegment(pass);
     this.journal?.push(['p']);
   }
 }
