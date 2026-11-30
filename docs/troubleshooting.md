@@ -630,6 +630,21 @@ a test object wrapped with `withPerfFixtures()`, and the `measure` options (`inc
 `checks.time.percentile.level` now evaluates; the file's limits are compared with the new
 percentile. Derive the thresholds again after changing the level.
 
+### EVAL_ENVIRONMENT_SLOW
+
+**Warning.** Most endpoints (or steps) of this run are slower than in the thresholds run by the
+factor in the message, measured as the median over the keys that have a baseline. Each key is
+compared after this factor, so a slower runner or environment does not fail every key at once.
+Check the load of the test environment and run again. A slowdown of the whole application looks
+the same and is not reported per key. The warning does not fail the run.
+
+### THRESHOLDS_LOW_SENSITIVITY
+
+**Warning.** More than half of the keys of a kind detect only a large slowdown (×2 or more): their
+pass medians varied widely in the thresholds run, typically because they are called once per pass
+or the environment was noisy. Derive the thresholds with more passes (`run.passes.thresholds`):
+more passes narrow the usual range of rarely called keys.
+
 ### THRESHOLDS_FILE_MISSING
 
 **Warning.** The thresholds file for a kind (endpoints) and the current environment label was not

@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Work towards 2.0.0 (new comparison method); not released yet.
+
+### Added
+
+- **Per-key tolerance (groundwork).** The statistics core computes, per key and pass, the median
+  of the evaluated samples, and from the passes of a thresholds run a baseline per key: the center,
+  the spread of pass medians, the typical spread of frequent and rare keys, the tolerance and the
+  smallest slowdown each key can detect. A test run compares the median of a pass with this
+  baseline after an environment factor (the median slowdown of all keys, never below ×1), with the
+  new warnings `EVAL_ENVIRONMENT_SLOW` and `THRESHOLDS_LOW_SENSITIVITY`. Logarithms and
+  exponentials use the package's own implementation, so results are byte-identical on every
+  platform. The evaluation switches to this method together with the new thresholds file format.
+
 ## [1.1.1] - 2026-11-28
 
 ### Changed
