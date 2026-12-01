@@ -3,7 +3,7 @@
 // that center within a tolerance derived from the spread. Pure functions; ln and exp come from
 // ./log.ts (08-REQ-27).
 import { ceilTo, roundMs, roundRatio } from '../format/index.ts';
-import { exp, ln, logMs } from './log.ts';
+import { LOG_FLOOR_MS, exp, ln, logMs } from './log.ts';
 import { percentile } from './percentile.ts';
 
 /** Fewest keys with a baseline in a pass for the environment factor to apply (P-13, 08-REQ-55). */
@@ -242,8 +242,9 @@ export function passExceedance(
     limit,
     exceeded: median > limit,
     normalized,
-    ratio: round2(median / center),
-    normalizedRatio: round2(normalized / center),
+    // Divided by max(c, LOG_FLOOR_MS) like L(x): a center of 0 ms gives no NaN (08-REQ-56).
+    ratio: round2(median / Math.max(center, LOG_FLOOR_MS)),
+    normalizedRatio: round2(normalized / Math.max(center, LOG_FLOOR_MS)),
     logRatio: roundRatio(logMs(median) - logFactor - logMs(center)),
     deltaMs: roundMs(normalized - center),
   };
