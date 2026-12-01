@@ -27,6 +27,16 @@ Work towards 2.0.0 (new comparison method); not released yet.
   baseline and with low sensitivity (run report format 6). The diff of a thresholds run shows the
   usual time and range of each key. Files are kept unchanged when the new baseline lies within
   the hysteresis of the old one.
+- **Confirmation in this run.** When a measurement run with one test pass finds an endpoint or
+  step slower than usual, it runs the whole test command again (at most twice, with the same npm
+  script and its setup steps) and fails only on a slowdown seen in all 3 passes. Every time check
+  in the report has a `confirmation` (status, passes, observations) and the evaluation a summary
+  of the confirmation passes; the console names the confirmation pass that runs and its result.
+  New option `run.confirm` and variable `PW_PERF_CONFIRM=0|1` (off: one pass, a slowdown is a
+  warning); new codes `EVAL_NOT_CONFIRMED`, `EVAL_CONFIRMATION_OFF`,
+  `EVAL_CONFIRMATION_INCOMPLETE` (exit code 3) and `TESTS_FAILED_IN_CONFIRMATION`. In a sharded
+  run each shard confirms its own keys and the merge combines the results. A thresholds run shows
+  the same confirmation from its passes 2 and 3 for information.
 
 ### Changed
 
@@ -35,6 +45,10 @@ Work towards 2.0.0 (new comparison method); not released yet.
   `p99`, `apdex` and `wilson`, the hard limit and its hint are gone; an older report is read and
   marked as legacy. Files of format 3 are read for now with their `median` as `maxMedian`.
 - `maxMedian` checks a key from one evaluated sample.
+- A slowdown of the `median` rule seen in one pass only (`run.confirm: false`) no longer fails the
+  run; `maxMedian` without confirmation needs `thresholds.method.minSamples` samples.
+- `PW_PERF_PASS` no longer overrides `run.passes.test` of a measurement run: passes after the
+  planned ones are confirmation passes.
 
 ## [1.1.1] - 2026-11-28
 

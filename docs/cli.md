@@ -75,6 +75,20 @@ result. Every test runs once per pass, and so does everything the script does be
 - Playwright's `retries` apply in perf mode too: every attempt is measured, and a test that passes
   on a retry counts as passed (flaky).
 
+### Confirmation passes
+
+With one test pass (`run.passes.test: 1`) and `run.confirm: true` (the default), a measurement
+run that finds an endpoint or step slower than usual runs the same command again, at most twice,
+to rule out chance: a slowdown fails the run only when it repeats in all 3 passes ("confirmed in
+this run"); one that does not repeat is reported as information
+([`EVAL_NOT_CONFIRMED`](troubleshooting.md#eval_not_confirmed)). The console says which
+confirmation pass is running and for how many endpoints. Test results and the exit code of
+Playwright come from the main pass; a test that fails only in a confirmation pass gives
+[`TESTS_FAILED_IN_CONFIRMATION`](troubleshooting.md#tests_failed_in_confirmation). Set
+`PW_PERF_CONFIRM=0` (or `run.confirm: false`) for tests that must not run twice: then a slowdown
+is a warning only. In a sharded run each shard confirms its own endpoints before it writes its
+shard file.
+
 ## Start banner
 
 At the start the reporter shows a frame with the mode, the measured projects, tests × passes, an
