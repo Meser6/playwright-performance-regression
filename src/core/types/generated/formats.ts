@@ -205,6 +205,10 @@ export interface PackageConfig {
      */
     keepReporters?: string[];
     /**
+     * Confirmation passes in a measurement run (03-REQ-31, D-59): when the main pass is slower than usual, the whole test command runs up to twice more and a slowdown fails the run only when it repeats in every pass. Overridden by PW_PERF_CONFIRM=0|1. false: one pass; a slowdown of the median rule is only a warning (for tests that must not run twice).
+     */
+    confirm?: boolean;
+    /**
      * Sets use.launchOptions.slowMo to 0 in every measured project in perf mode (03-REQ-27, D-45). slowMo delays every browser action and distorts the measured times; off by default because some tests are unstable without it. false: slowMo stays and perf mode warns about it (CONFIG_SLOW_MO).
      */
     overrideSlowMo?: boolean;

@@ -28,6 +28,7 @@ To set the package up, run `npm init playwright-performance-regression` (see
 | `PW_PERF_MODE`      | `test`, `thresholds` or `check`; perf mode is off when it is unset or empty; `merge` only for `npx pw-perf`  |
 | `PW_PERF_ENV`       | environment label: the run uses `pw-perf-thresholds[.steps].<label>.json`; overrides `run.env` of the config |
 | `PW_PERF_PASSES`    | passes of the test command for this run (1 to 1000); overrides `run.passes.test` or `run.passes.thresholds`  |
+| `PW_PERF_CONFIRM`   | `0` or `1` in a measurement run: turns the confirmation passes off or on; overrides `run.confirm`            |
 | `PW_PERF_PRUNE`     | `1` in a thresholds run: remove unlocked entries of keys that were not seen in this run                      |
 | `PW_PERF_MAX_TESTS` | in a check: measured tests to run, 1 to 1000 (default 10)                                                    |
 | `PW_PERF_PASS`      | `k/N`, set by the package for passes 2 to N; do not set it yourself                                          |

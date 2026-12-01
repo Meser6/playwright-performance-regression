@@ -9,6 +9,7 @@ export const DEFAULT_CONFIG: DefaultConfigJson = {
     passes: { test: 5, thresholds: 10 },
     grep: null,
     keepReporters: [],
+    confirm: true,
     overrideSlowMo: false,
   },
   measure: {

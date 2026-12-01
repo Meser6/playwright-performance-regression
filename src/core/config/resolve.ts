@@ -192,6 +192,7 @@ function overrideIssues(overrides: ConfigOverrides): ConfigIssue[] {
 
 function applyOverrides(config: ResolvedConfigJson, overrides: ConfigOverrides): void {
   if (overrides.env !== undefined) config.run.env = overrides.env;
+  if (overrides.confirm !== undefined) config.run.confirm = overrides.confirm;
   if (overrides.thresholdsDir !== undefined) config.thresholds.dir = overrides.thresholdsDir;
   if (overrides.minSamples !== undefined) {
     const median = config.checks.time.median;

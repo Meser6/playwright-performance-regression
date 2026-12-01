@@ -44,6 +44,13 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
     default: [],
   },
   {
+    path: 'run.confirm',
+    description:
+      'Confirmation passes in a measurement run: when the main pass is slower than usual, the whole test command runs up to twice more and a slowdown fails the run only when it repeats in every pass.',
+    leaf: true,
+    default: true,
+  },
+  {
     path: 'run.overrideSlowMo',
     description: 'Sets use.launchOptions.slowMo to 0 in every measured project in perf mode.',
     leaf: true,

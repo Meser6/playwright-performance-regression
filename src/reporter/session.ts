@@ -68,6 +68,7 @@ import {
   checkStateFileName,
   generateRunId,
   passCommand,
+  passesOverride,
   readModeState,
   runShape,
   scriptEnv,
@@ -194,13 +195,8 @@ export function runSettings(
   const mode: PerfModeState = read.ok && read.value !== null ? read.value : { mode: 'test' };
   const resolved = resolveConfig(undefined, {
     mode: mode.mode === 'check' ? 'test' : mode.mode,
-    ...(mode.mode === 'check'
-      ? {}
-      : mode.pass !== undefined
-        ? { passes: mode.pass.total }
-        : mode.passes === undefined
-          ? {}
-          : { passes: mode.passes }),
+    ...passesOverride(mode),
+    ...(mode.confirm === undefined ? {} : { confirm: mode.confirm }),
     ...(mode.env === undefined ? {} : { env: mode.env }),
     ...(mode.thresholdsDir === undefined ? {} : { thresholdsDir: mode.thresholdsDir }),
     ...(mode.minSamples === undefined ? {} : { minSamples: mode.minSamples }),

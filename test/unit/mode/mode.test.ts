@@ -15,6 +15,24 @@ function issuesOf(env: Record<string, string | undefined>): { code: string; mess
 }
 
 describe('readModeState', () => {
+  test('03-AC-24 PW_PERF_CONFIRM is 0 or 1; another value is MODE_INVALID_VALUE', () => {
+    expect(readModeState({ PW_PERF_MODE: 'test', PW_PERF_CONFIRM: '0' })).toEqual({
+      ok: true,
+      value: { mode: 'test', confirm: false },
+    });
+    expect(readModeState({ PW_PERF_MODE: 'test', PW_PERF_CONFIRM: '1' })).toEqual({
+      ok: true,
+      value: { mode: 'test', confirm: true },
+    });
+    const found = issuesOf({ PW_PERF_MODE: 'test', PW_PERF_CONFIRM: 'yes' });
+    expect(found.map((i) => i.code)).toEqual(['MODE_INVALID_VALUE']);
+    expect(found[0]?.message).toContain('PW_PERF_CONFIRM');
+    expect(writeModeState({ mode: 'test', confirm: false })).toEqual({
+      PW_PERF_MODE: 'test',
+      PW_PERF_CONFIRM: '0',
+    });
+  });
+
   test('perf mode is off without PW_PERF_MODE, whatever the other variables hold', () => {
     expect(readModeState({})).toEqual({ ok: true, value: null });
     expect(readModeState({ PW_PERF_MODE: '' })).toEqual({ ok: true, value: null });
