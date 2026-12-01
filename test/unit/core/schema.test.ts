@@ -601,12 +601,16 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
       ['v1', raw('run-report', 'v1', 'full-run.json')],
       ['v2', reportV2Text],
     ] as const) {
-      const before = (JSON.parse(text) as { config: { run: { repeat: unknown } } }).config.run;
+      const before = (JSON.parse(text) as { config: { run: { repeat: { thresholds: number } } } })
+        .config.run;
       const result = parseRunReport(text, `${version}.json`);
       if (!result.ok) throw new Error(JSON.stringify(result.issues));
       const migrated = result.value;
       expect(migrated.passes, version).toEqual({ planned: 1, completed: 1, failed: [] });
-      expect(migrated.config.run?.passes, version).toEqual(before.repeat);
+      // run.repeat.test became run.passes.test, removed in 2.0 (03-REQ-23, D-61).
+      expect(migrated.config.run?.passes, version).toEqual({
+        thresholds: before.repeat.thresholds,
+      });
       expect(migrated.config.run, version).not.toHaveProperty('repeat');
     }
   });

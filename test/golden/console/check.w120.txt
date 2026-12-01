@@ -21,7 +21,7 @@ Thresholds files: api missing (pw-perf-thresholds.json)
 │         'https://pr-*.ci.example.com': '' } (docs/dynamic-environments.md).                                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-Estimate: measurement run ≈ 1 h 51 min (214 tests × 5 passes × 6.2 s), thresholds run ≈ 3 h 42 min (× 10 passes), 1 worker
+Estimate: measurement run ≈ 8 min, up to ≈ 23 min with confirmation (214 tests × 6.2 s / 3 workers), thresholds run ≈ 37 min (× 5 passes)
 
 ╭──────────────────────────────────────────────────────────────╮
 │ ✅  CHECKED  nothing was evaluated and no files were written │

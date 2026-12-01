@@ -1,5 +1,5 @@
 // Integration project "passes" (D-39, 04 chapter 4.12): the test script has a setup step, and the
-// run has run.passes.test passes.
+// thresholds run has run.passes.thresholds passes.
 import { defineConfig } from '@playwright/test';
 import { withPerf } from 'playwright-performance-regression/config';
 
@@ -11,5 +11,5 @@ export default withPerf(
     use: { baseURL: process.env.BASE_URL },
     projects: [{ name: 'chromium' }],
   }),
-  { run: { passes: { test: 3 } } },
+  { run: { passes: { thresholds: 3 } } },
 );

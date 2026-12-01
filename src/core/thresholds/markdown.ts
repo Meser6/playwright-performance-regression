@@ -8,6 +8,7 @@ import {
   sensitivityText,
   skippedReasonText,
   typicalSpreadText,
+  workersChangeText,
 } from '../types/index.ts';
 import type { ThresholdsDiff } from './types.ts';
 
@@ -37,7 +38,7 @@ export function formatThresholdsDiffMarkdown(diffs: ThresholdsDiff[], paths: str
       diffCountsText(diff),
     );
     // Typical spread and sensitivity of the file (10-REQ-28, 10-REQ-29).
-    const extra = [typicalSpreadText(diff), sensitivityText(diff)].filter(
+    const extra = [workersChangeText(diff), typicalSpreadText(diff), sensitivityText(diff)].filter(
       (line): line is string => line !== null,
     );
     if (extra.length > 0) lines.push('', ...extra);

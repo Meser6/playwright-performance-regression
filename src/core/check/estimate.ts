@@ -1,5 +1,5 @@
-// Time estimates: of a check (04-REQ-51, T = R × (S + N × m)) and of the start banner
-// (04-REQ-66, N × P × m).
+// Time estimates: of a check (04-REQ-51, T = R × (S + N × m / W)) and of the start banner
+// (04-REQ-66, N × P × m, m scaled by the workers of the last run, D-61).
 import type { RunReport } from '../types/index.ts';
 
 /** `< 1 min`, `N min`, `H h M min` with minutes rounded up (04-REQ-51). */
@@ -13,7 +13,10 @@ export function formatDuration(ms: number): string {
 export interface EstimateInput {
   /** Measured tests selected by the arguments. */
   tests: number;
-  passesTest: number;
+  /** Workers of the check, the same as in a measurement run (04-REQ-77). */
+  workers: number;
+  /** thresholds.method.confirmationPasses with run.confirm; null: confirmation off. */
+  confirmationPasses: number | null;
   passesThresholds: number;
   /** Mean duration of the measured tests that ran, in ms; null when none ran. */
   meanMs: number | null;
@@ -25,9 +28,14 @@ export interface EstimateInput {
 export function estimateText(input: EstimateInput): string {
   const mean = input.meanMs;
   if (mean === null) return 'not available (no measured test ran)';
-  const run = (passes: number): number => passes * (input.setupMs + input.tests * mean);
+  const workers = Math.max(1, input.workers);
+  const run = (passes: number): number => passes * (input.setupMs + (input.tests * mean) / workers);
   const seconds = (Math.round(mean / 100) / 10).toFixed(1);
-  return `measurement run ≈ ${formatDuration(run(input.passesTest))} (${String(input.tests)} tests × ${String(input.passesTest)} passes × ${seconds} s), thresholds run ≈ ${formatDuration(run(input.passesThresholds))} (× ${String(input.passesThresholds)} passes), 1 worker`;
+  const upTo =
+    input.confirmationPasses === null
+      ? ''
+      : `, up to ≈ ${formatDuration(run(1 + input.confirmationPasses))} with confirmation`;
+  return `measurement run ≈ ${formatDuration(run(1))}${upTo} (${String(input.tests)} tests × ${seconds} s / ${String(workers)} ${workers === 1 ? 'worker' : 'workers'}), thresholds run ≈ ${formatDuration(run(input.passesThresholds))} (× ${String(input.passesThresholds)} passes)`;
 }
 
 /**
@@ -36,6 +44,7 @@ export function estimateText(input: EstimateInput): string {
  */
 export function msPerTest(
   report: Pick<RunReport, 'startedAt' | 'finishedAt' | 'tests'> & {
+    runConditions?: { workers: number };
     evaluation?: {
       confirmation?: {
         passes: readonly {
@@ -56,6 +65,21 @@ export function msPerTest(
   const wall = Date.parse(report.finishedAt) - Date.parse(report.startedAt);
   if (executions <= 0 || !Number.isFinite(wall) || wall < 0) return null;
   return wall / executions;
+}
+
+/**
+ * Time per test execution of the last run for a run with `workers` workers (04-REQ-66, D-61):
+ * scaled by W_p / W when the last run had W_p workers, as a pass takes roughly inversely as long
+ * as the number of workers.
+ */
+export function scaledMsPerTest(
+  report: Parameters<typeof msPerTest>[0],
+  workers: number,
+): number | null {
+  const m = msPerTest(report);
+  if (m === null) return null;
+  const last = report.runConditions?.workers;
+  return last === undefined || last === workers || workers < 1 ? m : (m * last) / workers;
 }
 
 /**

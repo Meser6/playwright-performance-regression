@@ -1,7 +1,7 @@
 // 12-PERF-01: run-time overhead of perf mode on the demo suite (NF-01, 05-AC-10). The same
 // project and Playwright config run alternately without perf mode (`playwright test --workers=1
-// --retries=0` 5 times in a row) and in perf mode (`PW_PERF_MODE=test PW_PERF_PASSES=5 playwright
-// test`), 5 rounds each;
+// --retries=0` 5 times in a row) and in perf mode (`PW_PERF_MODE=thresholds PW_PERF_PASSES=5 playwright
+// test --workers=1`), 5 rounds each;
 // the medians of the wall times are compared (12-D-04, D-39).
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -63,16 +63,19 @@ describe('12-PERF-01 run-time overhead', () => {
     await runPlain('warm-plain');
     const perfEnv = (run: string) => ({
       ...env(run),
-      PW_PERF_MODE: 'test',
+      // Only a thresholds run has a number of passes since 2.0 (D-61).
+      PW_PERF_MODE: 'thresholds',
       PW_PERF_PASSES: String(PASSES),
     });
-    await runNode([PLAYWRIGHT, 'test'], DEMO_PROJECT, perfEnv('warm-perf'));
+    // Perf mode keeps the workers of the config (D-61): one worker, like the plain variant.
+    const perfArgs = [PLAYWRIGHT, 'test', '--workers=1'];
+    await runNode(perfArgs, DEMO_PROJECT, perfEnv('warm-perf'));
 
     const plain: number[] = [];
     const perf: number[] = [];
     for (let round = 0; round < ROUNDS; round++) {
       plain.push(await runPlain(`plain-${String(round)}`));
-      const m = await runNode([PLAYWRIGHT, 'test'], DEMO_PROJECT, perfEnv(`perf-${round}`));
+      const m = await runNode(perfArgs, DEMO_PROJECT, perfEnv(`perf-${round}`));
       expect(m.status, m.output).toBe(0);
       expect(m.output).toContain('5 passes');
       perf.push(m.wallMs);

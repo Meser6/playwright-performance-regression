@@ -35,6 +35,11 @@ export interface RegisteredState {
    */
   warnings: Issue[];
   /**
+   * Workers from the baseline (01-REQ-44): W_b, the CPU cores and the global workers withPerf()
+   * set; absent in a thresholds run and without withPerf().
+   */
+  workers?: { baseline: number | null; cores: number; workers: number | null; legacy: boolean };
+  /**
    * withPerf() got the package config as its second argument; false warns about a config file
    * next to the Playwright config that is not passed (03-REQ-29). Unset counts as passed.
    */

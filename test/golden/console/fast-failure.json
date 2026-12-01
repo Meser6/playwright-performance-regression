@@ -215,7 +215,6 @@
         "keepReporters": [],
         "overrideSlowMo": false,
         "passes": {
-          "test": 10,
           "thresholds": 10
         }
       },

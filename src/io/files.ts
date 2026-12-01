@@ -5,9 +5,9 @@ import { access, readFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
-/** A path in the temporary directory of the OS (04-REQ-49). */
-export function tempPath(name: string): string {
-  return join(tmpdir(), name);
+/** Removes a directory of the temporary directory of the OS with its files (04-REQ-49). */
+export function removeTempDirSync(name: string): void {
+  rmSync(join(tmpdir(), name), { recursive: true, force: true });
 }
 
 /** Removes a file if it exists; synchronous, for Reporter.onBegin (04-REQ-62). */

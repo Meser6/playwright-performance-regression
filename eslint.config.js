@@ -118,7 +118,17 @@ export default tseslint.config(
   ...moduleBoundaries('src/registry', ['./', '../core/types/', '../mode/'], ['../core/config/']),
   ...moduleBoundaries(
     'src/config',
-    ['./', '../core/', '../mode/', '../registry/', '../../package.json'],
+    [
+      './',
+      '../core/',
+      '../mode/',
+      '../registry/',
+      '../../package.json',
+      // Workers from the baseline: the only I/O of withPerf() (01-REQ-44, 01-REQ-09).
+      'node:fs',
+      'node:os',
+      'node:path',
+    ],
     ['@playwright/test'],
   ),
   ...moduleBoundaries(

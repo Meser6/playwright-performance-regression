@@ -49,8 +49,8 @@ async function setDelays(seed: number, extra: Record<string, number> = {}): Prom
 }
 
 /**
- * `PW_PERF_MODE=<mode> PW_PERF_PASSES=10 playwright test` in the demo project with its thresholds
- * in `thresholds`; `code` is the exitCode of outcome.json (null without the file).
+ * `PW_PERF_MODE=<mode> playwright test` in the demo project with its thresholds in `thresholds`
+ * (`PW_PERF_PASSES=10` only in a thresholds run since 2.0, D-61); `code` is the exitCode of outcome.json (null without the file).
  */
 function perf(
   mode: 'test' | 'thresholds',
@@ -62,7 +62,7 @@ function perf(
     INTEGRATION_OUT: out,
     THRESHOLDS_DIR: join(workspace.dir, thresholds),
     PW_PERF_MODE: mode,
-    PW_PERF_PASSES: PASSES,
+    ...(mode === 'thresholds' ? { PW_PERF_PASSES: PASSES } : {}),
   }).then((run) => {
     const file = join(out, 'reports/pw-perf', 'outcome.json');
     const code = existsSync(file)

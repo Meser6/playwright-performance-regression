@@ -94,13 +94,12 @@ export function readRunConditions(
 }
 
 /**
- * RUN_CONDITIONS_CHANGED when the effective workers or repeatEach differ from what withPerf()
- * set, e.g. after a Playwright command line flag (04-REQ-19). Retries come from the config and
- * are no deviation (D-38).
+ * RUN_CONDITIONS_CHANGED when repeatEach differs from what withPerf() set, e.g. after a Playwright
+ * command line flag (04-REQ-19). Retries come from the config and are no deviation (D-38); nor are
+ * workers since 2.0: another number than in the baseline is EVAL_WORKERS_DIFFER (D-61).
  */
 export function runConditionsWarning(conditions: RunConditionsReport): Issue | null {
   const diffs: string[] = [];
-  if (conditions.workers !== 1) diffs.push(`workers ${conditions.workers} (expected 1)`);
   for (const project of conditions.projects) {
     if (project.repeatEach !== 1) {
       const name = `project ${JSON.stringify(project.name)}`;
@@ -111,7 +110,7 @@ export function runConditionsWarning(conditions: RunConditionsReport): Issue | n
   return {
     code: 'RUN_CONDITIONS_CHANGED',
     message: `The run conditions differ from those set for perf mode: ${diffs.join('; ')}.`,
-    hint: 'Do not pass --workers or --repeat-each to a perf-mode run; set the number of passes with run.passes or PW_PERF_PASSES.',
+    hint: 'Do not pass --repeat-each to a perf-mode run: every test runs once per pass.',
   };
 }
 

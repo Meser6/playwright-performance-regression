@@ -94,7 +94,7 @@ async function runWith(
   options: { confirm?: boolean; broken?: number[] } = {},
 ): Promise<Run> {
   const lines: string[] = [];
-  const input = { run: { passes: { test: 1 }, confirm: options.confirm ?? true } };
+  const input = { run: { confirm: options.confirm ?? true } };
   const captured = fakeHost(dir, {
     runPass: confirmationPasses(
       dir,

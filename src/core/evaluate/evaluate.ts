@@ -51,6 +51,7 @@ import { dayOf, isMuteActive, keyMuting, mutingWarnings } from './muting.ts';
 import type { MutedKey } from './muting.ts';
 import { runRateRules } from './rules.ts';
 import { environmentSlowWarning, lowSensitivityWarning } from './tolerance.ts';
+import { workersDifferWarning } from './workers.ts';
 import type { BaselineEvaluation, KindTimeEvaluation, TimeCheck } from './tolerance.ts';
 import { sourceForKind } from './types.ts';
 import type { EvaluateOptions, Evaluation, EvaluationStatus, LoadedThresholds } from './types.ts';
@@ -540,6 +541,12 @@ export function evaluate(
   if (opts.mode === 'test') {
     const slow = environmentSlowWarning(environment);
     if (slow !== null) warnings.push(slow);
+    const differ = workersDifferWarning(
+      thresholds,
+      workers,
+      opts.workersCause ?? { flag: false, cores: null },
+    );
+    if (differ !== null) warnings.push(differ);
     if (mode === 'off') warnings.push(CONFIRMATION_OFF_WARNING);
     const notConfirmed = notConfirmedWarning(
       uniqueKeys(evaluated.filter((e) => e.confirmed.confirmation.status === 'not-confirmed')),

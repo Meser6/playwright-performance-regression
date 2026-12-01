@@ -6,7 +6,6 @@
       "run": {
         "env": null,
         "passes": {
-          "test": 5,
           "thresholds": 10
         },
         "grep": null,

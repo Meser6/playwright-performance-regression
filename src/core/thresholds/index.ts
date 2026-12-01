@@ -2,6 +2,7 @@
 export { entrySelfConsistent } from './consistency.ts';
 export { ERR_SELF_GAP } from './constants.ts';
 export { deriveThresholds } from './derive.ts';
+export { thresholdsFileName } from './file-name.ts';
 export { deriveEntry, derivationSettings } from './formulas.ts';
 export { DIFF_CATEGORIES } from './types.ts';
 export type {

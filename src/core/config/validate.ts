@@ -28,6 +28,12 @@ export const REMOVED_WARN_ONLY_HINT =
 /** Hint for the options of the removed custom measurements (03-REQ-19, D-32). */
 const REMOVED_CUSTOM_HINT =
   'custom measurements were removed in 0.1.0-next.3; use measure.steps and limit.step (test.step durations) instead.';
+/** Hint for run.passes.test, removed in 2.0 (03-REQ-23, D-61). */
+export const REMOVED_PASSES_TEST_HINT =
+  'Removed in 2.0: the measurement run has 1 pass and up to 2 confirmation passes; set run.confirm: false to turn the confirmation passes off. See docs/upgrading.md#removed-options-20.';
+/** Hint for run.passes.thresholds below 3 (03-REQ-23, D-61). */
+export const MIN_THRESHOLDS_PASSES_HINT =
+  'Set at least 3 passes: the usual range of each key is learned from the spread between passes. Default: 5.';
 const MAX_SUGGESTION_DISTANCE = 2;
 /** Validation reports every problem (03-REQ-09); the cap only guards against huge inputs. */
 const MAX_SCHEMA_PROBLEMS = 1000;
@@ -175,8 +181,16 @@ function problemToIssue(problem: Problem, document: unknown): ConfigIssue {
         'CONFIG_UNKNOWN_OPTION',
         option,
         'unknown option',
-        'Renamed to run.passes: the test command now runs once per pass (repeatEach is 1); e.g. run: { passes: { test: 5, thresholds: 10 } }.',
+        'Renamed to run.passes: the test command now runs once per pass (repeatEach is 1); e.g. run: { passes: { thresholds: 5 } }.',
       );
+    }
+    if (
+      problem.property === 'test' &&
+      segments.length === 2 &&
+      segments[0] === 'run' &&
+      segments[1] === 'passes'
+    ) {
+      return issue('CONFIG_UNKNOWN_OPTION', option, 'unknown option', REMOVED_PASSES_TEST_HINT);
     }
     if (problem.property === 'warnOnly' && segments.length === 1 && segments[0] === 'gate') {
       return issue('CONFIG_UNKNOWN_OPTION', option, 'unknown option', REMOVED_WARN_ONLY_HINT);
@@ -195,11 +209,17 @@ function problemToIssue(problem: Problem, document: unknown): ConfigIssue {
     problem.kind === 'name'
       ? JSON.stringify(problem.property)
       : describeValue(valueAt(document, segments));
+  const thresholdsPasses =
+    problem.kind !== 'type' &&
+    segments.length === 3 &&
+    segments[0] === 'run' &&
+    segments[1] === 'passes' &&
+    segments[2] === 'thresholds';
   return issue(
     problem.kind === 'type' ? 'CONFIG_INVALID_TYPE' : 'CONFIG_INVALID_VALUE',
     segments,
     `${problem.message}, got ${got}`,
-    exampleHint(segments),
+    thresholdsPasses ? MIN_THRESHOLDS_PASSES_HINT : exampleHint(segments),
   );
 }
 

@@ -43,18 +43,21 @@ describe('module import boundaries', () => {
     }
   });
 
-  test('config imports core, mode, registry and only the types of @playwright/test', async () => {
+  test('config imports core, mode, registry, node fs/os/path and only the types of @playwright/test', async () => {
     for (const code of [
       "export { resolveConfig } from '../core/config/index.ts';\n",
       "export { readModeState } from '../mode/index.ts';\n",
       "export { setRegistered } from '../registry/index.ts';\n",
       "import type { PlaywrightTestConfig } from '@playwright/test';\nexport type C = PlaywrightTestConfig;\n",
+      // The baseline workers (01-REQ-44, D-61).
+      "import { readFileSync } from 'node:fs';\nexport const a = readFileSync;\n",
+      "import { join } from 'node:path';\nexport const a = join;\n",
     ]) {
       expect(await violations('src/config', code), code).toEqual([]);
     }
     for (const code of [
       "import { test } from '@playwright/test';\nexport const a = test;\n",
-      "import { join } from 'node:path';\nexport const a = join;\n",
+      "import { spawn } from 'node:child_process';\nexport const a = spawn;\n",
       "export { writeJson } from '../io/json.ts';\n",
     ]) {
       expect(await violations('src/config', code), code).toContain(RULE);

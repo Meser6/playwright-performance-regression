@@ -176,7 +176,7 @@ function shardResults(shard: number, title: string, file: string, line: number):
 
 const MERGED: Scenario = {
   name: 'merged: two shards of 3 passes, a key called in both with one cold sample per shard (17-REQ-15…17)',
-  config: { run: { passes: { test: 3 } } },
+  config: {},
   passes: 3,
   results: [
     ...shardResults(1, 'tickets › opens the list', 'tests/tickets.spec.ts', 5),

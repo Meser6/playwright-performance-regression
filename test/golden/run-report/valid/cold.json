@@ -16,8 +16,7 @@
       "run": {
         "env": null,
         "passes": {
-          "test": 5,
-          "thresholds": 10
+          "thresholds": 5
         },
         "grep": null,
         "keepReporters": [],

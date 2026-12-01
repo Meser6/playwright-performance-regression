@@ -690,6 +690,13 @@ function v6Counts(counts: unknown): unknown {
   return { ...rest, withBaseline: 0, lowSensitivity: 0 };
 }
 
+/** The config snapshot without run.passes.test, removed in 2.0 (03-REQ-23, D-61; 02, ch. 7.2e). */
+function withoutPassesTest(config: unknown): unknown {
+  if (!isRecord(config) || !isRecord(config.run) || !isRecord(config.run.passes)) return config;
+  const { test: _test, ...passes } = config.run.passes;
+  return { ...config, run: { ...config.run, passes } };
+}
+
 /**
  * Run report v5 → v6 (02-REQ-44, 02-AC-27), a pure change of format: aggregates get perPass []
  * and baseline null; the median check of 1.x becomes a maxMedian check with the same actual and
@@ -704,6 +711,7 @@ export function migrateRunReportV5(document: JsonObject): JsonObject {
   const evaluation = document.evaluation;
   return {
     ...document,
+    config: withoutPassesTest(document.config),
     evaluation: isRecord(evaluation)
       ? {
           ...evaluation,

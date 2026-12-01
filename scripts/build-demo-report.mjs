@@ -175,7 +175,8 @@ export async function buildDemoReport({ out, passes = 10, docs = false, log = ()
             BASE_URL: server.url,
             API_URL: server.apiUrl,
             PW_PERF_MODE: mode,
-            PW_PERF_PASSES: String(passes),
+            // Only a thresholds run has a number of passes since 2.0 (D-61).
+            ...(mode === 'thresholds' ? { PW_PERF_PASSES: String(passes) } : {}),
           },
         });
         let output = '';

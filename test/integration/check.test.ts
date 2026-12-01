@@ -16,7 +16,7 @@ afterAll(async () => {
 
 const stateFiles = (): string[] =>
   readdirSync(tmpdir()).filter(
-    (f) => f.startsWith('playwright-performance-regression-') && f.endsWith('.check.json'),
+    (f) => f.startsWith('playwright-performance-regression-') && f.endsWith('.check'),
   );
 
 describe('check', () => {

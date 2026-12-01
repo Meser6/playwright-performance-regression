@@ -92,7 +92,7 @@ and the limits would be wrong in both directions.
    PW_PERF_MODE=thresholds npm run e2e
    ```
 
-   It runs the measured tests (10 passes by default), never fails on violations, and writes the
+   It runs the measured tests (5 passes by default), never fails on violations, and writes the
    thresholds files, `reports/pw-perf/report.json` and `reports/pw-perf/thresholds-diff.md`. It
    also copies the thresholds files into the report folder under the same names (for example
    `reports/pw-perf/pw-perf-thresholds.json` and `reports/pw-perf/pw-perf-thresholds.steps.json`,

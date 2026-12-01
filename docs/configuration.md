@@ -39,8 +39,9 @@ export default withPerf(defineConfig({/* your config */}), perfConfig);
   default list, spread `perfDefaults` as in the example above.
 - URL patterns may be `RegExp` objects and `keys.keyBuilder` may be a function only in a
   TypeScript or JavaScript config; a JSON config uses `{ "regex": "...", "flags": "..." }`.
-- `PW_PERF_ENV` overrides `run.env`, and `PW_PERF_PASSES` overrides `run.passes.test` or
-  `run.passes.thresholds` for the current mode (see [Running](cli.md)).
+- `PW_PERF_ENV` overrides `run.env`, and `PW_PERF_PASSES` overrides `run.passes.thresholds`
+  in a thresholds run (see [Running](cli.md)). A measurement run has 1 pass and up to 2
+  confirmation passes, without an option.
 - An invalid config stops the run before any test with a list of all problems; see
   [Troubleshooting](troubleshooting.md).
 
@@ -50,7 +51,6 @@ export default withPerf(defineConfig({/* your config */}), perfConfig);
 - [`run`](#run)
   - [`run.env`](#runenv)
   - [`run.passes`](#runpasses)
-    - [`run.passes.test`](#runpassestest)
     - [`run.passes.thresholds`](#runpassesthresholds)
   - [`run.grep`](#rungrep)
   - [`run.keepReporters`](#runkeepreporters)
@@ -215,23 +215,16 @@ Environment label. Overridden by PW_PERF_ENV. Null: no label, one set of thresho
 
 ### `run.passes`
 
-Passes of the test command: the command runs once per pass and every test runs once in each pass. Overridden by PW_PERF_PASSES for the current mode.
+Passes of the thresholds run: the test command runs once per pass and every test runs once in each pass. A measurement run has 1 pass and up to 2 confirmation passes (run.confirm), without an option. Overridden by PW_PERF_PASSES in a thresholds run.
 
-Options: [`test`](#runpassestest), [`thresholds`](#runpassesthresholds).
-
-### `run.passes.test`
-
-Passes in a measurement run.
-
-- Type: integer (1 to 1000)
-- Default: `5`
+Options: [`thresholds`](#runpassesthresholds).
 
 ### `run.passes.thresholds`
 
-Passes in a thresholds derivation run.
+Passes in a thresholds run, at least 3: the usual range of each key is learned from the spread between passes. More passes narrow the usual range of rarely called keys.
 
-- Type: integer (1 to 1000)
-- Default: `10`
+- Type: integer (3 to 1000)
+- Default: `5`
 
 ### `run.grep`
 

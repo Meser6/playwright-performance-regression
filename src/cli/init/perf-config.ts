@@ -16,8 +16,6 @@ export type MeasureAnswer = 'all' | 'api' | 'steps';
 export interface InitAnswers {
   /** Step 2: 'tagged' → run.grep '@perf' (03-REQ-25). */
   scope: 'all' | 'tagged';
-  /** Step 3: run.passes.test (D-39). */
-  passesTest: number;
   /** Step 4: 'api' → measure.steps false, 'steps' → measure.api false (04-REQ-47). */
   measure: MeasureAnswer;
   /** Step 5: thresholds.preset (D-41). */
@@ -37,8 +35,6 @@ const WIDTH = 97;
 /** Package config values of the answers that differ from the defaults: option path → value. */
 export function activeValues(answers: InitAnswers): Map<string, unknown> {
   const values = new Map<string, unknown>();
-  if (answers.passesTest !== DEFAULT_CONFIG.run.passes.test)
-    values.set('run.passes.test', answers.passesTest);
   if (answers.scope === 'tagged') values.set('run.grep', PERF_TAG);
   // Only the kind turned off differs from the defaults (both on, 03-REQ-28).
   if (answers.measure === 'steps') values.set('measure.api', false);
@@ -138,12 +134,8 @@ export const CONFIG_FILE_OPTIONS: readonly { option: string; text: string }[] = 
     text: 'Environment label: each label has its own thresholds files (pw-perf-thresholds.<env>.json). Usually set per run with PW_PERF_ENV=staging instead; see docs/dynamic-environments.md.',
   },
   {
-    option: 'run.passes.test',
-    text: 'How many times your test command runs in a measurement run (PW_PERF_MODE=test). More passes give more samples per endpoint and steadier results, but the run takes longer (tests x passes on 1 worker).',
-  },
-  {
     option: 'run.passes.thresholds',
-    text: 'Passes in a thresholds run (PW_PERF_MODE=thresholds): more passes give steadier thresholds.',
+    text: 'How many times your test command runs in a thresholds run (PW_PERF_MODE=thresholds), at least 3. More passes narrow the usual range of rarely called endpoints, but the run takes longer. A measurement run has 1 pass and up to 2 confirmation passes.',
   },
   {
     option: 'run.grep',

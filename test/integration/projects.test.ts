@@ -28,9 +28,8 @@ afterAll(async () => {
   await harness?.close();
 });
 
-// Two passes (D-39): results.json of the JSON reporter is written by every pass, so it holds the
-// results of the last pass only; the run report has both.
-const PERF = { PW_PERF_MODE: 'test', PW_PERF_PASSES: '2' };
+// A measurement run has one pass since 2.0 (D-61); without thresholds files nothing is confirmed.
+const PERF = { PW_PERF_MODE: 'test' };
 
 /** Without perf mode: every test passes once and no result carries samples. */
 function expectPlainRun(run: ProjectRun, tests: number): void {
@@ -52,7 +51,7 @@ describe('import-swap', () => {
       const run = await harness.run(dir, { env: PERF });
       expectStatus(run, 0);
       expect(run.outcome?.exitCode).toBe(0);
-      expect(run.report?.tests).toMatchObject({ expected: 4, unexpected: 0 });
+      expect(run.report?.tests).toMatchObject({ expected: 2, unexpected: 0 });
       expect(endpointKeys(run)).toEqual([
         'GET /api/cart',
         'GET /api/products',
@@ -61,8 +60,8 @@ describe('import-swap', () => {
         'GET /app',
         'GET /page',
       ]);
-      expect(sampleCount(run, 'GET /api/products')).toBe(2);
-      expect(sampleCount(run, 'GET /api/search?q')).toBe(2);
+      expect(sampleCount(run, 'GET /api/products')).toBe(1);
+      expect(sampleCount(run, 'GET /api/search?q')).toBe(1);
     },
     RUN_TIMEOUT,
   );
@@ -102,9 +101,9 @@ describe('custom-fixtures', () => {
         'GET /api/cf/user',
       ]);
       // Two repetitions, one request each: nothing is counted twice.
-      for (const key of keys) expect(sampleCount(run, key), key).toBe(2);
+      for (const key of keys) expect(sampleCount(run, key), key).toBe(1);
       // A chain with both test objects wrapped records the request fixture once as well.
-      expect(sampleCount(run, 'request GET /api/cf/chain-request')).toBe(2);
+      expect(sampleCount(run, 'request GET /api/cf/chain-request')).toBe(1);
       // The late context override is found through the page.
       const autoTracked = (run.report?.warnings ?? []).filter(
         (w) => w.code === 'COLLECTOR_CONTEXT_AUTO_TRACKED',
@@ -137,7 +136,7 @@ describe('multi-browser', () => {
       expectStatus(run, 0);
       expect(run.outcome?.exitCode).toBe(0);
       expect(run.results.map((r) => [r.project, r.status])).toEqual([['chromium', 'passed']]);
-      expect(sampleCount(run, 'GET /api/products')).toBe(2);
+      expect(sampleCount(run, 'GET /api/products')).toBe(1);
       expect(run.output).toContain('Projects │ chromium');
     },
     RUN_TIMEOUT,
@@ -156,7 +155,7 @@ describe('multi-browser', () => {
         const run = await harness.run(dir, { env: PERF, args: ['--project', name] });
         expectStatus(run, 0);
         expect(run.results.map((r) => r.project)).toEqual([name]);
-        expect(sampleCount(run, 'GET /api/products')).toBe(2);
+        expect(sampleCount(run, 'GET /api/products')).toBe(1);
       },
       RUN_TIMEOUT,
     );
@@ -176,7 +175,7 @@ describe('long-requests', () => {
   beforeAll(() => {
     dir = harness.copy('long-requests');
   });
-  const ONCE = { PW_PERF_MODE: 'test', PW_PERF_PASSES: '1' };
+  const ONCE = { PW_PERF_MODE: 'test' };
   const durations = (run: ProjectRun): Record<string, number> =>
     Object.fromEntries(run.results.map((r) => [r.title, r.duration]));
 
@@ -246,22 +245,21 @@ describe('existing-project', () => {
     async () => {
       // The measurement command selects the Chromium projects (04-REQ-18): Firefox does not run.
       const run = await harness.run(dir, { env: PERF, args: SELECTED });
-      // retries: 2 of the company wrapper stays (D-38): the flaky test passes on its retry in
-      // every pass and counts as passed; both attempts are measured.
+      // retries: 2 of the company wrapper stays (D-38): the flaky test passes on its retry and
+      // counts as passed; both attempts are measured.
       expect(run.status, run.output).toBe(0);
       expect(run.outcome?.exitCode).toBe(0);
       expect(warningCodes(run)).toContain('TESTS_NOT_INSTRUMENTED');
       expect(warningCodes(run)).not.toContain('TESTS_FAILED');
       expect(warningCodes(run)).not.toContain('RUN_CONDITIONS_CHANGED');
-      expect(run.report?.tests.flaky).toBe(2);
+      expect(run.report?.tests.flaky).toBe(1);
       // Every browser test object is measured, also the playwright-bdd scenario and the
       // mocked route; the setup project and the request fixture are not.
       expect(epKeys(run)).toEqual(MEASURED);
       for (const key of MEASURED) {
-        expect(sampleCount(run, key), key).toBe(key === 'GET /api/ep/flaky' ? 4 : 2);
+        expect(sampleCount(run, key), key).toBe(key === 'GET /api/ep/flaky' ? 2 : 1);
       }
-      // Firefox is not selected; in each pass the setup project and every test run once (the flaky
-      // one twice); results.json shows the last pass.
+      // Firefox is not selected; the setup project and every test run once (the flaky one twice).
       const projects = run.results.map((r) => r.project);
       expect(projects.filter((p) => p === 'setup')).toHaveLength(1);
       expect(projects.filter((p) => p === 'chromium')).toHaveLength(7);
@@ -277,10 +275,13 @@ describe('existing-project', () => {
   );
 
   test(
-    '03-AC-09 a config wrapper outside withPerf() changes the run conditions: warned, still measured',
+    '03-AC-09 a config wrapper outside withPerf() that sets workers: no run condition since 2.0, still measured',
     async () => {
       const run = await harness.run(dir, { env: { ...PERF, OUTER_WRAPPER: '1' }, args: SELECTED });
-      expect(warningCodes(run)).toContain('RUN_CONDITIONS_CHANGED');
+      // Workers are no run condition since 2.0: with thresholds, EVAL_WORKERS_DIFFER names the
+      // cause (09-REQ-45, D-61); without them the workers of the wrapper are used.
+      expect(warningCodes(run)).not.toContain('RUN_CONDITIONS_CHANGED');
+      expect(run.report?.runConditions.workers).toBe(2);
       expect(epKeys(run)).toEqual(MEASURED);
     },
     RUN_TIMEOUT,

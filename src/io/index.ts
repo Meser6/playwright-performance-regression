@@ -13,7 +13,7 @@ export {
   removeFileSync,
   resolvePath,
   scanDirSync,
-  tempPath,
+  removeTempDirSync,
 } from './files.ts';
 export { writeJsonStable, writeTextAtomic } from './json.ts';
 export { readProcessTable, runPass } from './process.ts';

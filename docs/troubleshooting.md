@@ -153,7 +153,9 @@ default package config is used and every project is treated as measured. Wrap th
 ### MODE_INVALID_VALUE
 
 **Error.** A `PW_PERF_*` environment variable has an invalid value: `PW_PERF_MODE` other than
-`test`, `thresholds` or `check`, `PW_PERF_PASSES` that is not a positive integer, `PW_PERF_PASS`
+`test`, `thresholds` or `check`, `PW_PERF_PASSES` that is not an integer from 3 to 1000 in a
+thresholds run or that is set in a measurement run (it has 1 pass and up to 2 confirmation passes
+since 2.0; `PW_PERF_CONFIRM=0` turns them off), `PW_PERF_PASS`
 that is not `k/N` with 2 ≤ k ≤ N (the package sets it for passes 2 to N), `PW_PERF_ENV` that is
 not a valid environment label, `PW_PERF_MAX_TESTS` outside 1–1000, `PW_PERF_PRUNE`
 other than `1`, or, in the guided setup, `PW_PERF_DRY_RUN` or `PW_PERF_NO_TUTORIAL`
@@ -444,11 +446,12 @@ Since 1.1.0 each shard writes a shard file and a separate merge job evaluates th
 
 ### RUN_CONDITIONS_CHANGED
 
-**Warning.** The run did not use the conditions perf mode sets: more than one worker, a
-`repeatEach` other than 1, or trace/video recorded. Common causes are `--workers` or
-`--repeat-each` on the command line, another config wrapper applied after `withPerf()`, and
-`test.use({ trace, video })` in test files, which override the config. Remove them for perf runs;
-set the number of passes with `run.passes` or `PW_PERF_PASSES`. Retries are no deviation: the
+**Warning.** The run did not use the conditions perf mode sets: a `repeatEach` other than 1, or
+trace/video recorded. Common causes are `--repeat-each` on the command line, another config
+wrapper applied after `withPerf()`, and `test.use({ trace, video })` in test files, which override
+the config. Remove them for perf runs; a thresholds run sets its number of passes with
+`run.passes.thresholds` or `PW_PERF_PASSES`. Workers are no run condition since 2.0: see
+[`EVAL_WORKERS_DIFFER`](#eval_workers_differ). Retries are no deviation: the
 `retries` of your config apply and every attempt is measured. See [adoption.md](adoption.md).
 
 ### RUN_PASS_FAILED
@@ -469,7 +472,7 @@ report, but the result is incomplete. Run the measurement again.
 
 **Tool error (exit code 3).** The next pass could not be started, for example because the package
 manager of the script is no longer on the path. The message shows the command. Check that the test
-command runs on its own, or set `run.passes` to 1.
+command runs on its own, or turn the confirmation passes off (`PW_PERF_CONFIRM=0`).
 
 ### TESTS_FAILED_IN_CONFIRMATION
 
@@ -641,6 +644,18 @@ compared after this factor, so a slower runner or environment does not fail ever
 Check the load of the test environment and run again. A slowdown of the whole application looks
 the same and is not reported per key. The warning does not fail the run.
 
+### EVAL_WORKERS_DIFFER
+
+**Warning.** This measurement run uses another number of workers than the thresholds run it
+compares with (`generated.workers` of the thresholds file): the load on the backend differs, so
+timings are noisier and false alarms are more likely. A measurement run takes the number of
+workers of the thresholds run (see [Workers](cli.md#workers)), so the hint names the cause:
+`--workers` in the command (remove it, or derive the thresholds again with that number), fewer
+CPU cores than the thresholds run had (measure on a similar machine, or derive the thresholds on
+this one), endpoints and steps files from different thresholds runs (derive both in one run), or
+something that changes `workers` after `withPerf()` in the Playwright config. The warning does
+not fail the run.
+
 ### EVAL_NOT_CONFIRMED
 
 **Information.** An endpoint (or step) was slower than usual in the main pass but not when the
@@ -713,8 +728,8 @@ measurement set, or remove stale entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thre
 ### THRESHOLDS_ENTRIES_NOT_EVALUATED
 
 **Warning.** Keys with an entry in the thresholds file had fewer samples than the rules need
-(`minSamples`), so they were not evaluated. Run more passes (`run.passes.test` or
-`PW_PERF_PASSES`), or accept that the endpoint is called rarely. See the sample arithmetic in
+(`minSamples`), so they were not evaluated. Call the endpoint more often in the measured tests,
+or accept that it is called rarely. See the sample arithmetic in
 [adoption.md](adoption.md).
 
 ### THRESHOLDS_ENV_MISMATCH

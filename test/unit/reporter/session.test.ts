@@ -166,7 +166,7 @@ describe('reporter session in test mode', () => {
 
   test('04-AC-44 onBegin prints the start banner with tests × passes, estimate and report path', () => {
     const captured = fakeHost(dir, { env: { NO_COLOR: '1' } });
-    const s = session(captured, registered({ run: { passes: { test: 5 } } }, { mode: 'test' }));
+    const s = session(captured, registered({}, { mode: 'test' }));
     const tests = [0, 1].map(() => fakeTest(dir));
     const setup = fakeTest(dir, { project: 'setup' });
     s.begin(fakeConfig(dir, { projects: [project('setup'), project('chromium')] }), {
@@ -175,7 +175,9 @@ describe('reporter session in test mode', () => {
     const out = captured.stdout.join('');
     expect(out).toContain('⏳ pw-perf · measurement run');
     expect(out).toContain('Projects │ chromium (setup: setup)');
-    expect(out).toContain('Tests    │ 2 tests × 5 passes = 10 test runs');
+    expect(out).toContain('Tests    │ 2 tests × 1 pass (up to 3 if something is slower)');
+    // The workers row after Tests (04-REQ-65, D-61).
+    expect(out).toContain('Workers  │ 1 (Playwright config)');
     expect(out).toContain('Estimate │ unknown (run PW_PERF_MODE=check for an estimate)');
     expect(out).toContain('Report   │ reports/pw-perf/report.html');
     expect(out).toContain('Tip      │ measure a subset, e.g. --grep @perf');
@@ -386,7 +388,8 @@ describe('reporter session in test mode', () => {
     await s.end({ status: 'passed' });
     const changed = readReport().warnings.filter((w) => w.code === 'RUN_CONDITIONS_CHANGED');
     expect(changed.map((w) => w.message)).toEqual([
-      'The run conditions differ from those set for perf mode: workers 2 (expected 1); project "chromium" repeatEach 2 (expected 1).',
+      // Workers are no run condition since 2.0: EVAL_WORKERS_DIFFER compares them (D-61).
+      'The run conditions differ from those set for perf mode: project "chromium" repeatEach 2 (expected 1).',
       '1 test result has a trace or video attachment, although perf mode turns them off; recording slows the browser down.',
     ]);
   });

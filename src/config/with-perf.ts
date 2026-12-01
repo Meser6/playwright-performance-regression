@@ -1,11 +1,12 @@
 // withPerf(): the Playwright config wrapper (01, chapter 4.4; ADR-0002, ADR-0006, ADR-0007).
 import type { PlaywrightTestConfig } from '@playwright/test';
 import { resolveConfig } from '../core/config/index.ts';
-import type { PerfConfigInput } from '../core/config/index.ts';
+import type { PerfConfigInput, ResolvedConfig } from '../core/config/index.ts';
 import { ConfigError } from '../core/types/index.ts';
 import { PACKAGE_NAME } from '../core/types/index.ts';
 import type { Issue } from '../core/types/index.ts';
 import {
+  BASELINE_WORKERS_ENV,
   RUN_ID_ENV,
   argvWarnings,
   generateRunId,
@@ -14,6 +15,8 @@ import {
 } from '../mode/index.ts';
 import type { PerfModeState } from '../mode/index.ts';
 import { setRegistered } from '../registry/index.ts';
+import { cpuCores, readBaselineWorkers } from './baseline-workers.ts';
+import type { BaselineWorkers } from './baseline-workers.ts';
 import { reporterEntryPath } from './reporter-path.ts';
 import { planPerfRun } from './run-conditions.ts';
 import { version } from '../../package.json';
@@ -46,16 +49,17 @@ export function withPerf<T extends PlaywrightTestConfig>(
     ...(state.confirm === undefined ? {} : { confirm: state.confirm }),
     ...(state.env === undefined ? {} : { env: state.env }),
     ...(state.thresholdsDir === undefined ? {} : { thresholdsDir: state.thresholdsDir }),
-    ...(state.minSamples === undefined ? {} : { minSamples: state.minSamples }),
   });
   if (!resolved.ok) throw new ConfigError(resolved.issues);
   const { config: perf, snapshot, warnings } = resolved.value;
+  const workers = baselineWorkers(state, perf);
 
   const plan = planPerfRun(config, {
     keepReporters: perf.run.keepReporters,
     grep: perf.run.grep,
     overrideSlowMo: perf.run.overrideSlowMo,
     reporterPath: reporterEntryPath(),
+    workers: workers?.workers ?? null,
   });
   if (!plan.ok) throw new ConfigError(plan.issues);
 
@@ -68,8 +72,46 @@ export function withPerf<T extends PlaywrightTestConfig>(
     runConditions: plan.value.runConditions,
     warnings: [...warnings, ...argvIssues],
     perfConfigPassed: perfConfig !== undefined,
+    ...(workers === null ? {} : { workers }),
   });
   return plan.value.config;
+}
+
+/**
+ * Workers of a test or a check from the baseline (01-REQ-44, D-61): min(W_b, R). The main process
+ * reads W_b from the thresholds files once and sets PW_PERF_BASELINE_WORKERS (a number or none) for
+ * the workers and passes 2…N, which only read the variable. Null in a thresholds run (04-REQ-77).
+ * Updates `state` with the value, so the registered mode state carries it.
+ */
+function baselineWorkers(state: PerfModeState, perf: ResolvedConfig): BaselineWorkers | null {
+  if (state.mode === 'thresholds') return null;
+  let baseline: number | null;
+  let legacy = false;
+  if (state.baselineWorkers !== undefined) {
+    baseline = state.baselineWorkers === 'none' ? null : state.baselineWorkers;
+  } else if (process.env.TEST_WORKER_INDEX !== undefined) {
+    // A worker without the variable (it did not reach the worker): the config stays.
+    baseline = null;
+  } else {
+    const read = readBaselineWorkers({
+      dir: perf.thresholds.dir,
+      filePrefix: perf.thresholds.filePrefix,
+      env: perf.run.env,
+      api: perf.measure.api,
+      steps: perf.measure.steps.enabled,
+    });
+    baseline = read?.workers ?? null;
+    legacy = read?.legacy ?? false;
+    process.env[BASELINE_WORKERS_ENV] = baseline === null ? 'none' : String(baseline);
+    state.baselineWorkers = baseline ?? 'none';
+  }
+  const cores = cpuCores();
+  return {
+    baseline,
+    cores,
+    workers: baseline === null ? null : Math.min(baseline, cores),
+    legacy,
+  };
 }
 
 /** Set once per process: the config may be loaded more than once in the main process. */

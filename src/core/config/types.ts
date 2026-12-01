@@ -116,7 +116,7 @@ export type ResolvedStepsSettings = Omit<StepsSettingsJson, 'include' | 'exclude
 export interface ConfigOverrides {
   /** From PW_PERF_ENV; replaces run.env. */
   env?: string | null;
-  /** From PW_PERF_PASSES or PW_PERF_PASS; replaces run.passes.<mode> (03-REQ-07). */
+  /** From PW_PERF_PASSES or PW_PERF_PASS; replaces run.passes.thresholds in a thresholds run (03-REQ-07, D-61). */
   passes?: number;
   /** From PW_PERF_CONFIRM=0|1; replaces run.confirm (03-REQ-31). */
   confirm?: boolean;
@@ -124,8 +124,6 @@ export interface ConfigOverrides {
   mode?: 'test' | 'thresholds';
   /** From the internal PW_PERF_THRESHOLDS_DIR (the wizard's check, 04-REQ-58); replaces thresholds.dir. */
   thresholdsDir?: string;
-  /** From the internal PW_PERF_MIN_SAMPLES (the wizard's check, 04-D-46): caps checks.time.median.minSamples. */
-  minSamples?: number;
   /** Where the input came from; 'json' rejects keys.keyBuilder (03-REQ-10). Default 'code'. */
   source?: 'code' | 'json' | 'snapshot';
 }

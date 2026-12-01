@@ -19,15 +19,15 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
   {
     path: 'run.passes',
     description:
-      'Passes of the test command: the command runs once per pass and every test runs once in each pass.',
+      'Passes of the thresholds run: the test command runs once per pass and every test runs once in each pass.',
     leaf: false,
   },
-  { path: 'run.passes.test', description: 'Passes in a measurement run.', leaf: true, default: 5 },
   {
     path: 'run.passes.thresholds',
-    description: 'Passes in a thresholds derivation run.',
+    description:
+      'Passes in a thresholds run, at least 3: the usual range of each key is learned from the spread between passes.',
     leaf: true,
-    default: 10,
+    default: 5,
   },
   {
     path: 'run.grep',

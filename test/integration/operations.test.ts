@@ -160,7 +160,7 @@ describe('operation keys with real Playwright (18)', () => {
         'POST /graphql',
         'request POST /graphql',
       ]);
-      expect(run.report.endpoints['POST /graphql']?.count).toBe(30);
+      expect(run.report.endpoints['POST /graphql']?.count).toBe(10);
       expect(run.written).not.toContain('"operation"');
     },
     RUN_TIMEOUT,

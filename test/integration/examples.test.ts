@@ -92,7 +92,7 @@ describe.each([
 
       const run = await harness.run(dir, {
         args,
-        env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '5' },
+        env: { PW_PERF_MODE: 'test' },
       });
       expectStatus(run, 0);
       expect(run.report?.mode).toBe('test');
@@ -105,13 +105,14 @@ describe.each([
     '16-AC-05 a test run writes reports/pw-perf/junit.xml; with report.junit false it does not',
     async () => {
       const junit = join(dir, 'reports/pw-perf/junit.xml');
-      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '2' } });
+      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
       expectStatus(run, 0);
       const xml = readFileSync(junit, 'utf8');
       expect(
         xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="pw-perf"'),
       ).toBe(true);
-      expect(xml).toContain('<property name="pw-perf.passes" value="2/2"/>');
+      // One planned pass; confirmation passes add to the completed ones (D-59, D-61).
+      expect(xml).toMatch(/<property name="pw-perf\.passes" value="[1-3]\/1"\/>/u);
       for (const key of keys) {
         expect(xml).toContain(
           `<testcase classname="pw-perf.endpoints" name="${key.replace(/&/gu, '&amp;')}" time="`,
@@ -125,7 +126,7 @@ describe.each([
           original.replace(/\}\),\n\);\s*$/u, '}),\n  { report: { junit: false } },\n);\n'),
         );
         expect(readFileSync(configFile, 'utf8')).toContain('junit: false');
-        const off = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '2' } });
+        const off = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
         expectStatus(off, 0);
         expect(off.report?.config.report?.junit).toBe(false);
         expect(existsSync(junit)).toBe(false);
@@ -144,14 +145,17 @@ describe.each([
       const before = readdirSync(dir).filter((f) => f.startsWith('pw-perf-thresholds'));
       const contents = before.map((f) => readFileSync(join(dir, f), 'utf8'));
       try {
-        // The 2 passes of the check: PW_PERF_MIN_SAMPLES=2 lets this small suite derive (04-D-46).
-        const env = { PW_PERF_PASSES: '2', PW_PERF_THRESHOLDS_DIR: tmp, PW_PERF_MIN_SAMPLES: '2' };
+        // The runs of the check since 2.0 (D-61): thresholds with 3 passes, then one measurement
+        // pass without confirmation; no PW_PERF_MIN_SAMPLES.
+        const env = { PW_PERF_THRESHOLDS_DIR: tmp };
         const thresholds = await harness.run(dir, {
-          env: { ...env, PW_PERF_MODE: 'thresholds' },
+          env: { ...env, PW_PERF_MODE: 'thresholds', PW_PERF_PASSES: '3' },
         });
         expectStatus(thresholds, 0);
         expect(readdirSync(tmp)).toContain('pw-perf-thresholds.json');
-        const run = await harness.run(dir, { env: { ...env, PW_PERF_MODE: 'test' } });
+        const run = await harness.run(dir, {
+          env: { ...env, PW_PERF_MODE: 'test', PW_PERF_CONFIRM: '0' },
+        });
         expectStatus(run, 0);
         expect(run.report?.config.thresholds?.dir).toBe(tmp);
         expect(warningCodes(run)).not.toContain('THRESHOLDS_FILE_MISSING');
@@ -186,7 +190,7 @@ describe.each([
           'request GET /api/products': { locked: true, maxMedian: 1 },
         };
         writeFileSync(file, JSON.stringify(derived, null, 2));
-        const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '5' } });
+        const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
         expectStatus(run, 1);
         expect(run.outcome?.exitCode).toBe(2);
         expect(run.report?.evaluation.status).toBe('failed');
@@ -210,7 +214,7 @@ describe.each([
       derived.entries = { ...derived.entries, 'open shop': { locked: true, maxMedian: 1 } };
       writeFileSync(file, JSON.stringify(derived, null, 2));
 
-      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '3' } });
+      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
       expectStatus(run, 1);
       expect(run.report?.evaluation.status).toBe('failed');
       expect(run.output).toMatch(/│ ❌ │ step +│ open shop +│ maxMedian/u);

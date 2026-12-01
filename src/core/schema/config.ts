@@ -97,8 +97,7 @@ export const packageConfig = obj({
   run: obj({
     env: envLabelOrNull,
     passes: obj({
-      test: int({ minimum: 1, maximum: 1000 }),
-      thresholds: int({ minimum: 1, maximum: 1000 }),
+      thresholds: int({ minimum: 3, maximum: 1000 }),
     }),
     grep: nullable(str({ minLength: 1 })),
     keepReporters: uniqueStrings(1),

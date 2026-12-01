@@ -38,7 +38,7 @@
 +}
 --- /dev/null
 +++ b/pw-perf.config.js
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,84 @@
 +// @ts-check
 +// Configuration of playwright-performance-regression, written by its guided setup.
 +// It lists the most important options only; every option, with its default, is described at
@@ -53,16 +53,13 @@
 +    // (pw-perf-thresholds.<env>.json). Usually set per run with PW_PERF_ENV=staging instead; see
 +    // docs/dynamic-environments.md.
 +    env: null,
-+    // Passes of the test command: the command runs once per pass and every test runs once in
-+    // each pass.
++    // Passes of the thresholds run: the test command runs once per pass and every test runs once
++    // in each pass.
 +    passes: {
-+      // How many times your test command runs in a measurement run (PW_PERF_MODE=test). More
-+      // passes give more samples per endpoint and steadier results, but the run takes longer
-+      // (tests x passes on 1 worker).
-+      test: 5,
-+      // Passes in a thresholds run (PW_PERF_MODE=thresholds): more passes give steadier
-+      // thresholds.
-+      thresholds: 10,
++      // How many times your test command runs in a thresholds run (PW_PERF_MODE=thresholds), at
++      // least 3. More passes narrow the usual range of rarely called endpoints, but the run
++      // takes longer. A measurement run has 1 pass and up to 2 confirmation passes.
++      thresholds: 5,
 +    },
 +    // Measure only the tests whose title or tags match this regular expression, e.g. '@perf'.
 +    // Setup and teardown projects still run in full.
