@@ -1,0 +1,151 @@
+{
+  "entries": {
+    "GET /about": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.03,
+      "median": 114,
+      "minApdex": 0.95,
+      "p99": 165,
+      "percentile": 115,
+      "t": 500
+    },
+    "GET /api/trpc/ticket.count": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.03,
+      "median": 140,
+      "minApdex": 0.95,
+      "p99": 190,
+      "percentile": 140,
+      "t": 500
+    },
+    "GET /api/trpc/user.me,ticket.count?batch": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.03,
+      "median": 162,
+      "minApdex": 0.95,
+      "p99": 212,
+      "percentile": 162,
+      "t": 500
+    },
+    "GET /graphql?query": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.03,
+      "median": 118,
+      "minApdex": 0.95,
+      "p99": 172,
+      "percentile": 122,
+      "t": 500
+    },
+    "GET /new": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.1,
+      "median": 114,
+      "minApdex": 0.9,
+      "p99": 165,
+      "percentile": 115,
+      "t": 500
+    },
+    "GET /tickets": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.03,
+      "median": 114,
+      "minApdex": 0.95,
+      "p99": 165,
+      "percentile": 115,
+      "t": 500
+    },
+    "POST /graphql": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.03,
+      "median": 139,
+      "minApdex": 0.95,
+      "p99": 263,
+      "percentile": 213,
+      "t": 500
+    },
+    "request GET /api/trpc/ticket.list": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.1,
+      "median": 167,
+      "minApdex": 0.9,
+      "p99": 218,
+      "percentile": 168,
+      "t": 500
+    },
+    "request POST /graphql": {
+      "maxErrorRate": 0.05,
+      "maxWilson": 0.1,
+      "median": 198,
+      "minApdex": 0.9,
+      "p99": 256,
+      "percentile": 206,
+      "t": 500
+    }
+  },
+  "generated": {
+    "browsers": [
+      "chromium"
+    ],
+    "derivation": {
+      "margins": {
+        "apdex": {
+          "absolute": 0.05,
+          "smallSampleAbsolute": 0.1
+        },
+        "errors": {
+          "add": 0.02,
+          "factor": 1.5,
+          "min": 0.05
+        },
+        "median": {
+          "minMs": 100,
+          "relative": 0.4,
+          "smallSampleRelative": 0.8
+        },
+        "p99": {
+          "minGapMs": 50,
+          "minGapRelative": 0.1,
+          "relative": 0.2
+        },
+        "percentile": {
+          "minMs": 100,
+          "relative": 0.4,
+          "smallSampleRelative": 0.8
+        },
+        "wilson": {
+          "add": 0.02,
+          "factor": 1.5,
+          "max": 0.15,
+          "min": 0.03,
+          "smallSampleMin": 0.1
+        }
+      },
+      "smallSampleN": 20,
+      "t": {
+        "max": 2000,
+        "medianFactor": 2,
+        "min": 500
+      }
+    },
+    "env": null,
+    "evaluatedPercentile": "p95",
+    "host": {
+      "arch": "arm64",
+      "ci": false,
+      "cpuCount": 10,
+      "cpuModel": "Apple M4",
+      "platform": "darwin"
+    },
+    "normalization": "000eda4bd58b04",
+    "playwrightVersion": "1.65.1",
+    "sourceRunId": "2026-11-27T05-21-34-de56",
+    "sourceRunStartedAt": "2026-11-27T05:21:35.067Z",
+    "sourceSampleCount": 290,
+    "tool": {
+      "name": "playwright-performance-regression",
+      "version": "1.0.1"
+    }
+  },
+  "kind": "api",
+  "schemaVersion": 2
+}

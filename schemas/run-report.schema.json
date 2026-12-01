@@ -310,6 +310,7 @@
         "fileEntriesNotEvaluated",
         "withBaseline",
         "lowSensitivity",
+        "approximate",
         "unseenThresholdEntries",
         "violations",
         "blockingViolations",
@@ -336,6 +337,10 @@
           "description": "Of withBaseline, keys whose minimum detectable change is at least thresholds.method.lowSensitivityFactor (09-REQ-46).",
           "$ref": "common.schema.json#/$defs/count"
         },
+        "approximate": {
+          "description": "Of withBaseline, keys evaluated with an approximate baseline from a 1.x thresholds file (09-REQ-55, D-62).",
+          "$ref": "common.schema.json#/$defs/count"
+        },
         "unseenThresholdEntries": {
           "description": "Entries in the thresholds file whose key did not occur in the run.",
           "$ref": "common.schema.json#/$defs/count"
@@ -348,7 +353,7 @@
     "thresholdFileInfo": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "path", "status", "generated", "unseenKeys"],
+      "required": ["kind", "path", "status", "generated", "unseenKeys", "legacy"],
       "properties": {
         "kind": {"$ref": "common.schema.json#/$defs/kind"},
         "path": {"description": "Path relative to configDir, with forward slashes.", "type": "string", "minLength": 1},
@@ -364,7 +369,24 @@
           "description": "Keys present in the file but not seen in the run, sorted.",
           "type": "array",
           "items": {"$ref": "common.schema.json#/$defs/key"}
+        },
+        "legacy": {
+          "description": "A thresholds file of 1.x (schemaVersion 1-3) converted in memory (02-REQ-47, 02-REQ-49); null for a version 4 file, missing or invalid.",
+          "oneOf": [{"$ref": "#/$defs/legacyThresholds"}, {"type": "null"}]
         }
+      }
+    },
+    "legacyThresholds": {
+      "description": "Summary of the conversion of a 1.x thresholds file (10-REQ-31).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "entries", "approximate", "absolute", "noMedianLimit"],
+      "properties": {
+        "schemaVersion": {"description": "Version of the file on disk.", "type": "integer", "minimum": 1, "maximum": 3},
+        "entries": {"description": "Entries of the file.", "$ref": "common.schema.json#/$defs/count"},
+        "approximate": {"description": "Complete entries with an approximate baseline (row 4).", "$ref": "common.schema.json#/$defs/count"},
+        "absolute": {"description": "Entries whose 1.x median limit is kept as maxMedian (rows 1 and 5).", "$ref": "common.schema.json#/$defs/count"},
+        "noMedianLimit": {"description": "Locked or hand-written entries with only limits 2.0 no longer checks (row 2).", "$ref": "common.schema.json#/$defs/count"}
       }
     },
     "aggregate": {
@@ -1288,6 +1310,10 @@
       }
     },
     "baselineEvaluation": {
+      "description": "Baseline values of a key from its thresholds file entry and the current preset (09-REQ-48): measured, or approximate from a 1.x median limit (08-REQ-59, D-62).",
+      "oneOf": [{"$ref": "#/$defs/measuredBaselineEvaluation"}, {"$ref": "#/$defs/approximateBaselineEvaluation"}]
+    },
+    "measuredBaselineEvaluation": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1301,7 +1327,8 @@
         "usualRangePct",
         "threshold",
         "minDetectableChange",
-        "approximate"
+        "approximate",
+        "legacy"
       ],
       "properties": {
         "center": {"description": "c: center of the baseline (08-REQ-50).", "$ref": "common.schema.json#/$defs/ms"},
@@ -1321,7 +1348,52 @@
           "minimum": 0
         },
         "minDetectableChange": {"description": "exp(t), 2 decimal places (09-REQ-46).", "type": "number", "minimum": 1},
-        "approximate": {"description": "Center reconstructed from a 1.x limit (D-62).", "const": false}
+        "approximate": {"description": "Center reconstructed from a 1.x limit (D-62).", "const": false},
+        "legacy": {"description": "Only for an approximate baseline.", "type": "null"}
+      }
+    },
+    "approximateBaselineEvaluation": {
+      "description": "Approximate baseline: center reconstructed from the median limit of a 1.x thresholds file (10-REQ-32), tolerance from thresholds.method.approximateSpread (08-REQ-59).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "center",
+        "seenInPasses",
+        "class",
+        "spread",
+        "typicalSpread",
+        "fromTypicalSpread",
+        "shrunkSpread",
+        "usualRangePct",
+        "threshold",
+        "minDetectableChange",
+        "approximate",
+        "legacy"
+      ],
+      "properties": {
+        "center": {"description": "c reconstructed from the 1.x median limit (10-REQ-32).", "$ref": "common.schema.json#/$defs/ms"},
+        "seenInPasses": {"type": "null"},
+        "class": {"type": "null"},
+        "spread": {"type": "null"},
+        "typicalSpread": {"type": "null"},
+        "fromTypicalSpread": {"const": false},
+        "shrunkSpread": {"description": "thresholds.method.approximateSpread (08-REQ-59).", "type": "number", "minimum": 0},
+        "usualRangePct": {"type": "null"},
+        "threshold": {"description": "t_a (08-REQ-59), 4 decimal places.", "type": "number", "minimum": 0},
+        "minDetectableChange": {"description": "exp(t_a), 2 decimal places.", "type": "number", "minimum": 1},
+        "approximate": {"const": true},
+        "legacy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["median", "smallSample"],
+          "properties": {
+            "median": {"description": "The 1.x median limit the center was reconstructed from.", "type": "number", "exclusiveMinimum": 0},
+            "smallSample": {
+              "description": "Branch of the reconstruction (10-REQ-32); null: 1.0.x file without source (higher center).",
+              "oneOf": [{"type": "boolean"}, {"type": "null"}]
+            }
+          }
+        }
       }
     },
     "checkConfirmation": {

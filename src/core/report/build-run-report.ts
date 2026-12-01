@@ -302,7 +302,7 @@ export function buildRunReport(input: RunReportInput): RunReport {
         unseenKeys: [...file.unseenKeys].sort(compareText),
       }))
       .sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind]),
-    warnings: collapseIssues(input.warnings),
+    warnings: firstIssue(collapseIssues(input.warnings), 'THRESHOLDS_METHOD_OUTDATED'),
     toolErrors: collapseIssues(input.toolErrors),
     origins: aggregates.origins
       .map((o) => ({ ...o }))
@@ -311,4 +311,13 @@ export function buildRunReport(input: RunReportInput): RunReport {
     steps: buildStepAggregates(aggregates.steps, evaluation.perKey.step, hintOptions),
     testBreakdown: buildTestBreakdown(aggregates.testBreakdown, endpoints),
   };
+}
+
+/**
+ * The issue with `code` moved to the front (09-REQ-55: THRESHOLDS_METHOD_OUTDATED is the first
+ * warning of every output); the others keep their order.
+ */
+function firstIssue(issues: Issue[], code: string): Issue[] {
+  const first = issues.filter((issue) => issue.code === code);
+  return first.length === 0 ? issues : [...first, ...issues.filter((issue) => issue.code !== code)];
 }

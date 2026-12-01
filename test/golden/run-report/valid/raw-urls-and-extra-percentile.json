@@ -410,7 +410,8 @@
           "unseenThresholdEntries": 0,
           "violations": 1,
           "withBaseline": 0,
-          "lowSensitivity": 0
+          "lowSensitivity": 0,
+          "approximate": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -424,7 +425,8 @@
           "unseenThresholdEntries": 0,
           "violations": 0,
           "withBaseline": 0,
-          "lowSensitivity": 0
+          "lowSensitivity": 0,
+          "approximate": 0
         }
       },
       "gateEnabled": true,
@@ -556,7 +558,8 @@
         "status": "loaded",
         "unseenKeys": [
           "GET /api/legacy"
-        ]
+        ],
+        "legacy": null
       }
     ],
     "toolErrors": [],

@@ -74,13 +74,15 @@ async function loadFile(location: ThresholdsLocation, kind: Kind): Promise<Loade
   }
   const parsed = parseThresholdsFile(text, path, kind);
   if (!parsed.ok) return { status: 'invalid', kind, path, issues: parsed.issues };
-  const { file, migratedFrom } = parsed.value;
+  const { file, migratedFrom, legacy, rows } = parsed.value;
   return {
     status: 'loaded',
     kind,
     path,
     file,
     ...(migratedFrom === null ? {} : { migratedFrom }),
+    ...(legacy === null ? {} : { legacy }),
+    ...(rows === null ? {} : { rows }),
   };
 }
 

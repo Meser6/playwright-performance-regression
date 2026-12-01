@@ -1452,6 +1452,7 @@ export class RunSession {
       startedAt: this.startedAt.toISOString(),
       passes: this.completedPasses,
       workers: this.conditions.workers,
+      toolVersion: this.settings.packageVersion,
       workersCause: {
         flag: hasWorkersFlag(testArgsFromArgv(this.host.argv)),
         cores: this.settings.workers?.cores ?? null,
@@ -1548,6 +1549,7 @@ export class RunSession {
         ascii: asciiTerminal(this.host.env),
         html: paths.reportHtml !== null,
         reportDir,
+        thresholdsCommand: this.commands().thresholds,
       }),
     );
     const noSteps = this.steps.noStepsLine(Object.keys(aggregates.steps));
@@ -2038,20 +2040,26 @@ export class RunSession {
       .map((kind) => {
         const file = loaded[kind];
         if (!kindOn[kind]) return { kind, name: file.path, state: 'not used' };
+        const entries = file.status === 'loaded' ? Object.keys(file.file.entries).length : 0;
+        // A 1.x file with entries needs a thresholds run (04-REQ-50 point 6, D-62).
+        const legacy = file.status === 'loaded' && file.legacy !== undefined && entries > 0;
         const state =
           file.status === 'loaded'
-            ? `${String(Object.keys(file.file.entries).length)} entries`
+            ? `${String(entries)} entries${legacy ? ' (from 1.x: derive them again)' : ''}`
             : file.status === 'missing'
               ? 'missing'
               : `invalid (${file.issues[0]?.code ?? 'SCHEMA_VALIDATION_FAILED'})`;
         return { kind, name: file.path, state };
       });
-    // A file without entries (the wizard's empty file, 04-REQ-75) still needs a thresholds run.
+    // A file without entries (the wizard's empty file, 04-REQ-75) or a 1.x file (09-REQ-32 row 3)
+    // still needs a thresholds run.
     const missingFile = (['api', 'step'] as const).some((kind) => {
       const file = loaded[kind];
       return (
         kindsWithKeys[kind] &&
-        (file.status !== 'loaded' || Object.keys(file.file.entries).length === 0)
+        (file.status !== 'loaded' ||
+          Object.keys(file.file.entries).length === 0 ||
+          file.legacy !== undefined)
       );
     });
 

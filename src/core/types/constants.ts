@@ -54,6 +54,15 @@ export const INIT_COMMAND = 'npm init playwright-performance-regression';
 /** Project page (repository), linked from the footer of the HTML report (11-REQ-20). */
 export const REPOSITORY_URL = 'https://github.com/Meser6/playwright-performance-regression';
 
+/**
+ * Link to a section of docs/upgrading.md in the repository at the tag of this version (09-REQ-55);
+ * the main branch when the version is not known.
+ */
+export function upgradingUrl(version: string | null, anchor: string): string {
+  const ref = version === null ? 'main' : `v${version}`;
+  return `${REPOSITORY_URL}/blob/${ref}/docs/upgrading.md#${anchor}`;
+}
+
 /** Documentation of every config option, linked from config errors (03-REQ-12, 13-REQ-15). */
 export const DOCS_CONFIG_URL = `${REPOSITORY_URL}/blob/main/docs/configuration.md`;
 

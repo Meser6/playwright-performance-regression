@@ -176,6 +176,7 @@ describe('buildRunReport (02, chapter 9.1)', () => {
         status: 'loaded',
         generated: null,
         unseenKeys: ['b', 'B', 'a'],
+        legacy: null,
       },
     ];
 

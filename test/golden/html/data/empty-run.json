@@ -238,6 +238,7 @@
       },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -252,6 +253,7 @@
           "withBaseline": 0
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -568,6 +570,7 @@
       },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -582,6 +585,7 @@
           "withBaseline": 0
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,

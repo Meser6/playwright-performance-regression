@@ -2578,6 +2578,19 @@ details.cfg .scroll {
   margin-top: 1px;
 }
 
+.note.warn {
+  background: var(--warn-soft);
+  border-left: 3px solid var(--warn-mark);
+}
+
+.note.warn .i {
+  color: var(--warn);
+}
+
+.note.warn p + p {
+  margin-top: 4px;
+}
+
 .note code {
   background: var(--surface);
   padding: 1px 5px;

@@ -13,5 +13,6 @@ export type {
   LimitChange,
   LimitName,
   ThresholdsDiff,
+  ThresholdsMigration,
   TypicalSpreads,
 } from '../types/index.ts';

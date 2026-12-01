@@ -1,6 +1,6 @@
 // Thresholds files: state, checks of the `generated` block and unseen entries (09, chapter 4).
 import type { Generated, Issue, Kind, ThresholdFileInfo } from '../types/index.ts';
-import { PRUNE_COMMAND, THRESHOLDS_COMMAND } from '../types/index.ts';
+import { PRUNE_COMMAND, THRESHOLDS_COMMAND, upgradingUrl } from '../types/index.ts';
 import type { LoadedThresholdsFile, RunSource } from './types.ts';
 
 /** Code unit order, never localeCompare (02-REQ-04). */
@@ -240,5 +240,75 @@ export function fileInfo(file: LoadedThresholdsFile, unseenKeys: string[]): Thre
         ? structuredClone(file.file.generated)
         : null,
     unseenKeys,
+    legacy: file.status === 'loaded' && file.legacy !== undefined ? { ...file.legacy } : null,
+  };
+}
+
+/** A thresholds file of 1.x with entries, for THRESHOLDS_METHOD_OUTDATED (09-REQ-55). */
+export interface OutdatedFile {
+  kind: Kind;
+  path: string;
+  legacy: { approximate: number; absolute: number; noMedianLimit: number };
+}
+
+function kindsNoun(kinds: readonly Kind[], n: number): string {
+  const api = kinds.includes('api');
+  const step = kinds.includes('step');
+  if (api && step) return n === 1 ? 'endpoint or step' : 'endpoints and steps';
+  return n === 1 ? KIND_NOUN[api ? 'api' : 'step'] : `${KIND_NOUN[api ? 'api' : 'step']}s`;
+}
+
+/**
+ * THRESHOLDS_METHOD_OUTDATED (09-REQ-55, D-62): one warning per test run while a thresholds file
+ * of 1.x with entries is used (`legacy`, in kind order), or else while a version 4 file has
+ * approximate entries (`approximate`: their number). Null when neither applies. `toolVersion`
+ * picks the tag of the docs link.
+ */
+export function methodOutdatedWarning(
+  legacy: readonly OutdatedFile[],
+  approximate: { kind: Kind; count: number }[],
+  toolVersion: string | null,
+): Issue | null {
+  if (legacy.length > 0) {
+    const kinds = legacy.map((f) => f.kind);
+    const sum = (field: keyof OutdatedFile['legacy']): number =>
+      legacy.reduce((total, f) => total + f.legacy[field], 0);
+    const approx = sum('approximate');
+    const absolute = sum('absolute');
+    const none = sum('noMedianLimit');
+    const compared: string[] = [];
+    if (approx > 0) {
+      compared.push(
+        `${String(approx)} ${kindsNoun(kinds, approx)} ${approx === 1 ? 'is' : 'are'} compared with an approximate usual time`,
+      );
+    }
+    if (absolute > 0) {
+      compared.push(
+        compared.length === 0
+          ? `${String(absolute)} ${kindsNoun(kinds, absolute)} ${absolute === 1 ? 'is' : 'are'} compared with ${absolute === 1 ? 'its' : 'their'} old median limit`
+          : `${String(absolute)} with ${absolute === 1 ? 'its' : 'their'} old median limit`,
+      );
+    }
+    const noLimit =
+      none === 0
+        ? ''
+        : `${compared.length === 0 ? '' : '; '}${String(none)} ${compared.length === 0 ? `${kindsNoun(kinds, none)} ` : ''}had only limits that 2.0 no longer checks and ${none === 1 ? 'uses' : 'use'} the default limit`;
+    const until =
+      compared.length === 0 && noLimit === ''
+        ? ': derive them again.'
+        : `: until you derive them again, ${compared.join(' and ')}${noLimit}.`;
+    return {
+      code: 'THRESHOLDS_METHOD_OUTDATED',
+      message: `Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns before it fails a run, which removes most false alarms. Your thresholds come from version 1.x (${legacy.map((f) => f.path).join(', ')})${until}`,
+      hint: `Derive the thresholds again: ${THRESHOLDS_COMMAND} (on the CI machines, as before). What changed: ${upgradingUrl(toolVersion, 'from-1x-to-20')}`,
+    };
+  }
+  const count = approximate.reduce((total, a) => total + a.count, 0);
+  if (count === 0) return null;
+  const kinds = approximate.filter((a) => a.count > 0).map((a) => a.kind);
+  return {
+    code: 'THRESHOLDS_METHOD_OUTDATED',
+    message: `${String(count)} ${kindsNoun(kinds, count)} still ${count === 1 ? 'has' : 'have'} an approximate usual time from 1.x thresholds: the last thresholds run did not call ${count === 1 ? 'it' : 'them'}.`,
+    hint: `Derive the thresholds with the tests that call ${count === 1 ? 'it' : 'them'}, or remove the ${count === 1 ? 'entry' : 'entries'}: ${PRUNE_COMMAND}.`,
   };
 }

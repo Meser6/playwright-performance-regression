@@ -18,6 +18,7 @@ import type { Aggregate, Check, Issue, RunReport } from '../../../src/core/types
 import { GOLDEN_DIR } from '../../contract/golden.ts';
 import { fullRun, stepsRun } from '../html/fixtures.ts';
 import { junitReferenceReport, warnedReport } from './junit-fixtures.ts';
+import { legacyReport } from './legacy-fixtures.ts';
 
 const DIR = join(GOLDEN_DIR, 'junit');
 const XSD = join(DIR, 'junit-10.xsd');
@@ -564,5 +565,36 @@ describe('1.1.0 in junit.xml (16-REQ-21)', () => {
     expect(cold).toContain('cold start: slowest of 5 first calls 1840 ms, warm p50 120 ms');
     // A cold sample kept in the statistics (too few samples) gives no line.
     expect(cold).not.toContain('first call 900 ms');
+  });
+
+  test('16-AC-11 a run with a 1.x file: THRESHOLDS_METHOD_OUTDATED first with its hint, also among 60 other warnings', () => {
+    const report = legacyReport();
+    const many: RunReport = {
+      ...report,
+      warnings: [
+        ...Array.from({ length: 60 }, (_, i) => ({
+          code: 'RUN_EXAMPLE',
+          message: `Other warning ${String(i)}.`,
+        })),
+        ...report.warnings,
+      ],
+    };
+    for (const r of [report, many]) {
+      const xml = buildJunitXml(r);
+      if (xmllint) expect(xsdErrors(xml)).toBeNull();
+      const run = testCases(xml)[0];
+      expect(run?.name).toBe('measurement run');
+      const lines = unescape(run?.body ?? '').split('\n');
+      const first = lines.findIndex((l) => /^[A-Z_]+: /u.test(l));
+      expect(lines[first]).toMatch(/^THRESHOLDS_METHOD_OUTDATED: Version 2\.0 learns/u);
+      expect(lines[first + 1]).toMatch(/^hint: Derive the thresholds again: /u);
+      expect(lines[first + 1]).toContain('docs/upgrading.md#from-1x-to-20');
+    }
+    const status = testCases(buildJunitXml(report)).find(
+      (c) => c.name === 'GET /api/orders?status',
+    );
+    expect(unescape(status?.body ?? '')).toContain(
+      'usually ≈500 ms (approximate, from the 1.x median limit 700 ms)',
+    );
   });
 });

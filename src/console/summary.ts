@@ -9,7 +9,7 @@ import {
   formatMs,
   overText,
 } from '../core/format/violation.ts';
-import { KINDS } from '../core/types/index.ts';
+import { KINDS, THRESHOLDS_COMMAND } from '../core/types/index.ts';
 import type {
   Check,
   Generated,
@@ -37,6 +37,8 @@ export interface SummaryOptions {
   html?: boolean;
   /** Absolute folder of the report files; default: report.dir of the snapshot below configDir. */
   reportDir?: string;
+  /** Thresholds command of the project (09-REQ-32); default: the generic command. */
+  thresholdsCommand?: string;
 }
 
 /** At most this many warnings are listed; tool errors are always listed in full (chapter 8.1). */
@@ -478,7 +480,12 @@ function errorCauses(report: RunReport): string[] {
 }
 
 /** The verdict (09-REQ-29): a box in the verdict color with mark, badge and one sentence. */
-function resultLines(report: RunReport, opts: FrameOptions, m: Marks): string[] {
+function resultLines(
+  report: RunReport,
+  opts: FrameOptions,
+  m: Marks,
+  thresholdsCommand: string,
+): string[] {
   const counts = report.evaluation.counts;
   const sum = (field: 'violations' | 'blockingViolations' | 'keys' | 'notEvaluated'): number =>
     KINDS.reduce((total, kind) => total + counts[kind][field], 0);
@@ -515,7 +522,39 @@ function resultLines(report: RunReport, opts: FrameOptions, m: Marks): string[] 
   }
   const informational = report.mode === 'thresholds' ? ' (informational, gate disabled)' : '';
   const [mark, word, color, badge] = verdict;
-  return verdictBox(mark, word, `${reason}${informational}`, color, badge, opts);
+  return verdictBox(
+    mark,
+    word,
+    `${reason}${informational}`,
+    color,
+    badge,
+    opts,
+    legacyVerdictLines(report, m, thresholdsCommand),
+  );
+}
+
+/**
+ * Second line of the verdict while thresholds of 1.x are used (09-REQ-55); the command in full on
+ * its own last line. Empty without THRESHOLDS_METHOD_OUTDATED for a 1.x file.
+ */
+export function legacyVerdictLines(
+  report: Pick<RunReport, 'warnings' | 'thresholdFiles'>,
+  m: Marks,
+  thresholdsCommand: string,
+): BoxLine[] {
+  if (!report.warnings.some((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED')) return [];
+  if (!report.thresholdFiles.some((f) => f.legacy !== null)) return [];
+  const indent = textWidth(m.warn) + 1;
+  return [
+    {
+      spans: [
+        { text: `${m.warn} Thresholds from 1.x:`, style: 'yellow' },
+        { text: ' compared with an approximate usual time until you derive them again:' },
+      ],
+      indent,
+    },
+    { text: `${' '.repeat(indent)}${thresholdsCommand}`, indent },
+  ];
 }
 
 /** One-line verdict box: `<mark> <badge> <reason>` (09-REQ-29, 04-REQ-50). */
@@ -526,6 +565,7 @@ export function verdictBox(
   color: ColorStyle,
   badge: ColorStyle,
   opts: FrameOptions,
+  more: readonly BoxLine[] = [],
 ): string[] {
   const indent = textWidth(mark) + word.length + 4;
   return boxLines(
@@ -534,6 +574,7 @@ export function verdictBox(
         spans: [{ text: `${mark} ` }, { text: ` ${word} `, style: badge }, { text: ` ${reason}` }],
         indent,
       },
+      ...more,
     ],
     { ...opts, border: color, wrap: true },
   );
@@ -664,7 +705,7 @@ export function formatSummary(report: RunReport, opts: SummaryOptions): string {
   }
   lines.push(...shardLines(report, frame));
   lines.push(
-    ...resultLines(report, frame, m),
+    ...resultLines(report, frame, m, opts.thresholdsCommand ?? THRESHOLDS_COMMAND),
     ...reportLine(report, opts.html, paint, opts.reportDir),
   );
   return `${lines.join('\n')}\n`;

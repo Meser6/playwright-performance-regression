@@ -269,6 +269,7 @@
             "center": 300,
             "class": "frequent",
             "fromTypicalSpread": false,
+            "legacy": null,
             "minDetectableChange": 1.1,
             "seenInPasses": 10,
             "shrunkSpread": 0.02,
@@ -533,6 +534,7 @@
             "center": 220,
             "class": "frequent",
             "fromTypicalSpread": false,
+            "legacy": null,
             "minDetectableChange": 1.1,
             "seenInPasses": 10,
             "shrunkSpread": 0.02,
@@ -814,6 +816,7 @@
       },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 2,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -828,6 +831,7 @@
           "withBaseline": 2
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -1103,6 +1107,7 @@
           "workers": 1
         },
         "kind": "api",
+        "legacy": null,
         "path": "pw-perf-thresholds.json",
         "status": "loaded",
         "unseenKeys": []
@@ -1110,6 +1115,7 @@
       {
         "generated": null,
         "kind": "step",
+        "legacy": null,
         "path": "pw-perf-thresholds.steps.json",
         "status": "missing",
         "unseenKeys": []
@@ -1398,6 +1404,7 @@
             "center": 300,
             "class": "frequent",
             "fromTypicalSpread": false,
+            "legacy": null,
             "minDetectableChange": 1.1,
             "seenInPasses": 10,
             "shrunkSpread": 0.02,
@@ -1669,6 +1676,7 @@
             "center": 220,
             "class": "frequent",
             "fromTypicalSpread": false,
+            "legacy": null,
             "minDetectableChange": 1.1,
             "seenInPasses": 10,
             "shrunkSpread": 0.02,
@@ -1959,6 +1967,7 @@
       },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 2,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -1973,6 +1982,7 @@
           "withBaseline": 2
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -2248,6 +2258,7 @@
           "workers": 1
         },
         "kind": "api",
+        "legacy": null,
         "path": "pw-perf-thresholds.json",
         "status": "loaded",
         "unseenKeys": []
@@ -2255,6 +2266,7 @@
       {
         "generated": null,
         "kind": "step",
+        "legacy": null,
         "path": "pw-perf-thresholds.steps.json",
         "status": "missing",
         "unseenKeys": []

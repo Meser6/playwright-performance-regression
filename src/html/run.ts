@@ -162,12 +162,16 @@ function thresholdsFileRow(file: ThresholdFileInfo, report: RunReport): SafeHtml
   else
     // The reporter reports the difference as THRESHOLDS_SOURCE_MISMATCH (09-REQ-04).
     normalization = html`file <code>${fingerprint}</code>, run <code>${run}</code> ${pill('w', 'differs: keys may not match')} (see Warnings)`;
+  // A 1.x file: format version and the counters of its conversion (11-REQ-64, 02-REQ-49).
+  const legacy = file.legacy;
   const status =
-    file.status === 'loaded'
-      ? pill('p', 'loaded')
-      : file.status === 'invalid'
-        ? pill('fb', 'invalid')
-        : pill('ne', 'missing');
+    file.status === 'loaded' && legacy !== null
+      ? html`${pill('w', `1.x (format v${String(legacy.schemaVersion)})`)} ${legacy.approximate} approximate, ${legacy.absolute} with the 1.x median limit, ${legacy.noMedianLimit} with the default limit`
+      : file.status === 'loaded'
+        ? pill('p', 'loaded')
+        : file.status === 'invalid'
+          ? pill('fb', 'invalid')
+          : pill('ne', 'missing');
   const unseen = file.unseenKeys;
   return join(
     html`<tr><td>${file.kind}</td><td class="loc">${file.path}</td>`,

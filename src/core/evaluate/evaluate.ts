@@ -21,11 +21,13 @@ import {
   emptyFileWarning,
   keysOnDefaultsWarning,
   operationKeysChanged,
+  methodOutdatedWarning,
   missingFileWarning,
   outdatedWarning,
   plural,
   unseenWarning,
 } from './files.ts';
+import type { OutdatedFile } from './files.ts';
 import {
   CONFIRMATION_OFF_WARNING,
   confirmCheck,
@@ -166,12 +168,28 @@ function timeCheck(check: TimeCheck, confirmed: ConfirmedCheck): EvaluatedCheck 
 }
 
 /**
- * Baseline values of a key in the report (09-REQ-48). An approximate baseline exists only for a
- * file of 1.x, which is read without one until its center is reconstructed (10-REQ-32).
+ * Baseline values of a key in the report (09-REQ-48): measured, or approximate from a 1.x median
+ * limit (08-REQ-59, D-62) without the values a 1.x file does not have.
  */
 function reportBaseline(baseline: BaselineEvaluation): KeyEvaluation['baseline'] {
-  if (baseline.approximate || baseline.seenInPasses === null || baseline.class === null) {
-    throw new Error('evaluate: approximate baselines are not written to the report');
+  if (baseline.approximate) {
+    return {
+      center: baseline.center,
+      seenInPasses: null,
+      class: null,
+      spread: null,
+      typicalSpread: null,
+      fromTypicalSpread: false,
+      shrunkSpread: baseline.shrunkSpread,
+      usualRangePct: null,
+      threshold: baseline.threshold,
+      minDetectableChange: baseline.minDetectableChange,
+      approximate: true,
+      legacy: baseline.legacy ?? { median: baseline.center, smallSample: null },
+    };
+  }
+  if (baseline.seenInPasses === null || baseline.class === null) {
+    throw new Error('evaluate: a measured baseline needs seenInPasses and class');
   }
   return {
     center: baseline.center,
@@ -185,6 +203,7 @@ function reportBaseline(baseline: BaselineEvaluation): KeyEvaluation['baseline']
     threshold: baseline.threshold,
     minDetectableChange: baseline.minDetectableChange,
     approximate: false,
+    legacy: null,
   };
 }
 
@@ -265,6 +284,7 @@ function countKind(
     fileEntriesNotEvaluated: 0,
     withBaseline: time?.withBaseline ?? 0,
     lowSensitivity: time?.lowSensitivity ?? 0,
+    approximate: time?.approximate ?? 0,
     unseenThresholdEntries,
     violations: 0,
     blockingViolations: 0,
@@ -407,6 +427,8 @@ export function evaluate(
   const toolErrors: Issue[] = [];
   const thresholdFiles: ThresholdFileInfo[] = [];
   const unseenCount: Record<Kind, number> = { api: 0, step: 0 };
+  const outdated: OutdatedFile[] = [];
+  const approximateEntries: { kind: Kind; count: number }[] = [];
   // A kind's file is not read while the kind is off, even when it exists (09-REQ-31, 09-REQ-35).
   const activeKinds = KINDS.filter((kind) =>
     kind === 'step' ? cfg.measure.steps.enabled : cfg.measure.api,
@@ -434,8 +456,19 @@ export function evaluate(
       ) {
         warnings.push(emptyFileWarning(file.path, kind, opts.env));
       }
-      if (file.migratedFrom !== undefined) {
+      // A file of 1.x gets THRESHOLDS_METHOD_OUTDATED instead (02-REQ-12, 09-REQ-55).
+      if (file.migratedFrom !== undefined && file.legacy === undefined) {
         warnings.push(outdatedWarning(file.path, file.migratedFrom, SCHEMA_VERSIONS.thresholds));
+      }
+      if (opts.mode === 'test') {
+        if (file.legacy !== undefined && file.legacy.entries > 0) {
+          outdated.push({ kind, path: file.path, legacy: file.legacy });
+        } else if (file.legacy === undefined) {
+          const count = Object.values(file.file.entries).filter(
+            (entry) => entry.baseline !== undefined && 'approximate' in entry.baseline,
+          ).length;
+          if (count > 0) approximateEntries.push({ kind, count });
+        }
       }
       if (file.file.generated !== null) {
         warnings.push(
@@ -538,6 +571,12 @@ export function evaluate(
             .flatMap((shard) => shard.environment.map((f) => ({ ...f, shard: shard.shard })))
             .sort((a, b) => a.shard - b.shard || a.pass - b.pass || compareText(a.kind, b.kind)),
         ];
+  // First in the warnings of the run (09-REQ-55); the report builder keeps it first.
+  const methodOutdated =
+    opts.mode === 'test'
+      ? methodOutdatedWarning(outdated, approximateEntries, opts.toolVersion ?? null)
+      : null;
+  if (methodOutdated !== null) warnings.unshift(methodOutdated);
   if (opts.mode === 'test') {
     const slow = environmentSlowWarning(environment);
     if (slow !== null) warnings.push(slow);
