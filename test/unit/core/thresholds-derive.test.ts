@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { methodSettings } from '../../../src/core/config/index.ts';
 import type { ResolvedConfig } from '../../../src/core/config/index.ts';
 import { baselineEvaluation } from '../../../src/core/evaluate/tolerance.ts';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import type { LoadedThresholds } from '../../../src/core/evaluate/index.ts';
 import { stringifyStable } from '../../../src/core/format/index.ts';
 import { parseThresholdsFile } from '../../../src/core/schema/index.ts';

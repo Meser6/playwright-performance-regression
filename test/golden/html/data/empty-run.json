@@ -227,6 +227,16 @@
     "endpoints": {},
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 0,
@@ -548,6 +558,16 @@
     "endpoints": {},
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 0,

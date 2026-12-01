@@ -211,6 +211,7 @@
         "rawUrls": false
       },
       "run": {
+        "confirm": true,
         "env": null,
         "grep": null,
         "keepReporters": [],
@@ -281,6 +282,38 @@
             {
               "actual": 418.5,
               "blocking": true,
+              "confirmation": {
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "actual": 418.5,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 350,
+                    "n": 2,
+                    "pass": 1
+                  },
+                  {
+                    "actual": 422,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 350,
+                    "n": 1,
+                    "pass": 2
+                  },
+                  {
+                    "actual": 418,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 350,
+                    "n": 1,
+                    "pass": 3
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "confirmed"
+              },
               "limit": 350,
               "n": 2,
               "observed": null,
@@ -513,6 +546,38 @@
             {
               "actual": 308,
               "blocking": true,
+              "confirmation": {
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "actual": 308,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 270,
+                    "n": 3,
+                    "pass": 1
+                  },
+                  {
+                    "actual": 311,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 270,
+                    "n": 3,
+                    "pass": 2
+                  },
+                  {
+                    "actual": 310,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 270,
+                    "n": 3,
+                    "pass": 3
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "confirmed"
+              },
               "limit": 270,
               "n": 3,
               "observed": null,
@@ -703,6 +768,51 @@
     },
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 2,
+        "exceededInMainPass": 2,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [
+          {
+            "exceeded": 2,
+            "extra": true,
+            "failedOnlyHere": 0,
+            "finishedAt": "2026-11-18T10:10:00.000Z",
+            "keys": 2,
+            "pass": 2,
+            "shard": null,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "status": "completed",
+            "tests": {
+              "expected": 1,
+              "flaky": 0,
+              "skipped": 0,
+              "unexpected": 0
+            }
+          },
+          {
+            "exceeded": 2,
+            "extra": true,
+            "failedOnlyHere": 0,
+            "finishedAt": "2026-11-18T10:10:00.000Z",
+            "keys": 2,
+            "pass": 3,
+            "shard": null,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "status": "completed",
+            "tests": {
+              "expected": 1,
+              "flaky": 0,
+              "skipped": 0,
+              "unexpected": 0
+            }
+          }
+        ],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 2,
@@ -742,6 +852,36 @@
           "logFactor": 0,
           "medianLogRatio": 0.3347,
           "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.3437,
+          "pass": 2,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.3373,
+          "pass": 3,
           "shard": null,
           "slow": false,
           "workers": {
@@ -1201,6 +1341,7 @@
         "rawUrls": false
       },
       "run": {
+        "confirm": true,
         "env": null,
         "grep": null,
         "keepReporters": [],
@@ -1271,6 +1412,38 @@
             {
               "actual": 418.5,
               "blocking": true,
+              "confirmation": {
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "actual": 418.5,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 350,
+                    "n": 2,
+                    "pass": 1
+                  },
+                  {
+                    "actual": 422,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 350,
+                    "n": 1,
+                    "pass": 2
+                  },
+                  {
+                    "actual": 418,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 350,
+                    "n": 1,
+                    "pass": 3
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "confirmed"
+              },
               "limit": 350,
               "n": 2,
               "observed": null,
@@ -1510,6 +1683,38 @@
             {
               "actual": 308,
               "blocking": true,
+              "confirmation": {
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "actual": 308,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 270,
+                    "n": 3,
+                    "pass": 1
+                  },
+                  {
+                    "actual": 311,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 270,
+                    "n": 3,
+                    "pass": 2
+                  },
+                  {
+                    "actual": 310,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 270,
+                    "n": 3,
+                    "pass": 3
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "confirmed"
+              },
               "limit": 270,
               "n": 3,
               "observed": null,
@@ -1709,6 +1914,51 @@
     },
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 2,
+        "exceededInMainPass": 2,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [
+          {
+            "exceeded": 2,
+            "extra": true,
+            "failedOnlyHere": 0,
+            "finishedAt": "2026-11-18T10:10:00.000Z",
+            "keys": 2,
+            "pass": 2,
+            "shard": null,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "status": "completed",
+            "tests": {
+              "expected": 1,
+              "flaky": 0,
+              "skipped": 0,
+              "unexpected": 0
+            }
+          },
+          {
+            "exceeded": 2,
+            "extra": true,
+            "failedOnlyHere": 0,
+            "finishedAt": "2026-11-18T10:10:00.000Z",
+            "keys": 2,
+            "pass": 3,
+            "shard": null,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "status": "completed",
+            "tests": {
+              "expected": 1,
+              "flaky": 0,
+              "skipped": 0,
+              "unexpected": 0
+            }
+          }
+        ],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 2,
@@ -1748,6 +1998,36 @@
           "logFactor": 0,
           "medianLogRatio": 0.3347,
           "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.3437,
+          "pass": 2,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.3373,
+          "pass": 3,
           "shard": null,
           "slow": false,
           "workers": {

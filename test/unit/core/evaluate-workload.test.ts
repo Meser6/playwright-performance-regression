@@ -1,7 +1,7 @@
 // Evaluation of 1.1.0: the nonSuccess rule (09, chapter 5.5), the workload of a key (09,
 // chapter 7a) and coldSamples in THRESHOLDS_SOURCE_MISMATCH (09-REQ-04).
 import { describe, expect, test } from 'vitest';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import type { AggregateStats, ThresholdsEntry } from '../../../src/core/types/index.ts';
 import {
   aggregate,

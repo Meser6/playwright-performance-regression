@@ -497,15 +497,51 @@ const tolerance = obj(
   },
 );
 
+/** 09-REQ-48, 09-REQ-50. */
+const passObservation = obj(
+  {
+    pass: int({ minimum: 1 }),
+    actual: oneOf(ms, nul),
+    limit: oneOf(num({ minimum: 0 }), nul),
+    factor: oneOf(num({ minimum: 1 }), nul),
+    n: int({ minimum: 0 }),
+    exceeded: oneOf(bool, nul),
+  },
+  { required: ['pass', 'actual', 'limit', 'factor', 'n', 'exceeded'] },
+);
+
+/** 09-REQ-49, 09-REQ-50. */
+const checkConfirmation = obj(
+  {
+    status: enumOf(['not-exceeded', 'confirmed', 'not-confirmed', 'unresolved', 'single-pass']),
+    required: int({ minimum: 1 }),
+    exceeded: int({ minimum: 0 }),
+    passes: arr(passObservation, { minItems: 1 }),
+    shard: oneOf(int({ minimum: 1 }), nul),
+  },
+  { required: ['status', 'required', 'exceeded', 'passes', 'shard'] },
+);
+
 /** Rules of a check (09, 5.2) with their form; legacy rules only from a migrated report (02-REQ-44). */
 const CHECK_FORMS: Readonly<Record<string, Schema>> = (() => {
   const median = obj(
-    { rule: constant('median'), ...checkProps, pass: int({ minimum: 1 }), tolerance },
-    { required: [...checkRequired, 'pass', 'tolerance'] },
+    {
+      rule: constant('median'),
+      ...checkProps,
+      pass: int({ minimum: 1 }),
+      confirmation: checkConfirmation,
+      tolerance,
+    },
+    { required: [...checkRequired, 'pass', 'confirmation', 'tolerance'] },
   );
   const maxMedian = obj(
-    { rule: constant('maxMedian'), ...checkProps, pass: int({ minimum: 1 }) },
-    { required: [...checkRequired, 'pass'] },
+    {
+      rule: constant('maxMedian'),
+      ...checkProps,
+      pass: int({ minimum: 1 }),
+      confirmation: checkConfirmation,
+    },
+    { required: [...checkRequired, 'pass', 'confirmation'] },
   );
   const rate = obj(
     { rule: enumOf(['errors', 'nonSuccess']), ...checkProps },
@@ -936,6 +972,68 @@ const passesInfo = obj(
   { required: ['planned', 'completed', 'failed'] },
 );
 
+/** 09-REQ-50: a pass used as confirmation. */
+const confirmationPass = obj(
+  {
+    pass: int({ minimum: 2 }),
+    shard: oneOf(int({ minimum: 1 }), nul),
+    extra: bool,
+    status: enumOf(['completed', 'no-data', 'interrupted', 'spawn-failed']),
+    keys: int({ minimum: 0 }),
+    exceeded: int({ minimum: 0 }),
+    tests: oneOf(
+      obj(
+        { expected: count, unexpected: count, flaky: count, skipped: count },
+        { required: ['expected', 'unexpected', 'flaky', 'skipped'] },
+      ),
+      nul,
+    ),
+    failedOnlyHere: int({ minimum: 0 }),
+    startedAt: oneOf(timestamp, nul),
+    finishedAt: oneOf(timestamp, nul),
+  },
+  {
+    required: [
+      'pass',
+      'shard',
+      'extra',
+      'status',
+      'keys',
+      'exceeded',
+      'tests',
+      'failedOnlyHere',
+      'startedAt',
+      'finishedAt',
+    ],
+  },
+);
+
+/** 09-REQ-50: evaluation.confirmation. */
+const confirmationSummary = obj(
+  {
+    mode: enumOf(['extra-passes', 'run-passes', 'off']),
+    maxPasses: int({ minimum: 0 }),
+    passes: arr(confirmationPass),
+    exceededInMainPass: int({ minimum: 0 }),
+    confirmed: int({ minimum: 0 }),
+    notConfirmed: int({ minimum: 0 }),
+    unresolved: int({ minimum: 0 }),
+    singlePass: int({ minimum: 0 }),
+  },
+  {
+    required: [
+      'mode',
+      'maxPasses',
+      'passes',
+      'exceededInMainPass',
+      'confirmed',
+      'notConfirmed',
+      'unresolved',
+      'singlePass',
+    ],
+  },
+);
+
 const testsInfo = obj(
   {
     status: testsStatus,
@@ -1051,8 +1149,9 @@ export const runReport = obj(
           { required: ['api', 'step'] },
         ),
         environment: arr(environmentFactor),
+        confirmation: confirmationSummary,
       },
-      { required: ['status', 'gateEnabled', 'counts', 'environment'] },
+      { required: ['status', 'gateEnabled', 'counts', 'environment', 'confirmation'] },
     ),
     thresholdFiles: arr(thresholdFileInfo),
     warnings: arr(issue),

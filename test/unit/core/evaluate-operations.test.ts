@@ -1,7 +1,7 @@
 // Thresholds after enabling keys.operations (18-REQ-12): the hints of THRESHOLDS_UNSEEN_ENTRIES and
 // THRESHOLDS_KEYS_ON_DEFAULTS give the order of the steps.
 import { describe, expect, test } from 'vitest';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import { aggregate, config, files, loaded, options, SOURCE } from './evaluate-helpers.ts';
 import { generated } from './thresholds-helpers.ts';
 

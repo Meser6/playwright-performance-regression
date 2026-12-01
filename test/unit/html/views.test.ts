@@ -595,7 +595,7 @@ describe('size budget (11-REQ-43)', () => {
   const BUDGET = {
     total: 10 * 1024 * 1024,
     assets: kB(60),
-    keyData: kB(3.2),
+    keyData: kB(3.4),
     keyRow: kB(0.75),
     keyDetails: kB(7.1),
     histogram: kB(1.1),

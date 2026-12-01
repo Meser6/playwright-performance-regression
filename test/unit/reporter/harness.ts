@@ -264,3 +264,39 @@ export function runTests(
   }
   return tests;
 }
+
+/**
+ * A fake runPass for the confirmation passes of a test run (04-REQ-76, D-39): pass k runs as its
+ * own reporter session in the same directory, the way the real process would, with the tests of
+ * `run`; `broken` passes exit with code 1 without a pass file. `lines` collects their output.
+ */
+export function confirmationPasses(
+  dir: string,
+  run: (s: RunSession, pass: number) => void,
+  options: {
+    broken?: number[];
+    input?: PerfConfigInput;
+    lines?: string[];
+    config?: Partial<ConfigLike>;
+  } = {},
+): ReporterHost['runPass'] {
+  return async (_command, env) => {
+    const [index, total] = (env['PW_PERF_PASS'] ?? '').split('/').map(Number);
+    if (index === undefined || total === undefined) throw new Error('no PW_PERF_PASS');
+    if (options.broken?.includes(index) === true) return { code: 1, signal: null };
+    const later = fakeHost(dir);
+    const s = session(
+      later,
+      registered(options.input ?? {}, {
+        mode: 'test',
+        runId: env['PW_PERF_RUN_ID'] ?? '',
+        pass: { index, total },
+      }),
+    );
+    s.begin(fakeConfig(dir, options.config), { allTests: () => [] });
+    run(s, index);
+    await s.end({ status: 'passed' });
+    options.lines?.push(...later.stdout, ...later.stderr);
+    return { code: 0, signal: null };
+  };
+}

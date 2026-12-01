@@ -1,6 +1,14 @@
 // Sharded perf runs and the shard merge (17) with fake Playwright objects: the shard file, the
 // output of a shard, the validation of the shard set and the merged report.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { PerfConfigInput } from '../../../src/core/config/index.ts';
@@ -14,6 +22,7 @@ import { createAjv, validator } from '../../contract/schemas.ts';
 import {
   HOST_INFO,
   batch,
+  confirmationPasses,
   fakeConfig,
   fakeHost,
   fakeTest,
@@ -25,6 +34,7 @@ import {
   tempDir,
 } from './harness.ts';
 import type { Captured } from './harness.ts';
+import type { RunSession } from '../../../src/reporter/session.ts';
 
 const ajv = createAjv();
 const validReport = validator(ajv, 'run-report.schema.json');
@@ -93,31 +103,58 @@ async function runShard(
     start?: number;
     maxFailures?: number;
     failed?: number;
+    /** Copy the thresholds files of this directory into the shard's checkout. */
+    thresholdsFrom?: string;
+    /** Durations by pass (default: the `ms` of the tests in every pass). */
+    passMs?: (i: number, path: string, pass: number) => number;
+    /** Failed tests in a confirmation pass. */
+    failedIn?: Record<number, number>;
+    /** Confirmation passes that exit without data. */
+    broken?: number[];
   } = {},
 ): Promise<ShardRun> {
   const dir = projectDir(name);
-  const captured = fakeHost(dir, { start: options.start ?? Date.UTC(2026, 10, 27, 10, 0, 0) });
+  // The checkout of the shard has the thresholds files of the project (17-REQ-28).
+  if (options.thresholdsFrom !== undefined) {
+    for (const f of readdirSync(options.thresholdsFrom)) {
+      if (f.startsWith('pw-perf-thresholds')) cpSync(join(options.thresholdsFrom, f), join(dir, f));
+    }
+  }
+  const play = (s: RunSession, pass: number): void => {
+    let failed = pass === 1 ? (options.failed ?? 0) : (options.failedIn?.[pass] ?? 0);
+    for (const t of tests) {
+      for (let i = 0; i < t.count; i++) {
+        const outcome = failed > 0 ? 'unexpected' : 'expected';
+        failed -= 1;
+        const test = fakeTest(dir, {
+          id: `${t.file ?? 'a'}-${String(i)}`,
+          title: `${t.file ?? 'a'} test ${String(i)}`,
+          file: `${t.file ?? 'a'}.spec.ts`,
+          outcome,
+        });
+        s.testBegin();
+        const ms = (j: number, p: string): number => (options.passMs ?? t.ms)(j, p, pass);
+        s.testEnd(test, result([batch(t.paths.map((p) => request(p, ms(i, p))))]));
+      }
+    }
+  };
+  const config = options.config ?? {};
+  // Confirmation passes repeat the command of the shard with the same --shard (17-REQ-28, D-39).
+  const captured = fakeHost(dir, {
+    start: options.start ?? Date.UTC(2026, 10, 27, 10, 0, 0),
+    runPass: confirmationPasses(dir, play, {
+      input: config,
+      config: { shard, maxFailures: options.maxFailures ?? 0 },
+      ...(options.broken === undefined ? {} : { broken: options.broken }),
+    }),
+  });
   captured.host.host = { ...HOST_INFO, ...options.host };
   captured.host.ci = options.ci ?? null;
-  const s = session(captured, registered(options.config ?? {}, { mode: options.mode ?? 'test' }));
+  const s = session(captured, registered(config, { mode: options.mode ?? 'test' }));
   s.begin(fakeConfig(dir, { shard, maxFailures: options.maxFailures ?? 0 }), {
     allTests: () => tests.flatMap((t) => Array.from({ length: t.count }, () => fakeTest(dir))),
   });
-  let failed = options.failed ?? 0;
-  for (const t of tests) {
-    for (let i = 0; i < t.count; i++) {
-      const outcome = failed > 0 ? 'unexpected' : 'expected';
-      failed -= 1;
-      const test = fakeTest(dir, {
-        id: `${t.file ?? 'a'}-${String(i)}`,
-        title: `${t.file ?? 'a'} test ${String(i)}`,
-        file: `${t.file ?? 'a'}.spec.ts`,
-        outcome,
-      });
-      s.testBegin();
-      s.testEnd(test, result([batch(t.paths.map((p) => request(p, t.ms(i, p))))]));
-    }
-  }
+  play(s, 1);
   const status = await s.end({ status: options.status ?? 'passed' });
   const path = join(dir, REPORTS, shardFileName(shard));
   let file: ShardFile | null = null;
@@ -337,7 +374,7 @@ describe('the shard merge (17, chapter 7)', () => {
     expect(report.endpoints['GET /api/b']?.cold?.count).toBe(1);
   });
 
-  test('17-AC-04 17-REQ-16 17-REQ-17 17-REQ-19 the merged report: shards, times, host, passes and exit code 2 for a slow key', async () => {
+  test('17-AC-04 17-AC-12 17-REQ-16 17-REQ-17 17-REQ-19 the merged report: shards, times, host, passes and exit code 2 for a slow key confirmed in its shard', async () => {
     // Thresholds from a merged thresholds run, then a slower key in shard 1.
     const t1 = await runShard('t1', { current: 1, total: 2 }, [A], { mode: 'thresholds' });
     const t2 = await runShard('t2', { current: 2, total: 2 }, [B], { mode: 'thresholds' });
@@ -349,10 +386,12 @@ describe('the shard merge (17, chapter 7)', () => {
     const s1 = await runShard('s1', { current: 1, total: 2 }, [slow], {
       ci: { provider: 'github', commit: 'abc1234def', branch: 'main', buildUrl: 'https://ci/1' },
       start: Date.UTC(2026, 10, 27, 9, 0, 0),
+      thresholdsFrom: thresholds.dir,
     });
     const s2 = await runShard('s2', { current: 2, total: 2 }, [B], {
       host: { cpuModel: 'Other CPU' },
       start: Date.UTC(2026, 10, 27, 11, 0, 0),
+      thresholdsFrom: thresholds.dir,
     });
     // The merge job's checkout has the thresholds files: the same folder as the thresholds merge.
     const merged = await merge([s1, s2], {
@@ -370,9 +409,10 @@ describe('the shard merge (17, chapter 7)', () => {
           index: 1,
           runId: s1.file?.runId,
           status: 'passed',
-          samples: 12,
+          // Main pass and 2 confirmation passes of the shard (02-REQ-37, 17-REQ-28).
+          samples: 36,
           buildUrl: 'https://ci/1',
-          passes: { planned: 1, completed: 1, failed: [] },
+          passes: { planned: 1, completed: 3, failed: [] },
           tests: { status: 'passed', expected: 6, unexpected: 0, flaky: 0, skipped: 0 },
         }),
         expect.objectContaining({
@@ -396,6 +436,24 @@ describe('the shard merge (17, chapter 7)', () => {
       skipped: 0,
     });
     expect(codes(report.warnings)).toContain('MERGE_SHARDS_DIFFERENT_HOSTS');
+    // 17-AC-12: shard 1 repeated its command twice, shard 2 ran once.
+    expect(s1.captured.passes.map((p) => p.env['PW_PERF_PASS'])).toEqual(['2/3', '3/3']);
+    expect(s2.captured.passes).toEqual([]);
+    const shardCheck = s1.file?.timeChecks.api['GET /api/a']?.find((c) => c.rule === 'median');
+    expect(shardCheck?.confirmation).toMatchObject({ status: 'confirmed', shard: 1, exceeded: 3 });
+    const check = report.endpoints['GET /api/a']?.evaluation.checks.find(
+      (c) => c.rule === 'median',
+    );
+    expect(check).toMatchObject({ passed: false, blocking: true });
+    expect(check?.rule === 'median' ? check.confirmation : null).toMatchObject({
+      status: 'confirmed',
+      shard: 1,
+    });
+    expect(report.evaluation.confirmation.passes.map((p) => [p.shard, p.pass, p.status])).toEqual([
+      [1, 2, 'completed'],
+      [1, 3, 'completed'],
+    ]);
+    expect(report.endpoints['GET /api/a']?.perPass.map((p) => p.pass)).toEqual([1, 2, 3]);
     const html = readFileSync(join(merged.dir, REPORTS, 'report.html'), 'utf8');
     expect(html).toContain('merged from <b>2 shards</b>');
     expect(html).toContain('<h3 id="shards-h">Shards</h3>');

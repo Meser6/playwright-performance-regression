@@ -4,8 +4,25 @@
 // Node and Playwright imports: files, clock and terminal come from the ReporterHost.
 import { DEFAULT_CONFIG, resolveConfig } from '../core/config/index.ts';
 import type { ResolvedConfig, ResolvedConfigJson } from '../core/config/index.ts';
-import { assessRun, buildOutcome, evaluate } from '../core/evaluate/index.ts';
-import type { LoadedThresholds, RunSource } from '../core/evaluate/index.ts';
+import {
+  assessRun,
+  buildOutcome,
+  confirmationLabel,
+  countPhrase,
+  dueChecks,
+  evaluate,
+  failedInConfirmationWarning,
+  listPhrase,
+} from '../core/evaluate/index.ts';
+import type {
+  ConfirmationPassInput,
+  DueCheck,
+  LoadedThresholds,
+  PassTable,
+  RunSource,
+  ShardTimeCheck,
+} from '../core/evaluate/index.ts';
+import { methodSettings } from '../core/config/index.ts';
 import {
   compileHostPatterns,
   coveredByOrigins,
@@ -55,7 +72,7 @@ import {
 } from '../core/types/index.ts';
 import type { Issue, Outcome, RawRequestSample, RunReport } from '../core/types/index.ts';
 import { stringifyStable } from '../core/format/index.ts';
-import { colorEnabled } from '../console/color.ts';
+import { colorEnabled, paint } from '../console/color.ts';
 import { nextLine, outcomeLine } from '../console/outcome-line.ts';
 import { formatCheckSummary } from '../console/check-summary.ts';
 import { asciiTerminal } from '../console/box.ts';
@@ -272,6 +289,10 @@ export class RunSession {
   /** Passes merged into the report and passes without data (02-REQ-37). */
   private completedPasses = 1;
   private readonly failedPasses: number[] = [];
+  /** Passes used as confirmation (09-REQ-50): extra passes of a test run, passes 2–3 otherwise. */
+  private readonly confirmationPasses: ConfirmationPassInput[] = [];
+  /** Thresholds files read once per run (09-REQ-01): for the confirmation and the evaluation. */
+  private loadedThresholds: LoadedThresholds | null = null;
   /** Warnings and tool errors before onBegin ended: the same in every pass. */
   private beginWarnings = 0;
   private beginToolErrors = 0;
@@ -348,6 +369,35 @@ export class RunSession {
   private get passes(): number {
     if (this.check) return 1;
     return this.settings.mode.pass?.total ?? this.settings.config.run.passes[this.mode];
+  }
+
+  /** thresholds.method.confirmationPasses of the preset (10-REQ-23). */
+  private get maxConfirmationPasses(): number {
+    return methodSettings(this.settings.config.thresholds.preset).confirmationPasses;
+  }
+
+  /**
+   * A test run with one planned pass and run.confirm: exceedances of the main pass start extra
+   * confirmation passes (04-REQ-76, 09-REQ-49).
+   */
+  private get confirmsInExtraPasses(): boolean {
+    return (
+      !this.check &&
+      this.mode === 'test' &&
+      this.settings.config.run.confirm &&
+      this.settings.config.run.passes.test === 1
+    );
+  }
+
+  /** This process is a confirmation pass of a test run (04-REQ-76): after the planned passes. */
+  private get isConfirmationPass(): boolean {
+    const pass = this.settings.mode.pass;
+    return (
+      !this.check &&
+      this.mode === 'test' &&
+      pass !== undefined &&
+      pass.index > this.settings.config.run.passes.test
+    );
   }
 
   /** Number of this pass, from 1 (04-REQ-64). */
@@ -463,7 +513,15 @@ export class RunSession {
     this.beginToolErrors = this.toolErrors.length;
     this.passTests = measuredTestCount(suite.allTests(), this.measured);
     // A shard keeps the inputs of all its passes for the shard file (17-REQ-10).
-    if (this.passes > 1 || this.sharded) this.aggregator.journal = [];
+    if (this.passes > 1 || this.sharded || this.confirmsInExtraPasses) {
+      this.aggregator.journal = [];
+    }
+    if (this.isConfirmationPass) {
+      this.info(
+        `${confirmationLabel(this.passIndex, this.passes - 1)} started: repeating the tests for ${this.dueText()} (perf mode "${this.mode}")`,
+      );
+      return;
+    }
     if (this.passIndex > 1) {
       this.info(`pass ${String(this.passIndex)}/${String(this.passes)} (perf mode "${this.mode}")`);
       return;
@@ -471,6 +529,25 @@ export class RunSession {
     const overridden = overriddenLine(this.settings.runConditions);
     if (overridden !== null) this.info(overridden);
     this.host.stdout.write(this.startBanner(suite));
+  }
+
+  /**
+   * "3 endpoints": the checks due in this confirmation pass, from the file of pass 1 (04-REQ-76);
+   * "the slower endpoints" when it cannot be read.
+   */
+  private dueText(): string {
+    const text = this.host.io.readTextFileSync(this.passPath(1));
+    if (text !== null) {
+      try {
+        const due = (JSON.parse(text) as { due?: { api?: number; step?: number } }).due;
+        if (due !== undefined && ((due.api ?? 0) > 0 || (due.step ?? 0) > 0)) {
+          return countPhrase(due);
+        }
+      } catch {
+        // The fallback below.
+      }
+    }
+    return 'the slower endpoints';
   }
 
   /** report.dir as an absolute path. */
@@ -527,10 +604,22 @@ export class RunSession {
           .map((p) => p.name),
         tests,
         passes: this.passes,
+        ...(this.confirmsInExtraPasses
+          ? { confirmation: 1 + this.maxConfirmationPasses }
+          : this.mode === 'test' && !this.check && this.passes === 1
+            ? { confirmation: 'off' as const }
+            : {}),
         maxTests: this.settings.mode.maxTests ?? DEFAULT_MAX_TESTS,
         estimate: this.check
           ? null
-          : startEstimate({ tests, passes: this.passes, msPerTest: lastMs }),
+          : startEstimate({
+              tests,
+              passes: this.passes,
+              msPerTest: lastMs,
+              ...(this.confirmsInExtraPasses
+                ? { confirmationPasses: this.maxConfirmationPasses }
+                : {}),
+            }),
         // 17-REQ-25: a run without shards estimated above 2 hours could be split.
         long:
           !this.check &&
@@ -850,6 +939,7 @@ export class RunSession {
     let outcome: Outcome;
     try {
       if (this.passes > 1) status = await this.runPasses(result);
+      if (this.confirmsInExtraPasses) await this.runConfirmation(status);
       outcome = this.sharded ? await this.finishShard({ status }) : await this.finish({ status });
     } catch (error) {
       this.recordInternalError('onEnd', error);
@@ -910,7 +1000,9 @@ export class RunSession {
   private async endLaterPass(
     result: FullResultLike,
   ): Promise<{ status?: FullResultLike['status'] } | undefined> {
-    const label = `pass ${String(this.passIndex)}/${String(this.passes)}`;
+    const label = this.isConfirmationPass
+      ? confirmationLabel(this.passIndex, this.passes - 1)
+      : `pass ${String(this.passIndex)}/${String(this.passes)}`;
     const file = this.passFile(result.status, this.host.now());
     const path = this.passPath(this.passIndex);
     try {
@@ -926,23 +1018,9 @@ export class RunSession {
     return undefined;
   }
 
-  /**
-   * Passes 2…N of the first pass (04-REQ-63, 04-REQ-64): writes pass-1.json, runs every further
-   * pass with the same command and merges its pass file. Returns the status of the run.
-   */
-  private async runPasses(result: FullResultLike): Promise<FullResultLike['status']> {
-    let status = result.status;
-    if (status !== 'passed' && status !== 'failed') return status;
-    const io = this.host.io;
-    try {
-      await io.writeJsonStable(this.passPath(1), this.passFile(status, this.host.now()));
-    } catch {
-      // The data of pass 1 stay in memory; the file is only for diagnosis.
-    }
-    // A shard keeps recording: the replayed passes go to the shard file too (17-REQ-10).
-    if (!this.sharded) this.aggregator.journal = null;
-    const total = this.passes;
-    const info = io.readPackageInfo(this.host.cwd);
+  /** The command of the next passes and its form as the user types it (04-REQ-63, 04-REQ-64). */
+  private passCommandOf(): { command: ReturnType<typeof passCommand>; shown: string } {
+    const info = this.host.io.readPackageInfo(this.host.cwd);
     const passInput = {
       execPath: this.host.execPath,
       argv: this.host.argv,
@@ -956,67 +1034,321 @@ export class RunSession {
       userAgent: this.host.env['npm_config_user_agent'] ?? null,
       lockFiles: info.lockFiles,
     });
-    const shown = userCommand(pm, shape.script?.event ?? null, shape.tail);
+    return { command, shown: userCommand(pm, shape.script?.event ?? null, shape.tail) };
+  }
+
+  /**
+   * Runs pass `index` of `total` with the command of the run and reads its pass file (04-REQ-64).
+   * Adds RUN_PASS_SPAWN_FAILED, RUN_PASS_INTERRUPTED or RUN_PASS_FAILED; `rest` names the passes
+   * that do not run after an interruption.
+   */
+  private async runOnePass(
+    command: ReturnType<typeof passCommand>,
+    index: number,
+    total: number,
+    label: string,
+    rest: string,
+  ): Promise<{
+    status: ConfirmationPassInput['status'];
+    file: PassFile | null;
+    exitCode: number | null;
+    startedAt: string;
+    finishedAt: string;
+  }> {
+    const io = this.host.io;
+    const startedAt = this.host.now().toISOString();
+    const env = {
+      ...this.host.env,
+      ...writeModeState({ ...this.settings.mode, runId: this.runId, pass: { index, total } }),
+    };
+    const exit = await this.host.runPass(command, env);
+    const finishedAt = this.host.now().toISOString();
+    if (exit.error !== undefined) {
+      this.toolErrors.push({
+        code: 'RUN_PASS_SPAWN_FAILED',
+        message: `${label} could not be started (${[command.file, ...command.args].join(' ')}): ${exit.error}`,
+        hint: 'Check that the test command runs on its own; set run.passes to 1 to measure in one pass.',
+      });
+      return { status: 'spawn-failed', file: null, exitCode: null, startedAt, finishedAt };
+    }
+    if (exit.signal !== null || exit.code === 130 || exit.code === 143) {
+      this.toolErrors.push({
+        code: 'RUN_PASS_INTERRUPTED',
+        message: `${label} was interrupted (${exit.signal ?? `exit code ${String(exit.code)}`}); ${rest}.`,
+        hint: 'Run the measurement again; the evaluation of the completed passes is in the report.',
+      });
+      return { status: 'interrupted', file: null, exitCode: exit.code, startedAt, finishedAt };
+    }
+    const path = this.passPath(index);
+    let text: string | null;
+    try {
+      text = await io.readTextFile(path);
+    } catch {
+      text = null;
+    }
+    const parsed =
+      text === null
+        ? { ok: false as const, reason: 'no pass file was written' }
+        : parsePassFile(text, {
+            toolVersion: this.settings.packageVersion,
+            runId: this.runId,
+            index,
+            total,
+          });
+    if (!parsed.ok) {
+      this.failedPasses.push(index);
+      this.warnings.push({
+        code: 'RUN_PASS_FAILED',
+        message: `${label} produced no results (exit code ${String(exit.code)}: ${parsed.reason}), e.g. a setup step of the test script failed.`,
+        hint: 'The evaluation uses the other passes; check the output of that pass above.',
+      });
+      return { status: 'no-data', file: null, exitCode: exit.code, startedAt, finishedAt };
+    }
+    return { status: 'completed', file: parsed.value, exitCode: exit.code, startedAt, finishedAt };
+  }
+
+  /** pass-1.json of the first pass, for diagnosis and the confirmation passes (02-REQ-36). */
+  private async writeFirstPassFile(
+    status: FullResultLike['status'],
+    due: DueCheck[] | null,
+  ): Promise<void> {
+    const file: PassFile & { due?: { api: number; step: number } } = this.passFile(
+      status,
+      this.host.now(),
+    );
+    if (due !== null) {
+      const keys = (kind: 'api' | 'step'): number =>
+        new Set(due.filter((d) => d.kind === kind).map((d) => d.key)).size;
+      file.due = { api: keys('api'), step: keys('step') };
+    }
+    try {
+      await this.host.io.writeJsonStable(this.passPath(1), file);
+    } catch {
+      // The data of pass 1 stay in memory; the file is only for diagnosis.
+    }
+  }
+
+  /**
+   * Passes 2…N of the first pass (04-REQ-63, 04-REQ-64): writes pass-1.json, runs every further
+   * pass with the same command and merges its pass file. Returns the status of the run. Passes
+   * 2 … min(N, 1 + confirmationPasses) also confirm the main pass (09-REQ-15).
+   */
+  private async runPasses(result: FullResultLike): Promise<FullResultLike['status']> {
+    let status = result.status;
+    if (status !== 'passed' && status !== 'failed') return status;
+    await this.writeFirstPassFile(status, null);
+    // A shard keeps recording: the replayed passes go to the shard file too (17-REQ-10).
+    if (!this.sharded) this.aggregator.journal = null;
+    const total = this.passes;
+    const { command, shown } = this.passCommandOf();
+    const confirming = Math.min(total, 1 + this.maxConfirmationPasses);
     for (let index = 2; index <= total; index += 1) {
       const label = `pass ${String(index)}/${String(total)}`;
       this.info(`${label}: ${shown}`);
-      const env = {
-        ...this.host.env,
-        ...writeModeState({ ...this.settings.mode, runId: this.runId, pass: { index, total } }),
-      };
-      const exit = await this.host.runPass(command, env);
-      if (exit.error !== undefined) {
-        this.toolErrors.push({
-          code: 'RUN_PASS_SPAWN_FAILED',
-          message: `${label} could not be started (${[command.file, ...command.args].join(' ')}): ${exit.error}`,
-          hint: 'Check that the test command runs on its own; set run.passes to 1 to measure in one pass.',
+      const rest =
+        index < total
+          ? `passes ${String(index + 1)}–${String(total)} did not run`
+          : 'it was the last pass';
+      const ran = await this.runOnePass(command, index, total, label, rest);
+      if (index <= confirming) {
+        this.confirmationPasses.push({
+          pass: index,
+          shard: null,
+          extra: false,
+          status: ran.status,
+          tests: ran.file === null ? null : { ...ran.file.tests },
+          failedOnlyHere: 0,
+          startedAt: ran.startedAt,
+          finishedAt: ran.finishedAt,
+          exitCode: ran.exitCode,
         });
-        break;
       }
-      if (exit.signal !== null || exit.code === 130 || exit.code === 143) {
-        const rest =
-          index < total
-            ? `passes ${String(index + 1)}–${String(total)} did not run`
-            : 'it was the last pass';
-        this.toolErrors.push({
-          code: 'RUN_PASS_INTERRUPTED',
-          message: `${label} was interrupted (${exit.signal ?? `exit code ${String(exit.code)}`}); ${rest}.`,
-          hint: 'Run the measurement again; the evaluation of the completed passes is in the report.',
-        });
-        break;
-      }
-      const path = this.passPath(index);
-      let text: string | null;
-      try {
-        text = await io.readTextFile(path);
-      } catch {
-        text = null;
-      }
-      const parsed =
-        text === null
-          ? { ok: false as const, reason: 'no pass file was written' }
-          : parsePassFile(text, {
-              toolVersion: this.settings.packageVersion,
-              runId: this.runId,
-              index,
-              total,
-            });
-      if (!parsed.ok) {
-        this.failedPasses.push(index);
-        this.warnings.push({
-          code: 'RUN_PASS_FAILED',
-          message: `${label} produced no results (exit code ${String(exit.code)}: ${parsed.reason}), e.g. a setup step of the test script failed.`,
-          hint: 'The evaluation uses the other passes; check the output of that pass above.',
-        });
-        continue;
-      }
+      if (ran.status === 'spawn-failed' || ran.status === 'interrupted') break;
+      if (ran.file === null) continue;
       // Each pass starts the application again: its first calls are cold (08-REQ-41); its
       // samples belong to pass `index` (08-REQ-48).
       this.aggregator.newSegment(index);
-      this.mergePass(parsed.value);
-      status = worseStatus(status, parsed.value.status);
+      this.mergePass(ran.file);
+      status = worseStatus(status, ran.file.status);
     }
     return status;
+  }
+
+  /** Thresholds files of the run, read once (09-REQ-01). */
+  private async thresholds(): Promise<LoadedThresholds> {
+    if (this.loadedThresholds !== null) return this.loadedThresholds;
+    const cfg = this.settings.config;
+    this.loadedThresholds = await this.host.io.loadThresholds({
+      configDir: this.configDir,
+      dir: cfg.thresholds.dir,
+      filePrefix: cfg.thresholds.filePrefix,
+      env: cfg.run.env,
+      steps: cfg.measure.steps.enabled,
+      api: cfg.measure.api,
+    });
+    return this.loadedThresholds;
+  }
+
+  /** Options of dueChecks for this run (09-REQ-49). */
+  private dueOptions(): Parameters<typeof dueChecks>[3] {
+    return {
+      mode: this.mode,
+      startedAt: this.startedAt.toISOString(),
+      fatalToolError: this.fatal,
+      workers: this.conditions.workers,
+      confirmation: { enabled: this.settings.config.run.confirm, passes: [] },
+    };
+  }
+
+  /**
+   * Confirmation passes of a test run (04-REQ-76, 09-REQ-49): after the main pass, while time
+   * checks that may block are exceeded in every pass so far, the whole test command runs again,
+   * at most thresholds.method.confirmationPasses times. Each pass feeds a confirmation segment of
+   * the aggregator; the evaluation at the end decides on all passes.
+   */
+  private async runConfirmation(status: FullResultLike['status']): Promise<void> {
+    if (status !== 'passed' && status !== 'failed') return;
+    this.aggregator.closeSegment();
+    // A main pass that is not trustworthy is not confirmed (09-REQ-51): its result is code 3.
+    const main = assessRun(
+      { tests: this.testsResult(status), maxFailures: this.maxFailures },
+      this.settings.config.gate,
+    );
+    if (main.toolErrors.length > 0 || this.toolErrors.length > 0 || this.fatal) return;
+    const thresholds = await this.thresholds();
+    const table: PassTable = { 1: this.aggregator.passData(1) };
+    let due = dueChecks(table, thresholds, this.settings.config, this.dueOptions());
+    if (due.checks.length === 0) return;
+    const max = this.maxConfirmationPasses;
+    const total = 1 + max;
+    const { command, shown } = this.passCommandOf();
+    // The main pass in memory is not journaled any more; its file is only for diagnosis.
+    await this.writeFirstPassFile(status, due.checks);
+    if (!this.sharded) this.aggregator.journal = null;
+    const color = this.terminal().color;
+    this.info(
+      `${this.slowerText(due.checks)} in the main pass (${this.keysText(due.checks)}). Running ${confirmationLabel(2, max)} to rule out chance: ${shown}`,
+    );
+    for (let index = 2; index <= total; index += 1) {
+      const label = confirmationLabel(index, max);
+      const rest =
+        index < total
+          ? `${confirmationLabel(index + 1, max)} did not run`
+          : 'it was the last confirmation pass';
+      const before = due.checks;
+      const ran = await this.runOnePass(command, index, total, label, rest);
+      const record: ConfirmationPassInput = {
+        pass: index,
+        shard: this.shard?.current ?? null,
+        extra: true,
+        status: ran.status,
+        tests: ran.file === null ? null : { ...ran.file.tests },
+        failedOnlyHere: 0,
+        startedAt: ran.startedAt,
+        finishedAt: ran.finishedAt,
+        exitCode: ran.exitCode,
+      };
+      this.confirmationPasses.push(record);
+      if (ran.file === null) {
+        if (ran.status === 'no-data') {
+          this.info(
+            `${label} produced no results (exit code ${String(ran.exitCode)}): ${countPhrase(countKeys(before))} could not be confirmed (see the summary).`,
+          );
+        }
+        return;
+      }
+      this.aggregator.newSegment(index, 'confirmation');
+      this.mergeConfirmation(ran.file);
+      this.aggregator.closeSegment();
+      const failed = this.aggregator.failedInConfirmation(index);
+      record.failedOnlyHere = failed.length;
+      const warning = failedInConfirmationWarning(index, max, failed, this.shard?.current ?? null);
+      if (warning !== null) this.warnings.push(warning);
+      table[index] = this.aggregator.passData(index);
+      due = dueChecks(table, thresholds, this.settings.config, this.dueOptions());
+      this.info(this.confirmationLine(label, index, total, before, due.pending, table, color));
+      if (due.checks.length === 0) return;
+      await this.writeFirstPassFile(status, due.checks);
+    }
+  }
+
+  /** "3 endpoints were slower than usual" (04-REQ-76). */
+  private slowerText(checks: readonly DueCheck[]): string {
+    const counts = countKeys(checks);
+    const n = (counts.api ?? 0) + (counts.step ?? 0);
+    return `${countPhrase(counts)} ${n === 1 ? 'was' : 'were'} slower than usual`;
+  }
+
+  /** Keys of the checks by actual / limit descending, at most 3 (04-REQ-76). */
+  private keysText(checks: readonly DueCheck[]): string {
+    // A key with two exceeded rules is ordered by the larger ratio.
+    const ratio = (check: DueCheck): number =>
+      Math.max(
+        ...checks.filter((c) => c.kind === check.kind && c.key === check.key).map((c) => c.ratio),
+      );
+    const keys = uniqueDue(checks).sort((a, b) => ratio(b) - ratio(a) || compareKeys(a, b));
+    return listPhrase(keys.map((k) => k.key));
+  }
+
+  /** The line after confirmation pass `index` (04-REQ-76, point 4). */
+  private confirmationLine(
+    label: string,
+    index: number,
+    total: number,
+    before: readonly DueCheck[],
+    pending: readonly DueCheck[],
+    table: PassTable,
+    color: boolean,
+  ): string {
+    const still = uniqueDue(pending);
+    const was = uniqueDue(before);
+    const isStill = (k: DueCheck): boolean =>
+      still.some((s) => s.kind === k.kind && s.key === k.key);
+    const dropped = was.filter((k) => !isStill(k));
+    const noData = dropped.filter((k) => table[index]?.[k.kind][k.key] === undefined);
+    const back = dropped.filter((k) => table[index]?.[k.kind][k.key] !== undefined);
+    const chance = paint('not confirmed (probably chance)', 'dim', color);
+    const parts: string[] = [];
+    if (index < total && still.length > 0) {
+      parts.push(
+        `${countPhrase(countKeys(still))} still slower than usual (${listPhrase(still.map((k) => k.key))})`,
+      );
+      if (back.length > 0) parts.push(`${String(back.length)} back to usual (${chance})`);
+      if (noData.length > 0) {
+        parts.push(`${countPhrase(countKeys(noData))} had no samples (could not be confirmed)`);
+      }
+      return `${label}: ${parts.join('; ')}. Running ${confirmationLabel(index + 1, total - 1)}: ${this.passCommandOf().shown}`;
+    }
+    if (still.length > 0) {
+      const confirmed = paint('confirmed in this run', 'yellow', color);
+      const verb = still.length === 1 ? 'was' : 'were';
+      const head =
+        still.length === 1
+          ? `${still[0]?.key ?? ''} was slower than usual in ${String(total)} of ${String(total)} passes (${confirmed})`
+          : `${countPhrase(countKeys(still))} ${verb} slower than usual in ${String(total)} of ${String(total)} passes (${confirmed}): ${listPhrase(still.map((k) => k.key))}`;
+      parts.push(head);
+    } else if (noData.length === 0) {
+      return `${label}: nothing was slower than usual again; the slowdowns of the main pass are ${chance}.`;
+    }
+    if (back.length > 0) parts.push(`${countPhrase(countKeys(back))} ${chance}`);
+    if (noData.length > 0) {
+      parts.push(`${countPhrase(countKeys(noData))} could not be confirmed (see the summary)`);
+    }
+    return `${label}: ${parts.join('; ')}.`;
+  }
+
+  /**
+   * Adds the data of a confirmation pass (04-REQ-76): its samples feed only the per-pass data;
+   * the counters of the end-of-run warnings and its issues are merged, its test counts are not
+   * (02-REQ-37, 09-REQ-54).
+   */
+  private mergeConfirmation(file: PassFile): void {
+    const tests = { ...this.mergedTests };
+    const started = this.testsStarted;
+    this.mergeData(file);
+    Object.assign(this.mergedTests, tests);
+    this.testsStarted = started;
+    this.completedPasses += 1;
   }
 
   /** Adds the data of a later pass to this run (04-REQ-64). */
@@ -1093,7 +1425,7 @@ export class RunSession {
       steps: cfg.measure.steps.enabled,
       api: cfg.measure.api,
     };
-    const loaded = await io.loadThresholds(location);
+    const loaded = await this.thresholds();
     const evaluation = evaluate(aggregates, loaded, cfg, {
       mode: this.mode,
       env: cfg.run.env,
@@ -1102,6 +1434,17 @@ export class RunSession {
       startedAt: this.startedAt.toISOString(),
       passes: this.completedPasses,
       workers: this.conditions.workers,
+      confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
+      ...(this.merging !== null && this.mode === 'test'
+        ? {
+            shardTimeChecks: this.merging.input.shards.map((shard) => ({
+              shard: shard.shard.current,
+              timeChecks: shard.timeChecks,
+              environment: shard.environment,
+              confirmation: shard.confirmation,
+            })),
+          }
+        : {}),
     });
     warnings.push(...evaluation.warnings);
     toolErrors.push(...evaluation.toolErrors);
@@ -1212,11 +1555,75 @@ export class RunSession {
     return buildOutcome(report, paths);
   }
 
+  /**
+   * Passes used as confirmation in the evaluation (09-REQ-50): of this run, or in a merge the
+   * confirmation passes of all shards, by shard and pass (17-REQ-29).
+   */
+  private passesForEvaluation(): ConfirmationPassInput[] {
+    if (this.merging === null || this.mode !== 'test') return [...this.confirmationPasses];
+    return this.merging.input.shards
+      .flatMap((shard) =>
+        shard.confirmation.map((pass) => ({ ...pass, shard: shard.shard.current })),
+      )
+      .sort((a, b) => (a.shard ?? 0) - (b.shard ?? 0) || a.pass - b.pass);
+  }
+
+  /**
+   * Time checks of the keys of this shard with their confirmation (17-REQ-28): evaluated on the
+   * data of the shard like a run without shards; empty in a thresholds run.
+   */
+  private async shardTimeChecks(
+    shard: number,
+  ): Promise<Pick<ShardFile, 'timeChecks' | 'environment' | 'confirmation'>> {
+    const empty = { timeChecks: { api: {}, step: {} }, environment: [], confirmation: [] };
+    if (this.mode !== 'test') return empty;
+    const cfg = this.settings.config;
+    const loaded = await this.thresholds();
+    // An invalid thresholds file: the shard does not evaluate; the merge reports it (09-REQ-02).
+    if (loaded.api.status === 'invalid' || loaded.step.status === 'invalid') return empty;
+    const evaluation = evaluate(this.aggregator.finalize(), loaded, cfg, {
+      mode: this.mode,
+      env: cfg.run.env,
+      fatalToolError: this.fatal,
+      source: this.source(),
+      startedAt: this.startedAt.toISOString(),
+      passes: this.completedPasses,
+      workers: this.conditions.workers,
+      confirmation: { enabled: cfg.run.confirm, passes: [...this.confirmationPasses] },
+    });
+    const timeChecks: ShardFile['timeChecks'] = { api: {}, step: {} };
+    for (const kind of ['api', 'step'] as const) {
+      for (const [key, evaluated] of Object.entries(evaluation.perKey[kind])) {
+        const checks = evaluated.checks.flatMap((check): ShardTimeCheck[] => {
+          if (check.rule !== 'median' && check.rule !== 'maxMedian') return [];
+          const { blocking: _blocking, confirmation, ...rest } = check;
+          const time = { ...rest, observed: null } as Omit<ShardTimeCheck, 'confirmation'>;
+          return [
+            {
+              ...time,
+              confirmation: {
+                ...confirmation,
+                shard: confirmation.shard === null ? null : shard,
+              },
+            },
+          ];
+        });
+        if (checks.length > 0) timeChecks[kind][key] = checks;
+      }
+    }
+    return {
+      timeChecks,
+      environment: evaluation.environment.map((factor) => ({ ...factor, shard })),
+      confirmation: evaluation.confirmation.passes.map((pass) => ({ ...pass, shard })),
+    };
+  }
+
   /** Data of this shard for the merge (17-REQ-10). */
   private shardFile(
     status: FullResultLike['status'],
     finishedAt: Date,
     shard: { current: number; total: number },
+    checks: Pick<ShardFile, 'timeChecks' | 'environment' | 'confirmation'>,
   ): ShardFile {
     const io = this.host.io;
     const cwd = this.host.cwd;
@@ -1276,6 +1683,7 @@ export class RunSession {
       // The step redactions stay in this process; their warning travels with the file (06-REQ-37).
       warnings: [...this.warnings.slice(this.beginWarnings), ...this.steps.issues([])],
       toolErrors: this.toolErrors.slice(this.beginToolErrors),
+      ...checks,
       entries: this.aggregator.journal ?? [],
     };
   }
@@ -1288,7 +1696,12 @@ export class RunSession {
     const shard = this.shard as { current: number; total: number };
     const io = this.host.io;
     const finishedAt = this.host.now();
-    const file = this.shardFile(result.status, finishedAt, shard);
+    const file = this.shardFile(
+      result.status,
+      finishedAt,
+      shard,
+      await this.shardTimeChecks(shard.current),
+    );
     const toolErrors = [...this.toolErrors];
     // The merge reports RUN_INCOMPLETE from the shard status; here it only sets exit code 3.
     toolErrors.push(
@@ -2034,5 +2447,32 @@ function emptyBaseUrlWarning(
     code: 'CONFIG_BASEURL_EMPTY',
     message: `Measured ${names.length === 1 ? 'project' : 'projects'} ${names.join(', ')} ${names.length === 1 ? 'has' : 'have'} an empty use.baseURL.`,
     hint,
+  };
+}
+
+/** Distinct keys of due checks, api before step, then by key. */
+function uniqueDue(checks: readonly DueCheck[]): DueCheck[] {
+  const seen = new Set<string>();
+  const out: DueCheck[] = [];
+  for (const check of checks) {
+    const id = `${check.kind}\u0000${check.key}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(check);
+  }
+  return out.sort(compareKeys);
+}
+
+function compareKeys(a: DueCheck, b: DueCheck): number {
+  if (a.kind !== b.kind) return a.kind === 'api' ? -1 : 1;
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+/** Number of distinct keys per kind. */
+function countKeys(checks: readonly DueCheck[]): { api?: number; step?: number } {
+  const keys = uniqueDue(checks);
+  return {
+    api: keys.filter((k) => k.kind === 'api').length,
+    step: keys.filter((k) => k.kind === 'step').length,
   };
 }

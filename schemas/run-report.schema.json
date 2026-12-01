@@ -215,7 +215,7 @@
       "description": "Run-level evaluation summary. Per-key details live in endpoints and steps (02-REQ-15).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "gateEnabled", "counts", "environment"],
+      "required": ["status", "gateEnabled", "counts", "environment", "confirmation"],
       "properties": {
         "status": {"$ref": "common.schema.json#/$defs/evaluationStatus"},
         "gateEnabled": {"description": "False in thresholds mode.", "type": "boolean"},
@@ -229,7 +229,8 @@
           "description": "Environment factor of every evaluated pass and kind with keys that have a baseline (09-REQ-45), sorted by shard (null first), pass, then api before step.",
           "type": "array",
           "items": {"$ref": "#/$defs/environmentFactor"}
-        }
+        },
+        "confirmation": {"$ref": "#/$defs/confirmationSummary"}
       }
     },
     "thresholdFiles": {
@@ -1095,7 +1096,7 @@
           "description": "Rule median: the pass median against L_eff of the key's tolerance (09-REQ-43).",
           "type": "object",
           "additionalProperties": false,
-          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage", "pass", "tolerance"],
+          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage", "pass", "confirmation", "tolerance"],
           "properties": {
             "rule": {"const": "median"},
             "n": {
@@ -1123,6 +1124,7 @@
               "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
             },
             "pass": {"description": "Evaluated pass: 1 is the main pass (09-REQ-48).", "type": "integer", "minimum": 1},
+            "confirmation": {"$ref": "#/$defs/checkConfirmation"},
             "tolerance": {
               "type": "object",
               "additionalProperties": false,
@@ -1144,7 +1146,7 @@
           "description": "Rule maxMedian: the raw pass median against limits.maxMedian (09-REQ-44).",
           "type": "object",
           "additionalProperties": false,
-          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage", "pass"],
+          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage", "pass", "confirmation"],
           "properties": {
             "rule": {"const": "maxMedian"},
             "n": {
@@ -1171,7 +1173,8 @@
               "description": "Part of the limit used, 4 decimal places (11-REQ-30): actual / limit, for apdex (1 - actual) / (1 - limit); at most 1 for a passed check. Null when the limit leaves no headroom (limit 0, apdex limit 1) and the value is not at it, or in a report migrated from version 1.",
               "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
             },
-            "pass": {"description": "Evaluated pass: 1 is the main pass (09-REQ-48).", "type": "integer", "minimum": 1}
+            "pass": {"description": "Evaluated pass: 1 is the main pass (09-REQ-48).", "type": "integer", "minimum": 1},
+            "confirmation": {"$ref": "#/$defs/checkConfirmation"}
           },
           "title": "MaxMedianCheck"
         },
@@ -1320,6 +1323,104 @@
         "minDetectableChange": {"description": "exp(t), 2 decimal places (09-REQ-46).", "type": "number", "minimum": 1},
         "approximate": {"description": "Center reconstructed from a 1.x limit (D-62).", "const": false}
       }
+    },
+    "checkConfirmation": {
+      "description": "Confirmation of a time check in this run (09-REQ-49, 09-REQ-50): exceeded in every one of `required` passes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "required", "exceeded", "passes", "shard"],
+      "properties": {
+        "status": {"enum": ["not-exceeded", "confirmed", "not-confirmed", "unresolved", "single-pass"]},
+        "required": {
+          "description": "Passes that must all be exceeded: 1 + thresholds.method.confirmationPasses; 1 for single-pass; in a thresholds run min(N, 1 + confirmationPasses).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "exceeded": {"description": "Passes with an exceedance.", "type": "integer", "minimum": 0},
+        "passes": {
+          "description": "The main pass first, then every later pass in which the check was due.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/passObservation"}
+        },
+        "shard": {
+          "description": "Merged sharded run: the shard whose confirmation passes these are (17-REQ-29); null otherwise.",
+          "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]
+        }
+      },
+      "title": "CheckConfirmation"
+    },
+    "passObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "actual", "limit", "factor", "n", "exceeded"],
+      "properties": {
+        "pass": {"description": "1 = main pass, 2–3 = confirmation passes.", "type": "integer", "minimum": 1},
+        "actual": {"description": "Pass median (raw), ms; null without an evaluated sample or without pass data.", "oneOf": [{"$ref": "common.schema.json#/$defs/ms"}, {"type": "null"}]},
+        "limit": {"description": "median: L_eff of this pass; maxMedian: limits.maxMedian; null without data.", "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]},
+        "factor": {"description": "median: F of the kind in this pass, 2 decimal places; null for maxMedian and without data.", "oneOf": [{"type": "number", "minimum": 1}, {"type": "null"}]},
+        "n": {"description": "Evaluated samples of the key in this pass (0 without data).", "type": "integer", "minimum": 0},
+        "exceeded": {"description": "actual > limit; null without data.", "oneOf": [{"type": "boolean"}, {"type": "null"}]}
+      },
+      "title": "PassObservation"
+    },
+    "confirmationSummary": {
+      "description": "Confirmation of the whole run (09-REQ-50); keys counted once, by the worst status of their time checks.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "maxPasses", "passes", "exceededInMainPass", "confirmed", "notConfirmed", "unresolved", "singlePass"],
+      "properties": {
+        "mode": {
+          "description": "extra-passes: test run with run.confirm; run-passes: passes 2 and 3 of the run confirm (09-REQ-15); off: no confirmation.",
+          "enum": ["extra-passes", "run-passes", "off"]
+        },
+        "maxPasses": {"description": "Confirmation passes at most.", "type": "integer", "minimum": 0},
+        "passes": {
+          "description": "Passes used as confirmation, by shard (null first), then pass.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/confirmationPass"}
+        },
+        "exceededInMainPass": {"description": "Keys with a time-rule exceedance in the main pass.", "type": "integer", "minimum": 0},
+        "confirmed": {"type": "integer", "minimum": 0},
+        "notConfirmed": {"type": "integer", "minimum": 0},
+        "unresolved": {"type": "integer", "minimum": 0},
+        "singlePass": {"type": "integer", "minimum": 0}
+      },
+      "title": "ConfirmationSummary"
+    },
+    "confirmationPass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "shard", "extra", "status", "keys", "exceeded", "tests", "failedOnlyHere", "startedAt", "finishedAt"],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 2},
+        "shard": {"description": "Merged sharded run (17-REQ-28); null otherwise.", "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "extra": {"description": "true: started for confirmation (test run); false: a regular pass of a thresholds run.", "type": "boolean"},
+        "status": {"description": "no-data: RUN_PASS_FAILED.", "enum": ["completed", "no-data", "interrupted", "spawn-failed"]},
+        "keys": {"description": "Keys with a check due in this pass.", "type": "integer", "minimum": 0},
+        "exceeded": {"description": "Of them, keys exceeded again in this pass.", "type": "integer", "minimum": 0},
+        "tests": {
+          "description": "Test counts of the pass; null without data.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["expected", "unexpected", "flaky", "skipped"],
+              "properties": {
+                "expected": {"$ref": "common.schema.json#/$defs/count"},
+                "unexpected": {"$ref": "common.schema.json#/$defs/count"},
+                "flaky": {"$ref": "common.schema.json#/$defs/count"},
+                "skipped": {"$ref": "common.schema.json#/$defs/count"}
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "failedOnlyHere": {"description": "Tests passed in the main pass and failed in this pass (09-REQ-51).", "type": "integer", "minimum": 0},
+        "startedAt": {"oneOf": [{"$ref": "common.schema.json#/$defs/timestamp"}, {"type": "null"}]},
+        "finishedAt": {"oneOf": [{"$ref": "common.schema.json#/$defs/timestamp"}, {"type": "null"}]}
+      },
+      "title": "ConfirmationPass"
     },
     "environmentFactor": {
       "type": "object",

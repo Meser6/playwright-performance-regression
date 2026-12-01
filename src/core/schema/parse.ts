@@ -629,9 +629,37 @@ function v6Check(check: unknown): unknown {
   if (!isRecord(check)) return check;
   if (LEGACY_RULES.has(check.rule)) return { ...check, legacy: true };
   const { hardLimitExceeded: _hard, ...rest } = check;
-  // The 1.x median limit had its headroom built in: an absolute limit (maxMedian).
-  return check.rule === 'median' ? { ...rest, rule: 'maxMedian', pass: 1 } : rest;
+  // The 1.x median limit had its headroom built in: an absolute limit (maxMedian), evaluated in
+  // one pass without confirmation (02-REQ-48).
+  if (check.rule !== 'median') return rest;
+  const exceeded = check.passed === false;
+  return {
+    ...rest,
+    rule: 'maxMedian',
+    pass: 1,
+    confirmation: {
+      status: exceeded ? 'single-pass' : 'not-exceeded',
+      required: 1,
+      exceeded: exceeded ? 1 : 0,
+      passes: [
+        { pass: 1, actual: check.actual, limit: check.limit, factor: null, n: check.n, exceeded },
+      ],
+      shard: null,
+    },
+  };
 }
+
+/** evaluation.confirmation of a migrated v5 report: 1.x had no confirmation (02-REQ-48). */
+const V5_CONFIRMATION = {
+  mode: 'off',
+  maxPasses: 0,
+  passes: [],
+  exceededInMainPass: 0,
+  confirmed: 0,
+  notConfirmed: 0,
+  unresolved: 0,
+  singlePass: 0,
+};
 
 /** Evaluation of one aggregate of a v5 report in the form of version 6 (02-REQ-44). */
 function withV6AggregateFields(aggregate: unknown): unknown {
@@ -669,6 +697,8 @@ function v6Counts(counts: unknown): unknown {
  * checks percentile, p99, apdex and wilson stay with legacy: true and their hardLimitExceeded,
  * so result, blocking, the counts and the status stay consistent with the keys (02-REQ-15); the
  * counts lose medianOnly and get withBaseline and lowSensitivity 0; evaluation.environment is [].
+ * The maxMedian check gets a confirmation of one pass and evaluation.confirmation mode off
+ * (02-REQ-48).
  */
 export function migrateRunReportV5(document: JsonObject): JsonObject {
   const evaluation = document.evaluation;
@@ -679,6 +709,7 @@ export function migrateRunReportV5(document: JsonObject): JsonObject {
           ...evaluation,
           counts: mapValues(evaluation.counts, v6Counts),
           environment: [],
+          confirmation: structuredClone(V5_CONFIRMATION),
         }
       : evaluation,
     endpoints: mapValues(document.endpoints, withV6AggregateFields),

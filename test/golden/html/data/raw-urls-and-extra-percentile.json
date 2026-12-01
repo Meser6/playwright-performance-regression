@@ -240,6 +240,22 @@
             {
               "actual": 180.2,
               "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 180.2,
+                    "exceeded": false,
+                    "factor": null,
+                    "limit": 900,
+                    "n": 10,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
               "limit": 900,
               "n": 10,
               "observed": null,
@@ -369,6 +385,16 @@
     },
     "env": "qa",
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 1,
@@ -838,6 +864,22 @@
             {
               "actual": 180.2,
               "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 180.2,
+                    "exceeded": false,
+                    "factor": null,
+                    "limit": 900,
+                    "n": 10,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
               "limit": 900,
               "n": 10,
               "observed": null,
@@ -978,6 +1020,16 @@
     },
     "env": "qa",
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 1,

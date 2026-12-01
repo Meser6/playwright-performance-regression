@@ -72,6 +72,31 @@ describe('04-AC-45 estimate of the start banner (04-REQ-66)', () => {
     );
   });
 
+  test('04-AC-73 the estimate of a test run with confirmation gives two times', () => {
+    const last = {
+      startedAt: '2026-11-18T10:00:00.000Z',
+      finishedAt: '2026-11-18T10:01:40.000Z',
+      tests: { status: 'passed' as const, expected: 10, unexpected: 0, flaky: 0, skipped: 0 },
+    };
+    const m = msPerTest(last);
+    expect(m).toBe(10_000);
+    expect(startEstimate({ tests: 48, passes: 1, msPerTest: m, confirmationPasses: 2 })).toBe(
+      '≈ 8 min, up to ≈ 24 min with confirmation (from the last run)',
+    );
+    expect(startEstimate({ tests: 48, passes: 1, msPerTest: m })).toBe(
+      '≈ 8 min (from the last run)',
+    );
+    // Main pass and 2 confirmation passes of 10 executions each in 300 s: the same m.
+    const counts = { expected: 10, unexpected: 0, flaky: 0, skipped: 0 };
+    expect(
+      msPerTest({
+        ...last,
+        finishedAt: '2026-11-18T10:05:00.000Z',
+        evaluation: { confirmation: { passes: [{ tests: counts }, { tests: counts }] } },
+      }),
+    ).toBe(10_000);
+  });
+
   test('the check estimate repeats the setup projects in every pass (04-REQ-51)', () => {
     expect(
       estimateText({

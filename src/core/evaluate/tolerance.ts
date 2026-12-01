@@ -319,15 +319,25 @@ function formatThresholdFactor(factor: number): string {
  * a kind reaches thresholds.method.environmentWarnFactor. It does not block (09-D-30).
  */
 export function environmentSlowWarning(environment: readonly EnvironmentFactor[]): Issue | null {
-  const slow = environment
-    .filter((e) => e.pass === 1 && e.shard === null && e.slow)
-    .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'api' ? -1 : 1));
+  // The main pass; in a merge the main pass of each shard, the highest factor per kind (17-REQ-29).
+  const sharded = environment.some((e) => e.shard !== null);
+  const highest = new Map<Kind, EnvironmentFactor>();
+  for (const e of environment) {
+    if (e.pass !== 1 || !e.slow || (e.shard !== null) !== sharded) continue;
+    const found = highest.get(e.kind);
+    if (found === undefined || e.factor > found.factor) highest.set(e.kind, e);
+  }
+  const slow = [...highest.values()].sort((a, b) =>
+    a.kind === b.kind ? 0 : a.kind === 'api' ? -1 : 1,
+  );
   const [first, ...rest] = slow;
   if (first === undefined) return null;
-  const head = `The other ${noun(first.kind, 2)} are ${formatFactor2(first.factor)} slower than in the thresholds run (median of ${String(first.keys)} ${noun(first.kind, first.keys)})`;
+  const where = (e: EnvironmentFactor): string =>
+    e.shard === null ? '' : ` in shard ${String(e.shard)}`;
+  const head = `The other ${noun(first.kind, 2)} are ${formatFactor2(first.factor)} slower${where(first)} than in the thresholds run (median of ${String(first.keys)} ${noun(first.kind, first.keys)})`;
   const tail = rest.map(
     (e) =>
-      ` and the other ${noun(e.kind, 2)} ${formatFactor2(e.factor)} (median of ${String(e.keys)} ${noun(e.kind, e.keys)})`,
+      ` and the other ${noun(e.kind, 2)} ${formatFactor2(e.factor)}${where(e)} (median of ${String(e.keys)} ${noun(e.kind, e.keys)})`,
   );
   return {
     code: 'EVAL_ENVIRONMENT_SLOW',

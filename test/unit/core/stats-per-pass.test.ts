@@ -237,6 +237,35 @@ describe('confirmation passes (08-REQ-48, D-59)', () => {
     expect(agg.failedInConfirmation(2)).toEqual([]);
   });
 
+  test('09-AC-54 errors and non-success responses of a confirmation pass do not reach the aggregate', () => {
+    const plain = new Aggregator(options({ coldSamples: 0 }));
+    const agg = new Aggregator(options({ coldSamples: 0 }));
+    const twenty = Array.from({ length: 20 }, (_, i) => 100 + i);
+    add(plain, testMeta('A', false), twenty);
+    add(agg, testMeta('A', false), twenty);
+    agg.newSegment(2, 'confirmation');
+    const test = testMeta('A', false);
+    twenty.forEach((d, ordinal) => {
+      agg.addRequest(
+        KEY,
+        { ...request(test, ordinal, d), status: 500 },
+        'https://app.example',
+        '',
+        'chromium',
+      );
+    });
+    agg.endResult(test);
+    const key = agg.finalize().endpoints[KEY];
+    const base = plain.finalize().endpoints[KEY];
+    expect(key?.count).toBe(20);
+    expect(key?.errorCount ?? 0).toBe(0);
+    for (const field of ['statuses', 'stats', 'slowest', 'histogram'] as const) {
+      expect(key?.[field]).toEqual(base?.[field]);
+    }
+    // 500 responses give no usable sample: pass 2 has no element (08-REQ-48).
+    expect(key?.perPass.map((p) => p.pass)).toEqual([1]);
+  });
+
   test('a confirmation pass decides its cold samples on the samples that are left', () => {
     const agg = new Aggregator(options({ coldSamples: 1 }));
     mainPass(agg);

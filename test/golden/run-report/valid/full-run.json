@@ -245,7 +245,23 @@
               "passed": true,
               "rule": "maxMedian",
               "usage": 0.2002,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 180.2,
+                    "limit": 900,
+                    "factor": null,
+                    "n": 10,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 0.0149,
@@ -501,7 +517,17 @@
       },
       "gateEnabled": true,
       "status": "failed",
-      "environment": []
+      "environment": [],
+      "confirmation": {
+        "mode": "extra-passes",
+        "maxPasses": 2,
+        "passes": [],
+        "exceededInMainPass": 0,
+        "confirmed": 0,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
     },
     "finishedAt": "2026-11-18T10:05:00.000Z",
     "host": {

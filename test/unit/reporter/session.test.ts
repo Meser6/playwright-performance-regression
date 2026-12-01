@@ -11,6 +11,7 @@ import { configFileNotPassedWarning, runSettings } from '../../../src/reporter/s
 import { createAjv, validator } from '../../contract/schemas.ts';
 import {
   batch,
+  confirmationPasses,
   fakeConfig,
   fakeHost,
   fakeTest,
@@ -224,11 +225,15 @@ describe('reporter session in test mode', () => {
       }),
     );
     const outcomeFile = join(dir, 'reports/pw-perf', 'outcome.json');
-    const captured = fakeHost(dir);
+    // The same slowdown in both confirmation passes (04-REQ-76).
+    const captured = fakeHost(dir, {
+      runPass: confirmationPasses(dir, (later) => runTests(later, dir, 25, PATHS, steady)),
+    });
     const s = session(captured, registered({}, { mode: 'test' }));
     s.begin(fakeConfig(dir), ROOT);
     runTests(s, dir, 25, PATHS, steady);
     expect(await s.end({ status: 'passed' })).toEqual({ status: 'failed' });
+    expect(captured.passes.map((p) => p.env['PW_PERF_PASS'])).toEqual(['2/3', '3/3']);
     expect(readOutcome(outcomeFile).exitCode).toBe(2);
     expect(captured.stdout.join('')).toContain('FAILED');
   });

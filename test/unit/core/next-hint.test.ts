@@ -102,6 +102,17 @@ describe('09-AC-34 arguments of the run and the directory (09-REQ-32, 09-D-20)',
   });
 });
 
+const CONFIRMATION_OFF = {
+  mode: 'off' as const,
+  maxPasses: 0,
+  passes: [],
+  exceededInMainPass: 0,
+  confirmed: 0,
+  notConfirmed: 0,
+  unresolved: 0,
+  singlePass: 0,
+};
+
 describe('09-AC-26 nextHint', () => {
   const commands = { test: cmd('test'), thresholds: cmd('thresholds'), check: cmd('check') };
   const report = (r: Partial<NextHintInput['report']> = {}): NextHintInput['report'] => ({
@@ -111,7 +122,13 @@ describe('09-AC-26 nextHint', () => {
     endpoints: { 'GET /a': { evaluation: { checks: [] } } as never },
     steps: {},
     ci: null,
-    evaluation: { status: 'passed', gateEnabled: true, counts: {} as never, environment: [] },
+    evaluation: {
+      status: 'passed',
+      gateEnabled: true,
+      counts: {} as never,
+      environment: [],
+      confirmation: CONFIRMATION_OFF,
+    },
     ...r,
   });
   const hint = (r: Partial<NextHintInput['report']>, written: NextHintInput['written'] = []) =>
@@ -158,7 +175,13 @@ describe('09-AC-26 nextHint', () => {
     expect(hint({ toolErrors: [{ code: 'X', message: '', hint: '' }] })).toBeNull();
     expect(
       hint({
-        evaluation: { status: 'failed', gateEnabled: true, counts: {} as never, environment: [] },
+        evaluation: {
+          status: 'failed',
+          gateEnabled: true,
+          counts: {} as never,
+          environment: [],
+          confirmation: CONFIRMATION_OFF,
+        },
       }),
     ).toBe(
       'open the report; if the slowdown is intended, derive thresholds again: PW_PERF_MODE=thresholds npm run e2e:qa',
@@ -172,6 +195,7 @@ describe('09-AC-26 nextHint', () => {
       gateEnabled: true,
       counts: {} as never,
       environment: [] as never[],
+      confirmation: CONFIRMATION_OFF,
     } as const;
     const key = (...rules: string[]) =>
       ({

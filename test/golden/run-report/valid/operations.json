@@ -21,6 +21,7 @@
         },
         "grep": null,
         "keepReporters": [],
+        "confirm": true,
         "overrideSlowMo": false
       },
       "measure": {
@@ -329,7 +330,52 @@
           "muted": 0
         }
       },
-      "environment": []
+      "environment": [],
+      "confirmation": {
+        "mode": "extra-passes",
+        "maxPasses": 2,
+        "passes": [
+          {
+            "pass": 2,
+            "shard": null,
+            "extra": true,
+            "status": "completed",
+            "keys": 1,
+            "exceeded": 1,
+            "tests": {
+              "expected": 1,
+              "unexpected": 0,
+              "flaky": 0,
+              "skipped": 0
+            },
+            "failedOnlyHere": 0,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "finishedAt": "2026-11-18T10:10:00.000Z"
+          },
+          {
+            "pass": 3,
+            "shard": null,
+            "extra": true,
+            "status": "completed",
+            "keys": 1,
+            "exceeded": 1,
+            "tests": {
+              "expected": 1,
+              "unexpected": 0,
+              "flaky": 0,
+              "skipped": 0
+            },
+            "failedOnlyHere": 0,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "finishedAt": "2026-11-18T10:10:00.000Z"
+          }
+        ],
+        "exceededInMainPass": 1,
+        "confirmed": 1,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
     },
     "thresholdFiles": [
       {
@@ -588,6 +634,22 @@
               "limit": 2000,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 55,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 1,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "usage": 0.0275
             },
             {
@@ -769,6 +831,38 @@
               "limit": 2000,
               "passed": false,
               "blocking": true,
+              "confirmation": {
+                "status": "confirmed",
+                "required": 3,
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 2595,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 1,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 2,
+                    "actual": 2602,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 1,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 3,
+                    "actual": 2598,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 1,
+                    "exceeded": true
+                  }
+                ],
+                "shard": null
+              },
               "usage": 1.2975
             },
             {
@@ -961,6 +1055,22 @@
               "limit": 2000,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 89,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 2,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "usage": 0.0445
             },
             {
@@ -1144,6 +1254,22 @@
               "limit": 2000,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 135,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 1,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "usage": 0.0675
             },
             {

@@ -106,10 +106,17 @@ describe('withPerf in perf mode', () => {
   });
 
   test('03-AC-16 PW_PERF_PASS=k/N of a later pass wins, so every pass has the same snapshot', () => {
+    vi.stubEnv('PW_PERF_MODE', 'thresholds');
     vi.stubEnv('PW_PERF_PASSES', '7');
     vi.stubEnv('PW_PERF_PASS', '2/4');
-    withPerf(EMPTY, { run: { passes: { test: 2 } } });
-    expect(getRegistered()?.config.run.passes.test).toBe(4);
+    withPerf(EMPTY);
+    expect(getRegistered()?.config.run.passes.thresholds).toBe(4);
+  });
+
+  test('04-REQ-76 PW_PERF_PASS=k/3 of a confirmation pass keeps run.passes.test of the run', () => {
+    vi.stubEnv('PW_PERF_PASS', '2/3');
+    withPerf(EMPTY, { run: { passes: { test: 1 } } });
+    expect(getRegistered()?.config.run.passes.test).toBe(1);
   });
 
   test('every test runs once per pass and the dot reporter is used on CI', () => {

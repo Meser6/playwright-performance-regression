@@ -1122,6 +1122,7 @@ export interface RunReport {
      * Environment factor of every evaluated pass and kind with keys that have a baseline (09-REQ-45), sorted by shard (null first), pass, then api before step.
      */
     environment: EnvironmentFactor[];
+    confirmation: ConfirmationSummary;
   };
   /**
    * Thresholds files the reporter tried to load.
@@ -1379,6 +1380,81 @@ export interface EnvironmentFactor {
     baseline: number | null;
     run: number;
   };
+}
+/**
+ * Confirmation of the whole run (09-REQ-50); keys counted once, by the worst status of their time checks.
+ */
+export interface ConfirmationSummary {
+  /**
+   * extra-passes: test run with run.confirm; run-passes: passes 2 and 3 of the run confirm (09-REQ-15); off: no confirmation.
+   */
+  mode: 'extra-passes' | 'run-passes' | 'off';
+  /**
+   * Confirmation passes at most.
+   */
+  maxPasses: number;
+  /**
+   * Passes used as confirmation, by shard (null first), then pass.
+   */
+  passes: ConfirmationPass[];
+  /**
+   * Keys with a time-rule exceedance in the main pass.
+   */
+  exceededInMainPass: number;
+  confirmed: number;
+  notConfirmed: number;
+  unresolved: number;
+  singlePass: number;
+}
+export interface ConfirmationPass {
+  pass: number;
+  /**
+   * Merged sharded run (17-REQ-28); null otherwise.
+   */
+  shard: number | null;
+  /**
+   * true: started for confirmation (test run); false: a regular pass of a thresholds run.
+   */
+  extra: boolean;
+  /**
+   * no-data: RUN_PASS_FAILED.
+   */
+  status: 'completed' | 'no-data' | 'interrupted' | 'spawn-failed';
+  /**
+   * Keys with a check due in this pass.
+   */
+  keys: number;
+  /**
+   * Of them, keys exceeded again in this pass.
+   */
+  exceeded: number;
+  /**
+   * Test counts of the pass; null without data.
+   */
+  tests: {
+    /**
+     * Non-negative integer counter.
+     */
+    expected: number;
+    /**
+     * Non-negative integer counter.
+     */
+    unexpected: number;
+    /**
+     * Non-negative integer counter.
+     */
+    flaky: number;
+    /**
+     * Non-negative integer counter.
+     */
+    skipped: number;
+  } | null;
+  /**
+   * Tests passed in the main pass and failed in this pass (09-REQ-51).
+   */
+  failedOnlyHere: number;
+  startedAt: string | null;
+  finishedAt: string | null;
 }
 export interface ThresholdFileInfo {
   /**
@@ -1882,6 +1958,7 @@ export interface MedianCheck {
    * Evaluated pass: 1 is the main pass (09-REQ-48).
    */
   pass: number;
+  confirmation: CheckConfirmation;
   tolerance: {
     /**
      * m > L_eff in the pass.
@@ -1914,6 +1991,56 @@ export interface MedianCheck {
   };
 }
 /**
+ * Confirmation of a time check in this run (09-REQ-49, 09-REQ-50): exceeded in every one of `required` passes.
+ */
+export interface CheckConfirmation {
+  status: 'not-exceeded' | 'confirmed' | 'not-confirmed' | 'unresolved' | 'single-pass';
+  /**
+   * Passes that must all be exceeded: 1 + thresholds.method.confirmationPasses; 1 for single-pass; in a thresholds run min(N, 1 + confirmationPasses).
+   */
+  required: number;
+  /**
+   * Passes with an exceedance.
+   */
+  exceeded: number;
+  /**
+   * The main pass first, then every later pass in which the check was due.
+   *
+   * @minItems 1
+   */
+  passes: [PassObservation, ...PassObservation[]];
+  /**
+   * Merged sharded run: the shard whose confirmation passes these are (17-REQ-29); null otherwise.
+   */
+  shard: number | null;
+}
+export interface PassObservation {
+  /**
+   * 1 = main pass, 2–3 = confirmation passes.
+   */
+  pass: number;
+  /**
+   * Pass median (raw), ms; null without an evaluated sample or without pass data.
+   */
+  actual: number | null;
+  /**
+   * median: L_eff of this pass; maxMedian: limits.maxMedian; null without data.
+   */
+  limit: number | null;
+  /**
+   * median: F of the kind in this pass, 2 decimal places; null for maxMedian and without data.
+   */
+  factor: number | null;
+  /**
+   * Evaluated samples of the key in this pass (0 without data).
+   */
+  n: number;
+  /**
+   * actual > limit; null without data.
+   */
+  exceeded: boolean | null;
+}
+/**
  * Rule maxMedian: the raw pass median against limits.maxMedian (09-REQ-44).
  */
 export interface MaxMedianCheck {
@@ -1944,6 +2071,7 @@ export interface MaxMedianCheck {
    * Evaluated pass: 1 is the main pass (09-REQ-48).
    */
   pass: number;
+  confirmation: CheckConfirmation;
 }
 /**
  * Rules errors and nonSuccess: lower bound of the 95% Wilson interval against the limit (09-REQ-09, 09-REQ-38).

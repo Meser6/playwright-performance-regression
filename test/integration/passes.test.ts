@@ -154,3 +154,99 @@ describe('passes of the test script (04-REQ-63, 04-REQ-64)', () => {
     RUN_TIMEOUT,
   );
 });
+
+describe('confirmation passes through the test script (04-REQ-76)', () => {
+  /** The slow page takes 80 ms against a limit of 20 ms: slower than usual in every pass. */
+  const SLOW = 'GET /api/delay?ms';
+  const withLimit = async <T>(body: () => Promise<T>): Promise<T> => {
+    const file = join(dir, 'pw-perf-thresholds.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        schemaVersion: 1,
+        kind: 'api',
+        generated: null,
+        entries: { [SLOW]: { median: 20, percentile: 40, p99: 60 } },
+      }),
+    );
+    try {
+      return await body();
+    } finally {
+      rmSync(file, { force: true });
+    }
+  };
+  const exitCode = (): number =>
+    (
+      JSON.parse(readFileSync(join(dir, 'reports/pw-perf', 'outcome.json'), 'utf8')) as {
+        exitCode: number;
+      }
+    ).exitCode;
+
+  test(
+    '04-AC-71 a slowdown in every pass runs the script 3 times and fails the run',
+    async () => {
+      // 6 calls per pass: the first is cold, 5 warm ones are evaluated (08-REQ-41).
+      const result = await withLimit(() =>
+        run(npm, ['run', 'e2e', '--', '--grep', 'slow', '--repeat-each', '6'], {
+          PW_PERF_MODE: 'test',
+          PW_PERF_PASSES: '1',
+          SLOW_PAGE: '1',
+        }),
+      );
+      expect(prepRuns(), result.output).toBe(3);
+      expect(result.output).toContain(
+        'Running confirmation 1 of 2 to rule out chance: npm run e2e -- --grep slow --repeat-each 6',
+      );
+      expect(result.output).toContain(
+        `confirmation 2 of 2: ${SLOW} was slower than usual in 3 of 3 passes`,
+      );
+      expect(result.report?.passes).toEqual({ planned: 1, completed: 3, failed: [] });
+      expect(result.report?.tests).toMatchObject({ expected: 6, unexpected: 0 });
+      expect(result.report?.endpoints[SLOW]?.perPass.map((p) => p.pass)).toEqual([1, 2, 3]);
+      expect(result.status, result.output).toBe(1);
+      expect(exitCode()).toBe(2);
+    },
+    RUN_TIMEOUT,
+  );
+
+  test(
+    '04-AC-71 PW_PERF_CONFIRM=0 runs the script once',
+    async () => {
+      const result = await withLimit(() =>
+        run(npm, ['run', 'e2e', '--', '--grep', 'slow'], {
+          PW_PERF_MODE: 'test',
+          PW_PERF_PASSES: '1',
+          SLOW_PAGE: '1',
+          PW_PERF_CONFIRM: '0',
+        }),
+      );
+      expect(prepRuns(), result.output).toBe(1);
+      expect(result.report?.evaluation.confirmation.mode).toBe('off');
+      expect(result.status, result.output).toBe(0);
+      expect(exitCode()).toBe(0);
+    },
+    RUN_TIMEOUT,
+  );
+
+  test(
+    '04-AC-72 a setup step that fails in confirmation 1 leaves the slowdown unresolved: exit code 3',
+    async () => {
+      const result = await withLimit(() =>
+        run(npm, ['run', 'e2e', '--', '--grep', 'slow', '--repeat-each', '6'], {
+          PW_PERF_MODE: 'test',
+          PW_PERF_PASSES: '1',
+          SLOW_PAGE: '1',
+          PREP_FAIL_AT: '2',
+        }),
+      );
+      expect(prepRuns(), result.output).toBe(2);
+      const failed = result.report?.warnings.find((w) => w.code === 'RUN_PASS_FAILED');
+      expect(failed?.message).toContain('confirmation 1 of 2 produced no results');
+      expect(result.report?.toolErrors.map((e) => e.code)).toContain(
+        'EVAL_CONFIRMATION_INCOMPLETE',
+      );
+      expect(exitCode()).toBe(3);
+    },
+    RUN_TIMEOUT,
+  );
+});

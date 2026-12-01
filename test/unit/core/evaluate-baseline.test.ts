@@ -1,7 +1,7 @@
 // The golden set of 08-AC-29/30 through evaluate(): the baseline of each key, the median check,
 // the environment factor and the sensitivity counts of a v4 thresholds file (09, chapter 5.6).
 import { describe, expect, test } from 'vitest';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import type { Evaluation } from '../../../src/core/evaluate/index.ts';
 import type { ThresholdsEntry, ThresholdsFile } from '../../../src/core/types/index.ts';
 import { aggregates, config, files, loaded, options } from './evaluate-helpers.ts';
@@ -108,7 +108,7 @@ describe('the golden set through evaluate (09-REQ-43, 09-REQ-45, 09-REQ-46)', ()
     expect(e.perKey.api['GET /api/ping']?.checks.find((c) => c.rule === 'median')).toMatchObject({
       tolerance: { exceeded: false, ratio: 2.27 },
     });
-    expect(e.environment).toEqual([
+    expect(e.environment.filter((f) => f.pass === 1)).toEqual([
       expect.objectContaining({
         kind: 'api',
         keys: 7,

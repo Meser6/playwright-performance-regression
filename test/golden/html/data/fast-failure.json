@@ -211,6 +211,7 @@
         "rawUrls": false
       },
       "run": {
+        "confirm": true,
         "env": null,
         "grep": null,
         "keepReporters": [],
@@ -281,6 +282,22 @@
             {
               "actual": 116,
               "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 116,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 170,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
               "limit": 170,
               "n": 1,
               "observed": null,
@@ -648,6 +665,22 @@
             {
               "actual": 236,
               "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 236,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 290,
+                    "n": 2,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
               "limit": 290,
               "n": 2,
               "observed": null,
@@ -866,6 +899,16 @@
     },
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 1,
@@ -1342,6 +1385,7 @@
         "rawUrls": false
       },
       "run": {
+        "confirm": true,
         "env": null,
         "grep": null,
         "keepReporters": [],
@@ -1412,6 +1456,22 @@
             {
               "actual": 116,
               "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 116,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 170,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
               "limit": 170,
               "n": 1,
               "observed": null,
@@ -1787,6 +1847,22 @@
             {
               "actual": 236,
               "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 236,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 290,
+                    "n": 2,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
               "limit": 290,
               "n": 2,
               "observed": null,
@@ -2015,6 +2091,16 @@
     },
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
           "blockingViolations": 1,

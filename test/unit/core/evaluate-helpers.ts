@@ -4,8 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveConfig } from '../../../src/core/config/index.ts';
 import type { PerfConfigInput, ResolvedConfig } from '../../../src/core/config/index.ts';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate as evaluateRun } from '../../../src/core/evaluate/index.ts';
 import type {
+  ConfirmationPassInput,
   EvaluateOptions,
   Evaluation,
   LoadedThresholds,
@@ -104,7 +105,83 @@ export const SOURCE: EvaluateOptions['source'] = {
   stepNormalization: null,
 };
 
-export function options(partial: Partial<EvaluateOptions> = {}): EvaluateOptions {
+/** A completed confirmation pass of a test run (09-REQ-50) for the evaluation tests. */
+export function confirmationPass(
+  pass: number,
+  partial: Partial<ConfirmationPassInput> = {},
+): ConfirmationPassInput {
+  return {
+    pass,
+    shard: null,
+    extra: true,
+    status: 'completed',
+    tests: { expected: 1, unexpected: 0, flaky: 0, skipped: 0 },
+    failedOnlyHere: 0,
+    startedAt: '2026-11-18T10:05:00.000Z',
+    finishedAt: '2026-11-18T10:10:00.000Z',
+    ...partial,
+  };
+}
+
+type Aggregated = Parameters<typeof evaluateRun>[0];
+
+/**
+ * evaluate() of the tests that do not test the confirmation itself (09, chapter 6.2: an
+ * exceedance in the tables is a confirmed one): without `confirmation` in the options, a test run
+ * repeats its main pass in both confirmation passes, and a thresholds run confirms with its own
+ * passes 2 and 3 (09-REQ-15).
+ */
+export function evaluate(
+  aggregates: Aggregated,
+  thresholds: LoadedThresholds,
+  cfg: ResolvedConfig,
+  opts: TestEvaluateOptions,
+): Evaluation {
+  if (opts.confirmation !== undefined) {
+    return evaluateRun(aggregates, thresholds, cfg, { ...opts, confirmation: opts.confirmation });
+  }
+  const all = [...Object.values(aggregates.endpoints), ...Object.values(aggregates.steps ?? {})];
+  const later = [...new Set(all.flatMap((stats) => stats.perPass.map((p) => p.pass)))]
+    .filter((pass) => pass >= 2 && pass <= 3)
+    .sort();
+  const extra = opts.mode === 'test';
+  const passes = (numbers: number[]) =>
+    cfg.run.confirm ? numbers.map((pass) => confirmationPass(pass, { extra })) : [];
+  if (later.length > 0) {
+    return evaluateRun(aggregates, thresholds, cfg, {
+      ...opts,
+      confirmation: { enabled: cfg.run.confirm, passes: passes(later) },
+    });
+  }
+  const repeat = <T extends { perPass: { pass: number; n: number; median: number }[] }>(
+    stats: T,
+  ): T => {
+    const main = stats.perPass.find((p) => p.pass === 1);
+    return main === undefined
+      ? stats
+      : { ...stats, perPass: [main, { ...main, pass: 2 }, { ...main, pass: 3 }] };
+  };
+  const map = <T extends { perPass: { pass: number; n: number; median: number }[] }>(
+    record: Record<string, T>,
+  ): Record<string, T> =>
+    Object.fromEntries(Object.entries(record).map(([key, stats]) => [key, repeat(stats)]));
+  const repeated = {
+    ...aggregates,
+    endpoints: map(aggregates.endpoints),
+    ...(aggregates.steps === undefined ? {} : { steps: map(aggregates.steps) }),
+  } as Aggregated;
+  const evaluation = evaluateRun(repeated, thresholds, cfg, {
+    ...opts,
+    confirmation: { enabled: cfg.run.confirm, passes: passes([2, 3]) },
+  });
+  return evaluation;
+}
+
+/** Options of the helper evaluate(): without `confirmation`, the main pass repeats. */
+export type TestEvaluateOptions = Omit<EvaluateOptions, 'confirmation'> &
+  Partial<Pick<EvaluateOptions, 'confirmation'>>;
+
+export function options(partial: Partial<EvaluateOptions> = {}): TestEvaluateOptions {
   return {
     mode: 'test',
     env: null,

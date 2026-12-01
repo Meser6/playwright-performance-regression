@@ -2,7 +2,7 @@
 // report of the size budget (16-REQ-17).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import { buildRunReport } from '../../../src/core/report/index.ts';
 import type { Aggregate, Check, RunReport, StepAggregate } from '../../../src/core/types/index.ts';
 import { largeReport } from '../html/fixtures.ts';

@@ -35,9 +35,24 @@ export function estimateText(input: EstimateInput): string {
  * tests (expected, unexpected and flaky); null when the report has none.
  */
 export function msPerTest(
-  report: Pick<RunReport, 'startedAt' | 'finishedAt' | 'tests'>,
+  report: Pick<RunReport, 'startedAt' | 'finishedAt' | 'tests'> & {
+    evaluation?: {
+      confirmation?: {
+        passes: readonly {
+          tests: RunReport['tests'] | null | Omit<RunReport['tests'], 'status'>;
+        }[];
+      };
+    };
+  },
 ): number | null {
-  const executions = report.tests.expected + report.tests.unexpected + report.tests.flaky;
+  // The wall time covers the confirmation passes too, so their executions count (04-REQ-66).
+  const counts = [
+    report.tests,
+    ...(report.evaluation?.confirmation?.passes ?? []).flatMap((p) =>
+      p.tests === null ? [] : [p.tests],
+    ),
+  ];
+  const executions = counts.reduce((sum, t) => sum + t.expected + t.unexpected + t.flaky, 0);
   const wall = Date.parse(report.finishedAt) - Date.parse(report.startedAt);
   if (executions <= 0 || !Number.isFinite(wall) || wall < 0) return null;
   return wall / executions;
@@ -51,8 +66,18 @@ export function startEstimate(input: {
   tests: number;
   passes: number;
   msPerTest: number | null;
+  /** Test run with confirmation: thresholds.method.confirmationPasses (04-REQ-66, D-59). */
+  confirmationPasses?: number;
 }): string {
   if (input.msPerTest === null) return 'unknown (run PW_PERF_MODE=check for an estimate)';
-  const time = formatDuration(input.tests * input.passes * input.msPerTest);
-  return `${time.startsWith('<') ? '' : '≈ '}${time} (from the last run)`;
+  const approx = (ms: number): string => {
+    const time = formatDuration(ms);
+    return `${time.startsWith('<') ? '' : '≈ '}${time}`;
+  };
+  const one = input.tests * input.passes * input.msPerTest;
+  const upTo =
+    input.confirmationPasses === undefined
+      ? ''
+      : `, up to ${approx(one * (1 + input.confirmationPasses))} with confirmation`;
+  return `${approx(one)}${upTo} (from the last run)`;
 }

@@ -4,7 +4,7 @@
 // test/golden/run-report/valid/ and rendered by the HTML, console and junit golden tests.
 import { resolveConfig } from '../../../src/core/config/index.ts';
 import type { PerfConfigInput } from '../../../src/core/config/index.ts';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import type { LoadedThresholds, RunSource } from '../../../src/core/evaluate/index.ts';
 import { buildRunReport } from '../../../src/core/report/index.ts';
 import { Aggregator, resultId, testIdentity } from '../../../src/core/stats/index.ts';

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { allowedViolations, evaluate } from '../../../src/core/evaluate/index.ts';
+import { allowedViolations } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import type { Evaluation } from '../../../src/core/evaluate/index.ts';
 import { stringifyStable } from '../../../src/core/format/index.ts';
 import { buildRunReport, checkUsage } from '../../../src/core/report/index.ts';
@@ -731,6 +732,7 @@ describe('run report', () => {
       gateEnabled: true,
       counts: e.counts,
       environment: e.environment,
+      confirmation: e.confirmation,
     });
     // buildRunReport adds usage to the checks of the evaluation (11-REQ-30).
     expect(report.endpoints[KEY]?.evaluation).toEqual({
