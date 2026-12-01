@@ -1,0 +1,23 @@
+╭─ ⚠ IMPORTANT ────────────────────────────────────────────────────────────────╮
+│ What to do next, in this order:                                              │
+│                                                                              │
+│ Your thresholds files come from version 1.x (pw-perf-thresholds.json).       │
+│ Version 2.0 compares with an approximate baseline until you derive them      │
+│ again (step 1 below); see docs/upgrading.md.                                 │
+│                                                                              │
+│ 1. Derive the thresholds on CI, on the environment where the tests will run  │
+│    (times from a laptop do not carry over). It can take several hours for a  │
+│    large suite: your test command runs 5 times in a row.                     │
+│    PW_PERF_MODE=thresholds npm run e2e:qa                                    │
+│                                                                              │
+│ 2. Download the thresholds files from the CI artifacts: the thresholds run   │
+│    also copies them to the report folder reports/pw-perf. CI recipes:        │
+│    docs/ci.md.                                                               │
+│                                                                              │
+│ 3. Commit them: pw-perf-thresholds.json.                                     │
+│                                                                              │
+│ 4. From then on run the tests with this command; it fails on a regression:   │
+│    PW_PERF_MODE=test npm run e2e:qa                                          │
+│    Results: reports/pw-perf/report.html; exit code details:                  │
+│    reports/pw-perf/outcome.json.                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯

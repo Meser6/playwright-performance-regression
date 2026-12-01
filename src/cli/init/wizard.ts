@@ -735,6 +735,10 @@ export async function runInit(
       dialog.say('', `  ${paint(t('runLine', { command: commands.test }), 'bold')}`);
       dialog.line(t('runLesson'), 'dim');
       if (host.platform === 'win32') dialog.line(t('windowsNote'), 'dim');
+      // Thresholds of 1.x: the point of the IMPORTANT box as a line (04-REQ-78).
+      if (info.legacyThresholds.length > 0) {
+        dialog.line(t('importantLegacy', { files: info.legacyThresholds.join(', ') }), 'yellow');
+      }
       dialog.say(`  ${paint(t('nextSteps'), 'bold')}`, `    1. ${t('nextApply')}`);
     } else if (checkResults === null || checkResults.length === 0) {
       dialog.say('', `  ${t('tryCheck', { command: paint(commands.check, 'cyan') })}`);
@@ -754,6 +758,7 @@ export async function runInit(
           reportDir: DEFAULT_CONFIG.report.dir,
           fixFirst: redBox !== null,
           windows: host.platform === 'win32',
+          legacy: info.legacyThresholds,
         },
         { columns: host.stdout.columns, color: dialog.colors, ascii: dialog.ascii },
       );

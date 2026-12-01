@@ -25,21 +25,23 @@
 +}), perfConfig);
 --- /dev/null
 +++ b/pw-perf-thresholds.json
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,7 @@
 +{
 +  "entries": {},
 +  "generated": null,
 +  "kind": "api",
-+  "schemaVersion": 4
++  "schemaVersion": 4,
++  "typicalSpread": null
 +}
 --- /dev/null
 +++ b/pw-perf-thresholds.steps.json
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,7 @@
 +{
 +  "entries": {},
 +  "generated": null,
 +  "kind": "step",
-+  "schemaVersion": 4
++  "schemaVersion": 4,
++  "typicalSpread": null
 +}
 --- /dev/null
 +++ b/pw-perf.config.ts

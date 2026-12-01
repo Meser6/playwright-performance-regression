@@ -167,6 +167,8 @@ const en = {
   runLesson: 'A measurement is your usual test command with PW_PERF_MODE set.',
   importantTitle: 'IMPORTANT',
   importantIntro: 'What to do next, in this order:',
+  importantLegacy:
+    'Your thresholds files come from version 1.x ({files}). Version 2.0 compares with an approximate baseline until you derive them again (step 1 below); see docs/upgrading.md.',
   importantFixFirst:
     'First add the perf fixture (red box above): until then no endpoint is measured.',
   importantThresholds:
@@ -352,6 +354,8 @@ const pl: Messages = {
   runLesson: 'Pomiar to Twoje zwykłe polecenie testów z ustawionym PW_PERF_MODE.',
   importantTitle: 'WAŻNE',
   importantIntro: 'Co dalej, w tej kolejności:',
+  importantLegacy:
+    'Twoje pliki progów pochodzą z wersji 1.x ({files}). Wersja 2.0 porównuje z przybliżonym punktem odniesienia, dopóki nie wyznaczysz ich ponownie (krok 1 poniżej); zobacz docs/upgrading.md.',
   importantFixFirst:
     'Najpierw dodaj fixture perf (czerwona ramka wyżej): do tego czasu żaden endpoint nie jest mierzony.',
   importantThresholds:
@@ -539,6 +543,8 @@ const es: Messages = {
   runLesson: 'Una medición es tu comando de tests habitual con PW_PERF_MODE.',
   importantTitle: 'IMPORTANTE',
   importantIntro: 'Qué hacer ahora, en este orden:',
+  importantLegacy:
+    'Tus archivos de umbrales vienen de la versión 1.x ({files}). La versión 2.0 compara con una referencia aproximada hasta que los vuelvas a calcular (paso 1 abajo); consulta docs/upgrading.md.',
   importantFixFirst:
     'Primero añade el fixture perf (recuadro rojo de arriba): hasta entonces no se mide ningún endpoint.',
   importantThresholds:
@@ -730,6 +736,8 @@ const fr: Messages = {
   runLesson: 'Une mesure est votre commande de tests habituelle avec PW_PERF_MODE.',
   importantTitle: 'IMPORTANT',
   importantIntro: 'Que faire ensuite, dans cet ordre :',
+  importantLegacy:
+    'Vos fichiers de seuils viennent de la version 1.x ({files}). La version 2.0 compare avec une référence approximative jusqu’à ce que vous les recalculiez (étape 1 ci-dessous) ; voir docs/upgrading.md.',
   importantFixFirst:
     'Ajoutez d’abord la fixture perf (cadre rouge ci-dessus) : jusque-là, aucun endpoint n’est mesuré.',
   importantThresholds:
@@ -917,6 +925,8 @@ const it: Messages = {
   runLesson: 'Una misurazione è il tuo solito comando di test con PW_PERF_MODE.',
   importantTitle: 'IMPORTANTE',
   importantIntro: 'Cosa fare ora, in questo ordine:',
+  importantLegacy:
+    'I tuoi file delle soglie vengono dalla versione 1.x ({files}). La versione 2.0 confronta con un riferimento approssimato finché non li ricalcoli (passo 1 qui sotto); vedi docs/upgrading.md.',
   importantFixFirst:
     'Prima aggiungi la fixture perf (riquadro rosso sopra): fino ad allora nessun endpoint viene misurato.',
   importantThresholds:
@@ -1101,6 +1111,8 @@ const uk: Messages = {
   runLesson: 'Вимірювання — це ваша звичайна команда тестів із PW_PERF_MODE.',
   importantTitle: 'ВАЖЛИВО',
   importantIntro: 'Що робити далі, у такому порядку:',
+  importantLegacy:
+    'Ваші файли порогів походять з версії 1.x ({files}). Версія 2.0 порівнює з приблизною точкою відліку, доки ви не обчислите їх знову (крок 1 нижче); див. docs/upgrading.md.',
   importantFixFirst:
     'Спершу додайте фікстуру perf (червона рамка вище): доти жоден ендпоінт не вимірюється.',
   importantThresholds:
@@ -1284,6 +1296,8 @@ const ru: Messages = {
   runLesson: 'Измерение — это ваша обычная команда тестов с PW_PERF_MODE.',
   importantTitle: 'ВАЖНО',
   importantIntro: 'Что делать дальше, в таком порядке:',
+  importantLegacy:
+    'Ваши файлы порогов из версии 1.x ({files}). Версия 2.0 сравнивает с приблизительной точкой отсчёта, пока вы не рассчитаете их заново (шаг 1 ниже); см. docs/upgrading.md.',
   importantFixFirst:
     'Сначала добавьте фикстуру perf (красная рамка выше): до этого ни один эндпоинт не измеряется.',
   importantThresholds:
