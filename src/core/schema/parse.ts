@@ -11,10 +11,18 @@ import type {
 } from '../types/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
 import { expandSteps } from '../config/steps.ts';
+import { MAX_PASS_MEDIANS } from '../stats/baseline.ts';
 import { compileStatusMatcher } from '../stats/classification.ts';
 import { child, isRecord, Sink } from './dsl.ts';
 import type { Problem, Schema } from './dsl.ts';
-import { outcomeFile, runReport, sampleBatch, thresholdsFile } from './formats.ts';
+import {
+  outcomeFile,
+  runReport,
+  sampleBatch,
+  thresholdsFile,
+  thresholdsFileV3,
+} from './formats.ts';
+import { convertLegacyThresholds } from './legacy.ts';
 
 export type SchemaIssueCode =
   | 'SCHEMA_INVALID_JSON'
@@ -42,12 +50,13 @@ export const MAX_PROBLEMS = 5;
  * report went to version 2 (02-REQ-30); removing custom measurements (D-32) moved the sample
  * batch to 2, the thresholds file to 2 and the run report to 3 (02-REQ-33); APIRequestContext
  * calls moved the sample batch to 3 (02-REQ-40); 1.1.0 moves the run report to 5, the
- * thresholds file to 3 and the sample batch to 4 (02-REQ-43).
+ * thresholds file to 3 and the sample batch to 4 (02-REQ-43); 2.0.0 moves the run report to 6
+ * and the thresholds file to 4 (02-REQ-44).
  */
 export const SCHEMA_VERSIONS = {
   samples: 4,
-  runReport: 5,
-  thresholds: 3,
+  runReport: 6,
+  thresholds: 4,
   outcome: 1,
 } as const;
 
@@ -67,6 +76,12 @@ export interface VersionedFormat {
   schema: Schema;
   /** Checks the schema cannot express; run only on a document that passed `schema`. */
   extraChecks?: (document: JsonObject, sink: Sink) => void;
+  /**
+   * Older versions read with their own format and converted, instead of migrated step by step
+   * (thresholds files of 1.x, 02-REQ-47): versions up to `format.current` are migrated and
+   * validated by `format`, then `convert` gives the document of the current version.
+   */
+  legacy?: { format: VersionedFormat; convert: (document: JsonObject) => unknown };
 }
 
 const HINTS: Record<SchemaIssueCode, string> = {
@@ -222,6 +237,19 @@ export function parseVersioned(
     );
   }
 
+  const legacy = format.legacy;
+  if (legacy !== undefined && version <= legacy.format.current) {
+    const old =
+      version < legacy.format.current
+        ? migrate(document, version, legacy.format.current, legacy.format.migrations)
+        : document;
+    const invalidOld = validate(old, source, legacy.format);
+    if (invalidOld !== null) return failure(invalidOld);
+    return {
+      ok: true,
+      value: { document: legacy.convert(old) as JsonObject, migratedFrom: version },
+    };
+  }
   const current =
     version < format.current
       ? migrate(document, version, format.current, format.migrations)
@@ -593,6 +621,71 @@ export function migrateRunReportV4(document: JsonObject): JsonObject {
   };
 }
 
+/** Rules of 1.x that 2.0.0 keeps only as legacy checks of a migrated report (02-REQ-44). */
+const LEGACY_RULES: ReadonlySet<unknown> = new Set(['percentile', 'p99', 'apdex', 'wilson']);
+
+/** A check of a v5 report in the form of version 6 (02-REQ-44). */
+function v6Check(check: unknown): unknown {
+  if (!isRecord(check)) return check;
+  if (LEGACY_RULES.has(check.rule)) return { ...check, legacy: true };
+  const { hardLimitExceeded: _hard, ...rest } = check;
+  // The 1.x median limit had its headroom built in: an absolute limit (maxMedian).
+  return check.rule === 'median' ? { ...rest, rule: 'maxMedian', pass: 1 } : rest;
+}
+
+/** Evaluation of one aggregate of a v5 report in the form of version 6 (02-REQ-44). */
+function withV6AggregateFields(aggregate: unknown): unknown {
+  if (!isRecord(aggregate)) return aggregate;
+  const evaluation = aggregate.evaluation;
+  if (!isRecord(evaluation)) return { ...aggregate, perPass: [] };
+  const limits = isRecord(evaluation.limits) ? evaluation.limits : {};
+  return {
+    ...aggregate,
+    perPass: [],
+    evaluation: {
+      ...evaluation,
+      limits: {
+        maxMedian: limits.median,
+        maxErrorRate: limits.maxErrorRate,
+        maxNonSuccessRate: limits.maxNonSuccessRate,
+      },
+      baseline: null,
+      checks: Array.isArray(evaluation.checks) ? evaluation.checks.map(v6Check) : evaluation.checks,
+    },
+  };
+}
+
+/** evaluation.counts.<kind> of a v5 report in the form of version 6 (09-REQ-17). */
+function v6Counts(counts: unknown): unknown {
+  if (!isRecord(counts)) return counts;
+  const { medianOnly: _medianOnly, ...rest } = counts;
+  return { ...rest, withBaseline: 0, lowSensitivity: 0 };
+}
+
+/**
+ * Run report v5 → v6 (02-REQ-44, 02-AC-27), a pure change of format: aggregates get perPass []
+ * and baseline null; the median check of 1.x becomes a maxMedian check with the same actual and
+ * limit (its limit had the headroom built in) and limits.median becomes limits.maxMedian; the
+ * checks percentile, p99, apdex and wilson stay with legacy: true and their hardLimitExceeded,
+ * so result, blocking, the counts and the status stay consistent with the keys (02-REQ-15); the
+ * counts lose medianOnly and get withBaseline and lowSensitivity 0; evaluation.environment is [].
+ */
+export function migrateRunReportV5(document: JsonObject): JsonObject {
+  const evaluation = document.evaluation;
+  return {
+    ...document,
+    evaluation: isRecord(evaluation)
+      ? {
+          ...evaluation,
+          counts: mapValues(evaluation.counts, v6Counts),
+          environment: [],
+        }
+      : evaluation,
+    endpoints: mapValues(document.endpoints, withV6AggregateFields),
+    steps: mapValues(document.steps, withV6AggregateFields),
+  };
+}
+
 export const RUN_REPORT_FORMAT: VersionedFormat = {
   name: 'run report',
   schemaFile: 'run-report.schema.json',
@@ -602,27 +695,70 @@ export const RUN_REPORT_FORMAT: VersionedFormat = {
     2: migrateRunReportV2,
     3: migrateRunReportV3,
     4: migrateRunReportV4,
+    5: migrateRunReportV5,
   },
   schema: runReport,
   extraChecks: checkRunReport,
+};
+
+/** `until` of every entry is a calendar date (02-REQ-29); the schema checks only the format. */
+function checkUntil(document: JsonObject, sink: Sink): void {
+  const entries = document.entries as Record<string, Record<string, unknown>>;
+  for (const [name, entry] of Object.entries(entries)) {
+    if (typeof entry.until === 'string' && !isCalendarDate(entry.until)) {
+      sink.add(child(child('/entries', name), 'until'), 'must be an existing calendar date');
+    }
+  }
+}
+
+/**
+ * Checks of a version 4 baseline the schema cannot express (02-REQ-45): passMedians has
+ * min(seenInPasses, 20) items, spread is null exactly when seenInPasses is 1, samples is at
+ * least seenInPasses.
+ */
+function checkBaselines(document: JsonObject, sink: Sink): void {
+  const entries = document.entries as Record<string, Record<string, unknown>>;
+  for (const [name, entry] of Object.entries(entries)) {
+    const baseline = entry.baseline as
+      | { passMedians: unknown[]; seenInPasses: number; samples: number; spread: unknown }
+      | undefined;
+    if (baseline === undefined) continue;
+    const pointer = child(child('/entries', name), 'baseline');
+    const k = baseline.seenInPasses;
+    if (baseline.passMedians.length !== Math.min(k, MAX_PASS_MEDIANS)) {
+      sink.add(child(pointer, 'passMedians'), 'must have min(seenInPasses, 20) items');
+    }
+    if ((baseline.spread === null) !== (k === 1)) {
+      sink.add(child(pointer, 'spread'), 'must be null exactly when seenInPasses is 1');
+    }
+    if (baseline.samples < k) sink.add(child(pointer, 'samples'), 'must be >= seenInPasses');
+  }
+}
+
+/** Thresholds files of 1.x: versions 1–3 (02-REQ-47). */
+export const THRESHOLDS_V3_FORMAT: VersionedFormat = {
+  name: 'thresholds file',
+  schemaFile: 'thresholds-v3.schema.json',
+  current: 3,
+  // v1 → v2 changes no content (02-REQ-33): a v1 file of kind custom fails validation after it.
+  // v2 → v3 changes no content either: the fields of 1.1.0 are optional (02-REQ-43).
+  migrations: { 1: (document) => document, 2: (document) => document },
+  schema: thresholdsFileV3,
+  extraChecks: checkUntil,
 };
 
 export const THRESHOLDS_FORMAT: VersionedFormat = {
   name: 'thresholds file',
   schemaFile: 'thresholds.schema.json',
   current: SCHEMA_VERSIONS.thresholds,
-  // v1 → v2 changes no content (02-REQ-33): a v1 file of kind custom fails validation after it.
-  // v2 → v3 changes no content either: the fields of 1.1.0 are optional (02-REQ-43).
-  migrations: { 1: (document) => document, 2: (document) => document },
+  // Version 4 holds baselines instead of limits: files of 1.x are converted (02-REQ-47).
+  migrations: {},
   schema: thresholdsFile,
   extraChecks(document, sink) {
-    const entries = document.entries as Record<string, Record<string, unknown>>;
-    for (const [name, entry] of Object.entries(entries)) {
-      if (typeof entry.until === 'string' && !isCalendarDate(entry.until)) {
-        sink.add(child(child('/entries', name), 'until'), 'must be an existing calendar date');
-      }
-    }
+    checkUntil(document, sink);
+    checkBaselines(document, sink);
   },
+  legacy: { format: THRESHOLDS_V3_FORMAT, convert: convertLegacyThresholds },
 };
 
 export const OUTCOME_FORMAT: VersionedFormat = {
@@ -646,8 +782,8 @@ export function parseRunReport(text: string, source: string): Result<RunReport, 
 }
 
 /**
- * 02-REQ-10, 02-REQ-12, 02-REQ-22, 02-REQ-29. migratedFrom: original schemaVersion when the
- * file was migrated (the caller warns THRESHOLDS_FILE_OUTDATED).
+ * 02-REQ-10, 02-REQ-12, 02-REQ-22, 02-REQ-29, 02-REQ-47. migratedFrom: original schemaVersion of
+ * a 1.x file, converted to version 4 in memory (the caller warns THRESHOLDS_FILE_OUTDATED).
  */
 export function parseThresholdsFile(
   text: string,

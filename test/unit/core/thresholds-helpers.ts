@@ -31,16 +31,8 @@ const NO_EVALUATION: KeyEvaluation = {
   result: 'not-evaluated',
   reason: 'no-rules',
   thresholdSource: 'default',
-  limits: {
-    t: null,
-    median: 2000,
-    percentile: 2000,
-    p99: 4000,
-    minApdex: null,
-    maxWilson: null,
-    maxErrorRate: 0.05,
-    maxNonSuccessRate: null,
-  },
+  limits: { maxMedian: 2000, maxErrorRate: 0.05, maxNonSuccessRate: null },
+  baseline: null,
   checks: [],
   muted: null,
   workload: null,
@@ -70,6 +62,12 @@ export interface ReportSpec {
   host?: Partial<RunReport['host']>;
   normalization?: string;
   projects?: RunReport['runConditions']['projects'];
+  /** runConditions.workers; 1 by default. */
+  workers?: number;
+  /** Completed passes; 10 by default. */
+  passes?: number;
+  /** shards.total of a merged report; null by default. */
+  shards?: number | null;
 }
 
 export const HOST: RunReport['host'] = {
@@ -93,14 +91,15 @@ export function runReport(spec: ReportSpec = {}): RunReport {
     notEvaluated: 0,
     tooFewSamples: 0,
     fileEntriesNotEvaluated: 0,
-    medianOnly: 0,
+    withBaseline: 0,
+    lowSensitivity: 0,
     unseenThresholdEntries: 0,
     violations: 0,
     blockingViolations: 0,
     muted: 0,
   };
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     tool: { name: 'playwright-performance-regression', version: '0.1.0' },
     runId: spec.runId ?? 'run-1',
     mode: spec.mode ?? 'thresholds',
@@ -114,10 +113,34 @@ export function runReport(spec: ReportSpec = {}): RunReport {
     ci: null,
     host: { ...HOST, ...spec.host },
     playwright: { version: spec.playwrightVersion ?? '1.57.0' },
-    passes: { planned: 10, completed: 10, failed: [] },
-    shards: null,
+    passes: { planned: spec.passes ?? 10, completed: spec.passes ?? 10, failed: [] },
+    shards:
+      spec.shards === undefined || spec.shards === null
+        ? null
+        : {
+            total: spec.shards,
+            missing: [],
+            list: Array.from({ length: spec.shards }, (_, i) => ({
+              index: i + 1,
+              runId: `shard-${String(i + 1)}`,
+              startedAt: '2026-11-18T10:00:00.000Z',
+              finishedAt: '2026-11-18T10:05:00.000Z',
+              status: 'passed' as const,
+              passes: { planned: spec.passes ?? 10, completed: spec.passes ?? 10, failed: [] },
+              tests: {
+                status: 'passed' as const,
+                expected: 1,
+                unexpected: 0,
+                flaky: 0,
+                skipped: 0,
+              },
+              samples: 0,
+              host: { ...HOST },
+              buildUrl: null,
+            })),
+          },
     runConditions: {
-      workers: 1,
+      workers: spec.workers ?? 1,
       projects: spec.projects ?? [
         {
           name: 'chromium',
@@ -134,6 +157,7 @@ export function runReport(spec: ReportSpec = {}): RunReport {
       status: 'passed',
       gateEnabled: false,
       counts: { api: { ...counts }, step: { ...counts } },
+      environment: [],
     },
     thresholdFiles: [],
     warnings: [],
@@ -164,16 +188,11 @@ export function generated(partial: Partial<Generated> = {}): Generated {
     sourceRunId: 'run-0',
     sourceRunStartedAt: '2026-11-17T10:00:00.000Z',
     sourceSampleCount: 100,
-    evaluatedPercentile: 'p95',
     derivation: {
-      t: { min: 500, max: 2000, medianFactor: 2 },
-      smallSampleN: 20,
+      preset: 'normal',
+      frequentMinSamplesPerPass: 3,
+      fallbackSpread: 0.2,
       margins: {
-        median: { relative: 0.4, minMs: 100, smallSampleRelative: 0.8 },
-        percentile: { relative: 0.4, minMs: 100, smallSampleRelative: 0.8 },
-        p99: { relative: 0.2, minGapMs: 50, minGapRelative: 0.1 },
-        apdex: { absolute: 0.05, smallSampleAbsolute: 0.1 },
-        wilson: { factor: 1.5, add: 0.02, min: 0.03, max: 0.15, smallSampleMin: 0.1 },
         errors: { factor: 1.5, add: 0.02, min: 0.05 },
         nonSuccess: { factor: 1.5, add: 0.02, min: 0.05 },
       },
@@ -184,6 +203,8 @@ export function generated(partial: Partial<Generated> = {}): Generated {
     normalization: '0a3f9c21d47b6e',
     coldSamples: 1,
     sourcePasses: 10,
+    workers: 1,
+    shards: 1,
     ...partial,
   };
 }
@@ -192,12 +213,13 @@ export function file(
   kind: Kind,
   entries: Record<string, ThresholdsEntry> = {},
   gen: Generated | null = generated(),
+  typicalSpread: ThresholdsFile['typicalSpread'] = null,
 ): LoadedThresholdsFile {
   return {
     status: 'loaded',
     kind,
     path: `pw-perf-thresholds${kind === 'step' ? '.steps' : ''}.json`,
-    file: { schemaVersion: 3, kind, generated: gen, entries },
+    file: { schemaVersion: 4, kind, generated: gen, typicalSpread, entries },
   };
 }
 
@@ -260,5 +282,58 @@ export function loadedFile(content: ThresholdsFile, migratedFrom?: number): Load
     path: `pw-perf-thresholds${content.kind === 'step' ? '.steps' : ''}.json`,
     file: structuredClone(content),
     ...(migratedFrom === undefined ? {} : { migratedFrom }),
+  };
+}
+
+/** The golden set of 08-AC-29 (test/golden/stats/baseline.json). */
+export interface GoldenSet {
+  thresholdsRun: Record<string, (number[] | null)[]>;
+  typicalSpread: ThresholdsFile['typicalSpread'];
+  baselines: Record<
+    string,
+    {
+      center: number;
+      passMedians: number[];
+      seenInPasses: number;
+      samples: number;
+      class: 'frequent' | 'rare';
+      spread: number | null;
+      minDetectableChange: number;
+    }
+  >;
+}
+
+export const GOLDEN_SET = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../golden/stats/baseline.json'), 'utf8'),
+) as GoldenSet;
+
+/**
+ * The golden set as aggregates of a thresholds run: the evaluated samples of every pass, the pass
+ * medians of the golden table (08-AC-29).
+ */
+export function goldenSetEndpoints(): Record<string, ReportAggregateSpec> {
+  const result: Record<string, ReportAggregateSpec> = {};
+  for (const [key, passes] of Object.entries(GOLDEN_SET.thresholdsRun)) {
+    const medians = [...(GOLDEN_SET.baselines[key]?.passMedians ?? [])];
+    const perPass: [number, number, number][] = [];
+    const durations: [number, number][] = [];
+    passes.forEach((samples, i) => {
+      if (samples === null) return;
+      perPass.push([i + 1, samples.length, medians.shift() ?? 0]);
+      for (const ms of samples) durations.push([1, ms]);
+    });
+    result[key] = { durations, perPass };
+  }
+  return result;
+}
+
+/**
+ * A key seen in every pass with `perPassN` samples at the given pass medians (each pass's
+ * samples all equal its median).
+ */
+export function passesSpec(medians: number[], perPassN = 40): ReportAggregateSpec {
+  return {
+    durations: medians.map((m) => [perPassN, m]),
+    perPass: medians.map((m, i) => [i + 1, perPassN, m]),
   };
 }

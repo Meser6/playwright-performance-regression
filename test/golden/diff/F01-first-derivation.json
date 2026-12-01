@@ -1,6 +1,6 @@
 {
   "name": "F01-first-derivation",
-  "description": "Diff of a first derivation (D02): every derived key added, keys with too few samples skipped.",
+  "description": "Diff of a first derivation (D02): every key with an evaluated sample added, the key without one skipped.",
   "input": {
     "config": {},
     "options": {"env":"qa"},
@@ -25,35 +25,36 @@
     {
       "kind": "api",
       "fileStatus": "created",
-      "level": "p95",
       "keys": [
+        {"key":"GET /api/always-failing","category":"skipped","changes":[],"samples":{"success":0,"count":12,"statuses":{"500":12}}},
         {
-          "key": "GET /api/always-failing",
-          "category": "skipped",
+          "key": "GET /api/rare",
+          "category": "added",
           "changes": [],
-          "samples": {"success":0,"count":12,"needed":5,"statuses":{"500":12}}
+          "limits": {"center":200,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
         },
-        {"key":"GET /api/rare","category":"skipped","changes":[],"samples":{"success":3,"count":3,"needed":5,"statuses":{"200":3}}},
         {
           "key": "GET /api/search?q",
           "category": "added",
           "changes": [],
-          "limits": {"t":500,"median":196,"percentile":854,"p99":940,"minApdex":0.9,"maxWilson":0.15,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
+          "limits": {"center":95.5,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
         },
         {
           "key": "GET /api/tickets",
           "category": "added",
           "changes": [],
-          "limits": {"t":500,"median":280,"percentile":376,"p99":510,"minApdex":0.945,"maxWilson":0.035,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
+          "limits": {"center":180,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
         },
         {
           "key": "POST /api/orders",
           "category": "added",
           "changes": [],
-          "limits": {"t":868,"median":896,"percentile":1820,"p99":2002,"minApdex":0.9,"maxWilson":0.15,"maxErrorRate":0.075,"maxNonSuccessRate":0.157}
+          "limits": {"center":640,"range":22,"maxErrorRate":0.075,"maxNonSuccessRate":0.157}
         }
       ],
-      "counts": {"added":3,"removed":0,"loosened":0,"tightened":0,"mixed":0,"unchanged":0,"locked":0,"unseen":0,"skipped":2}
+      "counts": {"added":4,"removed":0,"loosened":0,"tightened":0,"mixed":0,"unchanged":0,"locked":0,"unseen":0,"skipped":1},
+      "typicalSpread": {"before":null,"after":{"frequent":{"value":0.2,"keys":0},"rare":{"value":0.2,"keys":0}}},
+      "sensitivity": {"withBaseline":4,"lowSensitivity":4,"seenOnce":4,"factor":2}
     }
   ]
 }

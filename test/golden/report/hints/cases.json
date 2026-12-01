@@ -1,144 +1,5 @@
 [
   {
-    "name": "HINT_HARD_LIMIT: a blocking time check above the hard limit; the median also gives HINT_SLOWDOWN",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 2500,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": true,
-            "blocking": true
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 2600,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": true,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_HARD_LIMIT",
-        "params": {
-          "rule": "median",
-          "usage": 2.5,
-          "factor": 2
-        }
-      },
-      {
-        "code": "HINT_SLOWDOWN",
-        "params": {
-          "usage": 2.5
-        }
-      }
-    ],
-    "texts": [
-      "Median is 2.50× its limit, above the hard limit of 2×: it fails the run regardless of tolerance.",
-      "The median is 150% over its limit: most responses are slower, not only the tail."
-    ]
-  },
-  {
-    "name": "HINT_HARD_LIMIT needs a blocking check: a muted hard-limit percentile gives only HINT_SHIFT and HINT_MUTED",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": {
-          "until": "2026-12-31",
-          "note": "Known",
-          "expired": false
-        },
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 2100,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": true,
-            "blocking": false
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_SHIFT",
-        "params": {
-          "usage": 2.1,
-          "medianUsage": 0.9
-        }
-      },
-      {
-        "code": "HINT_MUTED",
-        "params": {}
-      }
-    ],
-    "texts": [
-      "p95 is 110% over its limit and the median is at 90% of its limit: the whole distribution moved up.",
-      "Muted until 2026-12-31: this violation does not fail the run (Known)."
-    ]
-  },
-  {
     "name": "HINT_SLOWDOWN: the median is over its limit",
     "input": {
       "count": 50,
@@ -153,13 +14,9 @@
       "evaluation": {
         "result": "fail",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -170,28 +27,7 @@
             "observed": null,
             "limit": 1000,
             "passed": false,
-            "hardLimitExceeded": false,
             "blocking": true
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 1200,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1900,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
           }
         ]
       }
@@ -206,290 +42,6 @@
     ],
     "texts": [
       "The median is 10% over its limit: most responses are slower, not only the tail."
-    ]
-  },
-  {
-    "name": "HINT_TAIL: u(median) exactly 0.8",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 800,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 1500,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1900,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_TAIL",
-        "params": {
-          "usage": 1.5,
-          "medianUsage": 0.8
-        }
-      }
-    ],
-    "texts": [
-      "p95 is 50% over its limit while the median is at 80% of its limit: a growing tail of slow responses, not a general slowdown."
-    ]
-  },
-  {
-    "name": "HINT_SHIFT: u(median) 0.8001",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 800.1,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 1500,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1900,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_SHIFT",
-        "params": {
-          "usage": 1.5,
-          "medianUsage": 0.8001
-        }
-      }
-    ],
-    "texts": [
-      "p95 is 50% over its limit and the median is at 80% of its limit: the whole distribution moved up."
-    ]
-  },
-  {
-    "name": "HINT_OUTLIERS: only p99 is over its limit",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 500,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 2500,
-            "observed": null,
-            "limit": 2000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_OUTLIERS",
-        "params": {
-          "usage": 1.25,
-          "max": 3100
-        }
-      }
-    ],
-    "texts": [
-      "Only p99 is over its limit (by 25%): a few very slow responses, up to 3100 ms; see the slowest samples."
-    ]
-  },
-  {
-    "name": "HINT_OUTLIERS needs a passed percentile check: p99 and percentile over give HINT_TAIL only",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 500,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 1100,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 2500,
-            "observed": null,
-            "limit": 2000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_TAIL",
-        "params": {
-          "usage": 1.1,
-          "medianUsage": 0.5
-        }
-      }
-    ],
-    "texts": [
-      "p95 is 10% over its limit while the median is at 50% of its limit: a growing tail of slow responses, not a general slowdown."
     ]
   },
   {
@@ -511,13 +63,9 @@
       "evaluation": {
         "result": "fail",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -528,27 +76,6 @@
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 600,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           },
           {
@@ -558,7 +85,6 @@
             "observed": 0.1,
             "limit": 0.05,
             "passed": false,
-            "hardLimitExceeded": false,
             "blocking": true
           }
         ]
@@ -598,13 +124,9 @@
       "evaluation": {
         "result": "fail",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -615,27 +137,6 @@
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 600,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           },
           {
@@ -645,7 +146,6 @@
             "observed": 0.1,
             "limit": 0.05,
             "passed": false,
-            "hardLimitExceeded": false,
             "blocking": true
           }
         ]
@@ -687,13 +187,9 @@
       "evaluation": {
         "result": "fail",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -704,7 +200,6 @@
             "observed": 0.12,
             "limit": 0.05,
             "passed": false,
-            "hardLimitExceeded": false,
             "blocking": true
           }
         ]
@@ -735,307 +230,6 @@
     ]
   },
   {
-    "name": "HINT_APDEX: Apdex below its limit while the time checks pass",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 400,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1800,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "apdex",
-            "n": 50,
-            "actual": 0.83,
-            "observed": 0.78,
-            "limit": 0.85,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_APDEX",
-        "params": {
-          "apdex": 0.78,
-          "limit": 0.85,
-          "t": 500
-        }
-      }
-    ],
-    "texts": [
-      "Apdex 0.780 is below the limit of 0.850 although the percentiles are within limits: many responses are slower than T = 500 ms."
-    ]
-  },
-  {
-    "name": "HINT_APDEX needs passing time checks: with the median over only HINT_SLOWDOWN",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 1100,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1800,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "apdex",
-            "n": 50,
-            "actual": 0.83,
-            "observed": 0.78,
-            "limit": 0.85,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_SLOWDOWN",
-        "params": {
-          "usage": 1.1
-        }
-      }
-    ],
-    "texts": [
-      "The median is 10% over its limit: most responses are slower, not only the tail."
-    ]
-  },
-  {
-    "name": "HINT_SLOW_SHARE: the share of slow responses is above its limit while the time checks pass",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 400,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1800,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "wilson",
-            "n": 50,
-            "actual": 0.071,
-            "observed": 0.12,
-            "limit": 0.05,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_SLOW_SHARE",
-        "params": {
-          "share": 0.12,
-          "limit": 0.05,
-          "t": 500
-        }
-      }
-    ],
-    "texts": [
-      "12.0% of responses are slower than T = 500 ms (limit 5.0%) although the percentiles are within limits: a slow minority."
-    ]
-  },
-  {
-    "name": "HINT_MEDIAN_ONLY: a failed key evaluated by the median only",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 8,
-            "actual": 1200,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "hardLimitExceeded": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_SLOWDOWN",
-        "params": {
-          "usage": 1.2
-        }
-      },
-      {
-        "code": "HINT_MEDIAN_ONLY",
-        "params": {
-          "n": 8
-        }
-      }
-    ],
-    "texts": [
-      "The median is 20% over its limit: most responses are slower, not only the tail.",
-      "Only the median was evaluated (n = 8): add repetitions for a reliable verdict."
-    ]
-  },
-  {
     "name": "HINT_MUTED: an active muting of a failed key; an expired one gives no hint",
     "input": {
       "count": 50,
@@ -1050,13 +244,9 @@
       "evaluation": {
         "result": "fail",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": {
           "until": "2026-12-31",
@@ -1071,28 +261,7 @@
             "observed": null,
             "limit": 1000,
             "passed": false,
-            "hardLimitExceeded": false,
             "blocking": true
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1800,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
           }
         ]
       }
@@ -1129,13 +298,9 @@
       "evaluation": {
         "result": "fail",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": {
           "until": "2026-01-31",
@@ -1150,28 +315,7 @@
             "observed": null,
             "limit": 1000,
             "passed": false,
-            "hardLimitExceeded": false,
             "blocking": true
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1800,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
           }
         ]
       }
@@ -1203,13 +347,9 @@
       "evaluation": {
         "result": "pass",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -1220,27 +360,6 @@
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 600,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           }
         ]
@@ -1273,13 +392,9 @@
       "evaluation": {
         "result": "pass",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -1290,27 +405,6 @@
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 600,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           }
         ]
@@ -1332,13 +426,9 @@
       "evaluation": {
         "result": "not-evaluated",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": []
@@ -1371,44 +461,19 @@
       "evaluation": {
         "result": "pass",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
           {
             "rule": "median",
             "n": 50,
-            "actual": 500,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
             "actual": 900,
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1700,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           }
         ]
@@ -1418,13 +483,13 @@
       {
         "code": "HINT_NEAR_LIMIT",
         "params": {
-          "rule": "percentile",
+          "rule": "median",
           "usage": 0.9
         }
       }
     ],
     "texts": [
-      "All checks pass, but p95 is at 90% of its limit: the next run may fail."
+      "All checks pass, but median is at 90% of its limit: the next run may fail."
     ]
   },
   {
@@ -1442,44 +507,19 @@
       "evaluation": {
         "result": "pass",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
           {
             "rule": "median",
             "n": 50,
-            "actual": 500,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
             "actual": 899.9,
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 1700,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           }
         ]
@@ -1503,13 +543,9 @@
       "evaluation": {
         "result": "pass",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -1520,7 +556,6 @@
             "observed": 0.01,
             "limit": 0.05,
             "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           },
           {
@@ -1530,17 +565,6 @@
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           }
         ]
@@ -1560,88 +584,7 @@
     ]
   },
   {
-    "name": "HINT_NEAR_LIMIT for an Apdex close to its limit: usage (1 - actual) / (1 - limit)",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "pass",
-        "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 300,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 400,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 800,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "apdex",
-            "n": 50,
-            "actual": 0.865,
-            "observed": 0.9,
-            "limit": 0.85,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_NEAR_LIMIT",
-        "params": {
-          "rule": "apdex",
-          "usage": 0.9
-        }
-      }
-    ],
-    "texts": [
-      "All checks pass, but Apdex is at 90% of its limit: the next run may fail."
-    ]
-  },
-  {
-    "name": "a key matching five rules gets the first three in table order",
+    "name": "a key matching four rules gets the first three in rule order",
     "input": {
       "count": 10,
       "errorCount": 6,
@@ -1656,13 +599,9 @@
       "evaluation": {
         "result": "fail",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -1673,7 +612,6 @@
             "observed": null,
             "limit": 1000,
             "passed": false,
-            "hardLimitExceeded": true,
             "blocking": true
           },
           {
@@ -1683,21 +621,12 @@
             "observed": 0.6,
             "limit": 0.05,
             "passed": false,
-            "hardLimitExceeded": false,
             "blocking": true
           }
         ]
       }
     },
     "expected": [
-      {
-        "code": "HINT_HARD_LIMIT",
-        "params": {
-          "rule": "median",
-          "usage": 2.5,
-          "factor": 2
-        }
-      },
       {
         "code": "HINT_SLOWDOWN",
         "params": {
@@ -1713,12 +642,18 @@
           "count": 6,
           "errors": 6
         }
+      },
+      {
+        "code": "HINT_FAILED_TESTS",
+        "params": {
+          "share": 0.6
+        }
       }
     ],
     "texts": [
-      "Median is 2.50× its limit, above the hard limit of 2×: it fails the run regardless of tolerance.",
       "The median is 150% over its limit: most responses are slower, not only the tail.",
-      "Error rate 60.0% is above the limit of 5.0%, mostly 500 (6 of 6 errors)."
+      "Error rate 60.0% is above the limit of 5.0%, mostly 500 (6 of 6 errors).",
+      "60.0% of the samples come from failed tests: the results may be distorted."
     ]
   },
   {
@@ -1736,13 +671,9 @@
       "evaluation": {
         "result": "pass",
         "limits": {
-          "t": 500,
-          "median": 1000,
-          "percentile": 1000,
-          "p99": 2000,
-          "minApdex": 0.85,
-          "maxWilson": 0.05,
-          "maxErrorRate": 0.05
+          "maxMedian": 1000,
+          "maxErrorRate": 0.05,
+          "maxNonSuccessRate": null
         },
         "muted": null,
         "checks": [
@@ -1753,27 +684,6 @@
             "observed": null,
             "limit": 1000,
             "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "percentile",
-            "n": 50,
-            "actual": 400,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "hardLimitExceeded": false,
-            "blocking": false
-          },
-          {
-            "rule": "p99",
-            "n": 50,
-            "actual": 800,
-            "observed": null,
-            "limit": 2000,
-            "passed": true,
-            "hardLimitExceeded": false,
             "blocking": false
           }
         ]

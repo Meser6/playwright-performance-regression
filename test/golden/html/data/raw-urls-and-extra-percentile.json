@@ -235,22 +235,22 @@
         "count": 12,
         "errorCount": 1,
         "evaluation": {
+          "baseline": null,
           "checks": [
             {
               "actual": 180.2,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 900,
               "n": 10,
               "observed": null,
+              "pass": 1,
               "passed": true,
-              "rule": "median",
+              "rule": "maxMedian",
               "usage": 0.2002
             },
             {
               "actual": 0.0149,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 12,
               "observed": 0.083,
@@ -261,13 +261,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": 0.05,
-            "median": 900,
-            "minApdex": 0.85,
-            "p99": 2100,
-            "percentile": 1400,
-            "t": 500
+            "maxMedian": 900,
+            "maxNonSuccessRate": null
           },
           "muted": {
             "expired": false,
@@ -314,6 +309,7 @@
           ]
         },
         "nonSuccessCount": 1,
+        "perPass": [],
         "samples": {
           "retained": 10,
           "sampled": false
@@ -380,12 +376,13 @@
           "fromDefaults": 1,
           "fromFile": 1,
           "keys": 2,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 1,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 1
+          "violations": 1,
+          "withBaseline": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -393,14 +390,16 @@
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [],
       "gateEnabled": true,
       "status": "failed"
     },
@@ -444,7 +443,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,
@@ -834,22 +833,22 @@
         "count": 12,
         "errorCount": 1,
         "evaluation": {
+          "baseline": null,
           "checks": [
             {
               "actual": 180.2,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 900,
               "n": 10,
               "observed": null,
+              "pass": 1,
               "passed": true,
-              "rule": "median",
+              "rule": "maxMedian",
               "usage": 0.2002
             },
             {
               "actual": 0.0149,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 12,
               "observed": 0.083,
@@ -860,13 +859,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": 0.05,
-            "median": 900,
-            "minApdex": 0.85,
-            "p99": 2100,
-            "percentile": 1400,
-            "t": 500
+            "maxMedian": 900,
+            "maxNonSuccessRate": null
           },
           "muted": {
             "expired": false,
@@ -913,6 +907,7 @@
           ]
         },
         "nonSuccessCount": 1,
+        "perPass": [],
         "samples": {
           "durations": [
             150.1,
@@ -990,12 +985,13 @@
           "fromDefaults": 1,
           "fromFile": 1,
           "keys": 2,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 1,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 1
+          "violations": 1,
+          "withBaseline": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -1003,14 +999,16 @@
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [],
       "gateEnabled": true,
       "status": "failed"
     },
@@ -1054,7 +1052,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,

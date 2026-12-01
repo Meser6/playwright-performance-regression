@@ -31,6 +31,11 @@ export interface AggregateSpec {
   other?: number;
   /** Status label of the `other` samples; 404 by default. */
   otherStatus?: string;
+  /**
+   * Per-pass data as [pass, n, median]; by default one pass 1 with every successful sample and
+   * the median of `durations` (08-REQ-48).
+   */
+  perPass?: [number, number, number][];
 }
 
 /** Expands a compact aggregate into AggregateStats as the aggregator (08) builds it. */
@@ -76,6 +81,9 @@ export function aggregate(spec: AggregateSpec, level = 'p95'): AggregateStats {
     // 404 and 500 are outside the default successStatuses (08-REQ-46).
     nonSuccessCount: other + errors,
     failedTimings: [],
+    perPass:
+      spec.perPass?.map(([pass, count, median]) => ({ pass, n: count, median })) ??
+      (n === 0 ? [] : [{ pass: 1, n, median: roundMs(percentile(durations, 50) ?? 0) }]),
   };
 }
 
@@ -111,20 +119,47 @@ export function thresholdsFile(
   kind: Kind,
   entries: Record<string, ThresholdsEntry>,
   generated: ThresholdsFile['generated'] = null,
+  typicalSpread: ThresholdsFile['typicalSpread'] = null,
 ): ThresholdsFile {
-  return { schemaVersion: 3, kind, generated, entries };
+  return { schemaVersion: 4, kind, generated, typicalSpread, entries };
 }
+
+/** A baseline of an entry (02-REQ-45): K passes with the same median, spread `spread`. */
+export function baseline(
+  center: number,
+  seenInPasses = 5,
+  spread: number | null = seenInPasses === 1 ? null : 0.02,
+  cls: 'frequent' | 'rare' = 'frequent',
+): NonNullable<ThresholdsEntry['baseline']> {
+  return {
+    center,
+    passMedians: Array.from({ length: Math.min(seenInPasses, 20) }, () => center) as NonNullable<
+      ThresholdsEntry['baseline']
+    >['passMedians'],
+    seenInPasses,
+    samples: cls === 'frequent' ? 20 * seenInPasses : seenInPasses,
+    class: cls,
+    spread,
+  };
+}
+
+/** Typical spread of a file (08-REQ-52): frequent 0.02 from 3 keys, rare fallback. */
+export const TYPICAL_SPREAD: NonNullable<ThresholdsFile['typicalSpread']> = {
+  frequent: { value: 0.02, keys: 3 },
+  rare: { value: 0.2, keys: 0 },
+};
 
 export function loaded(
   kind: Kind,
   entries: Record<string, ThresholdsEntry> = {},
   generated: ThresholdsFile['generated'] = null,
+  typicalSpread: ThresholdsFile['typicalSpread'] = TYPICAL_SPREAD,
 ): LoadedThresholdsFile {
   return {
     status: 'loaded',
     kind,
     path: `pw-perf-thresholds${kind === 'step' ? '.steps' : ''}.json`,
-    file: thresholdsFile(kind, entries, generated),
+    file: thresholdsFile(kind, entries, generated, typicalSpread),
   };
 }
 
@@ -236,7 +271,6 @@ export interface EvaluationSummary {
     rule: string;
     actual: number;
     limit: number;
-    hardLimitExceeded: boolean;
     blocking: boolean;
   }[];
   notEvaluated: { kind: Kind; key: string; reason: string | null }[];
@@ -260,7 +294,6 @@ export function summarize(evaluation: Evaluation): EvaluationSummary {
             rule: c.rule,
             actual: c.actual,
             limit: c.limit,
-            hardLimitExceeded: c.hardLimitExceeded,
             blocking: c.blocking,
           })),
       ),

@@ -1,20 +1,13 @@
-// Thresholds files of 1.1.0 (10, chapter 7a): maxNonSuccessRate, the source block, the generated
-// fields coldSamples and sourcePasses, and entries of version 2 files.
+// maxNonSuccessRate, the source block and the generated fields coldSamples and sourcePasses
+// (10, chapter 7a), and 1.x files in a thresholds run of 2.0.0.
 import { describe, expect, test } from 'vitest';
 import type { LoadedThresholds } from '../../../src/core/evaluate/index.ts';
 import { stringifyStable } from '../../../src/core/format/index.ts';
-import { deriveThresholds, diffThresholds } from '../../../src/core/thresholds/index.ts';
+import { parseThresholdsFile } from '../../../src/core/schema/index.ts';
+import { deriveThresholds } from '../../../src/core/thresholds/index.ts';
 import type { DerivedThresholds } from '../../../src/core/thresholds/index.ts';
-import type { ThresholdsEntry, ThresholdsFile } from '../../../src/core/types/index.ts';
-import {
-  cfg,
-  deriveOptions,
-  existing,
-  file,
-  generated,
-  loadedFile,
-  runReport,
-} from './thresholds-helpers.ts';
+import type { ThresholdsFile } from '../../../src/core/types/index.ts';
+import { cfg, deriveOptions, existing, loadedFile, runReport } from './thresholds-helpers.ts';
 import type { ReportSpec } from './thresholds-helpers.ts';
 
 const KEY = 'GET /api/tickets';
@@ -45,7 +38,7 @@ describe('maxNonSuccessRate and source (10-REQ-25, 10-REQ-26)', () => {
     expect(entries[KEY]).toMatchObject({
       maxNonSuccessRate: 0.05,
       // 20 of 120 samples of the kind, 4 places rounded down.
-      source: { count: 20, successCount: 20, passes: 10, share: 0.1666 },
+      source: { count: 20, successCount: 20, passes: 10, share: 0.1666, workers: 1 },
     });
     // u = 1 for a key without successful samples: no entry (10-REQ-02).
     expect(entries['GET /api/missing']).toBeUndefined();
@@ -59,7 +52,7 @@ describe('maxNonSuccessRate and source (10-REQ-25, 10-REQ-26)', () => {
     const step = d.files.find((f) => f.kind === 'step')?.content?.entries['open page'];
     expect(step).toBeDefined();
     expect(step).not.toHaveProperty('maxNonSuccessRate');
-    expect(step?.source).toEqual({ count: 20, successCount: 20, passes: 10, share: 1 });
+    expect(step?.source).toEqual({ count: 20, successCount: 20, passes: 10, share: 1, workers: 1 });
   });
 
   test('10-AC-25 runs differing only by ±5% samples of a key change no file (hysteresis, source ignored)', () => {
@@ -102,71 +95,49 @@ describe('maxNonSuccessRate and source (10-REQ-25, 10-REQ-26)', () => {
   });
 });
 
-describe('version 2 files (10-REQ-27, 02-REQ-43)', () => {
-  test('10-AC-26 a v2 file is written as v3; entries kept by hysteresis get maxNonSuccessRate and source, limits byte for byte', () => {
-    const fresh = derive({ endpoints: { [KEY]: { durations: [[200, 120]] } } });
-    const {
-      maxNonSuccessRate: _m,
-      source: _s,
-      ...v2Entry
-    } = content(fresh).entries[KEY] as ThresholdsEntry;
-    const { coldSamples: _c, sourcePasses: _p, ...v2Generated } = generated();
-    const v2: ThresholdsFile = {
-      schemaVersion: 3,
-      kind: 'api',
-      generated: v2Generated,
-      entries: { [KEY]: v2Entry },
-    };
-    const files = existing(loadedFile(v2, 2));
-    const report = runReport({ endpoints: { [KEY]: { durations: [[205, 121]] } } });
-    const result = deriveThresholds(report, cfg(), files, deriveOptions());
-    if (!result.ok) throw new Error('refused');
-    const api = result.value.files[0];
-    expect(api?.changed).toBe(true);
-    expect(api?.content?.schemaVersion).toBe(3);
-    const entry = api?.content?.entries[KEY];
-    // The limits of the kept entry are unchanged; the fields of 1.1.0 are added.
-    expect(entry).toEqual({
-      ...v2Entry,
-      maxNonSuccessRate: 0.05,
-      source: { count: 205, successCount: 205, passes: 10, share: 1 },
-    });
-    // The diff lists the key as unchanged with "+new fields" (10-REQ-27).
-    const diff = diffThresholds(
-      files.api,
-      api ?? { kind: 'api', content: null, changed: false },
-      report,
-      cfg(),
+describe('1.x files in a thresholds run (02-REQ-47)', () => {
+  test('a converted 1.x file is written as version 4; its entries without a baseline stay as manual limits', () => {
+    const legacy = parseThresholdsFile(
+      JSON.stringify({
+        schemaVersion: 3,
+        kind: 'api',
+        generated: null,
+        entries: {
+          [KEY]: {
+            t: 500,
+            median: 150,
+            percentile: 200,
+            p99: 300,
+            minApdex: 0.9,
+            maxWilson: 0.1,
+            maxErrorRate: 0.05,
+            note: 'kept',
+          },
+        },
+      }),
+      'pw-perf-thresholds.json',
+      'api',
     );
-    expect(diff.keys.find((k) => k.key === KEY)).toMatchObject({
-      category: 'unchanged',
-      newFields: true,
-    });
-  });
-
-  test('a replaced entry of a v2 file gets both fields; adding maxNonSuccessRate is no change in the diff', () => {
-    const old: ThresholdsEntry = {
-      t: 500,
-      median: 150,
-      percentile: 200,
-      p99: 300,
-      minApdex: 0.9,
-      maxWilson: 0.1,
-      maxErrorRate: 0.05,
-    };
-    const files = existing(file('api', { [KEY]: old }));
-    const report = runReport({ endpoints: { [KEY]: { durations: [[200, 120]] } } });
-    const result = deriveThresholds(report, cfg(), files, deriveOptions());
-    if (!result.ok) throw new Error('refused');
-    const api = result.value.files[0];
-    expect(api?.content?.entries[KEY]).toMatchObject({ maxNonSuccessRate: 0.05, source: {} });
-    const diff = diffThresholds(
-      files.api,
-      api ?? { kind: 'api', content: null, changed: false },
-      report,
+    if (!legacy.ok) throw new Error(JSON.stringify(legacy.issues));
+    expect(legacy.value.migratedFrom).toBe(3);
+    const files = existing(loadedFile(legacy.value.file, 3));
+    const result = deriveThresholds(
+      runReport({
+        endpoints: {
+          [KEY]: { durations: [[200, 120]] },
+          'GET /api/new': { durations: [[20, 80]] },
+        },
+      }),
       cfg(),
+      files,
+      deriveOptions(),
     );
-    const k = diff.keys.find((x) => x.key === KEY);
-    expect(k?.changes.map((c) => c.limit)).not.toContain('maxNonSuccessRate');
+    if (!result.ok) throw new Error('refused');
+    const api = result.value.files[0]?.content;
+    expect(result.value.files[0]?.changed).toBe(true);
+    expect(api?.schemaVersion).toBe(4);
+    expect(api?.entries[KEY]).toEqual({ maxMedian: 150, maxErrorRate: 0.05, note: 'kept' });
+    expect(api?.entries['GET /api/new']?.baseline?.center).toBe(80);
+    expect(parseThresholdsFile(stringifyStable(api), 'x', 'api').ok).toBe(true);
   });
 });

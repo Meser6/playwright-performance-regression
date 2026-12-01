@@ -1,0 +1,33 @@
+{
+  "name": "spread null with seenInPasses 2 (02-REQ-45, 02-AC-25)",
+  "expectedKind": "api",
+  "input": {
+    "schemaVersion": 4,
+    "kind": "api",
+    "generated": null,
+    "typicalSpread": null,
+    "entries": {
+      "GET /api/ping": {
+        "baseline": {
+          "center": 30,
+          "passMedians": [
+            30,
+            31
+          ],
+          "seenInPasses": 2,
+          "samples": 30,
+          "class": "frequent",
+          "spread": null
+        },
+        "maxErrorRate": 0.05
+      }
+    }
+  },
+  "expected": {
+    "code": "SCHEMA_VALIDATION_FAILED",
+    "pointers": [
+      "/entries/GET ~1api~1ping/baseline/spread"
+    ]
+  },
+  "schemaVerdict": "valid"
+}

@@ -7,8 +7,6 @@ import type { Check, EvaluatedCheck, Hint, KeyEvaluation } from '../types/index.
 
 /** A hint below the key's headroom of this value is not "near the limit" (11-REQ-34). */
 export const NEAR_LIMIT_USAGE = 0.9;
-/** Median usage up to which a failed percentile is a growing tail, not a shift (11-REQ-34). */
-export const TAIL_MEDIAN_USAGE = 0.8;
 /** Hints stored per key (02-REQ-30). */
 export const MAX_HINTS = 3;
 
@@ -55,21 +53,10 @@ export interface HintFacts {
 export interface HintOptions {
   /** checks.errors.statuses (08-REQ-30). */
   errorStatuses: readonly string[];
-  /** gate.hardLimitFactor (09-REQ-11); null disables hard limits. */
-  hardLimitFactor: number | null;
 }
 
-const TIME_RULES: readonly Check['rule'][] = ['median', 'percentile', 'p99'];
 /** Rule order of the checks, for ties of the near-limit hint (11-REQ-34). */
-const RULE_ORDER: readonly Check['rule'][] = [
-  'median',
-  'percentile',
-  'p99',
-  'apdex',
-  'wilson',
-  'errors',
-  'nonSuccess',
-];
+const RULE_ORDER: readonly Check['rule'][] = ['median', 'maxMedian', 'errors', 'nonSuccess'];
 
 /** Code unit order, never localeCompare (02-REQ-04). */
 function compareText(a: string, b: string): number {
@@ -82,11 +69,6 @@ function finding(checks: readonly Check[], rule: Check['rule']): Check | undefin
   return checks.find((c) => c.rule === rule);
 }
 
-/** Every executed time check passed (median, percentile, p99). */
-function timeChecksPass(checks: readonly Check[]): boolean {
-  return checks.every((c) => !TIME_RULES.includes(c.rule) || c.passed);
-}
-
 /** Error labels of the key with their counts, largest count first, then by label. */
 function errorLabels(facts: HintFacts, options: HintOptions): [string, number][] {
   const isError = compileStatusMatcher(options.errorStatuses);
@@ -95,47 +77,16 @@ function errorLabels(facts: HintFacts, options: HintOptions): [string, number][]
     .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]));
 }
 
-/** A failed percentile check with a passed median, split by the median usage. */
-function percentileHint(code: 'HINT_TAIL' | 'HINT_SHIFT'): Rule {
-  return ({ evaluation: { checks } }) => {
-    const percentile = finding(checks, 'percentile');
-    const median = finding(checks, 'median');
-    if (percentile === undefined || percentile.passed || percentile.usage === null) return null;
-    if (median === undefined || !median.passed || median.usage === null) return null;
-    const tail = median.usage <= TAIL_MEDIAN_USAGE;
-    if (tail !== (code === 'HINT_TAIL')) return null;
-    return { code, params: { usage: percentile.usage, medianUsage: median.usage } };
-  };
-}
-
-/** The rules of 11-REQ-34 in priority order. */
+/**
+ * The rules of 11-REQ-34 in priority order. From report v6 the hints based on the rules removed
+ * in 2.0.0 (hard limit, tail, shift, outliers, Apdex, slow share, median only) are not created
+ * (02-REQ-44); their codes stay in the schema for migrated reports.
+ */
 const RULES: readonly Rule[] = [
-  ({ evaluation: { checks } }, { hardLimitFactor }) => {
-    if (hardLimitFactor === null) return null;
-    for (const rule of TIME_RULES) {
-      const check = finding(checks, rule);
-      if (check?.hardLimitExceeded === true && check.blocking && check.usage !== null) {
-        return {
-          code: 'HINT_HARD_LIMIT',
-          params: { rule, usage: check.usage, factor: hardLimitFactor },
-        };
-      }
-    }
-    return null;
-  },
   ({ evaluation: { checks } }) => {
     const median = finding(checks, 'median');
     if (median === undefined || median.passed || median.usage === null) return null;
     return { code: 'HINT_SLOWDOWN', params: { usage: median.usage } };
-  },
-  percentileHint('HINT_TAIL'),
-  percentileHint('HINT_SHIFT'),
-  ({ stats, evaluation: { checks } }) => {
-    const p99 = finding(checks, 'p99');
-    const percentile = finding(checks, 'percentile');
-    if (p99 === undefined || p99.passed || p99.usage === null || stats === null) return null;
-    if (percentile === undefined || !percentile.passed) return null;
-    return { code: 'HINT_OUTLIERS', params: { usage: p99.usage, max: stats.max } };
   },
   (facts, options) => {
     const errors = finding(facts.evaluation.checks, 'errors');
@@ -173,35 +124,6 @@ const RULES: readonly Rule[] = [
         count3: third[1],
       },
     };
-  },
-  ({ evaluation: { checks, limits } }) => {
-    const apdex = finding(checks, 'apdex');
-    if (apdex === undefined || apdex.passed || apdex.observed === null || limits.t === null) {
-      return null;
-    }
-    if (!timeChecksPass(checks)) return null;
-    return {
-      code: 'HINT_APDEX',
-      params: { apdex: apdex.observed, limit: apdex.limit, t: limits.t },
-    };
-  },
-  ({ evaluation: { checks, limits } }) => {
-    const wilson = finding(checks, 'wilson');
-    if (wilson === undefined || wilson.passed || wilson.observed === null || limits.t === null) {
-      return null;
-    }
-    if (!timeChecksPass(checks)) return null;
-    return {
-      code: 'HINT_SLOW_SHARE',
-      params: { share: wilson.observed, limit: wilson.limit, t: limits.t },
-    };
-  },
-  ({ evaluation: { result, checks } }) => {
-    const median = finding(checks, 'median');
-    if (result !== 'fail' || median === undefined || finding(checks, 'percentile') !== undefined) {
-      return null;
-    }
-    return { code: 'HINT_MEDIAN_ONLY', params: { n: median.n } };
   },
   ({ evaluation: { result, muted } }) =>
     result === 'fail' && muted !== null && !muted.expired

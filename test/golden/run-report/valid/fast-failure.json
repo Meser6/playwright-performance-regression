@@ -1,7 +1,7 @@
 {
   "name": "fast failures: 20 × 401 in 8 ms on a key whose thresholds run had 20 × 200 (09-REQ-38, G11)",
   "input": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"
@@ -298,7 +298,8 @@
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "fileEntriesNotEvaluated": 0,
-          "medianOnly": 2,
+          "withBaseline": 2,
+          "lowSensitivity": 0,
           "unseenThresholdEntries": 0,
           "violations": 1,
           "blockingViolations": 1,
@@ -311,13 +312,31 @@
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "fileEntriesNotEvaluated": 0,
-          "medianOnly": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
           "blockingViolations": 0,
           "muted": 0
         }
-      }
+      },
+      "environment": [
+        {
+          "pass": 1,
+          "shard": null,
+          "kind": "api",
+          "keys": 2,
+          "medianLogRatio": -0.0254,
+          "logFactor": 0,
+          "factor": 1,
+          "applied": false,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        }
+      ]
     },
     "thresholdFiles": [
       {
@@ -333,41 +352,11 @@
           "sourceRunId": "run-0",
           "sourceRunStartedAt": "2026-11-17T10:00:00.000Z",
           "sourceSampleCount": 100,
-          "evaluatedPercentile": "p95",
           "derivation": {
-            "t": {
-              "min": 500,
-              "max": 2000,
-              "medianFactor": 2
-            },
-            "smallSampleN": 20,
+            "preset": "normal",
+            "frequentMinSamplesPerPass": 3,
+            "fallbackSpread": 0.2,
             "margins": {
-              "median": {
-                "relative": 0.4,
-                "minMs": 100,
-                "smallSampleRelative": 0.8
-              },
-              "percentile": {
-                "relative": 0.4,
-                "minMs": 100,
-                "smallSampleRelative": 0.8
-              },
-              "p99": {
-                "relative": 0.2,
-                "minGapMs": 50,
-                "minGapRelative": 0.1
-              },
-              "apdex": {
-                "absolute": 0.05,
-                "smallSampleAbsolute": 0.1
-              },
-              "wilson": {
-                "factor": 1.5,
-                "add": 0.02,
-                "min": 0.03,
-                "max": 0.15,
-                "smallSampleMin": 0.1
-              },
               "errors": {
                 "factor": 1.5,
                 "add": 0.02,
@@ -393,7 +382,9 @@
           },
           "normalization": "0123456789abcd",
           "coldSamples": 1,
-          "sourcePasses": 10
+          "sourcePasses": 10,
+          "workers": 1,
+          "shards": 1
         },
         "unseenKeys": []
       },
@@ -551,31 +542,100 @@
             "p95": 6
           }
         ],
+        "perPass": [
+          {
+            "pass": 1,
+            "n": 1,
+            "median": 116
+          },
+          {
+            "pass": 2,
+            "n": 2,
+            "median": 122.5
+          },
+          {
+            "pass": 3,
+            "n": 2,
+            "median": 118.5
+          },
+          {
+            "pass": 4,
+            "n": 2,
+            "median": 120
+          },
+          {
+            "pass": 5,
+            "n": 1,
+            "median": 122
+          },
+          {
+            "pass": 6,
+            "n": 2,
+            "median": 117.5
+          },
+          {
+            "pass": 7,
+            "n": 2,
+            "median": 119
+          },
+          {
+            "pass": 8,
+            "n": 2,
+            "median": 120.5
+          },
+          {
+            "pass": 9,
+            "n": 1,
+            "median": 117
+          },
+          {
+            "pass": 10,
+            "n": 2,
+            "median": 118
+          }
+        ],
         "evaluation": {
           "result": "pass",
           "reason": null,
           "thresholdSource": "file",
           "limits": {
-            "t": 500,
-            "median": 220,
-            "percentile": 364,
-            "p99": 492,
-            "minApdex": 0.9,
-            "maxWilson": 0.1,
+            "maxMedian": null,
             "maxErrorRate": 0.05,
             "maxNonSuccessRate": 0.395
+          },
+          "baseline": {
+            "center": 120,
+            "seenInPasses": 10,
+            "class": "frequent",
+            "spread": 0.02,
+            "typicalSpread": 0.02,
+            "fromTypicalSpread": false,
+            "shrunkSpread": 0.02,
+            "usualRangePct": 2,
+            "threshold": 0.0953,
+            "minDetectableChange": 1.1,
+            "approximate": false
           },
           "checks": [
             {
               "rule": "median",
-              "n": 7,
-              "actual": 118,
+              "pass": 1,
+              "n": 1,
+              "actual": 116,
               "observed": null,
-              "limit": 220,
+              "limit": 170,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
-              "usage": 0.5364
+              "tolerance": {
+                "exceeded": false,
+                "factor": 1,
+                "normalized": 116,
+                "ratio": 0.97,
+                "normalizedRatio": 0.97,
+                "logRatio": -0.0339,
+                "deltaMs": -4
+              },
+              "usage": 0.6824
             },
             {
               "rule": "errors",
@@ -584,7 +644,6 @@
               "observed": 0,
               "limit": 0.05,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0
             },
@@ -595,7 +654,6 @@
               "observed": 0.15,
               "limit": 0.395,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0.1327
             }
@@ -662,19 +720,28 @@
             "p95": 12.1
           }
         ],
+        "perPass": [],
         "evaluation": {
           "result": "fail",
           "reason": null,
           "thresholdSource": "file",
           "limits": {
-            "t": 500,
-            "median": 160,
-            "percentile": 240,
-            "p99": 300,
-            "minApdex": 0.9,
-            "maxWilson": 0.1,
+            "maxMedian": null,
             "maxErrorRate": 0.05,
             "maxNonSuccessRate": 0.05
+          },
+          "baseline": {
+            "center": 120,
+            "seenInPasses": 10,
+            "class": "frequent",
+            "spread": 0.02,
+            "typicalSpread": 0.02,
+            "fromTypicalSpread": false,
+            "shrunkSpread": 0.02,
+            "usualRangePct": 2,
+            "threshold": 0.0953,
+            "minDetectableChange": 1.1,
+            "approximate": false
           },
           "checks": [
             {
@@ -684,7 +751,6 @@
               "observed": 0,
               "limit": 0.05,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0
             },
@@ -695,7 +761,6 @@
               "observed": 1,
               "limit": 0.05,
               "passed": false,
-              "hardLimitExceeded": false,
               "blocking": true,
               "usage": 16.778
             }
@@ -852,31 +917,100 @@
             "p95": 245
           }
         ],
+        "perPass": [
+          {
+            "pass": 1,
+            "n": 2,
+            "median": 236
+          },
+          {
+            "pass": 2,
+            "n": 2,
+            "median": 237.5
+          },
+          {
+            "pass": 3,
+            "n": 2,
+            "median": 239
+          },
+          {
+            "pass": 4,
+            "n": 1,
+            "median": 236
+          },
+          {
+            "pass": 5,
+            "n": 2,
+            "median": 236.5
+          },
+          {
+            "pass": 6,
+            "n": 2,
+            "median": 238
+          },
+          {
+            "pass": 7,
+            "n": 2,
+            "median": 239.5
+          },
+          {
+            "pass": 8,
+            "n": 2,
+            "median": 235.5
+          },
+          {
+            "pass": 9,
+            "n": 2,
+            "median": 237
+          },
+          {
+            "pass": 10,
+            "n": 2,
+            "median": 238.5
+          }
+        ],
         "evaluation": {
           "result": "pass",
           "reason": null,
           "thresholdSource": "file",
           "limits": {
-            "t": 500,
-            "median": 340,
-            "percentile": 476,
-            "p99": 600,
-            "minApdex": 0.9,
-            "maxWilson": 0.1,
+            "maxMedian": null,
             "maxErrorRate": 0.05,
             "maxNonSuccessRate": 0.05
+          },
+          "baseline": {
+            "center": 240,
+            "seenInPasses": 10,
+            "class": "frequent",
+            "spread": 0.02,
+            "typicalSpread": 0.02,
+            "fromTypicalSpread": false,
+            "shrunkSpread": 0.02,
+            "usualRangePct": 2,
+            "threshold": 0.0953,
+            "minDetectableChange": 1.1,
+            "approximate": false
           },
           "checks": [
             {
               "rule": "median",
-              "n": 9,
-              "actual": 235,
+              "pass": 1,
+              "n": 2,
+              "actual": 236,
               "observed": null,
-              "limit": 340,
+              "limit": 290,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
-              "usage": 0.6912
+              "tolerance": {
+                "exceeded": false,
+                "factor": 1,
+                "normalized": 236,
+                "ratio": 0.98,
+                "normalizedRatio": 0.98,
+                "logRatio": -0.0168,
+                "deltaMs": -4
+              },
+              "usage": 0.8138
             },
             {
               "rule": "errors",
@@ -885,7 +1019,6 @@
               "observed": 0.05,
               "limit": 0.05,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0.178
             },
@@ -896,7 +1029,6 @@
               "observed": 0.05,
               "limit": 0.05,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0.178
             }

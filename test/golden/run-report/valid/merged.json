@@ -1,7 +1,7 @@
 {
   "name": "merged: two shards of 3 passes, a key called in both with one cold sample per shard (17-REQ-15…17)",
   "input": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"
@@ -361,7 +361,8 @@
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "fileEntriesNotEvaluated": 0,
-          "medianOnly": 3,
+          "withBaseline": 0,
+          "lowSensitivity": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
           "blockingViolations": 0,
@@ -374,13 +375,15 @@
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "fileEntriesNotEvaluated": 0,
-          "medianOnly": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
           "blockingViolations": 0,
           "muted": 0
         }
-      }
+      },
+      "environment": []
     },
     "thresholdFiles": [
       {
@@ -543,32 +546,34 @@
         },
         "nonSuccessCount": 0,
         "failedTimings": [],
+        "perPass": [
+          {
+            "pass": 2,
+            "n": 2,
+            "median": 105
+          },
+          {
+            "pass": 3,
+            "n": 2,
+            "median": 112
+          },
+          {
+            "pass": 4,
+            "n": 2,
+            "median": 108
+          }
+        ],
         "evaluation": {
           "result": "pass",
           "reason": null,
           "thresholdSource": "default",
           "limits": {
-            "t": null,
-            "median": 2000,
-            "percentile": 2000,
-            "p99": 4000,
-            "minApdex": null,
-            "maxWilson": null,
+            "maxMedian": 2000,
             "maxErrorRate": 0.05,
             "maxNonSuccessRate": null
           },
+          "baseline": null,
           "checks": [
-            {
-              "rule": "median",
-              "n": 6,
-              "actual": 108,
-              "observed": null,
-              "limit": 2000,
-              "passed": true,
-              "hardLimitExceeded": false,
-              "blocking": false,
-              "usage": 0.054
-            },
             {
               "rule": "errors",
               "n": 6,
@@ -576,7 +581,6 @@
               "observed": 0,
               "limit": 0.05,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0
             }
@@ -710,32 +714,34 @@
         },
         "nonSuccessCount": 0,
         "failedTimings": [],
+        "perPass": [
+          {
+            "pass": 5,
+            "n": 2,
+            "median": 125
+          },
+          {
+            "pass": 6,
+            "n": 2,
+            "median": 132
+          },
+          {
+            "pass": 7,
+            "n": 2,
+            "median": 128
+          }
+        ],
         "evaluation": {
           "result": "pass",
           "reason": null,
           "thresholdSource": "default",
           "limits": {
-            "t": null,
-            "median": 2000,
-            "percentile": 2000,
-            "p99": 4000,
-            "minApdex": null,
-            "maxWilson": null,
+            "maxMedian": 2000,
             "maxErrorRate": 0.05,
             "maxNonSuccessRate": null
           },
+          "baseline": null,
           "checks": [
-            {
-              "rule": "median",
-              "n": 6,
-              "actual": 128,
-              "observed": null,
-              "limit": 2000,
-              "passed": true,
-              "hardLimitExceeded": false,
-              "blocking": false,
-              "usage": 0.064
-            },
             {
               "rule": "errors",
               "n": 6,
@@ -743,7 +749,6 @@
               "observed": 0,
               "limit": 0.05,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0
             }
@@ -943,32 +948,49 @@
         },
         "nonSuccessCount": 0,
         "failedTimings": [],
+        "perPass": [
+          {
+            "pass": 2,
+            "n": 2,
+            "median": 1300
+          },
+          {
+            "pass": 3,
+            "n": 2,
+            "median": 118
+          },
+          {
+            "pass": 4,
+            "n": 2,
+            "median": 125
+          },
+          {
+            "pass": 5,
+            "n": 2,
+            "median": 1400
+          },
+          {
+            "pass": 6,
+            "n": 2,
+            "median": 125
+          },
+          {
+            "pass": 7,
+            "n": 2,
+            "median": 121
+          }
+        ],
         "evaluation": {
           "result": "pass",
           "reason": null,
           "thresholdSource": "default",
           "limits": {
-            "t": null,
-            "median": 2000,
-            "percentile": 2000,
-            "p99": 4000,
-            "minApdex": null,
-            "maxWilson": null,
+            "maxMedian": 2000,
             "maxErrorRate": 0.05,
             "maxNonSuccessRate": null
           },
+          "baseline": null,
           "checks": [
-            {
-              "rule": "median",
-              "n": 6,
-              "actual": 125,
-              "observed": null,
-              "limit": 2000,
-              "passed": true,
-              "hardLimitExceeded": false,
-              "blocking": false,
-              "usage": 0.0625
-            },
             {
               "rule": "errors",
               "n": 12,
@@ -976,7 +998,6 @@
               "observed": 0,
               "limit": 0.05,
               "passed": true,
-              "hardLimitExceeded": false,
               "blocking": false,
               "usage": 0
             }

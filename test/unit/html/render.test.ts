@@ -194,10 +194,12 @@ describe('renderHtmlReport', () => {
     // POST /api/reports/export fails but is muted: a non-blocking violation (group 1).
     expect(rendered.find((r) => r.key === 'POST /api/reports/export')?.group).toBe(1);
     expect(rendered.at(-1)).toMatchObject({ key: 'GET /api/rare', group: 3 });
+    // From 2.0.0 the ratio is the pass median over the limit of its time rule (11-REQ-09).
     const ratios = (keys: string[]) =>
       keys.map((k) => {
-        const agg = report.endpoints[k];
-        return (agg?.stats?.percentiles['p95'] ?? 0) / (agg?.evaluation.limits.percentile ?? 1);
+        const checks = report.endpoints[k]?.evaluation.checks ?? [];
+        const time = checks.find((c) => c.rule === 'median' || c.rule === 'maxMedian');
+        return time === undefined ? -Infinity : time.actual / time.limit;
       });
     const blocking = order.filter(
       (k) => rendered.find((r) => r.key === escapeHtml(k))?.group === 0,
@@ -392,7 +394,9 @@ describe('renderHtmlReport', () => {
     const page = renderHtmlReport(migratedCase());
     const svg = /<svg class="bar"[^>]*aria-label="([^"]*)"/u.exec(page)?.[1] ?? '';
     expect(svg).toBe(
-      'Percentiles and limits: p50 180 ms, p90 210 ms, p95 250 ms, p99 250 ms, max 250 ms, T 500 ms, median limit 900 ms, p95 limit 1400 ms, p99 limit 2100 ms',
+      // From report v6 the limits of a migrated report are maxMedian and the error limits; the
+      // percentile limits stay only with their legacy checks (02-REQ-44).
+      'Percentiles and limits: p50 180 ms, p90 210 ms, p95 250 ms, p99 250 ms, max 250 ms, median limit 900 ms',
     );
     expect(page).toContain('>p95, p99, max 250 ms</text>');
     expect(page).not.toContain('class="hist"');

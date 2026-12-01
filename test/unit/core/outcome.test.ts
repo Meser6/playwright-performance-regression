@@ -53,7 +53,7 @@ function run(r: Run = {}): { report: RunReport; outcome: Outcome } {
   const aggs = aggregates({ [KEY]: r.spec ?? { durations: [[20, 100]] } });
   const evaluation = evaluate(
     aggs,
-    r.thresholds ?? files(loaded('api', { [KEY]: { percentile: 1400 } })),
+    r.thresholds ?? files(loaded('api', { [KEY]: { maxMedian: 1400 } })),
     cfg,
     options({ mode }),
   );
@@ -172,7 +172,7 @@ describe('buildOutcome (09-REQ-25, 02-REQ-26)', () => {
       spec: BLOCKING,
       thresholds: files(
         loaded('api', {
-          [KEY]: { percentile: 1400, gate: 'warn', note: 'n', until: '2026-12-31' },
+          [KEY]: { maxMedian: 1400, gate: 'warn', note: 'n', until: '2026-12-31' },
         }),
       ),
     });

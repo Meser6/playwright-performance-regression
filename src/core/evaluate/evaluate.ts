@@ -1,12 +1,15 @@
 // Evaluation of all keys and the gate decision (09, chapters 4–7).
 import type { ResolvedConfig } from '../config/index.ts';
+import { methodSettings } from '../config/index.ts';
 import { SCHEMA_VERSIONS, schemaIssueToIssue } from '../schema/index.ts';
-import type { Aggregates } from '../stats/index.ts';
+import type { Aggregates, MethodSettings } from '../stats/index.ts';
 import type {
   AggregateStats,
+  EvaluatedCheck,
   EvaluationCounts,
   Issue,
   EvaluatedKey,
+  KeyEvaluation,
   Kind,
   ThresholdFileInfo,
 } from '../types/index.ts';
@@ -26,11 +29,27 @@ import {
 import { defaultLimits, entryLimits } from './limits.ts';
 import { dayOf, isMuteActive, keyMuting, mutingWarnings } from './muting.ts';
 import type { MutedKey } from './muting.ts';
-import { TIME_RULES, runRules } from './rules.ts';
+import { runRateRules } from './rules.ts';
+import { environmentSlowWarning, evaluateKindTime, lowSensitivityWarning } from './tolerance.ts';
+import type {
+  BaselineEvaluation,
+  KindTimeEvaluation,
+  TimeCheck,
+  TimeKeyInput,
+} from './tolerance.ts';
 import { sourceForKind } from './types.ts';
-import type { EvaluateOptions, Evaluation, EvaluationStatus, LoadedThresholds } from './types.ts';
+import type {
+  EvaluateOptions,
+  Evaluation,
+  EvaluationStatus,
+  LoadedThresholds,
+  LoadedThresholdsFile,
+} from './types.ts';
 import { entryNotTimedWarning, keyWorkload, workloadShiftWarning } from './workload.ts';
 import type { WorkloadRun } from './workload.ts';
+
+/** The main pass of a run: the only pass of a test run, pass 1 of a thresholds run (09-REQ-15). */
+const MAIN_PASS = 1;
 
 /**
  * Number of keys with qualified violations that is still tolerated (09-REQ-13, step 5): the
@@ -54,17 +73,20 @@ function evaluateKey(
   kind: Kind,
   thresholds: LoadedThresholds,
   cfg: ResolvedConfig,
+  time: KindTimeEvaluation | null,
   runDay: string,
   run: WorkloadRun,
+  minSamples: number,
 ): EvaluatedKey {
   const file = thresholds[kind];
-  if (file.status === 'invalid') {
+  if (file.status === 'invalid' || time === null) {
     // Informational limits only; never evaluated with default thresholds (09-REQ-12).
     return {
       result: 'not-evaluated',
       reason: 'thresholds-error',
       thresholdSource: 'default',
       limits: defaultLimits(cfg.checks, kind),
+      baseline: null,
       checks: [],
       muted: null,
       workload: null,
@@ -74,16 +96,97 @@ function evaluateKey(
   const entry = Object.hasOwn(entries, key) ? entries[key] : undefined;
   const limits =
     entry === undefined ? defaultLimits(cfg.checks, kind) : entryLimits(entry, cfg.checks, kind);
-  const { checks, applicable } = runRules(stats, limits, cfg);
+  const timed = time.perKey[key];
+  const rates = runRateRules(stats, limits, cfg.checks, minSamples);
+  const checks: EvaluatedCheck[] = [...(timed?.checks ?? []).map(timeCheck), ...rates.checks];
+  const applicable = (timed?.applicable ?? false) || rates.applicable;
   return {
     result: checks.length === 0 ? 'not-evaluated' : checks.some((c) => !c.passed) ? 'fail' : 'pass',
     reason: checks.length > 0 ? null : applicable ? 'too-few-samples' : 'no-rules',
     thresholdSource: entry === undefined ? 'default' : 'file',
     limits,
+    baseline:
+      timed?.baseline === null || timed?.baseline === undefined
+        ? null
+        : reportBaseline(timed.baseline),
     checks,
     muted: entry === undefined ? null : keyMuting(entry, runDay),
     workload: keyWorkload(entry, stats, run, cfg.thresholds.workloadShift.factor),
   };
+}
+
+/** A time check of the main pass as it goes to the report (09-REQ-48). */
+function timeCheck(check: TimeCheck): EvaluatedCheck {
+  const { rule, pass, actual, limit, observed, n, passed, tolerance } = check;
+  if (rule === 'median' && tolerance !== undefined) {
+    return { rule, pass, n, actual, observed, limit, passed, blocking: false, tolerance };
+  }
+  return { rule: 'maxMedian', pass, n, actual, observed, limit, passed, blocking: false };
+}
+
+/**
+ * Baseline values of a key in the report (09-REQ-48). An approximate baseline exists only for a
+ * file of 1.x, which is read without one until its center is reconstructed (10-REQ-32).
+ */
+function reportBaseline(baseline: BaselineEvaluation): KeyEvaluation['baseline'] {
+  if (baseline.approximate || baseline.seenInPasses === null || baseline.class === null) {
+    throw new Error('evaluate: approximate baselines are not written to the report');
+  }
+  return {
+    center: baseline.center,
+    seenInPasses: baseline.seenInPasses,
+    class: baseline.class,
+    spread: baseline.spread,
+    typicalSpread: baseline.typicalSpread ?? 0,
+    fromTypicalSpread: baseline.fromTypicalSpread,
+    shrunkSpread: baseline.shrunkSpread,
+    usualRangePct: baseline.usualRangePct ?? 0,
+    threshold: baseline.threshold,
+    minDetectableChange: baseline.minDetectableChange,
+    approximate: false,
+  };
+}
+
+/**
+ * Time rules of one kind in the main pass (09-REQ-43…46): entries with a baseline get the median
+ * rule against their tolerance, entries with maxMedian and keys without a baseline the absolute
+ * limit. The main pass is pass 1, in a thresholds run too (09-REQ-15).
+ */
+function kindTime(
+  kind: Kind,
+  aggregates: Record<string, AggregateStats>,
+  file: LoadedThresholdsFile,
+  cfg: ResolvedConfig,
+  method: MethodSettings,
+  workers: number,
+): KindTimeEvaluation | null {
+  if (file.status === 'invalid') return null;
+  const loaded = file.status === 'loaded' ? file.file : null;
+  const entries = loaded?.entries ?? {};
+  const keys: Record<string, TimeKeyInput> = {};
+  for (const [key, stats] of Object.entries(aggregates)) {
+    const entry = Object.hasOwn(entries, key) ? entries[key] : undefined;
+    keys[key] = {
+      entry:
+        entry === undefined
+          ? null
+          : { baseline: entry.baseline ?? null, maxMedian: entry.maxMedian ?? null },
+      pass: stats.perPass.find((p) => p.pass === MAIN_PASS) ?? null,
+    };
+  }
+  return evaluateKindTime({
+    kind,
+    pass: MAIN_PASS,
+    enabled: cfg.checks.time.median.enabled,
+    // Confirmation passes (09-REQ-49) are not run yet: the main pass decides, as with
+    // confirmation on, so absolute limits need no minimum of samples (09-REQ-44).
+    singlePass: false,
+    defaultLimit: cfg.checks.time.median.limit[kind],
+    typicalSpread: loaded?.typicalSpread ?? null,
+    method,
+    workers: { baseline: loaded?.generated?.workers ?? null, run: workers },
+    keys,
+  });
 }
 
 /** Violations of this key may block the run (09-REQ-13, step 2). */
@@ -105,7 +208,8 @@ function applyGate(
   const overTolerance = qualified.length > allowedViolations(gate.tolerance, evaluated);
   for (const evaluation of qualified) {
     for (const check of evaluation.checks) {
-      check.blocking = !check.passed && (overTolerance || check.hardLimitExceeded);
+      // No hard limit from 2.0.0 (09-REQ-14): over the tolerance every qualified failure blocks.
+      check.blocking = !check.passed && overTolerance;
     }
   }
 }
@@ -114,6 +218,7 @@ function applyGate(
 function countKind(
   perKey: Record<string, EvaluatedKey>,
   unseenThresholdEntries: number,
+  time: KindTimeEvaluation | null,
 ): EvaluationCounts {
   const counts: EvaluationCounts = {
     keys: 0,
@@ -122,7 +227,8 @@ function countKind(
     notEvaluated: 0,
     tooFewSamples: 0,
     fileEntriesNotEvaluated: 0,
-    medianOnly: 0,
+    withBaseline: time?.withBaseline ?? 0,
+    lowSensitivity: time?.lowSensitivity ?? 0,
     unseenThresholdEntries,
     violations: 0,
     blockingViolations: 0,
@@ -141,8 +247,6 @@ function countKind(
     }
     if (e.thresholdSource === 'file') counts.fromFile += 1;
     else counts.fromDefaults += 1;
-    const timeRules = e.checks.filter((c) => TIME_RULES.has(c.rule)).map((c) => c.rule);
-    if (timeRules.length === 1 && timeRules[0] === 'median') counts.medianOnly += 1;
     if (e.result === 'fail') counts.violations += 1;
     if (e.checks.some((c) => c.blocking)) counts.blockingViolations += 1;
   }
@@ -181,16 +285,30 @@ export function evaluate(
     step: aggregates.steps ?? {},
   };
   const perKey: Record<Kind, Record<string, EvaluatedKey>> = { api: {}, step: {} };
+  const method = methodSettings(cfg.thresholds.preset);
+  const workers = opts.workers ?? 1;
+  const time: Record<Kind, KindTimeEvaluation | null> = { api: null, step: null };
   for (const kind of KINDS) {
+    time[kind] = kindTime(kind, byKind[kind], thresholds[kind], cfg, method, workers);
     const run: WorkloadRun = {
       passes: opts.passes ?? 1,
-      workers: opts.workers ?? 1,
+      workers,
       kindCount: Object.values(byKind[kind]).reduce((sum, stats) => sum + stats.count, 0),
     };
     for (const key of Object.keys(byKind[kind]).sort(compareText)) {
       const stats = byKind[kind][key];
       if (stats !== undefined) {
-        perKey[kind][key] = evaluateKey(key, stats, kind, thresholds, cfg, runDay, run);
+        perKey[kind][key] = evaluateKey(
+          key,
+          stats,
+          kind,
+          thresholds,
+          cfg,
+          time[kind],
+          runDay,
+          run,
+          method.minSamples,
+        );
       }
     }
   }
@@ -235,7 +353,6 @@ export function evaluate(
           ...generatedWarnings(
             file.path,
             file.file.generated,
-            cfg,
             opts.env,
             sourceForKind(opts.source, kind),
           ),
@@ -274,13 +391,19 @@ export function evaluate(
       }
       // 1.1.0: entries not timed (09-REQ-39) and workload shifts (09-REQ-41), test mode only.
       if (opts.mode === 'test') {
-        const notTimed = entryNotTimedWarning(
-          kind,
-          perKey[kind],
-          byKind[kind],
-          cfg.checks.time.median.minSamples,
-        );
+        const notTimed = entryNotTimedWarning(kind, perKey[kind], byKind[kind], method.minSamples);
         if (notTimed !== null) warnings.push(notTimed);
+        const counts = time[kind];
+        const sensitivity =
+          counts === null
+            ? null
+            : lowSensitivityWarning(
+                kind,
+                counts,
+                file.file.generated?.sourcePasses ?? null,
+                method,
+              );
+        if (sensitivity !== null) warnings.push(sensitivity);
         const shift = workloadShiftWarning(kind, perKey[kind], byKind[kind]);
         if (shift !== null) warnings.push(shift);
       }
@@ -290,9 +413,18 @@ export function evaluate(
   }
 
   const counts: Record<Kind, EvaluationCounts> = {
-    api: countKind(perKey.api, unseenCount.api),
-    step: countKind(perKey.step, unseenCount.step),
+    api: countKind(perKey.api, unseenCount.api, time.api),
+    step: countKind(perKey.step, unseenCount.step, time.step),
   };
+  // Environment factor of the main pass per kind (09-REQ-45), api before step.
+  const environment = activeKinds.flatMap((kind) => {
+    const factor = time[kind]?.environment ?? null;
+    return factor === null ? [] : [factor];
+  });
+  if (opts.mode === 'test') {
+    const slow = environmentSlowWarning(environment);
+    if (slow !== null) warnings.push(slow);
+  }
 
   if (KINDS.every((kind) => Object.keys(byKind[kind]).length === 0)) {
     warnings.push({
@@ -307,7 +439,7 @@ export function evaluate(
     warnings.push({
       code: 'THRESHOLDS_ENTRIES_NOT_EVALUATED',
       message: `${plural(notEvaluated, 'key')} with an entry in the thresholds file had too few samples and ${notEvaluated === 1 ? 'was' : 'were'} not evaluated.`,
-      hint: `Run more passes (run.passes or PW_PERF_PASSES), or accept that the endpoint is called rarely.`,
+      hint: `The key had no successful sample in the main pass, or too few samples for the error rules; check the tests that call it, or accept that the endpoint is called rarely.`,
     });
   }
 
@@ -322,6 +454,7 @@ export function evaluate(
     status: evaluationStatus(perKey, thresholds, opts.fatalToolError, activeKinds),
     gateEnabled: opts.mode === 'test',
     counts,
+    environment,
     perKey,
     thresholdFiles,
     warnings,

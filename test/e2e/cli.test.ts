@@ -179,9 +179,7 @@ describe('environment mode runs', () => {
       };
       content.entries['GET /api/cart'] = {
         ...content.entries['GET /api/cart'],
-        median: 1,
-        percentile: 2,
-        p99: 3,
+        maxMedian: 1,
       };
       writeFileSync(file, JSON.stringify(content));
       const run = await runMode('test', [], { env: { THRESHOLDS_DIR: tight } });

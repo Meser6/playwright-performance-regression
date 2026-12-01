@@ -5,7 +5,9 @@ import {
   diffCountsText,
   diffMarker,
   diffValuesText,
+  sensitivityText,
   skippedReasonText,
+  typicalSpreadText,
 } from '../types/index.ts';
 import type { ThresholdsDiff } from './types.ts';
 
@@ -34,12 +36,17 @@ export function formatThresholdsDiffMarkdown(diffs: ThresholdsDiff[], paths: str
       '',
       diffCountsText(diff),
     );
+    // Typical spread and sensitivity of the file (10-REQ-28, 10-REQ-29).
+    const extra = [typicalSpreadText(diff), sensitivityText(diff)].filter(
+      (line): line is string => line !== null,
+    );
+    if (extra.length > 0) lines.push('', ...extra);
     const listed = diff.keys.filter((k) => LISTED_CATEGORIES.has(k.category));
     if (listed.length > 0) {
       lines.push('', '| | Key | Before | After |', '|---|---|---|---|');
       for (const k of listed) {
-        const before = diffValuesText(k, 'before', diff.level, ' · ');
-        const after = diffValuesText(k, 'after', diff.level, ' · ');
+        const before = diffValuesText(k, 'before', ' · ');
+        const after = diffValuesText(k, 'after', ' · ');
         lines.push(`| ${diffMarker(k)} | ${code(k.key)} | ${cell(before)} | ${cell(after)} |`);
       }
     }
@@ -63,7 +70,7 @@ export function formatThresholdsDiffMarkdown(diffs: ThresholdsDiff[], paths: str
     if (large > 0) {
       lines.push(
         '',
-        `Entries marked with ! loosened a time limit by a large step; check that they do not accept a regression.`,
+        `Entries marked with ! have a usual time that grew by more than the warning step; check that they do not accept a regression.`,
       );
     }
   });

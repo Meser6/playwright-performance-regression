@@ -12,3 +12,4 @@ export {
   schemaIssueToIssue,
 } from './parse.ts';
 export type { SchemaIssue, SchemaIssueCode } from './parse.ts';
+export { convertLegacyThresholds } from './legacy.ts';

@@ -1,49 +1,35 @@
 // Types of the thresholds derivation and the diff report (10, chapter 10), with the display
 // names of the limits shared by the console and the Markdown diff (10, chapter 9.1).
-import type { Entry as ThresholdsEntry, Issue, ThresholdsFile } from './generated/formats.ts';
+import type {
+  Baseline,
+  ClassSpread,
+  Entry as ThresholdsEntry,
+  Issue,
+  ThresholdsFile,
+} from './generated/formats.ts';
 
 type Kind = 'api' | 'step';
 
-export type LimitName =
-  | 't'
-  | 'median'
-  | 'percentile'
-  | 'p99'
-  | 'minApdex'
-  | 'maxWilson'
-  | 'maxErrorRate'
-  | 'maxNonSuccessRate';
+/**
+ * Values of an entry compared by the diff (10-REQ-17): the center of the baseline, the usual
+ * range ±p % (from the typical spread of the file version) and the error limits. Up to 1.1.x the
+ * seven time and ratio limits.
+ */
+export type LimitName = 'center' | 'range' | 'maxErrorRate' | 'maxNonSuccessRate';
 
-/** The seven limit fields of a complete entry (02-REQ-21, 10-REQ-27), in file order. */
-export const LIMIT_NAMES: readonly LimitName[] = [
-  't',
-  'median',
-  'percentile',
-  'p99',
-  'minApdex',
-  'maxWilson',
+/** Values listed in the diff, in display order (10-REQ-17, 10-REQ-25). */
+export const DIFF_LIMIT_NAMES: readonly LimitName[] = [
+  'center',
+  'range',
   'maxErrorRate',
+  'maxNonSuccessRate',
 ];
 
-/**
- * Limits compared by the hysteresis and listed in the diff: the seven of a complete entry and,
- * from 1.1.0, maxNonSuccessRate of endpoint entries (10-REQ-25), which a complete entry may lack.
- */
-export const DIFF_LIMIT_NAMES: readonly LimitName[] = [...LIMIT_NAMES, 'maxNonSuccessRate'];
-
-/** Limits of a complete entry. */
+/** Values of an entry in the diff; a missing one is null. */
 export type EntryLimits = Record<LimitName, number | null>;
 
-/** A complete entry as the generator writes it (02-REQ-21): all seven limit fields set. */
-export type CompleteEntry = ThresholdsEntry & {
-  t: number | null;
-  median: number;
-  percentile: number;
-  p99: number;
-  minApdex: number | null;
-  maxWilson: number | null;
-  maxErrorRate: number;
-};
+/** An entry as the generator writes it (02-REQ-21, 02-REQ-45): with a baseline. */
+export type GeneratedEntry = ThresholdsEntry & { baseline: Baseline; maxErrorRate: number };
 
 export interface DeriveOptions {
   /** Current environment label, after the --env flag. */
@@ -128,8 +114,6 @@ export interface SkippedSamples {
   success: number;
   /** All samples of the key. */
   count: number;
-  /** Successful samples a derived entry needs (checks.time.median.minSamples). */
-  needed: number;
   /** Samples per status. */
   statuses: Record<string, number>;
 }
@@ -138,15 +122,14 @@ export interface SkippedSamples {
 const SKIPPED_STATUSES = 3;
 
 /**
- * Why a key was skipped (10, chapter 9.1): `2 successful samples, 5 needed`, with the statuses
- * when some samples were not successful: `no successful samples, 5 needed (5 × 404)`.
+ * Why a key was skipped (10, chapter 9.1, 10-REQ-02): a key without an evaluated sample, with
+ * the statuses of its samples: `no successful samples (5 × 404)`.
  */
 export function skippedReasonText(samples: SkippedSamples): string {
-  const success =
+  let text =
     samples.success === 0
       ? 'no successful samples'
-      : `${String(samples.success)} successful sample${samples.success === 1 ? '' : 's'}`;
-  let text = `${success}, ${String(samples.needed)} needed`;
+      : `${String(samples.success)} successful sample${samples.success === 1 ? '' : 's'} without timing`;
   if (samples.count > samples.success) {
     const statuses = Object.entries(samples.statuses)
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
@@ -157,46 +140,56 @@ export function skippedReasonText(samples: SkippedSamples): string {
   return text;
 }
 
+/** Typical spread of one file version (08-REQ-52); null: none (a hand-written file). */
+export interface TypicalSpreads {
+  frequent: ClassSpread;
+  rare: ClassSpread;
+}
+
+/** Sensitivity of the written file (10-REQ-29). */
+export interface FileSensitivity {
+  /** Entries with a baseline whose key was seen in the run. */
+  withBaseline: number;
+  /** Of these, entries whose minimum detectable change is at least lowSensitivityFactor. */
+  lowSensitivity: number;
+  /** Of these, entries seen in one pass of the thresholds run only (seenInPasses 1). */
+  seenOnce: number;
+  /** thresholds.method.lowSensitivityFactor, for the text. */
+  factor: number;
+}
+
 export interface ThresholdsDiff {
   kind: Kind;
   fileStatus: 'created' | 'updated' | 'unchanged' | 'not-written';
-  /** Evaluated percentile the `percentile` limit refers to, e.g. "p95" (for display). */
-  level: string;
   /** Sorted by key. */
   keys: KeyDiff[];
   counts: Record<DiffCategory, number>;
+  /** Typical spread before and after (10-REQ-28); null on a side without one. */
+  typicalSpread: { before: TypicalSpreads | null; after: TypicalSpreads | null };
+  /** Sensitivity of the file after the derivation (10-REQ-29); null when nothing is written. */
+  sensitivity: FileSensitivity | null;
 }
 
-/**
- * Short name of a limit in the diff output: the evaluated percentile (e.g. "p95") for
- * `percentile`, the rule name for the ratio limits (10, chapter 9.1).
- */
-export function limitLabel(limit: LimitName, level: string): string {
+/** Short name of a value in the diff output (10, chapter 9.1). */
+export function limitLabel(limit: LimitName): string {
   switch (limit) {
-    case 'percentile':
-      return level;
-    case 't':
-      return 'apdex T';
-    case 'minApdex':
-      return 'apdex';
-    case 'maxWilson':
-      return 'wilson';
+    case 'center':
+      return 'usually';
+    case 'range':
+      return 'usual range';
     case 'maxErrorRate':
       return 'errors';
     case 'maxNonSuccessRate':
       return 'nonSuccess';
-    default:
-      return limit;
   }
 }
 
-/** A limit value in the diff output: ms as integers, ratios with 3 places, null as "null". */
+/** A value in the diff output: the center in ms, the range as ±p %, ratios with 3 places. */
 export function limitValueText(limit: LimitName, value: number | null): string {
   if (value === null) return 'null';
-  if (limit === 't') return `${String(value)} ms`;
-  return limit === 'median' || limit === 'percentile' || limit === 'p99'
-    ? String(value)
-    : value.toFixed(3);
+  if (limit === 'center') return `${String(value)} ms`;
+  if (limit === 'range') return `±${String(value)}%`;
+  return value.toFixed(3);
 }
 
 const MARKERS: Record<DiffCategory, string> = {
@@ -251,36 +244,82 @@ export function diffCountsText(diff: ThresholdsDiff): string {
   return parts.length === 0 ? 'no entries' : parts.join(' · ');
 }
 
-/** Values of one side of a listed key, e.g. "p95 1400  p99 1700" (joined by `separator`). */
-export function diffValuesText(
-  diff: KeyDiff,
-  side: 'before' | 'after',
-  level: string,
-  separator: string,
-): string {
+/** Values of one side of a listed key, e.g. "usually 300 ms  errors 0.050" (joined by `separator`). */
+export function diffValuesText(diff: KeyDiff, side: 'before' | 'after', separator: string): string {
   if (diff.limits !== undefined) {
     const shown = (diff.category === 'added') === (side === 'after');
     if (!shown) return '';
     const limits = diff.limits;
+    // The usual range goes with the center: "usually 120 ms (±2%)" (10-AC-21); an entry
+    // without a baseline has neither.
+    const center =
+      limits.center === null
+        ? []
+        : [
+            `${limitLabel('center')} ${limitValueText('center', limits.center)}${limits.range === null ? '' : ` (${limitValueText('range', limits.range)})`}`,
+          ];
     // maxNonSuccessRate only when the entry has it (endpoint entries of 1.1.0, 10-REQ-25).
-    return DIFF_LIMIT_NAMES.filter((name) => name !== 'maxNonSuccessRate' || limits[name] !== null)
-      .map((name) => `${limitLabel(name, level)} ${limitValueText(name, limits[name])}`)
-      .join(separator);
+    const rates = (['maxErrorRate', 'maxNonSuccessRate'] as const)
+      .filter((name) => name !== 'maxNonSuccessRate' || limits[name] !== null)
+      .map((name) => `${limitLabel(name)} ${limitValueText(name, limits[name])}`);
+    return [...center, ...rates].join(separator);
   }
   return diff.changes
-    .map((c) => `${limitLabel(c.limit, level)} ${limitValueText(c.limit, c[side])}`)
+    .map((c) => `${limitLabel(c.limit)} ${limitValueText(c.limit, c[side])}`)
     .join(separator);
 }
 
-/** Change text of a listed key, e.g. "p95 1400 → 1620  p99 1700 → 1950" or the added values. */
-export function diffChangeText(diff: KeyDiff, level: string, separator: string): string {
+/** Change text of a listed key, e.g. "usually 300 ms → 360 ms" or the added values. */
+export function diffChangeText(diff: KeyDiff, separator: string): string {
   if (diff.limits !== undefined) {
-    return diffValuesText(diff, diff.category === 'added' ? 'after' : 'before', level, separator);
+    return diffValuesText(diff, diff.category === 'added' ? 'after' : 'before', separator);
   }
   return diff.changes
     .map(
       (c) =>
-        `${limitLabel(c.limit, level)} ${limitValueText(c.limit, c.before)} → ${limitValueText(c.limit, c.after)}`,
+        `${limitLabel(c.limit)} ${limitValueText(c.limit, c.before)} → ${limitValueText(c.limit, c.after)}`,
     )
     .join(separator);
+}
+
+/** Typical spread of one class: "0.0257", or "0.2 (no keys)" for the fallback value. */
+function classSpreadText(spread: ClassSpread): string {
+  return spread.keys === 0 ? `${String(spread.value)} (no keys)` : String(spread.value);
+}
+
+/**
+ * Typical spread line of thresholds-diff.md (10-REQ-28): `Usual noise between passes: frequent
+ * 0.0257 → 0.0301, rare 0.0813 (kept)`; null when the file has none after the derivation.
+ */
+export function typicalSpreadText(diff: ThresholdsDiff): string | null {
+  const { before, after } = diff.typicalSpread;
+  if (after === null) return null;
+  const part = (cls: 'frequent' | 'rare'): string => {
+    const now = after[cls];
+    const old = before?.[cls];
+    if (old === undefined) return `${cls} ${classSpreadText(now)}`;
+    return old.value === now.value && old.keys === now.keys
+      ? `${cls} ${classSpreadText(now)} (kept)`
+      : `${cls} ${classSpreadText(old)} → ${classSpreadText(now)}`;
+  };
+  return `Usual noise between passes: ${part('frequent')}, ${part('rare')}`;
+}
+
+/**
+ * Sensitivity line of the diff (10-REQ-29): `Sensitivity: 12 of 40 endpoints detect only a
+ * slowdown of ×2 or more; 3 were seen in one pass only.`; null without entries to describe.
+ */
+export function sensitivityText(diff: ThresholdsDiff): string | null {
+  const s = diff.sensitivity;
+  if (s === null || s.withBaseline === 0) return null;
+  const nouns = diff.kind === 'step' ? ['step', 'steps'] : ['endpoint', 'endpoints'];
+  const noun = s.withBaseline === 1 ? nouns[0] : nouns[1];
+  // "1 of 7 endpoints detect …": the verb agrees with the plural noun (10-REQ-29).
+  const verb = s.withBaseline === 1 ? 'detects' : 'detect';
+  const factor = `×${String(Math.round(s.factor * 100) / 100)}`;
+  const once =
+    s.seenOnce === 0
+      ? ''
+      : `; ${String(s.seenOnce)} ${s.seenOnce === 1 ? 'was' : 'were'} seen in one pass only`;
+  return `Sensitivity: ${String(s.lowSensitivity)} of ${String(s.withBaseline)} ${noun ?? ''} ${verb} only a slowdown of ${factor} or more${once}.`;
 }

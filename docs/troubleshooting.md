@@ -624,12 +624,6 @@ a test object wrapped with `withPerfFixtures()`, and the `measure` options (`inc
 `resourceTypes`) must not filter out every request. See also
 [`TESTS_NOT_INSTRUMENTED`](#tests_not_instrumented).
 
-### EVAL_PERCENTILE_MISMATCH
-
-**Warning.** The thresholds file was derived for another percentile (`evaluatedPercentile`) than
-`checks.time.percentile.level` now evaluates; the file's limits are compared with the new
-percentile. Derive the thresholds again after changing the level.
-
 ### EVAL_ENVIRONMENT_SLOW
 
 **Warning.** Most endpoints (or steps) of this run are slower than in the thresholds run by the

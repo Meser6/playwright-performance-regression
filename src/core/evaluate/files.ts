@@ -1,5 +1,4 @@
 // Thresholds files: state, checks of the `generated` block and unseen entries (09, chapter 4).
-import type { ResolvedConfig } from '../config/index.ts';
 import type { Generated, Issue, Kind, ThresholdFileInfo } from '../types/index.ts';
 import { PRUNE_COMMAND, THRESHOLDS_COMMAND } from '../types/index.ts';
 import type { LoadedThresholdsFile, RunSource } from './types.ts';
@@ -156,19 +155,12 @@ export const COLD_SAMPLES_HINT = `Another measure.coldSamples changes which samp
 export function generatedWarnings(
   path: string,
   generated: Generated,
-  cfg: Pick<ResolvedConfig, 'checks'>,
   env: string | null,
   source: RunSource,
 ): Issue[] {
+  // A version 4 file has no evaluated percentile to compare: the percentile is informational
+  // (09-REQ-04, 09-REQ-47), so EVAL_PERCENTILE_MISMATCH is gone.
   const issues: Issue[] = [];
-  const level = cfg.checks.time.percentile.level;
-  if (generated.evaluatedPercentile !== level) {
-    issues.push({
-      code: 'EVAL_PERCENTILE_MISMATCH',
-      message: `Thresholds in ${path} were derived for ${generated.evaluatedPercentile}, but this run evaluates ${level}; the percentile limits are compared with ${level}.`,
-      hint: `Derive thresholds again with \`${THRESHOLDS_COMMAND}\` after changing checks.time.percentile.level.`,
-    });
-  }
   if (generated.env !== env) {
     const show = (v: string | null): string => (v === null ? 'none' : `"${v}"`);
     issues.push({

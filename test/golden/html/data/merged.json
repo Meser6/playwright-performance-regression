@@ -262,22 +262,11 @@
         "count": 6,
         "errorCount": 0,
         "evaluation": {
+          "baseline": null,
           "checks": [
-            {
-              "actual": 108,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 2000,
-              "n": 6,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.054
-            },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 6,
               "observed": 0,
@@ -288,13 +277,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 2000,
-            "t": null
+            "maxMedian": 2000,
+            "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
@@ -317,6 +301,23 @@
           ]
         },
         "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 105,
+            "n": 2,
+            "pass": 2
+          },
+          {
+            "median": 112,
+            "n": 2,
+            "pass": 3
+          },
+          {
+            "median": 108,
+            "n": 2,
+            "pass": 4
+          }
+        ],
         "samples": {
           "retained": 6,
           "sampled": false
@@ -422,22 +423,11 @@
         "count": 6,
         "errorCount": 0,
         "evaluation": {
+          "baseline": null,
           "checks": [
-            {
-              "actual": 128,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 2000,
-              "n": 6,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.064
-            },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 6,
               "observed": 0,
@@ -448,13 +438,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 2000,
-            "t": null
+            "maxMedian": 2000,
+            "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
@@ -477,6 +462,23 @@
           ]
         },
         "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 125,
+            "n": 2,
+            "pass": 5
+          },
+          {
+            "median": 132,
+            "n": 2,
+            "pass": 6
+          },
+          {
+            "median": 128,
+            "n": 2,
+            "pass": 7
+          }
+        ],
         "samples": {
           "retained": 6,
           "sampled": false
@@ -584,22 +586,11 @@
         "count": 12,
         "errorCount": 0,
         "evaluation": {
+          "baseline": null,
           "checks": [
-            {
-              "actual": 125,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 2000,
-              "n": 6,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.0625
-            },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 12,
               "observed": 0,
@@ -610,13 +601,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 2000,
-            "t": null
+            "maxMedian": 2000,
+            "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
@@ -689,6 +675,38 @@
           ]
         },
         "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 1300,
+            "n": 2,
+            "pass": 2
+          },
+          {
+            "median": 118,
+            "n": 2,
+            "pass": 3
+          },
+          {
+            "median": 125,
+            "n": 2,
+            "pass": 4
+          },
+          {
+            "median": 1400,
+            "n": 2,
+            "pass": 5
+          },
+          {
+            "median": 125,
+            "n": 2,
+            "pass": 6
+          },
+          {
+            "median": 121,
+            "n": 2,
+            "pass": 7
+          }
+        ],
         "samples": {
           "retained": 6,
           "sampled": false
@@ -794,12 +812,13 @@
           "fromDefaults": 3,
           "fromFile": 0,
           "keys": 3,
-          "medianOnly": 3,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -807,14 +826,16 @@
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [],
       "gateEnabled": true,
       "status": "passed"
     },
@@ -858,7 +879,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": {
       "list": [
         {
@@ -1449,22 +1470,11 @@
         "count": 6,
         "errorCount": 0,
         "evaluation": {
+          "baseline": null,
           "checks": [
-            {
-              "actual": 108,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 2000,
-              "n": 6,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.054
-            },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 6,
               "observed": 0,
@@ -1475,13 +1485,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 2000,
-            "t": null
+            "maxMedian": 2000,
+            "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
@@ -1504,6 +1509,23 @@
           ]
         },
         "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 105,
+            "n": 2,
+            "pass": 2
+          },
+          {
+            "median": 112,
+            "n": 2,
+            "pass": 3
+          },
+          {
+            "median": 108,
+            "n": 2,
+            "pass": 4
+          }
+        ],
         "samples": {
           "durations": [
             105,
@@ -1616,22 +1638,11 @@
         "count": 6,
         "errorCount": 0,
         "evaluation": {
+          "baseline": null,
           "checks": [
-            {
-              "actual": 128,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 2000,
-              "n": 6,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.064
-            },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 6,
               "observed": 0,
@@ -1642,13 +1653,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 2000,
-            "t": null
+            "maxMedian": 2000,
+            "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
@@ -1671,6 +1677,23 @@
           ]
         },
         "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 125,
+            "n": 2,
+            "pass": 5
+          },
+          {
+            "median": 132,
+            "n": 2,
+            "pass": 6
+          },
+          {
+            "median": 128,
+            "n": 2,
+            "pass": 7
+          }
+        ],
         "samples": {
           "durations": [
             125,
@@ -1785,22 +1808,11 @@
         "count": 12,
         "errorCount": 0,
         "evaluation": {
+          "baseline": null,
           "checks": [
-            {
-              "actual": 125,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 2000,
-              "n": 6,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.0625
-            },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 12,
               "observed": 0,
@@ -1811,13 +1823,8 @@
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 2000,
-            "t": null
+            "maxMedian": 2000,
+            "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
@@ -1890,6 +1897,38 @@
           ]
         },
         "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 1300,
+            "n": 2,
+            "pass": 2
+          },
+          {
+            "median": 118,
+            "n": 2,
+            "pass": 3
+          },
+          {
+            "median": 125,
+            "n": 2,
+            "pass": 4
+          },
+          {
+            "median": 1400,
+            "n": 2,
+            "pass": 5
+          },
+          {
+            "median": 125,
+            "n": 2,
+            "pass": 6
+          },
+          {
+            "median": 121,
+            "n": 2,
+            "pass": 7
+          }
+        ],
         "samples": {
           "durations": [
             118,
@@ -2002,12 +2041,13 @@
           "fromDefaults": 3,
           "fromFile": 0,
           "keys": 3,
-          "medianOnly": 3,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -2015,14 +2055,16 @@
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [],
       "gateEnabled": true,
       "status": "passed"
     },
@@ -2066,7 +2108,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": {
       "list": [
         {

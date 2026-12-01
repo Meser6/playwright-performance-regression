@@ -92,7 +92,7 @@
       }
     },
     "kind": "api",
-    "schemaVersion": 4
+    "schemaVersion": 5
   },
   "expected": {
     "code": "SCHEMA_VERSION_TOO_NEW"

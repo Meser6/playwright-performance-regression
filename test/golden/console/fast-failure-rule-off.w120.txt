@@ -17,13 +17,12 @@ playwright-performance-regression · mode: test · 50 tests (50 passed, 0 failed
 │         change, derive thresholds again with `PW_PERF_MODE=thresholds <your test command>`.                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-┌──────────────────────────────────────┬───────────┬───────┐
-│                                      │ Endpoints │ Steps │
-├──────────────────────────────────────┼───────────┼───────┤
-│ keys                                 │         7 │     1 │
-│ from file                            │         7 │     1 │
-│ checked by median only (few samples) │         6 │     1 │
-└──────────────────────────────────────┴───────────┴───────┘
+┌───────────┬───────────┬───────┐
+│           │ Endpoints │ Steps │
+├───────────┼───────────┼───────┤
+│ keys      │         7 │     1 │
+│ from file │         7 │     1 │
+└───────────┴───────────┴───────┘
 
 ╭───────────────────────────────────────────────╮
 │ ✅  PASSED  no violations in 8 evaluated keys │

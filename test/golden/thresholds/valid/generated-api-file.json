@@ -1,98 +1,240 @@
 {
-  "name": "generated api file with complete and locked entries (02, chapter 8)",
+  "name": "generated api file v4: baselines of the golden set 08-AC-29 and a manual entry (02-REQ-45, 02-AC-25)",
   "expectedKind": "api",
   "input": {
-    "entries": {
-      "GET /api/reports/:id/export": {
-        "maxErrorRate": 0.05,
-        "maxWilson": null,
-        "median": 3400,
-        "minApdex": null,
-        "p99": 6200,
-        "percentile": 4900,
-        "t": null
-      },
-      "GET /api/tickets/:id?search": {
-        "maxErrorRate": 0.05,
-        "maxWilson": 0.05,
-        "median": 900,
-        "minApdex": 0.85,
-        "p99": 2100,
-        "percentile": 1400,
-        "t": 500
-      },
-      "POST /api/orders": {
-        "locked": true,
-        "note": "Known slow, tracked in backlog",
-        "percentile": 3000
-      }
-    },
+    "schemaVersion": 4,
+    "kind": "api",
     "generated": {
+      "tool": {
+        "name": "playwright-performance-regression",
+        "version": "2.0.0"
+      },
+      "env": null,
+      "sourceRunId": "2026-11-30T10-00-00-a1b2",
+      "sourceRunStartedAt": "2026-11-30T10:00:00.000Z",
+      "sourceSampleCount": 113,
+      "derivation": {
+        "preset": "normal",
+        "frequentMinSamplesPerPass": 3,
+        "fallbackSpread": 0.2,
+        "margins": {
+          "errors": {
+            "factor": 1.5,
+            "add": 0.02,
+            "min": 0.05
+          },
+          "nonSuccess": {
+            "factor": 1.5,
+            "add": 0.02,
+            "min": 0.05
+          }
+        }
+      },
       "browsers": [
         "chromium"
       ],
-      "derivation": {
-        "margins": {
-          "apdex": {
-            "absolute": 0.05,
-            "smallSampleAbsolute": 0.1
-          },
-          "errors": {
-            "add": 0.02,
-            "factor": 1.5,
-            "min": 0.05
-          },
-          "median": {
-            "minMs": 100,
-            "relative": 0.4,
-            "smallSampleRelative": 0.8
-          },
-          "p99": {
-            "minGapMs": 50,
-            "minGapRelative": 0.1,
-            "relative": 0.2
-          },
-          "percentile": {
-            "minMs": 100,
-            "relative": 0.4,
-            "smallSampleRelative": 0.8
-          },
-          "wilson": {
-            "add": 0.02,
-            "factor": 1.5,
-            "max": 0.15,
-            "min": 0.03,
-            "smallSampleMin": 0.1
-          }
-        },
-        "smallSampleN": 20,
-        "t": {
-          "max": 2000,
-          "medianFactor": 2,
-          "min": 500
-        }
-      },
-      "env": null,
-      "evaluatedPercentile": "p95",
+      "playwrightVersion": "1.57.0",
       "host": {
+        "platform": "linux",
         "arch": "x64",
         "ci": true,
         "cpuCount": 4,
-        "cpuModel": "AMD EPYC 7763 64-Core Processor",
-        "platform": "linux"
+        "cpuModel": "AMD EPYC 7763 64-Core Processor"
       },
       "normalization": "0a3f9c21d47b6e",
-      "playwrightVersion": "1.57.0",
-      "sourceRunId": "2026-11-18T10-00-00-a1b2",
-      "sourceRunStartedAt": "2026-11-18T10:00:00.000Z",
-      "sourceSampleCount": 1200,
-      "tool": {
-        "name": "playwright-performance-regression",
-        "version": "0.1.0"
+      "coldSamples": 0,
+      "sourcePasses": 5,
+      "workers": 3,
+      "shards": 1
+    },
+    "typicalSpread": {
+      "frequent": {
+        "value": 0.0257,
+        "keys": 3
+      },
+      "rare": {
+        "value": 0.0813,
+        "keys": 3
       }
     },
-    "kind": "api",
-    "schemaVersion": 3
+    "entries": {
+      "GET /api/customers?search": {
+        "baseline": {
+          "center": 455,
+          "passMedians": [
+            455,
+            470,
+            440,
+            462,
+            448
+          ],
+          "seenInPasses": 5,
+          "samples": 15,
+          "class": "frequent",
+          "spread": 0.0257
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 15,
+          "successCount": 15,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      },
+      "GET /api/orders/:id": {
+        "baseline": {
+          "center": 200,
+          "passMedians": [
+            200,
+            209.5,
+            195,
+            205,
+            190
+          ],
+          "seenInPasses": 5,
+          "samples": 20,
+          "class": "frequent",
+          "spread": 0.0388
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 20,
+          "successCount": 20,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      },
+      "GET /api/ping": {
+        "baseline": {
+          "center": 30,
+          "passMedians": [
+            30,
+            31,
+            29.5,
+            30.5,
+            29.5
+          ],
+          "seenInPasses": 5,
+          "samples": 30,
+          "class": "frequent",
+          "spread": 0.0216
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 30,
+          "successCount": 30,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      },
+      "GET /api/reports/:id": {
+        "baseline": {
+          "center": 905,
+          "passMedians": [
+            820,
+            1010,
+            760,
+            905,
+            1340
+          ],
+          "seenInPasses": 5,
+          "samples": 5,
+          "class": "rare",
+          "spread": 0.2213
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 5,
+          "successCount": 5,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      },
+      "GET /api/users/:id": {
+        "baseline": {
+          "center": 158,
+          "passMedians": [
+            150,
+            162,
+            141,
+            175,
+            158
+          ],
+          "seenInPasses": 5,
+          "samples": 5,
+          "class": "rare",
+          "spread": 0.0813
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 5,
+          "successCount": 5,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      },
+      "POST /api/export": {
+        "baseline": {
+          "center": 1500,
+          "passMedians": [
+            1500
+          ],
+          "seenInPasses": 1,
+          "samples": 1,
+          "class": "rare",
+          "spread": null
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 1,
+          "successCount": 1,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      },
+      "POST /api/invoices": {
+        "baseline": {
+          "center": 335,
+          "passMedians": [
+            331,
+            314,
+            367.5,
+            323,
+            341
+          ],
+          "seenInPasses": 5,
+          "samples": 10,
+          "class": "rare",
+          "spread": 0.0603
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 10,
+          "successCount": 10,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      },
+      "POST /api/payments": {
+        "locked": true,
+        "maxMedian": 800,
+        "note": "SLA from the payment provider"
+      }
+    }
   },
   "expected": {
     "ok": true

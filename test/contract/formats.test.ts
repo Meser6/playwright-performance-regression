@@ -54,7 +54,7 @@ const VERSIONED: Record<Format, VersionedFormat> = {
  */
 function migrated(format: Format, document: Json): Json {
   if (format === 'samples') return document;
-  const { current, migrations } = VERSIONED[format];
+  const { current, migrations } = formatOf(format, document);
   if (document === null || typeof document !== 'object' || Array.isArray(document)) return document;
   const version = document['schemaVersion'];
   if (typeof version !== 'number' || !Number.isInteger(version)) return document;
@@ -63,11 +63,37 @@ function migrated(format: Format, document: Json): Json {
 }
 
 /**
+ * The format that validates a document: a thresholds file of 1.x (versions 1–3) is migrated and
+ * validated by the format of version 3, then converted (02-REQ-47).
+ */
+function formatOf(format: Format, document: Json): VersionedFormat {
+  const versioned = VERSIONED[format];
+  const legacy = versioned.legacy;
+  if (legacy === undefined) return versioned;
+  if (document === null || typeof document !== 'object' || Array.isArray(document)) {
+    return versioned;
+  }
+  const version = document['schemaVersion'];
+  return typeof version === 'number' &&
+    Number.isInteger(version) &&
+    version >= 1 &&
+    version <= legacy.format.current
+    ? legacy.format
+    : versioned;
+}
+
+/** Validator of the schema file of the format that validates `document`; null: the current one. */
+function legacySchemaOf(format: Format, document: Json): ReturnType<typeof validator> | null {
+  const own = formatOf(format, document);
+  return own === VERSIONED[format] ? null : validator(ajv, own.schemaFile);
+}
+
+/**
  * Verdict of the checks a JSON Schema cannot express (02-AC-17, 02-REQ-29), on a document the
  * schema accepts: the parser applies them after the schema, so it may reject such a document.
  */
 function extraChecksPass(format: Format, document: unknown): boolean {
-  const extra = VERSIONED[format].extraChecks;
+  const extra = formatOf(format, document as Json).extraChecks;
   if (extra === undefined) return true;
   const sink = new Sink(1);
   extra(document as Record<string, unknown>, sink);
@@ -204,9 +230,13 @@ describe('02-AC-01 core/schema and Ajv agree on mutated documents', () => {
           // An older schemaVersion is migrated first (02-REQ-10), and the parser also applies
           // the checks the schema cannot express (02-AC-17).
           const document = migrated(format, mutant);
+          const legacy = legacySchemaOf(format, mutant);
           const expected =
-            (document === mutant ? schemaValid : validate(document)) &&
-            extraChecksPass(format, document);
+            (legacy !== null
+              ? legacy(document)
+              : document === mutant
+                ? schemaValid
+                : validate(document)) && extraChecksPass(format, document);
           if (expected !== coreValid) {
             disagreements.push(`${label}: Ajv ${String(schemaValid)}, core ${String(coreValid)}`);
           }

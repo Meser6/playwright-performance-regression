@@ -4,6 +4,7 @@ import type { Check } from '../types/index.ts';
 
 const TIME_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
   'median',
+  'maxMedian',
   'percentile',
   'p99',
 ]);

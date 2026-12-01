@@ -45,29 +45,26 @@ const samples = {
 };
 
 const derivation = {
-  t: { min: 500, max: 2000, medianFactor: 2 },
-  smallSampleN: 50,
-  margins: {
-    median: { relative: 0.4, minMs: 100, smallSampleRelative: 0.8 },
-    percentile: { relative: 0.4, minMs: 100, smallSampleRelative: 0.8 },
-    p99: { relative: 0.2, minGapMs: 50, minGapRelative: 0.1 },
-    apdex: { absolute: 0.05, smallSampleAbsolute: 0.1 },
-    wilson: { factor: 1.5, add: 0.02, min: 0.03, max: 0.15, smallSampleMin: 0.1 },
-    errors: { factor: 2, add: 0.01 },
-  },
+  preset: 'normal',
+  frequentMinSamplesPerPass: 3,
+  fallbackSpread: 0.2,
+  margins: { errors: { factor: 2, add: 0.01, min: 0.05 } },
 };
 const thresholds = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   kind: 'api',
   generated: null,
+  typicalSpread: { frequent: { value: 0.0257, keys: 3 }, rare: { value: 0.2, keys: 0 } },
   entries: {
     'GET /api/tickets/:id': {
-      t: 500,
-      median: 300,
-      percentile: 900,
-      p99: 1500,
-      minApdex: 0.9,
-      maxWilson: 0.05,
+      baseline: {
+        center: 300,
+        passMedians: [300, 310, 295],
+        seenInPasses: 3,
+        samples: 30,
+        class: 'frequent',
+        spread: 0.025,
+      },
       maxErrorRate: 0.01,
     },
   },
@@ -80,7 +77,8 @@ const counts = {
   notEvaluated: 0,
   tooFewSamples: 0,
   fileEntriesNotEvaluated: 0,
-  medianOnly: 0,
+  withBaseline: 0,
+  lowSensitivity: 0,
   unseenThresholdEntries: 0,
   violations: 0,
   blockingViolations: 0,
@@ -88,7 +86,7 @@ const counts = {
 };
 function runReport(): { [key: string]: Json } {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     tool,
     runId: 'run-1',
     mode: 'test',
@@ -112,7 +110,12 @@ function runReport(): { [key: string]: Json } {
       overriddenSettings: [],
     },
     tests: { status: 'passed', expected: 3, unexpected: 0, flaky: 0, skipped: 0 },
-    evaluation: { status: 'passed', gateEnabled: true, counts: { api: counts, step: counts } },
+    evaluation: {
+      status: 'passed',
+      gateEnabled: true,
+      counts: { api: counts, step: counts },
+      environment: [],
+    },
     thresholdFiles: [],
     warnings: [],
     toolErrors: [],
@@ -148,6 +151,7 @@ describe('schemas', () => {
       'outcome.schema.json',
       'run-report.schema.json',
       'samples.schema.json',
+      'thresholds-v3.schema.json',
       'thresholds.schema.json',
     ]);
     for (const file of SCHEMA_FILES) {
@@ -217,19 +221,26 @@ describe('schemas', () => {
         sourceRunId: 'run-1',
         sourceRunStartedAt: '2026-11-18T10:00:00.000Z',
         sourceSampleCount: 120,
-        evaluatedPercentile: 'p95',
         derivation,
         browsers: ['chromium'],
         playwrightVersion: '1.57.0',
         host,
         normalization: '0123456789abcd',
+        workers: 2,
+        shards: 1,
       },
     };
     expect(validate(generated), JSON.stringify(validate.errors)).toBe(true);
 
     expect(validate({ ...thresholds, kind: 'web' })).toBe(false);
     expect(validate({ ...thresholds, entries: { 'GET /a': {} } })).toBe(false);
-    expect(validate({ ...thresholds, entries: { 'GET /a': { median: 10.5 } } })).toBe(false);
+    expect(validate({ ...thresholds, entries: { 'GET /a': { maxMedian: 0 } } })).toBe(false);
+    // The time limits of 1.x are not fields of version 4 (02-REQ-45).
+    for (const field of ['t', 'median', 'percentile', 'p99', 'minApdex', 'maxWilson']) {
+      expect(validate({ ...thresholds, entries: { 'GET /a': { [field]: 900 } } }), field).toBe(
+        false,
+      );
+    }
     expect(validate({ ...thresholds, entries: { 'GET /a': { maxErrorRate: 1.5 } } })).toBe(false);
   });
 
@@ -243,11 +254,11 @@ describe('schemas', () => {
 
     test('02-AC-12 accepts an entry with only muting and no limits', () => {
       expect(validate(withEntry(mute)), JSON.stringify(validate.errors)).toBe(true);
-      expect(validate(withEntry({ ...mute, percentile: 900 }))).toBe(true);
+      expect(validate(withEntry({ ...mute, maxMedian: 900 }))).toBe(true);
     });
 
     test('02-AC-12 rejects until without gate', () => {
-      expect(validate(withEntry({ percentile: 900, note: 'n', until: '2026-12-31' }))).toBe(false);
+      expect(validate(withEntry({ maxMedian: 900, note: 'n', until: '2026-12-31' }))).toBe(false);
     });
 
     test('02-AC-12 rejects gate without note', () => {

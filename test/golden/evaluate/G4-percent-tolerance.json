@@ -10,13 +10,23 @@
         "kind": "api",
         "path": "pw-perf-thresholds.api.json",
         "file": {
-          "schemaVersion": 2,
+          "schemaVersion": 4,
           "kind": "api",
           "generated": null,
+          "typicalSpread": {"frequent":{"value":0.02,"keys":3},"rare":{"value":0.2,"keys":0}},
           "entries": {
-            "GET /api/a": {"median":2000,"percentile":1400,"p99":4000,"maxErrorRate":0.05},
-            "GET /api/b": {"median":2000,"percentile":1400,"p99":4000,"maxErrorRate":0.05},
-            "GET /api/c": {"median":2000,"percentile":1400,"p99":4000,"maxErrorRate":0.05}
+            "GET /api/a": {
+              "baseline": {"center":1000,"passMedians":[1000,1000,1000,1000,1000],"seenInPasses":5,"samples":100,"class":"frequent","spread":0.02},
+              "maxErrorRate": 0.05
+            },
+            "GET /api/b": {
+              "baseline": {"center":1000,"passMedians":[1000,1000,1000,1000,1000],"seenInPasses":5,"samples":100,"class":"frequent","spread":0.02},
+              "maxErrorRate": 0.05
+            },
+            "GET /api/c": {
+              "baseline": {"center":1000,"passMedians":[1000,1000,1000,1000,1000],"seenInPasses":5,"samples":100,"class":"frequent","spread":0.02},
+              "maxErrorRate": 0.05
+            }
           }
         }
       }
@@ -77,7 +87,8 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 3,
+        "lowSensitivity": 0,
         "unseenThresholdEntries": 0,
         "violations": 3,
         "blockingViolations": 3,
@@ -90,7 +101,8 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,
@@ -98,9 +110,9 @@
       }
     },
     "violations": [
-      {"kind":"api","key":"GET /api/a","rule":"percentile","actual":1500,"limit":1400,"hardLimitExceeded":false,"blocking":true},
-      {"kind":"api","key":"GET /api/b","rule":"percentile","actual":1500,"limit":1400,"hardLimitExceeded":false,"blocking":true},
-      {"kind":"api","key":"GET /api/c","rule":"percentile","actual":1500,"limit":1400,"hardLimitExceeded":false,"blocking":true}
+      {"kind":"api","key":"GET /api/a","rule":"median","actual":1500,"limit":1100,"blocking":true},
+      {"kind":"api","key":"GET /api/b","rule":"median","actual":1500,"limit":1100,"blocking":true},
+      {"kind":"api","key":"GET /api/c","rule":"median","actual":1500,"limit":1100,"blocking":true}
     ],
     "notEvaluated": [],
     "warnings": ["THRESHOLDS_KEYS_ON_DEFAULTS"],

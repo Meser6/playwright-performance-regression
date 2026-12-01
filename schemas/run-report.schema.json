@@ -34,7 +34,7 @@
     "testBreakdown"
   ],
   "properties": {
-    "schemaVersion": {"const": 5},
+    "schemaVersion": {"const": 6},
     "tool": {"$ref": "common.schema.json#/$defs/tool"},
     "runId": {"$ref": "common.schema.json#/$defs/runId"},
     "mode": {"$ref": "common.schema.json#/$defs/mode"},
@@ -51,10 +51,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "source"],
-      "properties": {
-        "name": {"type": "string", "minLength": 1},
-        "source": {"enum": ["package", "config"]}
-      }
+      "properties": {"name": {"type": "string", "minLength": 1}, "source": {"enum": ["package", "config"]}}
     },
     "config": {
       "description": "Effective package config after merging with defaults (00, 4.4), in JSON form (02-REQ-17, 03).",
@@ -98,11 +95,7 @@
       "additionalProperties": false,
       "required": ["planned", "completed", "failed"],
       "properties": {
-        "planned": {
-          "description": "Passes of the run (run.passes.<mode>, PW_PERF_PASSES).",
-          "type": "integer",
-          "minimum": 1
-        },
+        "planned": {"description": "Passes of the run (run.passes.<mode>, PW_PERF_PASSES).", "type": "integer", "minimum": 1},
         "completed": {
           "description": "Passes whose data are in the report, including the first one.",
           "type": "integer",
@@ -111,7 +104,7 @@
         "failed": {
           "description": "Numbers of passes without data (RUN_PASS_FAILED), ascending.",
           "type": "array",
-          "items": { "type": "integer", "minimum": 2 }
+          "items": {"type": "integer", "minimum": 2}
         }
       }
     },
@@ -135,7 +128,18 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["index", "runId", "startedAt", "finishedAt", "status", "passes", "tests", "samples", "host", "buildUrl"],
+                "required": [
+                  "index",
+                  "runId",
+                  "startedAt",
+                  "finishedAt",
+                  "status",
+                  "passes",
+                  "tests",
+                  "samples",
+                  "host",
+                  "buildUrl"
+                ],
                 "properties": {
                   "index": {"description": "i of --shard=i/n.", "type": "integer", "minimum": 1},
                   "runId": {"$ref": "common.schema.json#/$defs/runId"},
@@ -146,7 +150,10 @@
                   "tests": {"$ref": "#/properties/tests"},
                   "samples": {"description": "Request and step samples of the shard.", "$ref": "common.schema.json#/$defs/count"},
                   "host": {"$ref": "#/properties/host"},
-                  "buildUrl": {"description": "ci.buildUrl of the shard job, or null.", "oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+                  "buildUrl": {
+                    "description": "ci.buildUrl of the shard job, or null.",
+                    "oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]
+                  }
                 }
               }
             }
@@ -208,7 +215,7 @@
       "description": "Run-level evaluation summary. Per-key details live in endpoints and steps (02-REQ-15).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "gateEnabled", "counts"],
+      "required": ["status", "gateEnabled", "counts", "environment"],
       "properties": {
         "status": {"$ref": "common.schema.json#/$defs/evaluationStatus"},
         "gateEnabled": {"description": "False in thresholds mode.", "type": "boolean"},
@@ -217,6 +224,11 @@
           "additionalProperties": false,
           "required": ["api", "step"],
           "properties": {"api": {"$ref": "#/$defs/evaluationCounts"}, "step": {"$ref": "#/$defs/evaluationCounts"}}
+        },
+        "environment": {
+          "description": "Environment factor of every evaluated pass and kind with keys that have a baseline (09-REQ-45), sorted by shard (null first), pass, then api before step.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/environmentFactor"}
         }
       }
     },
@@ -295,7 +307,8 @@
         "notEvaluated",
         "tooFewSamples",
         "fileEntriesNotEvaluated",
-        "medianOnly",
+        "withBaseline",
+        "lowSensitivity",
         "unseenThresholdEntries",
         "violations",
         "blockingViolations",
@@ -314,8 +327,12 @@
           "description": "Keys with an entry in the thresholds file that were seen but not evaluated: too few samples (part of tooFewSamples, 09-REQ-17).",
           "$ref": "common.schema.json#/$defs/count"
         },
-        "medianOnly": {
-          "description": "Evaluated keys for which median was the only time rule run (too few samples for the percentile rule).",
+        "withBaseline": {
+          "description": "Keys evaluated with the median rule against their baseline (09-REQ-46).",
+          "$ref": "common.schema.json#/$defs/count"
+        },
+        "lowSensitivity": {
+          "description": "Of withBaseline, keys whose minimum detectable change is at least thresholds.method.lowSensitivityFactor (09-REQ-46).",
           "$ref": "common.schema.json#/$defs/count"
         },
         "unseenThresholdEntries": {
@@ -371,7 +388,8 @@
         "hints",
         "cold",
         "nonSuccessCount",
-        "failedTimings"
+        "failedTimings",
+        "perPass"
       ],
       "properties": {
         "count": {"description": "All samples, successful or not.", "$ref": "common.schema.json#/$defs/count"},
@@ -513,6 +531,11 @@
           "type": "array",
           "maxItems": 3,
           "items": {"$ref": "#/$defs/hint"}
+        },
+        "perPass": {
+          "description": "Per-pass data of the key (08-REQ-48): passes with at least one evaluated sample, ascending; empty in a report migrated from version 5.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/passData"}
         }
       }
     },
@@ -540,13 +563,11 @@
         "nonSuccessCount",
         "failedTimings",
         "location",
-        "stepErrorsFromFailedTests"
+        "stepErrorsFromFailedTests",
+        "perPass"
       ],
       "properties": {
-        "count": {
-          "description": "All samples, successful or not.",
-          "$ref": "common.schema.json#/$defs/count"
-        },
+        "count": {"description": "All samples, successful or not.", "$ref": "common.schema.json#/$defs/count"},
         "successCount": {
           "description": "Successful samples with browser timing; only these enter time statistics (08-REQ-02).",
           "$ref": "common.schema.json#/$defs/count"
@@ -566,40 +587,18 @@
         "statuses": {
           "description": "Sample count per status. Endpoints: HTTP code, FAILED (failed without response), ABORTED (cancelled by the browser), PENDING (in flight at test end). The labels ok, error and unfinished are reserved for step outcomes (06) (08-REQ-05).",
           "type": "object",
-          "propertyNames": {
-            "pattern": "^(?:[1-5][0-9]{2}|FAILED|ABORTED|PENDING|ok|error|unfinished)$"
-          },
-          "additionalProperties": {
-            "type": "integer",
-            "minimum": 1
-          }
+          "propertyNames": {"pattern": "^(?:[1-5][0-9]{2}|FAILED|ABORTED|PENDING|ok|error|unfinished)$"},
+          "additionalProperties": {"type": "integer", "minimum": 1}
         },
         "timeSources": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "browser",
-            "node"
-          ],
-          "properties": {
-            "browser": {
-              "$ref": "common.schema.json#/$defs/count"
-            },
-            "node": {
-              "$ref": "common.schema.json#/$defs/count"
-            }
-          }
+          "required": ["browser", "node"],
+          "properties": {"browser": {"$ref": "common.schema.json#/$defs/count"}, "node": {"$ref": "common.schema.json#/$defs/count"}}
         },
         "stats": {
           "description": "Time statistics of successful samples; null when successCount is 0.",
-          "oneOf": [
-            {
-              "$ref": "#/$defs/stats"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "oneOf": [{"$ref": "#/$defs/stats"}, {"type": "null"}]
         },
         "ttfb": {
           "description": "TTFB of successful samples that have it. Null when no sample has TTFB.",
@@ -607,43 +606,24 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "p50",
-                "p95",
-                "otherP50"
-              ],
+              "required": ["p50", "p95", "otherP50"],
               "properties": {
-                "p50": {
-                  "$ref": "common.schema.json#/$defs/ms"
-                },
-                "p95": {
-                  "$ref": "common.schema.json#/$defs/ms"
-                },
+                "p50": {"$ref": "common.schema.json#/$defs/ms"},
+                "p95": {"$ref": "common.schema.json#/$defs/ms"},
                 "otherP50": {
                   "description": "p50 of max(0, duration - ttfb) over the samples of p50 (08-REQ-35); null only in a report migrated from version 1.",
-                  "oneOf": [
-                    {
-                      "$ref": "common.schema.json#/$defs/ms"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "oneOf": [{"$ref": "common.schema.json#/$defs/ms"}, {"type": "null"}]
                 }
               }
             },
-            {
-              "type": "null"
-            }
+            {"type": "null"}
           ]
         },
         "slowest": {
           "description": "Up to 3 slowest successful samples, slowest first.",
           "type": "array",
           "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/slowSample"
-          }
+          "items": {"$ref": "#/$defs/slowSample"}
         },
         "topTests": {
           "description": "Up to 5 tests with the most samples of this key (08-REQ-33), most samples first.",
@@ -652,32 +632,13 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "title",
-              "project",
-              "file",
-              "line",
-              "sampleCount"
-            ],
+            "required": ["title", "project", "file", "line", "sampleCount"],
             "properties": {
-              "title": {
-                "type": "string"
-              },
-              "project": {
-                "type": "string"
-              },
-              "file": {
-                "type": "string"
-              },
-              "line": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "sampleCount": {
-                "description": "Samples of this key from all repetitions of the test.",
-                "type": "integer",
-                "minimum": 1
-              }
+              "title": {"type": "string"},
+              "project": {"type": "string"},
+              "file": {"type": "string"},
+              "line": {"type": "integer", "minimum": 1},
+              "sampleCount": {"description": "Samples of this key from all repetitions of the test.", "type": "integer", "minimum": 1}
             }
           }
         },
@@ -685,17 +646,12 @@
           "description": "Retained successful durations, used to derive thresholds without rerunning tests (thresholds --from).",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "durations",
-            "sampled"
-          ],
+          "required": ["durations", "sampled"],
           "properties": {
             "durations": {
               "description": "Sorted ascending. At most advanced.maxSamplesPerKey values (08).",
               "type": "array",
-              "items": {
-                "$ref": "common.schema.json#/$defs/ms"
-              }
+              "items": {"$ref": "common.schema.json#/$defs/ms"}
             },
             "sampled": {
               "description": "True when successCount exceeded the limit and durations is a seeded uniform sample (P-06).",
@@ -703,44 +659,32 @@
             }
           }
         },
-        "evaluation": {
-          "$ref": "#/$defs/keyEvaluation"
-        },
+        "evaluation": {"$ref": "#/$defs/keyEvaluation"},
         "histogram": {
           "description": "Histogram of the retained durations on a fixed log scale (08-REQ-34); bin i is [edges[i], edges[i+1]). counts has edges.length - 1 entries that sum to samples.durations.length (checked by the parser). Null when stats is null, or in a report migrated from version 1.",
           "oneOf": [
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "edges",
-                "counts"
-              ],
+              "required": ["edges", "counts"],
               "properties": {
                 "edges": {
                   "description": "Bin edges in ms, strictly ascending (checked by the parser); constants of the scale, not rounded to 0.1 ms.",
                   "type": "array",
                   "minItems": 2,
                   "maxItems": 31,
-                  "items": {
-                    "type": "number",
-                    "minimum": 0
-                  }
+                  "items": {"type": "number", "minimum": 0}
                 },
                 "counts": {
                   "description": "Retained durations per bin.",
                   "type": "array",
                   "minItems": 1,
                   "maxItems": 30,
-                  "items": {
-                    "$ref": "common.schema.json#/$defs/count"
-                  }
+                  "items": {"$ref": "common.schema.json#/$defs/count"}
                 }
               }
             },
-            {
-              "type": "null"
-            }
+            {"type": "null"}
           ]
         },
         "cold": {
@@ -761,9 +705,7 @@
           "description": "Hints that explain the result of the key, in rule priority order (11-REQ-34); at most 3.",
           "type": "array",
           "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/hint"
-          }
+          "items": {"$ref": "#/$defs/hint"}
         },
         "location": {
           "description": "Smallest (file, line) location among the key's samples, file relative to configDir with '/'; null when no sample has one (06-REQ-28).",
@@ -771,29 +713,20 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "file",
-                "line"
-              ],
-              "properties": {
-                "file": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "line": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
+              "required": ["file", "line"],
+              "properties": {"file": {"type": "string", "minLength": 1}, "line": {"type": "integer", "minimum": 1}}
             },
-            {
-              "type": "null"
-            }
+            {"type": "null"}
           ]
         },
         "stepErrorsFromFailedTests": {
           "description": "error and unfinished samples from failed tests; not counted in errorCount or the errors rule (06-REQ-32).",
           "$ref": "common.schema.json#/$defs/count"
+        },
+        "perPass": {
+          "description": "Per-pass data of the key (08-REQ-48): passes with at least one evaluated sample, ascending; empty in a report migrated from version 5.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/passData"}
         }
       }
     },
@@ -876,7 +809,11 @@
         "project": {"type": "string"},
         "file": {"description": "Relative to configDir, with forward slashes.", "type": "string"},
         "line": {"type": "integer", "minimum": 1},
-        "executions": {"description": "Test results with a samples attachment, also without requests.", "type": "integer", "minimum": 1},
+        "executions": {
+          "description": "Test results with a samples attachment, also without requests.",
+          "type": "integer",
+          "minimum": 1
+        },
         "requestCount": {"description": "All request samples of the test from all runs.", "type": "integer", "minimum": 1},
         "errorCount": {"description": "Request samples counted as errors (08-REQ-30).", "$ref": "common.schema.json#/$defs/count"},
         "totalMs": {
@@ -919,9 +856,15 @@
       "required": ["test", "totalMs", "requestCount", "spanMs", "requests", "omitted"],
       "properties": {
         "test": {"$ref": "#/$defs/testRef"},
-        "totalMs": {"description": "Sum of the durations of time-usable requests of this run.", "$ref": "common.schema.json#/$defs/ms"},
+        "totalMs": {
+          "description": "Sum of the durations of time-usable requests of this run.",
+          "$ref": "common.schema.json#/$defs/ms"
+        },
         "requestCount": {"description": "All requests of this run.", "type": "integer", "minimum": 1},
-        "spanMs": {"description": "Largest offset + duration of all requests of this run.", "$ref": "common.schema.json#/$defs/ms"},
+        "spanMs": {
+          "description": "Largest offset + duration of all requests of this run.",
+          "$ref": "common.schema.json#/$defs/ms"
+        },
         "requests": {
           "description": "First 200 requests by offset, then by position in the samples attachment.",
           "type": "array",
@@ -937,13 +880,21 @@
       "additionalProperties": false,
       "required": ["offset", "duration", "key", "status"],
       "properties": {
-        "offset": {"description": "Whole ms from the start of the test run; 0 for requests that started earlier.", "type": "integer", "minimum": 0},
+        "offset": {
+          "description": "Whole ms from the start of the test run; 0 for requests that started earlier.",
+          "type": "integer",
+          "minimum": 0
+        },
         "duration": {
           "description": "Duration of a time-usable request, otherwise null.",
           "oneOf": [{"$ref": "common.schema.json#/$defs/ms"}, {"type": "null"}]
         },
         "key": {"description": "Endpoint key (07).", "$ref": "common.schema.json#/$defs/key"},
-        "status": {"description": "Status label (08-REQ-05).", "type": "string", "pattern": "^(?:[1-5][0-9]{2}|FAILED|ABORTED|PENDING)$"}
+        "status": {
+          "description": "Status label (08-REQ-05).",
+          "type": "string",
+          "pattern": "^(?:[1-5][0-9]{2}|FAILED|ABORTED|PENDING)$"
+        }
       }
     },
     "stats": {
@@ -969,7 +920,11 @@
       "additionalProperties": false,
       "required": ["count", "excluded", "reason", "durations", "max", "warmP50", "ratio", "test"],
       "properties": {
-        "count": {"description": "Number of cold samples (at most measure.coldSamples per pass and shard).", "type": "integer", "minimum": 1},
+        "count": {
+          "description": "Number of cold samples (at most measure.coldSamples per pass and shard).",
+          "type": "integer",
+          "minimum": 1
+        },
         "excluded": {
           "description": "True when the cold samples are left out of the time statistics and successCount (08-REQ-42).",
           "type": "boolean"
@@ -1020,7 +975,10 @@
           "description": "(now.count / now.passes) / (base.count / base.passes), 2 decimal places; null when base.count is 0.",
           "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
         },
-        "shifted": {"description": "perPassRatio is at least thresholds.workloadShift.factor or at most its inverse (09-REQ-41).", "type": "boolean"}
+        "shifted": {
+          "description": "perPassRatio is at least thresholds.workloadShift.factor or at most its inverse (09-REQ-41).",
+          "type": "boolean"
+        }
       }
     },
     "workloadSide": {
@@ -1031,8 +989,14 @@
         "count": {"$ref": "common.schema.json#/$defs/count"},
         "successCount": {"$ref": "common.schema.json#/$defs/count"},
         "passes": {"type": "integer", "minimum": 1},
-        "workers": {"type": "integer", "minimum": 1},
-        "share": {"description": "count of the key / count of all keys of the kind, 4 decimal places.", "$ref": "common.schema.json#/$defs/ratio"}
+        "workers": {
+          "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}],
+          "description": "Workers of the run; base: source.workers of the entry, null without it (09-REQ-40)."
+        },
+        "share": {
+          "description": "count of the key / count of all keys of the kind, 4 decimal places.",
+          "$ref": "common.schema.json#/$defs/ratio"
+        }
       }
     },
     "slowSample": {
@@ -1041,10 +1005,7 @@
       "required": ["duration", "startedAt", "test"],
       "properties": {
         "duration": {"$ref": "common.schema.json#/$defs/ms"},
-        "startedAt": {
-          "description": "Start of the request (startTime), UTC.",
-          "$ref": "common.schema.json#/$defs/timestamp"
-        },
+        "startedAt": {"description": "Start of the request (startTime), UTC.", "$ref": "common.schema.json#/$defs/timestamp"},
         "test": {"$ref": "#/$defs/testRef"},
         "url": {
           "description": "Raw URL. Present only when raw URLs are enabled in config (D-11, 02-REQ-16).",
@@ -1069,32 +1030,36 @@
       "description": "Evaluation of one key (rules: 09).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["result", "reason", "thresholdSource", "limits", "checks", "muted", "workload"],
+      "required": ["result", "reason", "thresholdSource", "limits", "baseline", "checks", "muted", "workload"],
       "properties": {
         "result": {"enum": ["pass", "fail", "not-evaluated"]},
         "reason": {
           "description": "Why the key was not evaluated (P-10): too-few-samples (no enabled rule had enough samples), no-rules (all applicable rules disabled), thresholds-error (the thresholds file of this kind is invalid, 09-REQ-12). Null otherwise.",
-          "oneOf": [{"enum": ["too-few-samples", "no-rules", "thresholds-error"]}, {"type": "null"}]
+          "oneOf": [
+            {"enum": ["too-few-samples", "no-rules", "thresholds-error"]},
+            {"type": "null"}
+          ]
         },
         "thresholdSource": {"description": "Where the applicable limits come from.", "enum": ["file", "default"]},
         "limits": {
-          "description": "Limits applied to this key after filling missing ones from the rule limits in the config (02-REQ-21, 09-REQ-06). t, minApdex and maxWilson are null when the apdex and wilson rules do not apply (default thresholds, or a file entry without t); with t set, a missing minApdex or maxWilson comes from checks.slowShare.apdex.limit / wilson.limit.",
+          "description": "Limits applied to this key (09-REQ-06): maxMedian from the entry or, for a key without a baseline, checks.time.median.limit.<kind> (09-REQ-44), null otherwise; maxErrorRate and maxNonSuccessRate from the entry or the config.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["t", "median", "percentile", "p99", "minApdex", "maxWilson", "maxErrorRate", "maxNonSuccessRate"],
+          "required": ["maxMedian", "maxErrorRate", "maxNonSuccessRate"],
           "properties": {
-            "t": {"oneOf": [{"$ref": "common.schema.json#/$defs/msLimit"}, {"type": "null"}]},
-            "median": {"$ref": "common.schema.json#/$defs/msLimit"},
-            "percentile": {"$ref": "common.schema.json#/$defs/msLimit"},
-            "p99": {"$ref": "common.schema.json#/$defs/msLimit"},
-            "minApdex": {"oneOf": [{"$ref": "common.schema.json#/$defs/ratio"}, {"type": "null"}]},
-            "maxWilson": {"oneOf": [{"$ref": "common.schema.json#/$defs/ratio"}, {"type": "null"}]},
+            "maxMedian": {
+              "oneOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]
+            },
             "maxErrorRate": {"$ref": "common.schema.json#/$defs/ratio"},
             "maxNonSuccessRate": {
               "description": "Limit of the nonSuccess rule (09-REQ-38): from the entry, or checks.nonSuccess.limit.api for endpoint keys without one; null when the rule does not apply.",
               "oneOf": [{"$ref": "common.schema.json#/$defs/ratio"}, {"type": "null"}]
             }
           }
+        },
+        "baseline": {
+          "description": "Baseline values of the key from its thresholds file entry and the current preset (09-REQ-48); null without an entry with a baseline.",
+          "oneOf": [{"$ref": "#/$defs/baselineEvaluation"}, {"type": "null"}]
         },
         "checks": {
           "description": "Checks that were run (which ones depends on the sample count, 09). Empty when not evaluated.",
@@ -1124,43 +1089,167 @@
       }
     },
     "check": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["rule", "n", "actual", "observed", "limit", "passed", "hardLimitExceeded", "blocking", "usage"],
-      "properties": {
-        "rule": {
-          "description": "Rule name (09, 5.2). apdex, wilson, errors and nonSuccess compare a bound of a 95% interval (09-REQ-09).",
-          "enum": ["median", "percentile", "p99", "apdex", "wilson", "errors", "nonSuccess"]
+      "description": "One check of a rule (09, 5.2). From 2.0.0 the rules are median, maxMedian, errors and nonSuccess; percentile, p99, apdex and wilson appear only in a report migrated from version 5, marked legacy (02-REQ-44).",
+      "oneOf": [
+        {
+          "description": "Rule median: the pass median against L_eff of the key's tolerance (09-REQ-43).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage", "pass", "tolerance"],
+          "properties": {
+            "rule": {"const": "median"},
+            "n": {
+              "description": "Samples the rule used: evaluated samples of the pass for median and maxMedian, all samples of the key for errors and nonSuccess.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "actual": {
+              "description": "Value compared with the limit: the raw pass median in ms for median and maxMedian; the lower bound of the 95% interval for errors and nonSuccess.",
+              "type": "number",
+              "minimum": 0
+            },
+            "observed": {
+              "description": "Point estimate behind a bound: Apdex score, share of samples slower than T, error rate. Null for time rules.",
+              "oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]
+            },
+            "limit": {"type": "number", "minimum": 0},
+            "passed": {"type": "boolean"},
+            "blocking": {
+              "description": "This failed check fails the run under the gate policy (D-16, D-17). False for passed checks.",
+              "type": "boolean"
+            },
+            "usage": {
+              "description": "Part of the limit used, 4 decimal places (11-REQ-30): actual / limit, for apdex (1 - actual) / (1 - limit); at most 1 for a passed check. Null when the limit leaves no headroom (limit 0, apdex limit 1) and the value is not at it, or in a report migrated from version 1.",
+              "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
+            },
+            "pass": {"description": "Evaluated pass: 1 is the main pass (09-REQ-48).", "type": "integer", "minimum": 1},
+            "tolerance": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["exceeded", "factor", "normalized", "ratio", "normalizedRatio", "logRatio", "deltaMs"],
+              "properties": {
+                "exceeded": {"description": "m > L_eff in the pass.", "type": "boolean"},
+                "factor": {"description": "F of the kind in the pass, 2 decimal places.", "type": "number", "minimum": 1},
+                "normalized": {"description": "m' = m / F.", "$ref": "common.schema.json#/$defs/ms"},
+                "ratio": {"description": "m / c, 2 decimal places.", "type": "number", "minimum": 0},
+                "normalizedRatio": {"description": "m' / c, 2 decimal places.", "type": "number", "minimum": 0},
+                "logRatio": {"description": "d = L(m) − ln F − L(c), 4 decimal places.", "type": "number"},
+                "deltaMs": {"description": "m' − c, 0.1 ms.", "type": "number"}
+              }
+            }
+          },
+          "title": "MedianCheck"
         },
-        "n": {
-          "description": "Samples the rule used: retained timing samples for time, apdex and wilson rules, all samples of the key for errors.",
-          "type": "integer",
-          "minimum": 1
+        {
+          "description": "Rule maxMedian: the raw pass median against limits.maxMedian (09-REQ-44).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage", "pass"],
+          "properties": {
+            "rule": {"const": "maxMedian"},
+            "n": {
+              "description": "Samples the rule used: evaluated samples of the pass for median and maxMedian, all samples of the key for errors and nonSuccess.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "actual": {
+              "description": "Value compared with the limit: the raw pass median in ms for median and maxMedian; the lower bound of the 95% interval for errors and nonSuccess.",
+              "type": "number",
+              "minimum": 0
+            },
+            "observed": {
+              "description": "Point estimate behind a bound: Apdex score, share of samples slower than T, error rate. Null for time rules.",
+              "oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]
+            },
+            "limit": {"type": "number", "minimum": 0},
+            "passed": {"type": "boolean"},
+            "blocking": {
+              "description": "This failed check fails the run under the gate policy (D-16, D-17). False for passed checks.",
+              "type": "boolean"
+            },
+            "usage": {
+              "description": "Part of the limit used, 4 decimal places (11-REQ-30): actual / limit, for apdex (1 - actual) / (1 - limit); at most 1 for a passed check. Null when the limit leaves no headroom (limit 0, apdex limit 1) and the value is not at it, or in a report migrated from version 1.",
+              "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
+            },
+            "pass": {"description": "Evaluated pass: 1 is the main pass (09-REQ-48).", "type": "integer", "minimum": 1}
+          },
+          "title": "MaxMedianCheck"
         },
-        "actual": {
-          "description": "Value compared with the limit: ms for median/percentile/p99; for apdex the upper bound, for wilson and errors the lower bound of the 95% interval.",
-          "type": "number",
-          "minimum": 0
+        {
+          "description": "Rules errors and nonSuccess: lower bound of the 95% Wilson interval against the limit (09-REQ-09, 09-REQ-38).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage"],
+          "properties": {
+            "rule": {"enum": ["errors", "nonSuccess"]},
+            "n": {
+              "description": "Samples the rule used: evaluated samples of the pass for median and maxMedian, all samples of the key for errors and nonSuccess.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "actual": {
+              "description": "Value compared with the limit: the raw pass median in ms for median and maxMedian; the lower bound of the 95% interval for errors and nonSuccess.",
+              "type": "number",
+              "minimum": 0
+            },
+            "observed": {
+              "description": "Point estimate behind a bound: Apdex score, share of samples slower than T, error rate. Null for time rules.",
+              "oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]
+            },
+            "limit": {"type": "number", "minimum": 0},
+            "passed": {"type": "boolean"},
+            "blocking": {
+              "description": "This failed check fails the run under the gate policy (D-16, D-17). False for passed checks.",
+              "type": "boolean"
+            },
+            "usage": {
+              "description": "Part of the limit used, 4 decimal places (11-REQ-30): actual / limit, for apdex (1 - actual) / (1 - limit); at most 1 for a passed check. Null when the limit leaves no headroom (limit 0, apdex limit 1) and the value is not at it, or in a report migrated from version 1.",
+              "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
+            }
+          },
+          "title": "RateCheck"
         },
-        "observed": {
-          "description": "Point estimate behind a bound: Apdex score, share of samples slower than T, error rate. Null for time rules.",
-          "oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]
-        },
-        "limit": {"type": "number", "minimum": 0},
-        "passed": {"type": "boolean"},
-        "hardLimitExceeded": {
-          "description": "Time rules only (median, percentile, p99): the value exceeds limit x gate.hardLimitFactor (09-REQ-11). Always false for apdex, wilson and errors.",
-          "type": "boolean"
-        },
-        "blocking": {
-          "description": "This failed check fails the run under the gate policy (D-16, D-17). False for passed checks.",
-          "type": "boolean"
-        },
-        "usage": {
-          "description": "Part of the limit used, 4 decimal places (11-REQ-30): actual / limit, for apdex (1 - actual) / (1 - limit); at most 1 for a passed check. Null when the limit leaves no headroom (limit 0, apdex limit 1) and the value is not at it, or in a report migrated from version 1.",
-          "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
+        {
+          "description": "Check of a 1.x report (migrated).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "n", "actual", "observed", "limit", "passed", "blocking", "usage", "hardLimitExceeded", "legacy"],
+          "properties": {
+            "rule": {"enum": ["percentile", "p99", "apdex", "wilson"]},
+            "n": {
+              "description": "Samples the rule used: evaluated samples of the pass for median and maxMedian, all samples of the key for errors and nonSuccess.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "actual": {
+              "description": "Value compared with the limit: the raw pass median in ms for median and maxMedian; the lower bound of the 95% interval for errors and nonSuccess.",
+              "type": "number",
+              "minimum": 0
+            },
+            "observed": {
+              "description": "Point estimate behind a bound: Apdex score, share of samples slower than T, error rate. Null for time rules.",
+              "oneOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "null"}]
+            },
+            "limit": {"type": "number", "minimum": 0},
+            "passed": {"type": "boolean"},
+            "blocking": {
+              "description": "This failed check fails the run under the gate policy (D-16, D-17). False for passed checks.",
+              "type": "boolean"
+            },
+            "usage": {
+              "description": "Part of the limit used, 4 decimal places (11-REQ-30): actual / limit, for apdex (1 - actual) / (1 - limit); at most 1 for a passed check. Null when the limit leaves no headroom (limit 0, apdex limit 1) and the value is not at it, or in a report migrated from version 1.",
+              "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
+            },
+            "hardLimitExceeded": {
+              "description": "Time rules only (median, percentile, p99): the value exceeds limit x gate.hardLimitFactor (09-REQ-11). Always false for apdex, wilson and errors.",
+              "type": "boolean"
+            },
+            "legacy": {"description": "Check of a rule removed in 2.0.0, kept from a migrated report (02-REQ-44).", "const": true}
+          },
+          "title": "LegacyCheck"
         }
-      }
+      ],
+      "title": "Check"
     },
     "ciInfo": {
       "type": "object",
@@ -1182,6 +1271,84 @@
         "buildUrl": {
           "description": "URL of the CI job or build, or null when unknown.",
           "oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]
+        }
+      }
+    },
+    "passData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "n", "median"],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 1},
+        "n": {"description": "Evaluated samples of the key in the pass.", "type": "integer", "minimum": 1},
+        "median": {"description": "p50 of the evaluated samples of the pass.", "$ref": "common.schema.json#/$defs/ms"}
+      }
+    },
+    "baselineEvaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "center",
+        "seenInPasses",
+        "class",
+        "spread",
+        "typicalSpread",
+        "fromTypicalSpread",
+        "shrunkSpread",
+        "usualRangePct",
+        "threshold",
+        "minDetectableChange",
+        "approximate"
+      ],
+      "properties": {
+        "center": {"description": "c: center of the baseline (08-REQ-50).", "$ref": "common.schema.json#/$defs/ms"},
+        "seenInPasses": {"description": "K: passes of the thresholds run with the key.", "type": "integer", "minimum": 1},
+        "class": {"enum": ["frequent", "rare"]},
+        "spread": {
+          "description": "s from the file; null at K = 1.",
+          "oneOf": [{"type": "number", "minimum": 0}, {"type": "null"}]
+        },
+        "typicalSpread": {"description": "s0 of the entry's class (08-REQ-52).", "type": "number", "minimum": 0},
+        "fromTypicalSpread": {"description": "K = 1: the key uses the typical spread (s' = s0).", "type": "boolean"},
+        "shrunkSpread": {"description": "s' (08-REQ-53).", "type": "number", "minimum": 0},
+        "usualRangePct": {"description": "Usual range ±p % (08-REQ-53).", "type": "integer", "minimum": 0},
+        "threshold": {
+          "description": "t, tolerance threshold in log scale, 4 decimal places (08-REQ-54).",
+          "type": "number",
+          "minimum": 0
+        },
+        "minDetectableChange": {"description": "exp(t), 2 decimal places (09-REQ-46).", "type": "number", "minimum": 1},
+        "approximate": {"description": "Center reconstructed from a 1.x limit (D-62).", "const": false}
+      }
+    },
+    "environmentFactor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "shard", "kind", "keys", "medianLogRatio", "logFactor", "factor", "applied", "slow", "workers"],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 1},
+        "shard": {
+          "description": "Merged sharded run: the shard the factor was computed in (17-REQ-28); null otherwise.",
+          "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]
+        },
+        "kind": {"$ref": "common.schema.json#/$defs/kind"},
+        "keys": {"description": "Keys with a baseline and samples in the pass.", "type": "integer", "minimum": 1},
+        "medianLogRatio": {
+          "description": "p50 of L(m) − L(c) before clamping, 4 decimal places.",
+          "oneOf": [{"type": "number"}, {"type": "null"}]
+        },
+        "logFactor": {"description": "ln F, 4 decimal places.", "type": "number", "minimum": 0},
+        "factor": {"description": "F, 2 decimal places.", "type": "number", "minimum": 1},
+        "applied": {"description": "keys ≥ ENV_FACTOR_MIN_KEYS (08-REQ-55).", "type": "boolean"},
+        "slow": {"description": "factor ≥ thresholds.method.environmentWarnFactor (09-REQ-45).", "type": "boolean"},
+        "workers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["baseline", "run"],
+          "properties": {
+            "baseline": {"oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+            "run": {"type": "integer", "minimum": 1}
+          }
         }
       }
     }

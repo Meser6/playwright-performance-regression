@@ -1,63 +1,43 @@
-// Formulas of a derived entry (10, chapter 5) and the inputs they use (10-REQ-01).
+// Formulas of a derived entry (10, chapter 5): the baseline of the key and the limits of the rules
+// errors and nonSuccess, from the inputs of 10-REQ-01.
 import type { ResolvedConfig } from '../config/index.ts';
-import { ceilTo, floorTo, roundMs } from '../format/index.ts';
-import {
-  apdex,
-  exceedingShare,
-  percentile,
-  percentileNames,
-  wilsonBounds,
-} from '../stats/index.ts';
-import type { AggregateStats, DerivationSettings, Kind } from '../types/index.ts';
-import { ERR_SELF_GAP, WILSON_SELF_GAP } from './constants.ts';
-import type { CompleteEntry } from './types.ts';
+import { ceilTo } from '../format/index.ts';
+import type { KeyBaseline, KeyPasses, MethodSettings } from '../stats/index.ts';
+import { MAX_PASS_MEDIANS, wilsonBounds } from '../stats/index.ts';
+import type { AggregateStats, Baseline, Derivation, Kind } from '../types/index.ts';
+import { ERR_SELF_GAP } from './constants.ts';
+import type { GeneratedEntry } from './types.ts';
 
-type Checks = ResolvedConfig['checks'];
 type DeriveConfig = Pick<ResolvedConfig, 'checks' | 'thresholds'>;
 
-/** Successful samples a key needs for a derived entry (10-REQ-02); at least one. */
-export function minDeriveSamples(checks: Checks): number {
-  return Math.max(1, checks.time.median.minSamples);
-}
-
-/** The key has enough successful samples for a derived entry (10-REQ-02). */
-export function isDerivable(stats: AggregateStats, checks: Checks): boolean {
-  return stats.stats !== null && stats.successCount >= minDeriveSamples(checks);
-}
-
 /**
- * The aggregate with the evaluated percentile `level` in stats.percentiles: a report without it
- * (e.g. after a change of checks.time.percentile.level) gets it computed
- * from samples.durations with the function of 08 and rounded as in the report (10-REQ-01).
+ * The key has an evaluated sample in at least one pass of the thresholds run (K ≥ 1, 10-REQ-02):
+ * it gets a baseline.
  */
-export function withPercentile(stats: AggregateStats, level: string): AggregateStats {
-  if (stats.stats === null || stats.stats.percentiles[level] !== undefined) return stats;
-  const p = percentileNames(level).find(([name]) => name === level)?.[1];
-  const durations = [...stats.samples.durations].sort((a, b) => a - b);
-  const value = p === undefined ? null : percentile(durations, p);
-  if (value === null) return stats;
+export function isDerivable(stats: AggregateStats): boolean {
+  return stats.perPass.some((p) => p.n >= 1);
+}
+
+/** Per-pass data and the pooled evaluated samples of an aggregate (10-REQ-01, 08-REQ-50). */
+export function keyPassesOf(stats: AggregateStats): KeyPasses {
   return {
-    ...stats,
-    stats: { ...stats.stats, percentiles: { ...stats.stats.percentiles, [level]: roundMs(value) } },
+    perPass: stats.perPass.filter((p) => p.n >= 1).map((p) => ({ ...p })),
+    pooled: [...stats.samples.durations].sort((a, b) => a - b),
   };
 }
 
-function clamp(x: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, x));
-}
-
-/** generated.derivation: the settings the formulas used for this kind (10-REQ-11). */
-export function derivationSettings(cfg: DeriveConfig, kind: Kind): DerivationSettings {
-  const { time, slowShare, errors, nonSuccess } = cfg.checks;
+/** generated.derivation: the settings the derivation used for this kind (10-REQ-11). */
+export function derivationSettings(
+  cfg: DeriveConfig,
+  kind: Kind,
+  method: Pick<MethodSettings, 'frequentMinSamplesPerPass' | 'fallbackSpread'>,
+): Derivation {
+  const { errors, nonSuccess } = cfg.checks;
   return structuredClone({
-    t: slowShare.t[kind],
-    smallSampleN: cfg.thresholds.smallSampleN,
+    preset: cfg.thresholds.preset,
+    frequentMinSamplesPerPass: method.frequentMinSamplesPerPass,
+    fallbackSpread: method.fallbackSpread,
     margins: {
-      median: time.median.margin,
-      percentile: time.percentile.margin,
-      p99: time.p99.margin,
-      apdex: slowShare.apdex.margin,
-      wilson: slowShare.wilson.margin,
       errors: errors.margin,
       // Endpoint files only: steps have no nonSuccess limit (10-REQ-25).
       ...(kind === 'api' ? { nonSuccess: nonSuccess.margin } : {}),
@@ -79,92 +59,37 @@ function rateLimit(
   );
 }
 
+/** The baseline of a key as the file holds it: the first MAX_PASS_MEDIANS pass medians (02-REQ-45). */
+export function fileBaseline(baseline: KeyBaseline): Baseline {
+  return {
+    center: baseline.center,
+    passMedians: baseline.passMedians.slice(0, MAX_PASS_MEDIANS) as Baseline['passMedians'],
+    seenInPasses: baseline.seenInPasses,
+    samples: baseline.samples,
+    class: baseline.class,
+    spread: baseline.spread,
+  };
+}
+
 /**
- * Derived entry of one key (10, chapter 5): all seven limits, rounded and computed in the order
- * of 10-REQ-03, and maxNonSuccessRate for endpoint keys (10-REQ-25). Pure; the caller checks
- * isDerivable() first.
+ * Derived entry of one key (10, chapter 5): its baseline (computed for all keys of the kind
+ * first, 10-REQ-03), maxErrorRate and, for endpoint keys, maxNonSuccessRate (10-REQ-25). Pure.
  */
-export function deriveEntry(stats: AggregateStats, kind: Kind, cfg: DeriveConfig): CompleteEntry {
-  const level = cfg.checks.time.percentile.level;
-  const source = withPercentile(stats, level).stats;
-  if (source === null) throw new Error('deriveEntry: aggregate has no successful samples');
-  const at = (name: string): number => {
-    const value = source.percentiles[name];
-    if (value === undefined) throw new Error(`deriveEntry: aggregate has no percentile "${name}"`);
-    return value;
-  };
-  const { time, slowShare, errors, nonSuccess } = cfg.checks;
-  const T = slowShare.t[kind];
-  const n = stats.successCount;
-  const small = n < cfg.thresholds.smallSampleN;
-  const p50 = at('p50');
-  const p90 = at('p90');
-  const p99 = at('p99');
-  const pE = at(level);
-  const durations = [...stats.samples.durations].sort((a, b) => a - b);
-
-  // 1. t: null above T.max (10-REQ-06, 10-D-13).
-  const t =
-    p50 > T.max ? null : ceilTo(clamp(Math.min(p90, T.medianFactor * p50), T.min, T.max), 0);
-
-  // 2.–4. Time limits; each uses the rounded limit of the row above (10-REQ-03, 10-D-18).
-  const rMedian = small ? time.median.margin.smallSampleRelative : time.median.margin.relative;
-  const median = ceilTo(Math.max(p50 * (1 + rMedian), p50 + time.median.margin.minMs), 0);
-  const pMargin = time.percentile.margin;
-  const rPercentile = small ? pMargin.smallSampleRelative : pMargin.relative;
-  const percentileLimit = ceilTo(Math.max(pE * (1 + rPercentile), pE + pMargin.minMs, median), 0);
-  const p99Margin = time.p99.margin;
-  const p99Limit = ceilTo(
-    Math.max(
-      p99 * (1 + p99Margin.relative),
-      percentileLimit + Math.max(p99Margin.minGapMs, p99Margin.minGapRelative * percentileLimit),
-    ),
-    0,
-  );
-
-  // 5.–6. Slow-share limits with the rounded t.
-  let minApdex: number | null = null;
-  let maxWilson: number | null = null;
-  if (t !== null) {
-    const apdexMargin = slowShare.apdex.margin;
-    const score = apdex(durations, t) ?? 0;
-    minApdex = floorTo(
-      Math.max(0, score - (small ? apdexMargin.smallSampleAbsolute : apdexMargin.absolute)),
-      3,
-    );
-    const w = slowShare.wilson.margin;
-    const { k, n: m } = exceedingShare(durations, t);
-    const s = m === 0 ? 0 : k / m;
-    const wLow = wilsonBounds(k, m)?.lower ?? 0;
-    maxWilson = ceilTo(
-      Math.min(
-        1,
-        Math.max(
-          clamp(s * w.factor + w.add, w.min, w.max),
-          small ? w.smallSampleMin : 0,
-          wLow + WILSON_SELF_GAP,
-        ),
-      ),
-      3,
-    );
-  }
-
-  // 7. Errors: e = errorCount / N with N = count (10-REQ-01).
+export function deriveEntry(
+  baseline: KeyBaseline,
+  stats: AggregateStats,
+  kind: Kind,
+  cfg: DeriveConfig,
+): GeneratedEntry {
+  // Errors: e = errorCount / N with N = count (10-REQ-01).
   const bigN = stats.count;
-  const maxErrorRate = rateLimit(stats.errorCount, bigN, errors.margin);
-
-  const entry: CompleteEntry = {
-    t,
-    median,
-    percentile: percentileLimit,
-    p99: p99Limit,
-    minApdex,
-    maxWilson,
-    maxErrorRate,
+  const entry: GeneratedEntry = {
+    baseline: fileBaseline(baseline),
+    maxErrorRate: rateLimit(stats.errorCount, bigN, cfg.checks.errors.margin),
   };
-  // 8. Endpoint keys: u = nonSuccessCount / N (10-REQ-25); 1 for a key that never succeeds.
+  // Endpoint keys: u = nonSuccessCount / N (10-REQ-25).
   if (kind === 'api' && stats.nonSuccessCount !== null) {
-    entry.maxNonSuccessRate = rateLimit(stats.nonSuccessCount, bigN, nonSuccess.margin);
+    entry.maxNonSuccessRate = rateLimit(stats.nonSuccessCount, bigN, cfg.checks.nonSuccess.margin);
   }
   return entry;
 }

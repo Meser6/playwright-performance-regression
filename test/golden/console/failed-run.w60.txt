@@ -33,39 +33,38 @@ playwright-performance-regression · mode: test · env: qa · 128 tests (127 pas
 │         the cause is fixed.                              │
 ╰──────────────────────────────────────────────────────────╯
 
-┌──────────────────────────────────────┬───────────┐
-│                                      │ Endpoints │
-├──────────────────────────────────────┼───────────┤
-│ keys                                 │         9 │
-│ from file                            │         7 │
-│ on default thresholds                │         1 │
-│ skipped (too few samples)            │         1 │
-│ checked by median only (few samples) │         1 │
-│ file entries not seen                │         3 │
-└──────────────────────────────────────┴───────────┘
+┌───────────────────────────┬───────────┐
+│                           │ Endpoints │
+├───────────────────────────┼───────────┤
+│ keys                      │         9 │
+│ from file                 │         7 │
+│ on default thresholds     │         1 │
+│ skipped (too few samples) │         1 │
+│ file entries not seen     │         3 │
+└───────────────────────────┴───────────┘
 Muted: POST /api/reports/export until 2026-12-31 — "Depends on report service, tracked in backlog"
 
 On default thresholds (no entry in the thresholds file):
-┌────┬──────┬────────────────────────────────┬───┬────────┬───────┬────────────────┬────────┐
-│    │ kind │ key                            │ n │ median │   p95 │          limit │ result │
-├────┼──────┼────────────────────────────────┼───┼────────┼───────┼────────────────┼────────┤
-│ ✅ │ api  │ GET /api/users/:id             │ 8 │  90 ms │ 90 ms │ 2000 / 2000 ms │ pass   │
-└────┴──────┴────────────────────────────────┴───┴────────┴───────┴────────────────┴────────┘
+┌────┬──────┬────────────────────────────────┬───┬────────┬───────┬─────────┬────────┐
+│    │ kind │ key                            │ n │ median │   p95 │   limit │ result │
+├────┼──────┼────────────────────────────────┼───┼────────┼───────┼─────────┼────────┤
+│ ✅ │ api  │ GET /api/users/:id             │ 8 │  90 ms │ 90 ms │ 2000 ms │ pass   │
+└────┴──────┴────────────────────────────────┴───┴────────┴───────┴─────────┴────────┘
 
-┌────┬──────┬────────────────────────────────┬────────┬───────────────┬─────────┬────────┬─────┬──────┬───────┐
-│    │ kind │ key                            │ rule   │        actual │   limit │   over │   n │ src  │ flag  │
-├────┼──────┼────────────────────────────────┼────────┼───────────────┼─────────┼────────┼─────┼──────┼───────┤
-│ ❌ │ api  │ GET /api/health                │ median │         50 ms │    1 ms │  >999% │  20 │ file │ HARD  │
-│ ❌ │ api  │ GET /api/health                │ p95    │         50 ms │    1 ms │  >999% │  20 │ file │ HARD  │
-│ ❌ │ api  │ GET /api/search                │ wilson │ 0.309 (0.400) │   0.100 │ +21 pp │ 100 │ file │       │
-│ ❌ │ api  │ POST /api/orders               │ errors │ 0.118 (0.400) │   0.050 │  +7 pp │   5 │ file │       │
-│ ❌ │ api  │ GET /api/organi…lude&page&sort │ median │       2600 ms │ 2000 ms │   +30% │  20 │ file │       │
-│ ❌ │ api  │ GET /api/tickets/:id?search    │ median │        890 ms │  700 ms │   +27% │  40 │ file │       │
-│ ❌ │ api  │ GET /api/tickets/:id?search    │ p95    │       1712 ms │ 1400 ms │   +22% │  40 │ file │       │
-│ ❌ │ api  │ GET /api/search                │ apdex  │ 0.781 (0.700) │   0.900 │ +12 pp │ 100 │ file │       │
-│ ❌ │ api  │ GET /api/organi…lude&page&sort │ p95    │       2600 ms │ 2500 ms │    +4% │  20 │ file │       │
-│ ⚠  │ api  │ POST /api/reports/export       │ p95    │       2150 ms │ 2000 ms │    +7% │  20 │ file │ MUTED │
-└────┴──────┴────────────────────────────────┴────────┴───────────────┴─────────┴────────┴─────┴──────┴───────┘
+┌────┬──────┬────────────────────────────────┬───────────┬───────────────┬─────────┬────────┬─────┬──────┬───────┐
+│    │ kind │ key                            │ rule      │        actual │   limit │   over │   n │ src  │ flag  │
+├────┼──────┼────────────────────────────────┼───────────┼───────────────┼─────────┼────────┼─────┼──────┼───────┤
+│ ❌ │ api  │ GET /api/health                │ maxMedian │         50 ms │    1 ms │  >999% │  20 │ file │       │
+│ ❌ │ api  │ GET /api/health                │ p95       │         50 ms │    1 ms │  >999% │  20 │ file │ HARD  │
+│ ❌ │ api  │ GET /api/search                │ wilson    │ 0.309 (0.400) │   0.100 │ +21 pp │ 100 │ file │       │
+│ ❌ │ api  │ POST /api/orders               │ errors    │ 0.118 (0.400) │   0.050 │  +7 pp │   5 │ file │       │
+│ ❌ │ api  │ GET /api/organi…lude&page&sort │ maxMedian │       2600 ms │ 2000 ms │   +30% │  20 │ file │       │
+│ ❌ │ api  │ GET /api/tickets/:id?search    │ maxMedian │        890 ms │  700 ms │   +27% │  40 │ file │       │
+│ ❌ │ api  │ GET /api/tickets/:id?search    │ p95       │       1712 ms │ 1400 ms │   +22% │  40 │ file │       │
+│ ❌ │ api  │ GET /api/search                │ apdex     │ 0.781 (0.700) │   0.900 │ +12 pp │ 100 │ file │       │
+│ ❌ │ api  │ GET /api/organi…lude&page&sort │ p95       │       2600 ms │ 2500 ms │    +4% │  20 │ file │       │
+│ ⚠  │ api  │ POST /api/reports/export       │ p95       │       2150 ms │ 2000 ms │    +7% │  20 │ file │ MUTED │
+└────┴──────┴────────────────────────────────┴───────────┴───────────────┴─────────┴────────┴─────┴──────┴───────┘
   slowest: GET /api/health — 50 ms in "health" (tests/health.spec.ts:3)
   slowest: GET /api/search — 1500 ms in "search › full text" (tests/search.spec.ts:8)
   slowest: POST /api/orders — 212 ms in "orders › place order" (tests/orders.spec.ts:17)

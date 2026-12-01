@@ -254,7 +254,7 @@ describe('Overview: rankings and headroom (11-REQ-29 – 11-REQ-31)', () => {
       'api:GET /api/tickets/:id',
     ]);
     expect(html).toMatch(
-      /\/api\/near<\/span><\/a><span class="tb warn"><span class="w-100"><\/span><\/span><span class="v">median <b>95%<\/b><\/span>/u,
+      /\/api\/near<\/span><\/a><span class="tb warn"><span class="w-100"><\/span><\/span><span class="v">maxMedian <b>95%<\/b><\/span>/u,
     );
     expect(page(migratedCase())).not.toContain('data-rank="closest"');
   });
@@ -294,7 +294,7 @@ describe('Overview: rankings and headroom (11-REQ-29 – 11-REQ-31)', () => {
     if (agg === undefined) throw new Error('no failed key');
     const failed = agg.evaluation.checks.find((c) => !c.passed && c.blocking);
     if (failed === undefined) throw new Error('no failed check');
-    agg.evaluation.checks = [...agg.evaluation.checks, { ...failed, rule: 'median' }];
+    agg.evaluation.checks = [...agg.evaluation.checks, { ...failed, rule: 'median' } as Check];
     const extra = Object.fromEntries(
       [1, 2, 3, 4, 5, 6].map((i) => [`${key}-${String(i)}`, structuredClone(agg)]),
     );
@@ -354,14 +354,14 @@ describe('charts (11-REQ-32, 11-REQ-33)', () => {
       expect(x).toBeGreaterThanOrEqual(8 + bin * width - 0.1);
       expect(x).toBeLessThanOrEqual(8 + (bin + 1) * width + 0.1);
     }
-    // The limit (1400 ms) is beyond the last edge: drawn at the edge, with an arrow.
+    // The limit (maxMedian 900 ms) is beyond the last edge: drawn at the edge, with an arrow.
     expect(svg).toContain('<path class="hl" d="M632 ');
-    expect(svg).toContain('>limit 1400 ms →</text>');
+    expect(svg).toContain('>limit 900 ms →</text>');
     const label = /aria-label="([^"]*)"/u.exec(svg)?.[1] ?? '';
     expect(label).toContain(
       `Histogram of ${histogram.counts.reduce((a, b) => a + b, 0)} durations`,
     );
-    expect(label).toContain('p50 180 ms, p95 250 ms, p99 250 ms, limit 1400 ms');
+    expect(label).toContain('p50 180 ms, p95 250 ms, p99 250 ms, limit 900 ms');
     expect(svg).toMatch(/role="img"/u);
     // A limit below the first edge is drawn at the left edge.
     expect(histogramX([100, 200], 50)).toEqual({ x: 8, side: 'left' });
@@ -371,7 +371,10 @@ describe('charts (11-REQ-32, 11-REQ-33)', () => {
     const inside = fullRun();
     const key = inside.endpoints['GET /api/tickets/:id'] as RunReport['endpoints'][string];
     const lower = histogram.edges[2] ?? 0;
-    key.evaluation.limits.percentile = lower;
+    key.evaluation.limits.maxMedian = lower;
+    key.evaluation.checks = key.evaluation.checks.map((c) =>
+      c.rule === 'maxMedian' ? { ...c, limit: lower } : c,
+    );
     const svg2 = /<svg class="hist ch"[^>]*>.*?<\/svg>/su.exec(page(inside))?.[0] ?? '';
     const neutral = /<path class="bars" d="([^"]+)"/u.exec(svg2)?.[1] ?? '';
     const high = /<path class="bars-hi" d="([^"]+)"/u.exec(svg2)?.[1] ?? '';
@@ -765,26 +768,27 @@ describe('suite in the header (11-REQ-49, 02-REQ-42)', () => {
 });
 
 describe('owner notes on the demo report (11-AC-43, v5 item 10b)', () => {
-  const check = (rule: Check['rule'], over: Partial<Check> = {}): Check => ({
-    rule,
-    actual: 100,
-    limit: 200,
-    n: 20,
-    observed: rule === 'median' || rule === 'percentile' || rule === 'p99' ? null : 0,
-    passed: true,
-    blocking: false,
-    hardLimitExceeded: false,
-    usage: 0.5,
-    ...over,
-  });
+  // Checks of any rule, also the legacy ones of a migrated report (02-REQ-44).
+  const check = (rule: Check['rule'], over: Record<string, unknown> = {}): Check =>
+    ({
+      rule,
+      actual: 100,
+      limit: 200,
+      n: 20,
+      observed: rule === 'median' || rule === 'percentile' || rule === 'p99' ? null : 0,
+      passed: true,
+      blocking: false,
+      hardLimitExceeded: false,
+      usage: 0.5,
+      ...over,
+    }) as Check;
   /** fullRun() with GET /api/tickets/:id evaluated by the given checks and limits. */
-  function withChecks(checks: Check[], t: number | null = null): RunReport {
+  function withChecks(checks: Check[], _t: number | null = null): RunReport {
     const report = fullRun();
     const agg = report.endpoints['GET /api/tickets/:id'];
     if (agg === undefined) throw new Error('fixture');
     agg.evaluation.checks = checks;
     agg.evaluation.result = checks.every((c) => c.passed) ? 'pass' : 'fail';
-    agg.evaluation.limits.t = t;
     return report;
   }
 
@@ -854,7 +858,7 @@ describe('owner notes on the demo report (11-AC-43, v5 item 10b)', () => {
     expect(row).not.toContain('pp over');
   });
 
-  test('11-AC-43 checks table: Raw and Bound with a legend, Limit used, T at its minimum', () => {
+  test('11-AC-43 checks table: Raw and Bound with a legend, Limit used, no T', () => {
     const checks = [
       check('median', {
         actual: 803.5,
@@ -886,11 +890,8 @@ describe('owner notes on the demo report (11-AC-43, v5 item 10b)', () => {
     // Raw of the slow share is the observed share, Bound the confidence bound (red: it failed).
     expect(html).toContain('<td>0.200</td><td class="ov">0.081</td>');
     expect(html).toContain('Share rules compare Bound, the 95% confidence bound');
-    expect(html).toContain('T = 640 ms: slower samples count as slow.');
-    // The fixture's thresholds were derived with derivation.t.min 500 ms.
-    expect(page(withChecks(checks, 500))).toContain(
-      'T = 500 ms, the lowest allowed for endpoints: faster samples count as satisfied, so Apdex and slow share can pass while the percentiles fail.',
-    );
+    // From 2.0.0 there is no T: the legend does not explain it (D-60).
+    expect(html).not.toContain('T = 640 ms');
   });
 
   test('11-AC-43 limits of rules that were not evaluated are not shown', () => {

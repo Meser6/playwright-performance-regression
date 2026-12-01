@@ -8,7 +8,6 @@ export type {
 export {
   MAX_HINTS,
   NEAR_LIMIT_USAGE,
-  TAIL_MEDIAN_USAGE,
   checkUsage,
   keyHeadroom,
   keyHints,

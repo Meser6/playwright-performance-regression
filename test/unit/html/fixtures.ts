@@ -50,17 +50,39 @@ export function markupCase(): RunReport {
   return readCase(join(HTML_PAGE, 'violations-muted-markup.json')).input;
 }
 
-function check(rule: Check['rule'], actual: number, limit: number, passed: boolean): Check {
-  return {
-    rule,
+/** A check of 2.0.0 (09-REQ-43, 09-REQ-44): median against L_eff, maxMedian, errors, nonSuccess. */
+function check(
+  rule: 'median' | 'maxMedian' | 'errors' | 'nonSuccess',
+  actual: number,
+  limit: number,
+  passed: boolean,
+): Check {
+  const base = {
     n: 5000,
     actual,
-    observed: rule === 'median' || rule === 'percentile' || rule === 'p99' ? null : 0.01,
     limit,
     passed,
-    hardLimitExceeded: false,
     blocking: !passed,
     usage: checkUsage({ rule, actual, limit }),
+  };
+  if (rule === 'errors' || rule === 'nonSuccess') return { rule, ...base, observed: 0.01 };
+  if (rule === 'maxMedian') return { rule, ...base, observed: null, pass: 1 };
+  // The baseline center is limit / 1.2 (a tolerance of ×1.2).
+  const center = Math.round((limit / 1.2) * 10) / 10;
+  return {
+    rule,
+    ...base,
+    observed: null,
+    pass: 1,
+    tolerance: {
+      exceeded: !passed,
+      factor: 1,
+      normalized: actual,
+      ratio: Math.round((actual / center) * 100) / 100,
+      normalizedRatio: Math.round((actual / center) * 100) / 100,
+      logRatio: Math.round(Math.log(actual / center) * 1e4) / 1e4,
+      deltaMs: Math.round((actual - center) * 10) / 10,
+    },
   };
 }
 
@@ -107,12 +129,10 @@ export function largeReport(keys: number, retained: number): RunReport {
         checks: notEvaluated
           ? []
           : [
-              check('median', 300, 900, true),
-              check('percentile', p95, fail ? 100 : 1400, !fail),
-              check('p99', 1000, 2100, true),
-              check('apdex', 0.95, 0.85, true),
-              check('wilson', 0.01, 0.05, true),
+              check('median', p95, fail ? 100 : 1400, !fail),
+              check('maxMedian', 300, 2000, true),
               check('errors', 0.001, 0.05, true),
+              check('nonSuccess', 0.001, 0.05, true),
             ],
       },
     };
