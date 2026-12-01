@@ -74,7 +74,7 @@ function urlOf(key: string): string {
 export function feedPasses(agg: Aggregator, results: readonly Result[]): void {
   const passes = [...new Set(results.map((r) => r.pass))].sort((a, b) => a - b);
   passes.forEach((pass, i) => {
-    if (i > 0) agg.startSegment();
+    if (i > 0) agg.newSegment();
     feed(
       agg,
       results.filter((r) => r.pass === pass),
@@ -388,7 +388,7 @@ export function goldenReportCase(name: GoldenReportName): {
     // Each shard and each of its passes is a segment: its first calls are cold again (17-REQ-15).
     let offset = 0;
     for (const count of s.shards) {
-      agg.startSegment();
+      agg.newSegment();
       feedPasses(agg, s.results.slice(offset, offset + count));
       offset += count;
     }

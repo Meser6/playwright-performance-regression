@@ -1012,7 +1012,7 @@ export class RunSession {
       }
       // Each pass starts the application again: its first calls are cold (08-REQ-41); its
       // samples belong to pass `index` (08-REQ-48).
-      this.aggregator.startSegment(index);
+      this.aggregator.newSegment(index);
       this.mergePass(parsed.value);
       status = worseStatus(status, parsed.value.status);
     }
@@ -1405,7 +1405,7 @@ export class RunSession {
     const failed = new Set<number>();
     for (const shard of input.shards) {
       // Every shard starts with its pass 1; its pass boundaries follow in its entries (08-REQ-48).
-      this.aggregator.startSegment(1);
+      this.aggregator.newSegment(1);
       this.mergeData(shard);
       for (const n of shard.passes.failed) failed.add(n);
       status = worseStatus(status, shard.status);

@@ -72,7 +72,6 @@ export function withPerf<T extends PlaywrightTestConfig>(
   return plan.value.config;
 }
 
-
 /** Set once per process: the config may be loaded more than once in the main process. */
 const SETUP_DONE = Symbol.for('playwright-performance-regression.mainProcessSetup');
 

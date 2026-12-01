@@ -685,7 +685,9 @@ describe('run.confirm (03-REQ-31, D-59)', () => {
     expect(DEFAULT_CONFIG.run.confirm).toBe(true);
     expect(resolved({}, { confirm: false }).snapshot.run.confirm).toBe(false);
     expect(resolved({}, { confirm: false }).config.run.confirm).toBe(false);
-    expect(resolved({ run: { confirm: false } }, { confirm: true }).snapshot.run.confirm).toBe(true);
+    expect(resolved({ run: { confirm: false } }, { confirm: true }).snapshot.run.confirm).toBe(
+      true,
+    );
     expect(resolved({ run: { confirm: false } }).snapshot.run.confirm).toBe(false);
     expect(codes(issues({ run: { confirm: 'no' } }))).toEqual(['CONFIG_INVALID_TYPE']);
   });

@@ -79,6 +79,28 @@ export interface Aggregates {
   passes: Record<Kind, Record<string, KeyPasses>>;
 }
 
+/** Kind of an input segment (08-REQ-48): a planned pass or a confirmation pass of a test run (D-59). */
+export type SegmentKind = 'pass' | 'confirmation';
+
+/** Per-pass data of a closed pass by kind and key (09, chapter 10: PassTable). */
+export type PassKeys = Record<'api' | 'step', Record<string, PassData>>;
+
+/** A test that passed in the main pass and failed in a confirmation pass (09-REQ-51). */
+export interface ConfirmationFailedTest {
+  project: string;
+  file: string;
+  title: string;
+}
+
+/** A timed sample of a confirmation pass, kept until the pass is closed (08-REQ-58). */
+interface ConfirmationSample {
+  kind: 'api' | 'step';
+  key: string;
+  /** Index of the test identity in the confirmation tests of the pass. */
+  test: number;
+  tenths: number;
+}
+
 /** Number of slowest samples and top tests per key (08-REQ-18, 08-REQ-33). */
 const SLOWEST = 3;
 const TOP_TESTS = 5;
@@ -221,6 +243,33 @@ class KeyState {
   }
 }
 
+/** Records the outcome of a test result: the last attempt of each repetition counts (08-REQ-07). */
+function recordOutcome(map: Map<string, Map<number, [number, boolean]>>, meta: TestMeta): void {
+  let repetitions = map.get(meta.identity);
+  if (repetitions === undefined) {
+    repetitions = new Map();
+    map.set(meta.identity, repetitions);
+  }
+  const last = repetitions.get(meta.repeatEachIndex);
+  if (last === undefined || meta.retry >= last[0]) {
+    repetitions.set(meta.repeatEachIndex, [meta.retry, meta.failed]);
+  }
+}
+
+/** A test failed in a pass when the last attempt of one of its repetitions failed. */
+function anyFailed(repetitions: Map<number, [number, boolean]>): boolean {
+  for (const [, failed] of repetitions.values()) if (failed) return true;
+  return false;
+}
+
+/** perPass element of a confirmation pass from its evaluated samples in tenths (08-REQ-48). */
+function confirmationPassData(pass: number, tenths: readonly number[]): PassData | null {
+  if (tenths.length === 0) return null;
+  const sorted = [...tenths].sort((a, b) => a - b).map((t) => t / 10);
+  const median = percentile(sorted, 50);
+  return median === null ? null : { pass, n: sorted.length, median: roundMs(median) };
+}
+
 /**
  * Aggregates the samples of one run per key (08). The result of finalize() does not depend on
  * the order of addRequest() calls (08-REQ-26), except for the choice of cold samples, which are
@@ -253,6 +302,31 @@ export class Aggregator {
   private pass = 1;
   /** Per-pass data of the keys, filled by finalize() (08-REQ-48). */
   private readonly passes: Aggregates['passes'] = { api: {}, step: {} };
+  /** Kind of the current segment (08-REQ-48). */
+  private segmentKind: SegmentKind = 'pass';
+  /** The current segment was closed by closeSegment() (08-REQ-48). */
+  private segmentClosed = false;
+  /**
+   * Final outcome per test of the main pass of the current shard: identity → repetition → [retry,
+   * failed] of the last attempt seen (09-REQ-51). A test passed when no repetition failed.
+   */
+  private mainOutcome = new Map<string, Map<number, [number, boolean]>>();
+  /** The same for the open confirmation pass. */
+  private confirmationOutcome = new Map<string, Map<number, [number, boolean]>>();
+  /** Tests of the open confirmation pass: identity → index, and their references. */
+  private readonly confirmationTests = new Map<string, number>();
+  private readonly confirmationRefs: ConfirmationFailedTest[] = [];
+  private confirmationSamples: ConfirmationSample[] = [];
+  /**
+   * Evaluated samples of the closed confirmation passes, pass → kind → key → tenths; several
+   * shards add to the same pass (17-REQ-29).
+   */
+  private readonly confirmationData = new Map<
+    number,
+    Record<'api' | 'step', Map<string, number[]>>
+  >();
+  /** Tests passed in the main pass and failed in a confirmation pass, per pass (09-REQ-51). */
+  private readonly confirmationFailed = new Map<number, ConfirmationFailedTest[]>();
 
   constructor(opts: AggregatorOptions) {
     this.opts = opts;
@@ -266,14 +340,74 @@ export class Aggregator {
    * again from zero, as each pass (a new Playwright process, with webServer a new start of the
    * application) and each shard machine starts the application again. The caller starts one
    * before every pass after the first and before every shard; without it the whole input is one
-   * segment.
+   * segment. Closes the previous segment (closeSegment()).
    *
    * `pass` is the number of the pass whose data follows (08-REQ-48): the next pass when omitted
-   * (a pass boundary replayed from a pass or shard file), 1 at the start of a shard.
+   * (a pass boundary replayed from a pass or shard file), 1 at the start of a shard. A
+   * `confirmation` segment (D-59) feeds only the per-pass data, without the samples of tests that
+   * passed in the main pass and failed in this one (08-REQ-48, 09-REQ-51, 09-REQ-54).
    */
-  startSegment(pass?: number): void {
+  newSegment(pass?: number, kind: SegmentKind = 'pass'): void {
+    this.closeSegment();
     this.segment += 1;
     this.pass = pass ?? this.pass + 1;
+    this.segmentKind = kind;
+    this.segmentClosed = false;
+    // Every shard starts with its own main pass (17-REQ-29).
+    if (kind === 'pass' && this.pass === 1) this.mainOutcome = new Map();
+  }
+
+  /**
+   * Closes the current segment without starting another (08-REQ-48): pass 1 of a test run before
+   * the decision on confirmation passes. A confirmation pass leaves only its per-pass data.
+   */
+  closeSegment(): void {
+    if (this.segmentClosed) return;
+    this.segmentClosed = true;
+    if (this.segmentKind === 'confirmation') this.closeConfirmation();
+  }
+
+  /** The kind of the current segment and its pass (08-REQ-48). */
+  get currentSegment(): { pass: number; kind: SegmentKind } {
+    return { pass: this.pass, kind: this.segmentKind };
+  }
+
+  /**
+   * perPass elements of a pass by kind and key (08-REQ-48, 09-REQ-49): a closed confirmation pass
+   * or a planned pass of the input so far. Keys without an evaluated sample in the pass are left
+   * out.
+   */
+  passData(pass: number): PassKeys {
+    const out: PassKeys = { api: {}, step: {} };
+    const confirmation = this.confirmationData.get(pass);
+    if (confirmation !== undefined) {
+      for (const kind of ['api', 'step'] as const) {
+        for (const [key, tenths] of [...confirmation[kind]].sort((a, b) =>
+          compareText(a[0], b[0]),
+        )) {
+          const data = confirmationPassData(pass, tenths);
+          if (data !== null) out[kind][key] = data;
+        }
+      }
+      return out;
+    }
+    for (const [states, kind] of [
+      [this.endpoints, 'api'],
+      [this.steps, 'step'],
+    ] as const) {
+      for (const key of [...states.keys()].sort(compareText)) {
+        const state = states.get(key);
+        if (state === undefined || state.timed === 0) continue;
+        const data = this.keyPasses(state).perPass.find((p) => p.pass === pass);
+        if (data !== undefined) out[kind][key] = { ...data };
+      }
+    }
+    return out;
+  }
+
+  /** Tests that passed in the main pass and failed in confirmation pass `pass` (09-REQ-51). */
+  failedInConfirmation(pass: number): ConfirmationFailedTest[] {
+    return (this.confirmationFailed.get(pass) ?? []).map((t) => ({ ...t }));
   }
 
   /**
@@ -289,6 +423,19 @@ export class Aggregator {
     browserName: string | null,
   ): void {
     if (!this.accept(sample.test)) return;
+    if (this.segmentKind === 'confirmation') {
+      const statusLabel = requestStatusLabel(sample);
+      const successful = typeof sample.status === 'number' && this.isSuccess(statusLabel);
+      const usable =
+        successful &&
+        (sample.timeSource === 'browser' || sample.apiCall === true) &&
+        !sample.fromServiceWorker &&
+        sample.duration !== null;
+      if (usable && sample.duration !== null) {
+        this.addConfirmation('api', key, sample.test, sample.duration);
+      }
+      return;
+    }
     if (browserName !== null) this.browsers.add(browserName);
     if (origin !== null) {
       const entry = this.origins.get(origin);
@@ -353,6 +500,12 @@ export class Aggregator {
    */
   addStep(sample: EnrichedStepSample): void {
     if (!this.accept(sample.test)) return;
+    if (this.segmentKind === 'confirmation') {
+      if (sample.outcome === 'ok' && sample.duration !== null && sample.endTime !== null) {
+        this.addConfirmation('step', sample.key, sample.test, sample.duration);
+      }
+      return;
+    }
     const state = this.state(this.steps, 'step', sample.key);
     const failedError = sample.outcome !== 'ok' && sample.test.failed;
     state.countSample(sample.outcome, sample.test, sample.outcome !== 'ok' && !failedError);
@@ -382,16 +535,26 @@ export class Aggregator {
   endResult(meta: TestMeta): void {
     if (this.finalized) throw new Error('Aggregator: endResult() after finalize().');
     if (!this.opts.measuredProjects.has(meta.project)) return;
+    if (this.segmentKind === 'confirmation') {
+      this.confirmationTest(meta);
+      recordOutcome(this.confirmationOutcome, meta);
+      return;
+    }
+    if (this.pass === 1) recordOutcome(this.mainOutcome, meta);
     this.testBreakdown.endResult(meta);
   }
 
   /** Builds the aggregates; may be called once. */
   finalize(): Aggregates {
     if (this.finalized) throw new Error('Aggregator.finalize() may be called once.');
+    this.closeSegment();
     this.finalized = true;
+    const endpoints = this.build(this.endpoints);
+    const steps = this.buildSteps();
+    this.addConfirmationPasses(endpoints, steps);
     return {
-      endpoints: this.build(this.endpoints),
-      steps: this.buildSteps(),
+      endpoints,
+      steps,
       passes: this.passes,
       origins: [...this.origins.keys()].sort(compareText).map((origin) => {
         const entry = this.origins.get(origin) ?? { label: '', requestCount: 0 };
@@ -400,6 +563,119 @@ export class Aggregator {
       issues: this.issues(),
       testBreakdown: this.testBreakdown.build(),
     };
+  }
+
+  /** Index of the test of a confirmation sample; the reference is kept for the warning (09-REQ-51). */
+  private confirmationTest(test: TestMeta): number {
+    let index = this.confirmationTests.get(test.identity);
+    if (index === undefined) {
+      index = this.confirmationRefs.length;
+      this.confirmationTests.set(test.identity, index);
+      this.confirmationRefs.push({ project: test.project, file: test.file, title: test.title });
+    }
+    return index;
+  }
+
+  /** A timed sample of a confirmation pass, kept until the pass is closed (08-REQ-58). */
+  private addConfirmation(
+    kind: 'api' | 'step',
+    key: string,
+    test: TestMeta,
+    duration: number,
+  ): void {
+    this.confirmationSamples.push({
+      kind,
+      key,
+      test: this.confirmationTest(test),
+      tenths: toTenths(duration),
+    });
+  }
+
+  /**
+   * Closes a confirmation pass (08-REQ-48): drops the samples of tests that passed in the main
+   * pass and failed in this one (09-REQ-51), then the cold samples of the pass when enough warm
+   * ones are left (08-REQ-42, on the samples that are left); keeps the evaluated samples per key.
+   */
+  private closeConfirmation(): void {
+    const failedHere = new Set<number>();
+    const failedTests: ConfirmationFailedTest[] = [];
+    for (const [identity, index] of this.confirmationTests) {
+      const here = this.confirmationOutcome.get(identity);
+      const main = this.mainOutcome.get(identity);
+      if (here === undefined || main === undefined) continue;
+      if (anyFailed(here) && !anyFailed(main)) {
+        failedHere.add(index);
+        const ref = this.confirmationRefs[index];
+        if (ref !== undefined) failedTests.push(ref);
+      }
+    }
+    const byKey = new Map<string, { kind: 'api' | 'step'; key: string; tenths: number[] }>();
+    for (const sample of this.confirmationSamples) {
+      if (failedHere.has(sample.test)) continue;
+      const id = `${sample.kind}\u0000${sample.key}`;
+      let entry = byKey.get(id);
+      if (entry === undefined) {
+        entry = { kind: sample.kind, key: sample.key, tenths: [] };
+        byKey.set(id, entry);
+      }
+      entry.tenths.push(sample.tenths);
+    }
+    let data = this.confirmationData.get(this.pass);
+    if (data === undefined) {
+      data = { api: new Map(), step: new Map() };
+      this.confirmationData.set(this.pass, data);
+    }
+    const coldSamples = this.opts.coldSamples ?? 0;
+    const minSamples = this.opts.minSamples ?? 5;
+    for (const { kind, key, tenths } of byKey.values()) {
+      // The first samples in input order are cold (08-REQ-41), as in the other passes.
+      const cold = Math.min(coldSamples, tenths.length);
+      const kept = tenths.length - cold >= minSamples ? tenths.slice(cold) : tenths;
+      const list = data[kind].get(key) ?? [];
+      list.push(...kept);
+      data[kind].set(key, list);
+    }
+    const previous = this.confirmationFailed.get(this.pass) ?? [];
+    this.confirmationFailed.set(
+      this.pass,
+      [...previous, ...failedTests].sort(
+        (a, b) =>
+          compareText(a.file, b.file) ||
+          compareText(a.title, b.title) ||
+          compareText(a.project, b.project),
+      ),
+    );
+    this.confirmationSamples = [];
+    this.confirmationTests.clear();
+    this.confirmationRefs.length = 0;
+    this.confirmationOutcome = new Map();
+  }
+
+  /**
+   * Adds the per-pass data of the confirmation passes to the aggregates of the keys (08-REQ-48);
+   * a key seen only in a confirmation pass has no aggregate and is left out (09-REQ-54).
+   */
+  private addConfirmationPasses(
+    endpoints: Record<string, AggregateStats>,
+    steps: Record<string, StepAggregateStats>,
+  ): void {
+    for (const pass of [...this.confirmationData.keys()].sort((a, b) => a - b)) {
+      const data = this.passData(pass);
+      for (const [kind, aggregates] of [
+        ['api', endpoints],
+        ['step', steps],
+      ] as const) {
+        for (const [key, element] of Object.entries(data[kind])) {
+          const aggregate = Object.hasOwn(aggregates, key) ? aggregates[key] : undefined;
+          if (aggregate === undefined) continue;
+          aggregate.perPass = [...aggregate.perPass, element].sort((a, b) => a.pass - b.pass);
+          const passes = this.passes[kind][key];
+          if (passes !== undefined) {
+            passes.perPass = [...passes.perPass, element].sort((a, b) => a.pass - b.pass);
+          }
+        }
+      }
+    }
   }
 
   /** False for samples of projects that are not measured (08-REQ-31). */
