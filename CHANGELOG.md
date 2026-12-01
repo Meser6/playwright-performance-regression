@@ -46,6 +46,19 @@ Work towards 2.0.0 (new comparison method); not released yet.
   thresholds run, with a hint on the cause (`--workers`, fewer CPU cores, endpoints and steps
   files from different runs, a change after `withPerf()`). The thresholds diff shows
   `Workers: 3 → 6` when a thresholds run changes the number.
+- **Thresholds from 1.x keep working until you derive them again.** A thresholds file of 1.x
+  (format 1–3) is read and converted in memory: from the old median limit and its margin the
+  package reconstructs an approximate usual time per endpoint, compared with a wider tolerance
+  (about ×1.5 with the `normal` preset); locked and hand-written entries keep their median limit
+  as `maxMedian`. Every measurement run shows the new warning `THRESHOLDS_METHOD_OUTDATED` first
+  (console, last box, HTML verdict card, `junit.xml`) with the thresholds command and a link to
+  [docs/upgrading.md](docs/upgrading.md#from-1x-to-20). The first thresholds run writes format 4
+  and shows one `Migration from 1.x: …` line instead of a list of changes, with a collapsed table
+  in `thresholds-diff.md`; endpoints it did not see keep their approximate usual time until
+  `PW_PERF_PRUNE=1`. The run report has `thresholdFiles[].legacy`, `evaluation.counts.*.approximate`
+  and approximate baselines. A check names a 1.x file (`N entries (from 1.x: derive them
+again)`), and the setup wizard leaves 1.x files alone and adds a point about them to its
+  IMPORTANT box.
 
 ### Changed
 
@@ -60,7 +73,7 @@ Work towards 2.0.0 (new comparison method); not released yet.
 - **BREAKING:** the thresholds file format is 4: `median`, `percentile`, `p99`, `t`, `minApdex`
   and `maxWilson` of an entry are gone. The run report format is 6: the checks `percentile`,
   `p99`, `apdex` and `wilson`, the hard limit and its hint are gone; an older report is read and
-  marked as legacy. Files of format 3 are read for now with their `median` as `maxMedian`.
+  marked as legacy. Files of format 1–3 are converted when read (see above).
 - `maxMedian` checks a key from one evaluated sample.
 - A slowdown of the `median` rule seen in one pass only (`run.confirm: false`) no longer fails the
   run; `maxMedian` without confirmation needs `thresholds.method.minSamples` samples.

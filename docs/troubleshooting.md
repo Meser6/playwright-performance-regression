@@ -718,6 +718,19 @@ commit the file. See [thresholds.md](thresholds.md#keys-without-an-entry).
 
 **Warning.** The thresholds file has an older format version and was migrated while reading. The
 next thresholds run (`PW_PERF_MODE=thresholds`) writes it in the current format and keeps locked entries.
+Files of 1.x give `THRESHOLDS_METHOD_OUTDATED` instead.
+
+### THRESHOLDS_METHOD_OUTDATED
+
+**Warning.** The thresholds files come from version 1.x. Version 2.0 learns the usual range of every
+endpoint and step and confirms slowdowns before it fails a run; until you derive the thresholds
+again, keys are compared with an approximate usual time reconstructed from the old median limit,
+and locked or hand-written entries keep their old median limit. The warning repeats in every
+measurement run and does not change the result. Derive the thresholds again on the CI machines
+(`PW_PERF_MODE=thresholds npm run e2e`), review `thresholds-diff.md` and commit the files: see
+[From 1.x to 2.0](upgrading.md#from-1x-to-20). When a version 4 file still has approximate entries
+(keys the last thresholds run did not call), derive the thresholds with the tests that call them,
+or remove the entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thresholds npm run e2e`.
 
 ### THRESHOLDS_UNSEEN_ENTRIES
 
