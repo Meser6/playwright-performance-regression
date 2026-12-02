@@ -221,8 +221,11 @@ describe('published packages', () => {
       const main = readPackage(ROOT);
       const create = readPackage(join(ROOT, 'create'));
       expect(checkPackages(main, create, join(ROOT, 'create'))).toEqual([]);
+      const packed = npmPack(ROOT);
+      // The changelog stays in the repository only (13-REQ-04).
+      expect(packed.files.map((f) => f.path)).not.toContain('CHANGELOG.md');
       expect(
-        checkPackContents(npmPack(ROOT), main, 'package.json', {
+        checkPackContents(packed, main, 'package.json', {
           maxUnpackedBytes: MAX_UNPACKED_BYTES,
           readFile: (path) => readFileSync(join(ROOT, path), 'utf8'),
         }),

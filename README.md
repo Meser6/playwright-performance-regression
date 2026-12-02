@@ -280,7 +280,7 @@ changes nothing you have to fix by hand. The other direction does not work: an o
 a newer one with `SCHEMA_VERSION_TOO_NEW` (for example, `1.0.x` refuses the thresholds files that
 `1.1.0` writes). Upgrade every machine and CI job that reads the thresholds files at the same time,
 before you commit new thresholds files. Steps per release:
-[Upgrading](docs/upgrading.md#from-10x-to-110).
+[Upgrading](docs/upgrading.md#from-10x-to-110); all changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 

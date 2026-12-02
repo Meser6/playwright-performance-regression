@@ -72,7 +72,6 @@ describe('check-packages: package contents and size (13-REQ-11)', () => {
   const mainFiles = [
     'package.json',
     'README.md',
-    'CHANGELOG.md',
     'LICENSE',
     'dist/index.js',
     'dist/index.cjs',

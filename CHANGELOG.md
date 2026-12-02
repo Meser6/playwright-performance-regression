@@ -118,6 +118,9 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   `thresholds.hysteresis.spread` and others); setting one gives `CONFIG_INTERNAL_OPTION`.
   `docs/configuration.md` lists them in an "Internals" appendix, and the generated config and the
   setup wizard no longer show them; step 5 of the wizard is "Sensitivity".
+- The npm package no longer contains `CHANGELOG.md` (about 6% of the download). The whole file stays
+  on [GitHub](https://github.com/Meser6/playwright-performance-regression/blob/main/CHANGELOG.md);
+  the README links to it.
 
 ## [1.1.1] - 2026-11-28
 
