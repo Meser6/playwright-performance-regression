@@ -23,8 +23,8 @@ const schemaDir = join(root, 'schemas');
 const outFile = join(root, 'src/core/types/generated/formats.ts');
 const defaultsFile = join(root, 'src/core/config/generated/defaults.ts');
 const ID_PREFIX = 'https://pkg.invalid/schemas/';
-/** Annotation keywords of the package schemas, unknown to JSON Schema (03-REQ-33). */
-const SCHEMA_ANNOTATIONS = ['x-internal', 'x-preset'];
+/** Annotation keywords of the package schemas, unknown to JSON Schema (03-REQ-33, 03-REQ-34). */
+const SCHEMA_ANNOTATIONS = ['x-internal', 'x-preset', 'x-basics'];
 const FORMATS = ['config', 'samples', 'run-report', 'thresholds', 'outcome'];
 
 /** @param {string} name @returns {any} */

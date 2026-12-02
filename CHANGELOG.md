@@ -140,6 +140,11 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
 - The npm package no longer contains `CHANGELOG.md` (about 6% of the download). The whole file stays
   on [GitHub](https://github.com/Meser6/playwright-performance-regression/blob/main/CHANGELOG.md);
   the README links to it.
+- `docs/configuration.md` starts with "Basics": the 11 options teams change, in four groups (what
+  to measure, environments and endpoint names, sensitivity and confirmation, CI), each with an
+  example. Every option is still described under "Advanced reference", with the same anchors as
+  before, and the internal options stay in the "Internals" appendix. The schema marks the options of
+  "Basics" with the annotation `x-basics`; no behaviour changes.
 
 ## [1.1.1] - 2026-11-28
 

@@ -14,7 +14,8 @@
       "default": {},
       "properties": {
         "env": {
-          "description": "Environment label (D-18). Overridden by PW_PERF_ENV. Null: no label, one set of thresholds files.",
+          "description": "Environment label, for separate thresholds files per environment such as staging and production (D-18). Overridden by PW_PERF_ENV. Null: no label, one set of thresholds files.",
+          "x-basics": "names",
           "$ref": "common.schema.json#/$defs/envLabelOrNull",
           "default": null
         },
@@ -26,6 +27,7 @@
           "properties": {
             "thresholds": {
               "description": "Passes in a thresholds run, at least 3: the usual range of each key is learned from the spread between passes (03-REQ-23). More passes narrow the usual range of rarely called keys.",
+              "x-basics": "sensitivity",
               "type": "integer",
               "minimum": 3,
               "maximum": 1000,
@@ -35,6 +37,7 @@
         },
         "grep": {
           "description": "Only tests whose title or tags match this regular expression run in perf mode, e.g. '@perf' (03-REQ-25). Applied case-insensitively to the projects that are measured (all but setup and teardown projects, 04-REQ-18); setup and teardown projects run in full. null: all tests.",
+          "x-basics": "measure",
           "oneOf": [{"type": "null"}, {"type": "string", "minLength": 1}],
           "default": null
         },
@@ -47,6 +50,7 @@
         },
         "confirm": {
           "description": "Confirmation passes in a measurement run (03-REQ-31, D-59): when the main pass is slower than usual, the whole test command runs up to twice more and a slowdown fails the run only when it repeats in every pass. Overridden by PW_PERF_CONFIRM=0|1. false: one pass; a slowdown of the median rule is only a warning (for tests that must not run twice).",
+          "x-basics": "sensitivity",
           "type": "boolean",
           "default": true
         },
@@ -65,6 +69,7 @@
       "properties": {
         "api": {
           "description": "Requests the browser makes to the backend and calls of the request fixture, page.request and context.request (keys with the prefix 'request '), as keys of kind 'api' (05, 15, 03-REQ-28). false: no request is measured, the api thresholds file is neither read nor written, and only test.step durations are measured; measure.api and measure.steps cannot both be off.",
+          "x-basics": "measure",
           "type": "boolean",
           "default": true
         },
@@ -125,6 +130,7 @@
         },
         "exclude": {
           "description": "Requests whose URL matches any pattern are skipped. Applied after include. The default skips the HTTP transports of socket.io, SockJS, SignalR and Blazor Server (handshakes, long polling, streaming).",
+          "x-basics": "measure",
           "type": "array",
           "items": {"$ref": "#/$defs/urlPattern"},
           "default": ["/socket.io/", "/sockjs/", "/sockjs-node/", "/signalr/", "/_blazor/"]
@@ -151,6 +157,7 @@
         },
         "steps": {
         "description": "Durations of test.step steps as keys of kind 'step' (06). true (default) enables with defaults, false disables, an object enables with settings (03-REQ-18).",
+        "x-basics": "measure",
         "default": true,
         "oneOf": [
           {"type": "boolean"},
@@ -193,6 +200,7 @@
       "properties": {
         "origins": {
           "description": "Origin to label mapping, e.g. {\"https://api.example.com\": \"api\"}. A key with * is a host pattern, e.g. \"https://*.ci.example.com\" (one * per host label, never across a dot); an exact entry wins over a pattern. The origin of Playwright use.baseURL gets the empty label unless mapped here. Other origins are labeled with their host.",
+          "x-basics": "names",
           "type": "object",
           "propertyNames": {"pattern": "^(?:https?://[^/?#]+|.*\\*.*)$"},
           "additionalProperties": {"type": "string", "pattern": "^[a-z0-9.-]*$", "maxLength": 64},
@@ -252,6 +260,7 @@
         },
         "operations": {
           "description": "Endpoints that get a key per operation (18): GraphQL ('graphql': operationName or the first named operation, batches by the sorted names) and tRPC ('trpc': procedure names from the path), e.g. [{\"type\": \"graphql\", \"match\": \"/graphql\"}] gives 'POST /graphql#GetTickets'. match is tested against the URL path without the query; the first matching entry wins. The request body is read only for POST requests matching a graphql entry, up to 64 KB, in the worker, and never written anywhere.",
+          "x-basics": "names",
           "type": "array",
           "items": {
             "type": "object",
@@ -473,6 +482,7 @@
       "properties": {
         "preset": {
           "description": "Sensitivity of the comparison (D-41, 03-REQ-24, 10-REQ-23): the package learns the usual range of every key from the thresholds run, and the preset sets how far outside it a time must be to count as a slowdown. strict: catches smaller slowdowns, but alarms more often without a reason (a stable environment used only for tests). normal: recommended to start with. loose: only clear slowdowns, the fewest false alarms (shared, noisy environments).",
+          "x-basics": "sensitivity",
           "enum": ["strict", "normal", "loose"],
           "default": "normal"
         },
@@ -656,6 +666,7 @@
         },
         "jobSummary": {
           "description": "Append summary.md to the GitHub Actions job summary ($GITHUB_STEP_SUMMARY) when it is set (19). PW_PERF_JOB_SUMMARY=0 or 1 overrides it for one run; summary.md itself is always written.",
+          "x-basics": "ci",
           "type": "boolean",
           "default": true
         },
