@@ -8,7 +8,20 @@ import { ENV_FACTOR_MIN_KEYS } from '../stats/baseline.ts';
 import { KINDS } from '../types/index.ts';
 import type { Check, Kind, RunReport } from '../types/index.ts';
 import { isRate } from './key.ts';
-import { countPhrase, envTimes, listPhrase, ms, noun, plural, times, total, was } from './text.ts';
+import {
+  countPhrase,
+  envTimes,
+  listPhrase,
+  ms,
+  noMark,
+  noun,
+  plural,
+  times,
+  total,
+  was,
+} from './text.ts';
+import type { Mark } from './text.ts';
+import { aggregatesOf } from './rows.ts';
 
 export type Verdict = 'PASSED' | 'PASSED WITH WARNINGS' | 'FAILED' | 'ERROR';
 
@@ -26,10 +39,6 @@ export interface RunDescription {
 
 type Counts = Partial<Record<Kind, number>>;
 type KeyRow = { kind: Kind; key: string; checks: readonly Check[] };
-
-function aggregatesOf(report: Pick<RunReport, 'endpoints' | 'steps'>, kind: Kind) {
-  return kind === 'api' ? report.endpoints : report.steps;
-}
 
 function keyRows(report: Pick<RunReport, 'endpoints' | 'steps'>): KeyRow[] {
   return KINDS.flatMap((kind) =>
@@ -293,7 +302,7 @@ function environmentText(report: RunReport): string | null {
 }
 
 /** The comparison line of a thresholds run (09-REQ-62); null without previous entries. */
-function comparisonText(report: RunReport, rows: readonly KeyRow[]): string | null {
+function comparisonText(report: RunReport, rows: readonly KeyRow[], mark: Mark): string | null {
   const previous = rows.some(
     (r) =>
       (aggregatesOf(report, r.kind)[r.key]?.evaluation.thresholdSource ?? 'default') === 'file',
@@ -307,14 +316,14 @@ function comparisonText(report: RunReport, rows: readonly KeyRow[]): string | nu
   for (const row of confirmed) add(counts, row.kind);
   const required = requiredOf(report, rows);
   return `${countPhrase(counts)} ${was(counts)} slower than usual in ${String(required)} of ${String(required)} passes (${listPhrase(
-    confirmed.map((r) => r.key),
+    confirmed.map((r) => mark(r.key)),
     3,
     ' (see report)',
   )}); a measurement run would fail.`;
 }
 
 /** Plain-language description of the run (09-REQ-29, 09-REQ-58, 09-REQ-62). */
-export function describeRun(report: RunReport): RunDescription {
+export function describeRun(report: RunReport, mark: Mark = noMark): RunDescription {
   const rows = keyRows(report);
   const [verdict, reason] = verdictOf(report, rows);
   const legacy =
@@ -328,7 +337,7 @@ export function describeRun(report: RunReport): RunDescription {
   const lines: RunDescription['lines'] = [];
   let comparison: string | null = null;
   if (report.mode === 'thresholds') {
-    comparison = comparisonText(report, rows);
+    comparison = comparisonText(report, rows, mark);
   } else if (report.mode === 'test') {
     const checked = KINDS.map((kind) => checkedKind(report, kind)).filter(
       (t): t is string => t !== null,
@@ -352,12 +361,13 @@ export function describeRun(report: RunReport): RunDescription {
 export function nextSentence(
   report: Pick<RunReport, 'mode' | 'endpoints' | 'steps' | 'evaluation'>,
   thresholds: string,
+  mark: Mark = noMark,
 ): string | null {
   if (report.mode !== 'test') return null;
   const rows = keyRows(report);
-  const again = `derive thresholds again: ${thresholds}`;
+  const again = `derive thresholds again: ${mark(thresholds)}`;
   const subject = (list: readonly KeyRow[]): [string, boolean] => {
-    if (list.length === 1 && list[0] !== undefined) return [list[0].key, false];
+    if (list.length === 1 && list[0] !== undefined) return [mark(list[0].key), false];
     const counts: Counts = {};
     for (const row of list) add(counts, row.kind);
     return [countPhrase(counts), true];
