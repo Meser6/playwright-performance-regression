@@ -76,6 +76,12 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   link to it; the key details of the report have "What is this?" links next to "Usual time", "How
   this was decided" and an approximate usual time. `docs/configuration.md` links each internal
   option to the section that explains it, and the FAQ points to the page.
+- **Troubleshooting by symptom.** [docs/troubleshooting.md](docs/troubleshooting.md) starts with
+  12 symptoms as a QA sees them ("The run is red (exit code 2)", "A slowdown was not confirmed",
+  "Everything got slower", "Tests fail only in a confirmation pass", "Nothing was measured", …),
+  each with what you see, why it happens, what to check and links to its codes. The code sections
+  follow in alphabetical order, with a `Symptom:` link back; their anchors, used by the `Docs:`
+  links, are unchanged. The FAQ and the 101 page link to the symptoms.
 
 ### Changed
 
