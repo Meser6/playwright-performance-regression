@@ -5,57 +5,108 @@ Catch backend performance regressions from the Playwright tests you already have
 `playwright-performance-regression` is a Playwright Test reporter and fixture for **performance
 regression testing in CI**. While your existing end-to-end (e2e) and API tests run, it measures
 the **response time (latency) of every backend API endpoint** the browser calls, and the duration
-of your `test.step` blocks. It computes median, p95 and p99 per endpoint, derives
-**performance budgets (thresholds)** that you commit as JSON files, and fails the CI run when an
-endpoint gets slower, returns more errors or starts failing fast. No new test scripts, no separate
-performance suite, no network calls. It is not a load testing tool: it times the traffic your
-functional tests already create.
+of your `test.step` blocks. A thresholds run learns the **usual time of each endpoint and step**
+and writes it to JSON files that you commit. A measurement run then fails in CI when the median of
+an endpoint or step is clearly above its usual time and the slowdown repeats in 3 passes of the
+same run, or when more of its responses fail. No new test scripts, no separate performance suite,
+no network calls. It is not a load testing tool: it times the traffic your functional tests
+already create.
 
-![HTML report of a measurement run](.github/assets/report.png)
+> **Upgrading from 1.x?** 2.0 compares each endpoint with its own usual time instead of a fixed
+> headroom. Thresholds files of 1.x keep working approximately, with a warning, until one
+> thresholds run derives them again: [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20).
+
+![HTML report of a failed measurement run: the verdict, and the table "What got slower" with a slowdown confirmed in 3 of 3 passes and one not confirmed (probably chance)](docs/img/report.png)
 
 Live demo reports of an example project: [a slow endpoint and a fast failure](https://meser6.github.io/playwright-performance-regression/).
 
 ## How it works
 
 1. **Measures** the backend requests your browser makes (and the `request` calls of API tests)
-   while your existing e2e tests run, in a separate measurement run
-   (`PW_PERF_MODE=test npm run e2e`): your test command runs a few times in a row (passes), and
-   all passes are evaluated together.
-2. **Groups** the requests into endpoint keys such as `GET /api/orders/:id`, and computes
-   statistics per key: median, p95, p99, error rate and more.
-3. **Derives thresholds** from a run and writes them to JSON files that you review and commit like
-   code.
-4. **Fails the run** when an endpoint gets slower, returns more errors or fails fast more often
-   (a 401 in 8 ms instead of a 200 in 120 ms) than its thresholds allow, with a console summary
-   and a self-contained HTML report.
+   and your `test.step` blocks while your existing tests run, on the usual workers of your
+   project, and groups the requests into endpoint keys such as `GET /api/orders/:id`.
+2. **Learns the usual time**: a thresholds run (usually a CI job) runs your test command a few
+   times and stores the usual time of every endpoint and step, and how much it varies, in JSON
+   files that you review and commit like code.
+3. **Compares**: a measurement run compares the median of every endpoint with its usual time,
+   allowing for a whole environment that is slower than in the thresholds run.
+4. **Confirms before it fails**: when something was slower than usual, your test command runs up
+   to twice more, and the slowdown fails the run only when it repeats in all 3 passes, so a single
+   spike is not a false alarm.
 
-Your normal `npx playwright test` runs are not changed.
+New to this? [Performance testing 101 for QA](docs/performance-testing-101.md) explains the method
+in plain words.
+
+## Quick start
+
+Not installed yet? See [Install](#install) below. Then run your usual test command with
+`PW_PERF_MODE` in front of it. `npm run e2e` stands for your own script, or `npx playwright test`:
+
+```sh
+PW_PERF_MODE=check npm run e2e        # dry run: what is measured and how long a run takes
+PW_PERF_MODE=thresholds npm run e2e   # learn the usual times and write the thresholds files
+git add pw-perf-thresholds*.json && git commit -m "test: add performance thresholds"
+PW_PERF_MODE=test npm run e2e         # measure again and compare with the usual times
+```
+
+On Windows: `npx cross-env PW_PERF_MODE=test npm run e2e` (PowerShell and cmd forms in
+[docs/cli.md](docs/cli.md#windows)). Without the variable the tests run as before, with no measuring.
+
+The exit code is Playwright's own; the cause of a failure (a regression, failed tests, a config
+error) is in `reports/pw-perf/outcome.json`. The result is also printed in the terminal and written
+to `reports/pw-perf/report.html`, `report.json` and `summary.md` (a test run also writes
+`junit.xml`). Every `test` and `thresholds` run empties `reports/pw-perf/` first, so it holds only
+the last run. All variables are described in [Running](docs/cli.md).
+
+Derive thresholds on the same infrastructure that runs the check, usually a thresholds job in your
+CI whose files you then commit from its artifact (see [CI](#ci) below), not on a laptop. See
+[Thresholds](docs/thresholds.md).
+
+New to performance testing? Read [Performance testing 101 for QA](docs/performance-testing-101.md): what “usually”, “limit” and “confirmed” mean and what to do when a run fails.
+
+## Install
+
+```sh
+npm init playwright-performance-regression
+```
+
+This installs the package as a dev dependency and starts a guided setup: it asks a few questions,
+shows a diff of every change before writing it and ends with a short check run of your tests.
+Details: [Guided setup](docs/cli.md#guided-setup) · [Manual setup](docs/cli.md#manual-setup) ·
+projects with their own fixtures or reporters: [Adoption](docs/adoption.md).
 
 ## Features
 
 - **API response time per endpoint**: requests are grouped into keys such as
-  `GET /api/orders/:id` (ids, UUIDs and e-mails normalized), with median, p95, p99 and error rate
-  per key; Playwright's `request` fixture is measured too ([Adoption](docs/adoption.md)).
-- **`test.step` timings**: every step becomes a key like `login › submit`, with its own thresholds
+  `GET /api/orders/:id` (ids, UUIDs and e-mails normalized); Playwright's `request` fixture is
+  measured too ([Adoption](docs/adoption.md)).
+- **`test.step` timings**: every step becomes a key like `login › submit`, with its own usual time
   ([Step timings](docs/steps.md)).
-- **Thresholds from a real run**: a thresholds run writes `pw-perf-thresholds*.json` with headroom
-  (`strict`, `normal`, `loose`), a diff to review, locking and muting of single keys
-  ([Thresholds](docs/thresholds.md)).
-- **Regression gate**: rules for slower p95 and median, more errors and more non-success
-  responses, with exit code 2 for a performance regression ([Running](docs/cli.md#exit-codes)).
+- **Usual time per endpoint learned from a thresholds run**: `pw-perf-thresholds*.json` with the
+  usual time and the noise of every key, a diff to review, locking and muting of single keys, one
+  sensitivity setting (`strict`, `normal`, `loose`) ([Thresholds](docs/thresholds.md)).
+- **Confirmation in 3 passes**: a slowdown fails the run only when it repeats in the confirmation
+  passes of the same run, for fewer false alarms, with exit code 2
+  ([Confirmation passes](docs/cli.md#confirmation-passes)).
+- **Slower-environment adjustment**: when almost everything got slower, the limits move with the
+  rest of the endpoints ([When everything got slower](docs/performance-testing-101.md#when-everything-got-slower)).
 - **Fast failures**: an endpoint that answers 401, 403, 404 or 5xx in a few milliseconds instead
   of 200 fails the `nonSuccess` rule instead of looking faster
   ([Fast failures](docs/thresholds.md#fast-failures-and-workload-changes)).
 - **Cold start handling**: the first call of each endpoint per pass (cold cache, container
-  spin-up) stays out of p95 ([`measure.coldSamples`](docs/configuration.md#measurecoldsamples)).
-- **Workload context**: each result is compared with the number of samples of the thresholds run,
+  spin-up) stays out of the statistics ([`measure.coldSamples`](docs/configuration.md#measurecoldsamples)).
+- **Workload context**: each result is compared with the number of calls of the thresholds run,
   so a test that now calls an endpoint less often is flagged, not mistaken for a speed-up.
 - **GraphQL and tRPC**: a key per GraphQL operation (`POST /graphql#GetTickets`) or tRPC procedure
   ([Operations](docs/configuration.md#operations)).
 - **Sharding**: measure with Playwright's `--shard` on several CI machines and merge the shards
   into one report ([Sharded runs](docs/ci.md#sharded-runs)).
-- **Reports**: console summary, self-contained HTML report, `report.json` and `junit.xml` for CI
-  test views ([CI](docs/ci.md#test-results-in-the-ci-junit)).
+- **Reports**: console summary, self-contained HTML report with the **decision trail** of every
+  slowdown (how each pass was judged), `report.json` and `junit.xml` for CI test views
+  ([CI](docs/ci.md#test-results-in-the-ci-junit)); p95, p99 and Apdex are shown in the report for
+  information.
+- **Markdown summary for GitHub job summaries and PR comments**: `summary.md` of every run
+  ([Markdown summary](docs/ci.md#markdown-summary)).
 - **CI recipes** for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines ([CI](docs/ci.md)).
 - **Private by default**: no telemetry, no network requests, normalized URLs ([Privacy](#privacy)).
 
@@ -68,101 +119,6 @@ second test suite.
 Use something else for load or stress testing (many concurrent users), for frontend metrics such
 as Core Web Vitals or Lighthouse scores, and for monitoring production traffic. See
 [Is this a load test?](docs/faq.md#is-this-a-load-test)
-
-## Install
-
-```sh
-npm init playwright-performance-regression
-```
-
-This installs the package as a dev dependency and starts a short guided setup (run it again at
-any time; in a project with the package installed, `npx pw-perf` starts it too). It asks which tests to measure, the passes, what
-to measure (endpoints, `test.step` blocks or both), the threshold headroom and your usual test
-command, then shows a diff of every change before writing it: it creates `pw-perf.config.ts`
-(`pw-perf.config.js` in a JavaScript project) with the most important options, wraps your
-Playwright config and your fixtures module, ignores `reports/pw-perf/`. It adds no CI jobs and no scripts: your
-test command is only used in the commands it prints at the end and for the check; the
-[CI recipes](docs/ci.md) are yours to copy.
-Without a fixtures module, it switches the `@playwright/test` imports of your test files to
-`playwright-performance-regression/test`, one confirmed diff per file; when it cannot change the
-test object, it shows the code to paste. `package.json` is never changed. At the end it offers a
-check: your test command runs with `PW_PERF_MODE=thresholds`, then `PW_PERF_MODE=test`, both with
-2 passes, and the check's thresholds files are deleted afterwards. It ends with an IMPORTANT box
-of the next steps: thresholds on CI (can take several hours), download, commit, then
-`PW_PERF_MODE=test`. `pnpm create` and `yarn create`
-work too. The guided setup speaks English, Spanish, French, Polish, Italian, Ukrainian and
-Russian (it asks at the start). It takes no arguments; `PW_PERF_LANG`, `PW_PERF_DRY_RUN` and
-`PW_PERF_NO_TUTORIAL` change it ([Guided setup](docs/cli.md#guided-setup)).
-
-<details>
-<summary>Manual setup</summary>
-
-```sh
-npm install -D playwright-performance-regression
-```
-
-Wrap the Playwright config:
-
-```ts
-// playwright.config.ts
-import { defineConfig } from '@playwright/test';
-import { withPerf } from 'playwright-performance-regression/config';
-
-export default withPerf(defineConfig({/* your config, unchanged */}));
-```
-
-Then either wrap your own test object:
-
-```ts
-// fixtures.ts
-import { test as base } from '@playwright/test';
-import { withPerfFixtures } from 'playwright-performance-regression/fixture';
-
-export const test = withPerfFixtures(base.extend({/* your fixtures */}));
-export { expect } from '@playwright/test';
-```
-
-or, if your tests import `test` straight from `@playwright/test`, switch that import:
-
-```ts
-import { test, expect } from 'playwright-performance-regression/test';
-```
-
-Optionally add `pw-perf.config.ts` and pass it as the second argument of `withPerf()`; see
-[Configuration](docs/configuration.md). Remove `--reporter` from the command you measure with:
-it replaces the package reporter, so a measurement run stops with `RUN_REPORTER_FLAG`.
-
-</details>
-
-Projects with their own fixtures, several test objects, `mergeTests`, playwright-bdd, config
-wrappers or custom reporters: see [Adopting the package in an existing project](docs/adoption.md).
-
-## Quick start
-
-Run your usual test command with `PW_PERF_MODE` in front of it. `npm run e2e` stands for your own
-script, or `npx playwright test`:
-
-```sh
-PW_PERF_MODE=check npm run e2e        # dry run: what is measured and how long a run takes
-PW_PERF_MODE=thresholds npm run e2e   # measure and write the thresholds files
-git add pw-perf-thresholds*.json && git commit -m "test: add performance thresholds"
-PW_PERF_MODE=test npm run e2e         # measure again and compare with the thresholds
-```
-
-On Windows: `npx cross-env PW_PERF_MODE=test npm run e2e` (PowerShell and cmd forms in
-[docs/cli.md](docs/cli.md)). Without the variable the tests run as before, with no measuring.
-
-The exit code is Playwright's own; the cause of a failure (a regression, failed tests, a config
-error) is in `reports/pw-perf/outcome.json`. The result is also printed in the terminal and written
-to `reports/pw-perf/report.json` and `reports/pw-perf/report.html` (tabs Overview, Endpoints,
-Steps, Tests, Warnings and Run & config); a `test` run also writes `reports/pw-perf/junit.xml` for the test
-views of CI systems and every run `reports/pw-perf/summary.md`, its result in Markdown. Every `test` and `thresholds` run empties `reports/pw-perf/` first,
-so it holds only the last run. All variables are described in [Running](docs/cli.md).
-
-Derive thresholds on the same machines that run the check, usually your CI runners (see
-[CI](#ci) below); thresholds measured on a laptop do not fit CI. How much headroom they get is one
-setting, `thresholds: { preset: 'strict' | 'normal' | 'loose' }`. See
-[Thresholds](docs/thresholds.md).
 
 ## Step timings
 
@@ -215,6 +171,10 @@ jobs:
         with: { name: pw-perf-report, path: reports/pw-perf/ }
 ```
 
+Run the measure job on the same kind of runner as the thresholds job: the number of workers comes
+from the thresholds files, and a typical run is 1–3 passes of your test command (the confirmation
+passes run only when something was slower than usual).
+
 Not ready to block builds yet? Set `continue-on-error: true` on the measure job. The full recipes
 for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines read the exact exit code (**0** ok,
 **2** performance regression, **3** tool or config error) from `reports/pw-perf/outcome.json`:
@@ -235,8 +195,8 @@ for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines read the exact exit c
   teardown projects. Chromium is supported; Firefox and WebKit are best effort, so select one engine
   with `--project`.
 - The perf runs are separate from your normal run and repeat your test command: a measurement
-  runs it once on your usual workers plus up to 2 confirmation passes (usually 2–3 passes in
-  all), a thresholds run 5 times, so they take several times longer than a normal run. Measure a
+  runs it once on the workers of the thresholds run plus up to 2 confirmation passes (usually 2–3
+  passes in all), a thresholds run 5 times, so they take several times longer than a normal run. Measure a
   subset (`run: { grep: '@perf' }`, `--project`); split it across machines with `--shard` only
   when that is not enough ([Sharded runs](docs/ci.md#sharded-runs)).
 - The test command, with its setup steps, runs once per pass; tests that create data without such
@@ -278,10 +238,11 @@ that Playwright's HTML report and traces contain the full URLs.
 
 Since `1.0.0`, a newer version reads and migrates the files of older versions, so upgrading
 changes nothing you have to fix by hand. The other direction does not work: an older version refuses files written by
-a newer one with `SCHEMA_VERSION_TOO_NEW` (for example, `1.0.x` refuses the thresholds files that
-`1.1.0` writes). Upgrade every machine and CI job that reads the thresholds files at the same time,
-before you commit new thresholds files. Steps per release:
-[Upgrading](docs/upgrading.md#from-10x-to-110); all changes: [CHANGELOG](CHANGELOG.md).
+a newer one with `SCHEMA_VERSION_TOO_NEW` (for example, `1.x` refuses the thresholds files that
+`2.0.0` writes). Upgrade every machine and CI job that reads the thresholds files at the same time,
+before you commit new thresholds files. Thresholds files of `1.x` keep working approximately, with
+a warning, until they are derived again: [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20). Steps
+per release: [Upgrading](docs/upgrading.md); all changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 
@@ -292,7 +253,8 @@ before you commit new thresholds files. Steps per release:
 - [Step timings](docs/steps.md): measuring `test.step` blocks, keys and title sanitization
 - [Dynamic environments](docs/dynamic-environments.md): npm scripts with setup steps, random CI hosts and host patterns
 - [CI](docs/ci.md): recipes for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines
-- [Troubleshooting](docs/troubleshooting.md): every warning and error code
+- [Performance testing 101 for QA](docs/performance-testing-101.md): the method in plain words and a glossary
+- [Troubleshooting](docs/troubleshooting.md): symptoms, and every warning and error code
 - [FAQ](docs/faq.md) · [Upgrading and uninstalling](docs/upgrading.md)
 - [Examples](examples): a basic project and one with setup projects and own fixtures
 

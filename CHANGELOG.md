@@ -161,6 +161,22 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   example. Every option is still described under "Advanced reference", with the same anchors as
   before, and the internal options stay in the "Internals" appendix. The schema marks the options of
   "Basics" with the annotation `x-basics`; no behaviour changes.
+- README: "How it works" describes the new method in four steps (usual time from a thresholds run,
+  comparison of the median, confirmation in 3 passes), Quick start comes right after it, and
+  Install is four lines; the guided setup and the manual setup are described in
+  [docs/cli.md](docs/cli.md#manual-setup). A note at the top links
+  [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20). The screenshot is the new report layout, taken
+  by the demo script (`docs/img/report.png`).
+- The demo reports come from runs of the new method: `slow-endpoint.html` has a slowdown confirmed
+  in 3 of 3 passes and one not confirmed (probably chance), each with its decision trail; the demo
+  server starts in every pass with the example's `webServer` and slows one endpoint only in the main
+  pass. `examples/with-setup` calls `GET /api/products` and `GET api/api/prices` 6 times per pass.
+  The "Fast failures and workload changes" section of `docs/thresholds.md` and the 101 page show
+  these runs.
+
+### Fixed
+
+- HTML report: a step key in the table "What got slower" no longer wraps after every letter.
 
 ## [1.1.1] - 2026-11-28
 
