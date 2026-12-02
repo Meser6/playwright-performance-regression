@@ -1179,7 +1179,7 @@ td.tk2 > * {
   white-space: normal;
   vertical-align: top;
 }
-.rt .st {
+.rt td.st {
   width: 16px;
   padding-right: 0;
 }
