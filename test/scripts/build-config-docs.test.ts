@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   anchor,
+  explainedIn,
   firstSentence,
   generate,
   listOptions,
@@ -121,6 +122,31 @@ describe('build-config-docs', () => {
     const links = [...basicsPart.matchAll(/\[Reference\]\(#([^)]+)\)/gu)].map((m) => m[1]);
     expect(links).toHaveLength(11);
     for (const link of links) expect(anchors, link).toContain(link);
+  });
+
+  test('13-REQ-32 13-REQ-35 the intro and every internal option link to the 101 page', () => {
+    const text = readFileSync(docsFile, 'utf8');
+    const intro = text.slice(0, text.indexOf('## Where the config lives'));
+    expect(intro).toContain('[Performance testing 101 for QA](performance-testing-101.md)');
+    const internals = text.slice(text.indexOf('\n## Internals\n'));
+    const leaves = listOptions(schema).filter(
+      (o) => o.internal && o.leaf && !o.path.startsWith('thresholds.method.'),
+    );
+    expect(leaves.length).toBeGreaterThan(10);
+    for (const o of leaves) {
+      const at = internals.indexOf(`### \`${o.path}\`\n`);
+      const section = internals.slice(at, internals.indexOf('\n### ', at + 1));
+      expect(section, o.path).toMatch(
+        /- Explained in: \[[^\]]+\]\(performance-testing-101\.md#[a-z0-9-]+\)/u,
+      );
+    }
+    for (const row of internals.split('\n').filter((l) => l.startsWith('| `thresholds.method.'))) {
+      expect(row).toContain('](performance-testing-101.md#');
+    }
+    expect(explainedIn('thresholds.method.z')).toBe(
+      '[Smallest detectable slowdown](performance-testing-101.md#smallest-detectable-slowdown)',
+    );
+    expect(() => explainedIn('brand.new')).toThrow(/brand\.new/u);
   });
 
   test('firstSentence stops at the first period that ends a sentence', () => {

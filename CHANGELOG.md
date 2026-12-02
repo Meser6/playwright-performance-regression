@@ -66,6 +66,16 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   or `PW_PERF_JOB_SUMMARY=0`); with shards the merge job does. [CI](docs/ci.md#markdown-summary) has
   recipes for one updated comment in a GitHub pull request or GitLab merge request, and the Azure
   recipe shows it on the run page. A failed write is the warning `REPORT_SUMMARY_WRITE_FAILED`.
+- **Performance testing 101 for QA.** A new page,
+  [docs/performance-testing-101.md](docs/performance-testing-101.md), explains the method for
+  someone new to performance testing: the usual time of an endpoint, why a slowdown must repeat in
+  3 passes, why some endpoints detect only big slowdowns, the environment factor, how to read the
+  result and what to do when a run fails, with a glossary of the words of the output. When something
+  was slower than usual, the console prints a `Glossary:` link under the table, and `summary.md` and
+  the HTML report (verdict card, "What got slower", the `Confirmation:` and `Environment:` labels)
+  link to it; the key details of the report have "What is this?" links next to "Usual time", "How
+  this was decided" and an approximate usual time. `docs/configuration.md` links each internal
+  option to the section that explains it, and the FAQ points to the page.
 
 ### Changed
 

@@ -157,7 +157,7 @@ samples = calls per test × tests that call it × repetitions
 Example: an endpoint called once by 5 tests has 5 samples in a measurement run (1 pass), so the
 median and error-rate checks run and the p95 check is skipped; called by 20 tests it reaches 20
 samples and p95 is checked too. A key below a check's minimum is reported as "median
-only" or "not evaluated" instead of failing; see [FAQ](faq.md#why-do-most-keys-have-too-few-samples-or-are-evaluated-by-median-only).
+only" or "not evaluated" instead of failing; see [FAQ](faq.md#why-does-this-endpoint-detect-only-big-slowdowns).
 Since 1.1.0 the first sample of each key in each pass is cold (`measure.coldSamples: 1`): the
 cold samples are left out of the evaluated statistics when at least 5 warm samples remain, so a key
 called once per pass keeps all its samples, and a key called twice per pass is evaluated on the

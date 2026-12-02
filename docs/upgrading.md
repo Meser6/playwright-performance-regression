@@ -36,6 +36,7 @@ release, 2–9 % of identical runs had an alarm, against 32–75 % with 1.x). On
 pass fails a run; p95, p99, Apdex and the share of slow responses are shown in the report but no
 longer checked. Measurement runs use the workers of your Playwright config, have 1 pass and up to
 2 confirmation passes when something is slower than usual; a thresholds run has 5 passes.
+[Performance testing 101 for QA](performance-testing-101.md) explains the method in plain words.
 
 #### What to do
 
