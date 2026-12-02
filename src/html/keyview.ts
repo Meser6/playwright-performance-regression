@@ -9,9 +9,6 @@ import { html } from './escape.ts';
 import type { SafeHtml } from './escape.ts';
 import { truncateMiddle } from './format.ts';
 
-/** Methods with their own colour (11-REQ-48); other methods get a neutral badge. */
-const METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
-
 /** Separator of the titles in a step key (06). */
 export const STEP_SEPARATOR = ' › ';
 
@@ -47,11 +44,9 @@ function pathView(path: string): SafeHtml {
   return html`${parts.map((part, i) => (i % 2 === 1 ? html`<i>${part}</i>` : part))}`;
 }
 
-/** The method badge of an endpoint (`m` plus the method class when it has a colour). */
-export function methodBadge(method: string): SafeHtml {
-  return METHODS.has(method)
-    ? html`<b class="m ${method}">${method}</b>`
-    : html`<b class="m">${method}</b>`;
+/** The method badge of an endpoint, neutral for every method (11-REQ-53). */
+function methodBadge(method: string): SafeHtml {
+  return html`<b class="m">${method}</b>`;
 }
 
 /** The origin label token, with the origin address in `title` when the report has it. */
@@ -98,5 +93,5 @@ export function keyView(
 /** Depth marker of a step key in the Steps table: up to 3 dots filled to the depth. */
 export function stepDepth(key: string): SafeHtml {
   const depth = Math.min(3, key.split(STEP_SEPARATOR).length);
-  return html`<span class="dep d${depth}" aria-hidden="true"></span>`;
+  return html`<span class="dep" aria-hidden="true">${'•'.repeat(depth)}<s>${'•'.repeat(3 - depth)}</s></span>`;
 }

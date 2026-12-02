@@ -337,14 +337,7 @@
         },
         "failedTimings": [],
         "fromFailedTests": 0,
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.1957
-            }
-          }
-        ],
+        "hints": [],
         "histogram": {
           "counts": [
             3,
@@ -602,14 +595,7 @@
         },
         "failedTimings": [],
         "fromFailedTests": 0,
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.1407
-            }
-          }
-        ],
+        "hints": [],
         "histogram": {
           "counts": [
             13
@@ -1427,14 +1413,7 @@
         },
         "failedTimings": [],
         "fromFailedTests": 0,
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.1957
-            }
-          }
-        ],
+        "hints": [],
         "histogram": {
           "counts": [
             3,
@@ -1699,14 +1678,7 @@
         },
         "failedTimings": [],
         "fromFailedTests": 0,
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.1407
-            }
-          }
-        ],
+        "hints": [],
         "histogram": {
           "counts": [
             13

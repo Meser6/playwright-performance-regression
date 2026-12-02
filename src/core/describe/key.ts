@@ -104,11 +104,22 @@ export function passesText(check: TimeCheck, ctx: DescribeContext): string {
   }
 }
 
-/** Where a limit of the maxMedian rule comes from (09-REQ-57). */
-function limitSource(kind: Kind, key: KeyData, ctx: DescribeContext): string {
-  if (key.evaluation.thresholdSource === 'default') return `default for new ${noun(kind, 2)}`;
+/** Where the limit of the maxMedian rule of a key comes from, as a short token (11, chapter 6.4). */
+export function limitOrigin(
+  kind: Kind,
+  key: Pick<KeyData, 'evaluation'>,
+  ctx: Pick<DescribeContext, 'thresholdFiles'>,
+): 'default' | '1.x' | 'manual' {
+  if (key.evaluation.thresholdSource === 'default') return 'default';
   const legacy = ctx.thresholdFiles.some((f) => f.kind === kind && f.legacy !== null);
-  return legacy ? '1.x limit' : 'manual';
+  return legacy ? '1.x' : 'manual';
+}
+
+/** The same in words (09-REQ-57). */
+function limitSource(kind: Kind, key: KeyData, ctx: DescribeContext): string {
+  const origin = limitOrigin(kind, key, ctx);
+  if (origin === 'default') return `default for new ${noun(kind, 2)}`;
+  return origin === '1.x' ? '1.x limit' : origin;
 }
 
 /** "500" for one HTTP code, else "errors (6 × 500, 2 × network error; " … (09-REQ-57). */
@@ -180,6 +191,17 @@ export function samplesPerPass(samples: number, passes: number): number {
   return samples > 0 ? Math.max(1, Math.round(samples / Math.max(1, passes))) : 0;
 }
 
+/** "called 1 time per pass instead of 3" of a key with a shifted workload (09-REQ-57), else null. */
+function workloadNote(
+  evaluation: Pick<KeyData['evaluation'], 'workload'>,
+  check: Check | undefined,
+): string | null {
+  const workload = evaluation.workload;
+  if (workload?.shifted !== true || check === undefined) return null;
+  const n = isTime(check) ? workload.base.successCount : workload.base.count;
+  return `called ${plural(check.n, 'time')} per pass instead of ${String(samplesPerPass(n, workload.base.passes))}`;
+}
+
 /** Notes after the phrases (09-REQ-57): other endpoints, workload, expired muting. */
 function changeNotes(kind: Kind, key: KeyData, failed: readonly Check[]): string[] {
   const list: string[] = [];
@@ -187,14 +209,8 @@ function changeNotes(kind: Kind, key: KeyData, failed: readonly Check[]): string
   if (median?.rule === 'median' && median.tolerance.factor > 1) {
     list.push(`other ${noun(kind, 2)} ${envTimes(median.tolerance.factor)}`);
   }
-  const workload = key.evaluation.workload;
-  const first = failed.find(isTime) ?? failed[0];
-  if (workload?.shifted === true && first !== undefined) {
-    const n = isTime(first) ? workload.base.successCount : workload.base.count;
-    list.push(
-      `called ${plural(first.n, 'time')} per pass instead of ${String(samplesPerPass(n, workload.base.passes))}`,
-    );
-  }
+  const workload = workloadNote(key.evaluation, failed.find(isTime) ?? failed[0]);
+  if (workload !== null) list.push(workload);
   const muted = key.evaluation.muted;
   if (muted?.expired === true) list.push(`muting expired on ${muted.until}`);
   return list;

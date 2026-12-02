@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { stringifyStable } from '../../../src/core/format/index.ts';
+import { mutedKeys, slowerRows } from '../../../src/core/describe/index.ts';
 import { parseRunReport } from '../../../src/core/schema/index.ts';
 import type { RunReport } from '../../../src/core/types/index.ts';
 import { escapeHtml, html, trustedHtml } from '../../../src/html/escape.ts';
@@ -27,6 +28,7 @@ import {
   HTML_DATA,
   HTML_PAGE,
   RUN_REPORTS,
+  consoleCase,
   fullRun,
   largeReport,
   markupCase,
@@ -176,47 +178,43 @@ describe('renderHtmlReport', () => {
     expect(embeddedJson(toHtmlReportData(markupCase()))).toBe(data);
   });
 
-  test('11-REQ-09 default order: blocking, other violations, pass, not evaluated; ratio, then key', () => {
-    const report = markupCase();
-    const order = defaultOrder(toHtmlReportData(report).endpoints, 'p95');
-    const page = renderHtmlReport(report);
-    const table = page.slice(page.indexOf('id="table-api"'), page.indexOf('id="tab-tests"'));
-    const rendered = [
-      ...table.matchAll(
-        /<tbody data-g="(\d)".*?<details id="key-api-(\d+)".*?(<code class="fk">.*?<\/code>)/gsu,
-      ),
-    ].map((m) => ({ key: fkText(m[3] ?? ''), n: Number(m[2]), group: Number(m[1]) }));
-    expect(rendered.map((r) => r.key)).toEqual(order.map(escapeHtml));
-    expect(rendered.map((r) => r.n)).toEqual(order.map((_, i) => i + 1));
-    const groups = rendered.map((r) => r.group);
-    expect([...groups].sort()).toEqual(groups);
-    expect(groups[0]).toBe(0);
-    // POST /api/reports/export fails but is muted: a non-blocking violation (group 1).
-    expect(rendered.find((r) => r.key === 'POST /api/reports/export')?.group).toBe(1);
-    expect(rendered.at(-1)).toMatchObject({ key: 'GET /api/rare', group: 3 });
-    // From 2.0.0 the ratio is the pass median over the limit of its time rule (11-REQ-09).
-    const ratios = (keys: string[]) =>
-      keys.map((k) => {
-        const checks = report.endpoints[k]?.evaluation.checks ?? [];
-        const time = checks.find((c) => c.rule === 'median' || c.rule === 'maxMedian');
-        return time === undefined ? -Infinity : time.actual / time.limit;
-      });
-    const blocking = order.filter(
-      (k) => rendered.find((r) => r.key === escapeHtml(k))?.group === 0,
-    );
-    const r = ratios(blocking);
-    expect([...r].sort((a, b) => b - a)).toEqual(r);
+  test('11-REQ-09 default order: what got slower in its order, then passed, then not evaluated', () => {
+    for (const [report, last] of [
+      [markupCase(), 'GET /api/rare'],
+      [consoleCase('failed-run'), 'GET /api/version'],
+    ] as const) {
+      const slower = slowerRows(report).map((r) => r.key);
+      const data = toHtmlReportData(report).endpoints;
+      const order = defaultOrder(data, slower);
+      const page = renderHtmlReport(report);
+      const table = page.slice(page.indexOf('id="table-api"'), page.indexOf('id="tab-tests"'));
+      const rendered = [
+        ...table.matchAll(
+          /<tbody data-g="(\d)".*?<details id="key-api-(\d+)".*?(<code class="fk">.*?<\/code>)/gsu,
+        ),
+      ].map((m) => ({ key: fkText(m[3] ?? ''), n: Number(m[2]), group: Number(m[1]) }));
+      expect(rendered.map((r) => r.key)).toEqual(order.map(escapeHtml));
+      expect(rendered.map((r) => r.n)).toEqual(order.map((_, i) => i + 1));
+      expect(order.slice(0, slower.length)).toEqual(slower);
+      const groups = rendered.map((r) => r.group);
+      expect([...groups].sort()).toEqual(groups);
+      expect(groups[0]).toBe(0);
+      // POST /api/reports/export fails but is muted: it does not fail the run (group 1).
+      expect(rendered.find((r) => r.key === 'POST /api/reports/export')?.group).toBe(1);
+      expect(rendered.at(-1)).toMatchObject({ key: last, group: 4 });
+    }
   });
 
   test('11-REQ-10 a key without successful samples shows — in the time columns and its reason', () => {
     const page = renderHtmlReport(fullRun());
     const row = rowOf(page, 'POST /api/orders');
     expect(row).toContain(
-      '<td class="num">0 / 5</td><td class="num e">5</td><td class="num z">—</td><td class="num z">—</td><td class="num z">—</td><td class="num z">—</td><td class="num z">—</td>',
+      '<td class="num z">—</td><td class="num z">—</td><td class="num z">—</td><td class="num">0 / 5</td><td class="num">5</td><td class="num z">—</td>',
     );
     const rare = rowOf(renderHtmlReport(markupCase()), 'GET /api/rare');
-    expect(rare).toContain('not evaluated');
-    expect(rare).toContain('<small class="why">too few samples</small>');
+    expect(rare).toMatch(
+      /<td class="r">not checked<small class="why">only \d+ responses, \d+ needed/u,
+    );
   });
 
   test('11-REQ-21 report values are escaped; 11-REQ-22 raw URLs are text, never links', () => {
@@ -226,7 +224,7 @@ describe('renderHtmlReport', () => {
     expect(body).toContain('GET /api/&lt;img src=x onerror=alert(1)&gt;');
     expect(body).toContain('&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(body).toContain('it&#39;s &lt;i&gt;quoted&lt;/i&gt;');
-    expect(body).toContain('Old &lt;b&gt;note&lt;/b&gt; &amp; &quot;quotes&quot;');
+    expect(body).toContain('Depends on report service');
     expect(body).toContain('feature/&lt;x&gt;');
     expect(body).not.toMatch(/<img|<i>quoted|<b>[^<]*note|alert\(1\)<\/script>/u);
     expect(page.match(/<script/gu)?.length).toBe(2);
@@ -280,76 +278,45 @@ describe('renderHtmlReport', () => {
     expect(html`${[1, null, undefined, false, ['a', trustedHtml('<br>')]]}`.text).toBe('1a<br>');
   });
 
-  test('11-AC-11 the Muted keys section is hidden without mutings', () => {
-    expect(renderHtmlReport(readCase(join(RUN_REPORTS, 'empty-run.json')).input)).not.toContain(
-      'id="muted-h"',
+  test('11-AC-11 the Muted line: keys, notes and dates of the console; none without mutings', () => {
+    const mutedItems = (page: string): string[] =>
+      [...(/<ul class="ml">(.*?)<\/ul>/su.exec(page)?.[1] ?? '').matchAll(/<li>(.*?)<\/li>/gu)].map(
+        (m) => (m[1] ?? '').replace(/<[^>]+>/gu, ''),
+      );
+    for (const report of [fullRun(), markupCase(), consoleCase('failed-run')]) {
+      const items = mutedItems(renderHtmlReport(report));
+      expect(items).toEqual(mutedKeys(report).map((k) => escapeHtml(`${k.key} ${k.text}`)));
+      expect(items).toHaveLength(report.evaluation.counts.api.muted);
+    }
+    const none = fullRun();
+    for (const agg of Object.values(none.endpoints)) agg.evaluation.muted = null;
+    expect(renderHtmlReport(none)).not.toContain('class="ml"');
+    // The table: the date of an active muting and "mute expired" of an old one.
+    const page = renderHtmlReport(markupCase());
+    expect(rowOf(page, 'POST /api/reports/export')).toContain(
+      '<small class="why">muted until 2026-12-31</small>',
     );
-    const report = fullRun();
-    for (const agg of Object.values(report.endpoints)) agg.evaluation.muted = null;
-    expect(renderHtmlReport(report)).not.toContain('id="muted-h"');
+    expect(rowOf(page, 'GET /api/users')).toContain('<small class="why">mute expired</small>');
   });
 
-  test('11-AC-11 muted keys with note, until, violation; expired ones marked; active count equals muted', () => {
-    const report = markupCase();
-    const page = renderHtmlReport(report);
-    const section = /<section aria-labelledby="muted-h">(.*?)<\/section>/su.exec(page)?.[1] ?? '';
-    const rows = [
-      ...section.matchAll(
-        /<li><span class="tt"><a class="kl"[^>]*>(.*?)<\/a><span class="sub">(.*?)<\/span><\/span><span class="num">(.*?)<\/span><\/li>/gsu,
-      ),
-    ].map((m) => [
-      (m[1] ?? '').replace(/<[^>]+>/gu, ''),
-      m[2],
-      (m[3] ?? '').replace(/<[^>]+>/gu, '|').replace(/\|+/gu, '|'),
-    ]);
-    expect(rows).toEqual([
-      [
-        'GET /api/users',
-        'API · until 2026-01-31 · Old &lt;b&gt;note&lt;/b&gt; &amp; &quot;quotes&quot;',
-        '|mute expired|no violation|',
-      ],
-      [
-        'POST /api/reports/export',
-        'API · until 2026-12-31 · Depends on report service, tracked in backlog',
-        '|has violation|',
-      ],
-    ]);
-    const active = report.evaluation.counts.api.muted;
-    expect(section).toContain(`${active} active muting, 1 expired muting.</p>`);
-    expect(section).toContain(`<span class="n">${active}</span>`);
-    expect(page).toContain('>mute expired<');
-    expect(page).toContain('>muted until 2026-12-31<');
-  });
-
-  test('11-REQ-08 verdict: three results with text; gate off in thresholds mode; failed-share note', () => {
-    const page = renderHtmlReport(fullRun());
-    const results = (html: string) =>
-      [
-        ...html.matchAll(
-          /<div class="ss"><dt>(.*?)<\/dt><dd><span class="dot (d-\w+)"><\/span>(.*?)<\/dd><\/div>/gu,
-        ),
-      ].map((m) => [m[1], m[2], (m[3] ?? '').replace(/<[^>]+>/gu, '')]);
-    expect(page).toContain('<dl class="subst">');
-    expect(results(page)).toEqual([
-      ['Performance', 'd-bad', 'failed 1 blocking · 1 muted'],
-      ['Tests', 'd-ok', 'passed 3 test runs'],
-      ['Tool errors', 'd-ok', 'none'],
-    ]);
+  test('11-REQ-08 verdict: three results with text; informational in a thresholds run; failed-share note', () => {
+    const meta = (page: string): string => /<p class="vmeta">(.*?)<\/p>/u.exec(page)?.[1] ?? '';
+    expect(meta(renderHtmlReport(fullRun()))).toMatch(
+      /^Tests: passed \(3 test runs\) · Performance: failed · Tool errors: none · /u,
+    );
     const thresholds = renderHtmlReport(
       readCase(join(RUN_REPORTS, 'thresholds-mode-sparse-config.json')).input,
     );
-    expect(thresholds).toContain('gate off (thresholds mode)');
+    expect(meta(thresholds)).toContain('Performance: informational');
     const report = fullRun();
     report.tests.status = 'timedout';
     report.toolErrors = [{ code: 'TESTS_FAILED_TOO_MANY', message: 'too many', hint: 'fix' }];
     report.evaluation.status = 'error';
     const error = renderHtmlReport(report);
-    expect(results(error)).toEqual([
-      ['Performance', 'd-bad', 'error 1 blocking · 1 muted'],
-      ['Tests', 'd-warn', 'timed out 3 test runs · too many failed: result not trustworthy'],
-      ['Tool errors', 'd-bad', '1'],
-    ]);
-    expect(error).toContain('class="wl hl-err"');
+    expect(meta(error)).toContain(
+      'Tests: timed out (3 test runs, too many failed: result not trustworthy) · Performance: error · Tool errors: 1',
+    );
+    expect(error).toContain('<h3 id="oe-h">Errors (1)</h3>');
   });
 
   test('11 chapter 12: an empty run shows a message instead of tables and rankings', () => {
@@ -366,10 +333,11 @@ describe('renderHtmlReport', () => {
     const percentile = report.config.checks?.time?.percentile;
     if (percentile !== undefined) percentile.level = 'p99.9';
     const page = renderHtmlReport(report);
-    expect(page).toContain('<button type="button">p99.9 / limit</button>');
-    expect(page).not.toContain('>p95 / limit<');
+    expect(page).toContain('<button type="button">p99.9</button>');
+    expect(page).not.toContain('<button type="button">p95</button>');
+    expect(page).toContain('p99.9 is for information only');
     const value = report.endpoints['GET /api/tickets/:id']?.stats?.percentiles['p99.9'] ?? 0;
-    expect(page).toContain(`>${Math.round(value)}<span class="lim"> / `);
+    expect(page).toContain(`<td class="num">${Math.round(value)}</td>`);
   });
 
   test('11 chapter 12: keys longer than 80 characters are shortened, full in title and details', () => {
@@ -387,7 +355,7 @@ describe('renderHtmlReport', () => {
     expect(Array.from(`GET ${shortPath}`)).toHaveLength(80);
     expect(short.length).toBeGreaterThan(0);
     expect(page).toContain(
-      `<code class="fk"><b class="m GET">GET</b> <span class="key">${path}</span></code>`,
+      `<code class="fk"><b class="m">GET</b> <span class="key">${path}</span></code>`,
     );
   });
 

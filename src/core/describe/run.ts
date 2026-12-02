@@ -251,6 +251,11 @@ function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | 
   return `${slower} in the main pass → ${parts.join(', ')}.`;
 }
 
+/** Why the environment of a kind was not measured (08-REQ-55). */
+export function notMeasuredReason(kind: Kind): string {
+  return `fewer than ${String(ENV_FACTOR_MIN_KEYS)} ${noun(kind, 2)} with a usual time`;
+}
+
 /** "Environment:" (09-REQ-58); null without keys with a usual time. */
 function environmentText(report: RunReport): string | null {
   const merged = report.shards !== null;
@@ -271,7 +276,7 @@ function environmentText(report: RunReport): string | null {
   if (shown.length === 0) return null;
   const slowest = merged ? ' (slowest shard)' : '';
   if (shown.every((s) => !s.applied)) {
-    return `not measured (fewer than ${String(ENV_FACTOR_MIN_KEYS)} ${noun(shown[0]?.kind ?? 'api', 2)} with a usual time).`;
+    return `not measured (${notMeasuredReason(shown[0]?.kind ?? 'api')}).`;
   }
   const [first] = shown;
   if (shown.length === 1 && first !== undefined) {

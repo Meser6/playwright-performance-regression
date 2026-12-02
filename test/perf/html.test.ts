@@ -62,7 +62,7 @@ describe('12-PERF-03 HTML report of the reference report', () => {
             page,
             `document.querySelector('[data-for="table-api"] [data-v="2"]').click()`,
           );
-          for (const column of ['max', 'key', 'percentile']) {
+          for (const column of ['median', 'key', 'percentile']) {
             times[`sort ${column}`] = await timed(
               page,
               `document.querySelector('#table-api th[data-sort="${column}"] button').click()`,
@@ -93,7 +93,7 @@ describe('12-PERF-03 HTML report of the reference report', () => {
     expect(times['tab']).toBeLessThan(MAX_INTERACTION_MS);
     expect(times['drawer']).toBeLessThan(MAX_INTERACTION_MS);
     expect(times['filter']).toBeLessThan(MAX_FILTER_MS);
-    for (const column of ['max', 'key', 'percentile']) {
+    for (const column of ['median', 'key', 'percentile']) {
       expect(times[`sort ${column}`], column).toBeLessThan(MAX_SORT_MS);
     }
   });
