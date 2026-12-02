@@ -97,6 +97,50 @@ describe('EVAL_WORKERS_DIFFER (09-REQ-45)', () => {
   });
 });
 
+describe('EVAL_WORKERS_DIFFER with shards (17-REQ-30)', () => {
+  const file3 = (shards?: number) =>
+    files(
+      loaded('api', {}, generated({ workers: 3, ...(shards === undefined ? {} : { shards }) })),
+    );
+  const NO_CAUSE = { flag: false, cores: null };
+
+  test('09-AC-61 a merged run of 4 shards against thresholds without shards warns once', () => {
+    const e = evaluate(
+      aggregates({}),
+      file3(1),
+      config(),
+      options({ workers: 3, source: { ...options().source, shards: 4 } }),
+    );
+    const warnings = e.warnings.filter((w) => w.code === 'EVAL_WORKERS_DIFFER');
+    expect(warnings).toEqual([
+      {
+        code: 'EVAL_WORKERS_DIFFER',
+        message:
+          'This run is split into 4 shards with 3 workers each (12 in parallel); the thresholds run was not split (3 workers): the backend load differs, so timings are noisier and false alarms are more likely.',
+        hint: 'Derive the thresholds with the same --shard split as the measurement (docs/ci.md#sharded-runs).',
+      },
+    ]);
+  });
+
+  test('09-AC-61 the same split, a run without shards against 4 shards, and a manual file', () => {
+    expect(workersDifferWarning(file3(1), 3, NO_CAUSE, 1)).toBeNull();
+    expect(workersDifferWarning(file3(4), 3, NO_CAUSE, 4)).toBeNull();
+    expect(workersDifferWarning(file3(4), 3, NO_CAUSE, 1)?.message).toBe(
+      'This run is not split (3 workers); the thresholds run was split into 4 shards with 3 workers each (12 in parallel): the backend load differs, so timings are noisier and false alarms are more likely.',
+    );
+    // A file without generated (written by hand): nothing about shards.
+    expect(workersDifferWarning(files(loaded('api', {}, null)), 3, NO_CAUSE, 4)).toBeNull();
+  });
+
+  test('09-AC-61 workers and shards differ: one warning with both causes', () => {
+    const w = workersDifferWarning(file3(1), 6, { flag: true, cores: 8 }, 4);
+    expect(w?.message).toContain('split into 4 shards with 6 workers each (24 in parallel)');
+    expect(w?.hint).toBe(
+      'Remove --workers from the measurement command, or derive the thresholds again with this number of workers. Derive the thresholds with the same --shard split as the measurement (docs/ci.md#sharded-runs).',
+    );
+  });
+});
+
 describe('the Workers line of the thresholds diff (10-REQ-30)', () => {
   const report = (workers: number) =>
     runReport({ passes: 5, workers, endpoints: { k: passesSpec([118, 121, 120, 123, 119]) } });
@@ -120,9 +164,30 @@ describe('the Workers line of the thresholds diff (10-REQ-30)', () => {
   test('10-AC-30 3 → 6 workers: the new file has 6 and the line is in the console and the Markdown', () => {
     const { after, diff } = diffAgainst(file('api', {}, generated({ workers: 3 })), 6);
     expect(after.content?.generated?.workers).toBe(6);
-    expect(diff.workers).toEqual({ before: 3, after: 6 });
+    expect(diff.workers).toEqual({ before: 3, after: 6, shards: { before: 1, after: 1 } });
     expect(formatThresholdsDiff([diff], OUT)).toContain(`  ${LINE}\n`);
     expect(formatThresholdsDiffMarkdown([diff], OUT.paths)).toContain(LINE);
+  });
+
+  test('17-AC-15 a thresholds run merged from 4 shards writes shards 4 and the Workers line', () => {
+    const before = file('api', {}, generated({ workers: 3, shards: 1 }));
+    const r = { ...report(3), shards: { total: 4, missing: [], list: [] } } as ReturnType<
+      typeof report
+    >;
+    const derived = deriveThresholds(r, cfg(), existing(before), deriveOptions());
+    if (!derived.ok) throw new Error(JSON.stringify(derived.issues));
+    const after = derived.value.files.find((f) => f.kind === 'api');
+    if (after === undefined) throw new Error('no api file');
+    expect(after.content?.generated?.shards).toBe(4);
+    expect(after.changed).toBe(true);
+    const diff = diffThresholds(before, after, r, cfg());
+    const line = 'Workers: 3 → 3 × 4 shards (measure with --shard=i/4 and 3 workers per shard)';
+    expect(formatThresholdsDiff([diff], OUT)).toContain(`  ${line}\n`);
+    expect(formatThresholdsDiffMarkdown([diff], OUT.paths)).toContain(line);
+    // Without shards the file has 1.
+    expect(
+      diffAgainst(file('api', {}, generated({ workers: 3 })), 3).after.content?.generated?.shards,
+    ).toBe(1);
   });
 
   test('10-AC-30 no line with the same workers, a file without generated.workers or a 1.x file', () => {

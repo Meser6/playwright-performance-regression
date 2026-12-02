@@ -15,15 +15,15 @@ playwright-performance-regression · mode: test · 10 tests (10 passed, 0 failed
 │ from file │         2 │
 └───────────┴───────────┘
 
-┌────┬──────┬────────────────────────────────┬────────┬────────┬────────┬──────┬──────┬──────┬──────┐
-│    │ kind │ key                            │ rule   │ actual │  limit │ over │    n │ src  │ flag │
-├────┼──────┼────────────────────────────────┼────────┼────────┼────────┼──────┼──────┼──────┼──────┤
-│ ❌ │ api  │ GET /api/search                │ median │ 419 ms │ 350 ms │ +20% │ 2/40 │ file │      │
-│ ❌ │ api  │ GET /api/tickets               │ median │ 308 ms │ 270 ms │ +14% │ 3/40 │ file │      │
-└────┴──────┴────────────────────────────────┴────────┴────────┴────────┴──────┴──────┴──────┴──────┘
-  Workload: 5 passes · 1 worker · 14 samples (thresholds run: 10 passes · 1 worker · 80 samples)
+┌────┬──────┬────────────────────────────────┬────────┬────────┬────────┬──────┬─────┬──────┬──────┐
+│    │ kind │ key                            │ rule   │ actual │  limit │ over │   n │ src  │ flag │
+├────┼──────┼────────────────────────────────┼────────┼────────┼────────┼──────┼─────┼──────┼──────┤
+│ ❌ │ api  │ GET /api/search                │ median │ 419 ms │ 350 ms │ +20% │ 2/4 │ file │      │
+│ ❌ │ api  │ GET /api/tickets               │ median │ 308 ms │ 270 ms │ +14% │ 3/4 │ file │      │
+└────┴──────┴────────────────────────────────┴────────┴────────┴────────┴──────┴─────┴──────┴──────┘
+  Workload: 1 pass · 1 worker · 19 samples (thresholds run: 10 passes · 1 worker · 80 samples)
   slowest: GET /api/search — 425 ms in "search › finds a ticket" (tests/search.spec.ts:20)
-  slowest: GET /api/tickets — 312 ms in "tickets › opens the list" (tests/app.spec.ts:12)
+  slowest: GET /api/tickets — 315 ms in "tickets › opens the list" (tests/app.spec.ts:12)
 
 ╭────────────────────────────────────────────────────────────╮
 │ ❌  FAILED  2 blocking violations in 2 keys (tolerance: 0) │

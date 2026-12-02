@@ -19,22 +19,39 @@ function workersText(n: number): string {
   return `${String(n)} ${n === 1 ? 'worker' : 'workers'}`;
 }
 
+/** One side of a run split into shards: "split into 4 shards with 3 workers each (12 in parallel)". */
+function splitText(shards: number, workers: number, past: boolean): string {
+  if (shards <= 1) return `${past ? 'was' : 'is'} not split (${workersText(workers)})`;
+  return `${past ? 'was' : 'is'} split into ${String(shards)} shards with ${workersText(workers)} each (${String(shards * workers)} in parallel)`;
+}
+
+const SHARDS_HINT =
+  'Derive the thresholds with the same --shard split as the measurement (docs/ci.md#sharded-runs).';
+
 /**
  * One EVAL_WORKERS_DIFFER when generated.workers of a loaded thresholds file differs from the
- * workers of the run, with the numbers of both files when they differ; null otherwise. A file
- * without generated.workers (manual) gives nothing.
+ * workers of the run, or generated.shards from the shards of the run (17-REQ-30, 09-D-37), with
+ * the numbers of both files when they differ; null otherwise. A file without generated.workers
+ * (manual) gives nothing, and one without generated.shards nothing about shards.
  */
 export function workersDifferWarning(
   thresholds: LoadedThresholds,
   workers: number,
   cause: WorkersCause,
+  shards = 1,
 ): Issue | null {
   const byKind = KINDS.flatMap((kind) => {
     const loaded = thresholds[kind];
-    const baseline = loaded.status === 'loaded' ? loaded.file.generated?.workers : undefined;
-    return baseline === undefined || baseline === null ? [] : [{ kind, baseline }];
+    const generated = loaded.status === 'loaded' ? loaded.file.generated : undefined;
+    const baseline = generated?.workers;
+    return baseline === undefined || baseline === null
+      ? []
+      : [{ kind, baseline, shards: generated?.shards ?? null }];
   });
-  if (!byKind.some((b) => b.baseline !== workers)) return null;
+  const workersDiffer = byKind.some((b) => b.baseline !== workers);
+  const baseShards = byKind.find((b) => b.shards !== null)?.shards ?? null;
+  const shardsDiffer = baseShards !== null && baseShards !== shards;
+  if (!workersDiffer && !shardsDiffer) return null;
   const numbers = new Set(byKind.map((b) => b.baseline));
   const used =
     numbers.size === 1
@@ -42,7 +59,9 @@ export function workersDifferWarning(
       : byKind.map((b) => `${String(b.baseline)} (${KIND_WORDS[b.kind]})`).join(' and ');
   const first = byKind[0]?.baseline ?? workers;
   let hint: string;
-  if (cause.flag) {
+  if (!workersDiffer) {
+    hint = '';
+  } else if (cause.flag) {
     hint =
       'Remove --workers from the measurement command, or derive the thresholds again with this number of workers.';
   } else if (numbers.size > 1) {
@@ -52,9 +71,18 @@ export function workersDifferWarning(
   } else {
     hint = 'Check what changes workers after withPerf() in the Playwright config.';
   }
+  const effect =
+    'the backend load differs, so timings are noisier and false alarms are more likely.';
+  if (shardsDiffer) {
+    return {
+      code: 'EVAL_WORKERS_DIFFER',
+      message: `This run ${splitText(shards, workers, false)}; the thresholds run ${splitText(baseShards, first, true)}: ${effect}`,
+      hint: hint === '' ? SHARDS_HINT : `${hint} ${SHARDS_HINT}`,
+    };
+  }
   return {
     code: 'EVAL_WORKERS_DIFFER',
-    message: `This run uses ${workersText(workers)}, the thresholds run used ${used}: the backend load differs, so timings are noisier and false alarms are more likely.`,
+    message: `This run uses ${workersText(workers)}, the thresholds run used ${used}: ${effect}`,
     hint,
   };
 }
