@@ -59,7 +59,9 @@ list printed above Playwright's error.
 **Error.** The package config has an option the package does not know, usually a typo or an
 option at the wrong level. When a known name is close, the message suggests it ("Did you
 mean ...?"). Rename or remove the option; [configuration.md](configuration.md) lists every
-option.
+option. Options removed in 2.0 (the margins, `minSamples` and the rules p95, p99, Apdex and
+Wilson, `gate.hardLimitFactor`, `run.passes.test`) get a hint about what replaced them instead;
+see [upgrading.md](upgrading.md#removed-options-20).
 
 ### CONFIG_INVALID_TYPE
 
@@ -71,9 +73,8 @@ config snapshot in a report was edited. Fix the value as shown in the hint.
 ### CONFIG_INVALID_VALUE
 
 **Error.** An option has the right type but an invalid value: out of range, not one of the
-allowed values, or inconsistent with another option. Examples: time limits that decrease from
-median to percentile to p99, a lower bound above its upper bound, a percentile level below
-`p50`, a rule with a smaller `minSamples` than the median rule, every rule disabled, a
+allowed values, or inconsistent with another option. Examples: a lower bound above its upper
+bound, a percentile level below `p50`, every rule disabled, a
 `thresholds.preset` other than `strict`, `normal` or `loose`, a `PW_PERF_ENV` or `PW_PERF_PASSES` value out of
 range, or the environment label `steps` or `requests`, which are parts of the thresholds file
 names (`pw-perf-thresholds.steps.json`). The message names the option and the value received.
@@ -101,10 +102,13 @@ the file or pass `{}`.
 the key options does not compile as a JavaScript regular expression. The message contains the
 reason from the regex engine. Fix the expression or use a plain substring instead.
 
-### CONFIG_PERCENTILE_IS_P99
+### CONFIG_INTERNAL_OPTION
 
-**Warning.** `checks.time.percentile.level` is `"p99"`, so the percentile rule checks the same
-value as the separate p99 rule. Use a lower level such as `"p95"`, or disable `checks.time.p99`.
+**Information.** The package config sets an internal option of the comparison method, such as
+`thresholds.method.z` or `checks.errors.margin`. The value applies; the message shows it next to
+the value of the preset (or the default). These options exist to calibrate the method: in everyday
+work use `thresholds.preset` (`'strict'` catches smaller slowdowns, `'loose'` gives fewer false
+alarms) and remove the option. See [Internals](configuration.md#internals).
 
 ### CONFIG_DUPLICATE_ORIGIN_LABEL
 
@@ -385,8 +389,8 @@ median: at least three times slower and at least 100 ms more, typically right af
 application or its container started (JIT, connection pools, caches). The message names up to
 three keys with the slowest first call, the warm p50 and the ratio. The first `measure.coldSamples`
 timed samples of a key in each pass (1 by default) are cold, as every pass starts Playwright and,
-with `webServer`, the application again: when at least `checks.time.median.minSamples` warm samples
-remain, they stay out of the evaluated statistics, so this warning does not change the result. The HTML report shows them under "Cold vs warm" and ranks the
+with `webServer`, the application again: when at least 5 warm samples of the key remain in that
+pass, they stay out of the evaluated statistics, so this warning does not change the result. The HTML report shows them under "Cold vs warm" and ranks the
 keys under "Slowest first calls". To measure first calls too, warm the application up before the
 tests or set `measure.coldSamples` to `0`.
 
@@ -771,7 +775,7 @@ origins) add `PW_PERF_PRUNE=1` to the thresholds run, so the entries of the old 
 ### THRESHOLDS_ENTRY_NOT_TIMED
 
 **Warning.** Keys with an entry in the thresholds file were called often enough
-(`checks.time.median.minSamples`), but too few of their responses were successful
+(at least 5 times), but too few of their responses were successful
 (`measure.successStatuses`), so their time limits could not be checked. The message names up to
 three keys with their statuses, e.g. `GET /api/me (20 × 401)`. Typical causes are an expired login,
 missing test data or a changed backend that now answers 401, 403, 404 or 5xx quickly. Check the
@@ -828,8 +832,8 @@ tests are probably not measured: check the integration as for
 
 ### THRESHOLDS_NOTHING_TO_DERIVE
 
-**Tool error (exit code 3).** No key has enough successful samples for an entry (at least
-`checks.time.median.minSamples`); no file was written. Run more passes
+**Tool error (exit code 3).** No key has enough successful samples for an entry; no file was
+written. Run more passes
 (`run.passes.thresholds` or `PW_PERF_PASSES`).
 
 ### THRESHOLDS_KIND_SKIPPED

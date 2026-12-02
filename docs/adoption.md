@@ -10,7 +10,7 @@ for you.
 - [What the guided setup changes by itself](#what-the-guided-setup-changes-by-itself)
 - [Choosing the tests to measure](#choosing-the-tests-to-measure)
 - [Start without blocking builds](#start-without-blocking-builds)
-- [Threshold headroom](#threshold-headroom)
+- [Sensitivity](#sensitivity)
 - [Settings in test files win](#settings-in-test-files-win)
 - [Long polling, streaming and server-sent events](#long-polling-streaming-and-server-sent-events)
 - [Tests that create data](#tests-that-create-data)
@@ -179,18 +179,19 @@ package, `gate.tolerance` (a number of keys or a share like `"5%"`) and
 `gate.defaultThresholds: 'warn'` soften the gate for good; a single key can be muted in the
 thresholds file (`gate: "warn"` with `note` and `until`, see [Thresholds](thresholds.md)).
 
-## Threshold headroom
+## Sensitivity
 
-Derived thresholds are the times of a thresholds run plus headroom. `thresholds.preset` sets the
-headroom of every rule at once:
+The package learns the usual range of every endpoint and step from the thresholds run.
+`thresholds.preset` sets how far outside it a time must be to count as a slowdown:
 
-| Preset   | Headroom of median and percentile limits | For                                                         |
-| -------- | ---------------------------------------- | ----------------------------------------------------------- |
-| `strict` | +25%, at least 50 ms                     | stable, dedicated environments; catches smaller regressions |
-| `normal` | +40%, at least 100 ms (default)          | a good start                                                |
-| `loose`  | +60%, at least 200 ms                    | shared or noisy environments; only clear regressions        |
+| Preset   | For                                                                                   |
+| -------- | ------------------------------------------------------------------------------------- |
+| `strict` | catches smaller slowdowns, but alarms more often; a stable environment only for tests |
+| `normal` | recommended to start with (default)                                                   |
+| `loose`  | only clear slowdowns, the fewest false alarms; shared, noisy environments             |
 
-Fields set in `checks.*.margin` win over the preset. See [Configuration](configuration.md).
+A changed preset applies to the time checks from the next measurement run, and to the error limits
+after the next thresholds run. See [Configuration](configuration.md).
 
 ## Settings in test files win
 

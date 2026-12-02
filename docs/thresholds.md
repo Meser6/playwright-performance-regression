@@ -69,7 +69,7 @@ with `THRESHOLDS_WORKLOAD_SHIFT`, because percentiles of fewer or more samples a
 
 The first timed sample of every key in each pass (`measure.coldSamples`, 1 by default) is cold:
 each pass is a new Playwright process, and a `webServer` starts the application again in every
-pass. When at least `checks.time.median.minSamples` warm samples remain, the cold samples stay out
+pass. When at least 5 warm samples of the key remain in that pass, the cold samples stay out
 of the statistics that are evaluated and derived, so a slow first call after start-up does not
 move p95. A key called once per pass keeps all its samples, in the thresholds run and in the test
 run alike. The HTML report shows them under "Cold vs warm".
@@ -330,9 +330,9 @@ p50 of all its samples.
 ```text
 │ ⚠ STATS_COLD_SLOW: 1 key is much slower on the first call (cold start): GET api/api/prices 450 ms vs warm p50 65 ms  │
 │   (×6.9).                                                                                                            │
-│   Hint: The first calls in each pass stay out of the evaluated statistics when a key has enough warm samples         │
-│         (checks.time.median.minSamples). To measure the first calls too, warm the application up before the tests or │
-│         set measure.coldSamples to 0.                                                                                │
+│   Hint: The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in  │
+│         that pass. To measure the first calls too, warm the application up before the tests or set                   │
+│         measure.coldSamples to 0.                                                                                    │
 ```
 
 ![Cold vs warm of GET api/api/prices: the first call several times slower than the p50 of all samples](img/fast-failure-cold.png)

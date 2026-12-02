@@ -104,15 +104,14 @@ stay in the key. When ten or more keys differ only in one word, the warning
 
 ## Checks and thresholds
 
-Step keys are checked by the same rules as endpoints and their thresholds are derived with the same
-formulas. Only the default limits are wider, because steps include waiting for the page:
+Step keys are checked by the same rules as endpoints and their thresholds are derived the same way.
+Only the default limits for keys without a baseline are wider, because steps include waiting for
+the page:
 
-| Option                              | `step` default                      |
-| ----------------------------------- | ----------------------------------- |
-| `checks.time.median.limit.step`     | 10000 ms                            |
-| `checks.time.percentile.limit.step` | 15000 ms                            |
-| `checks.time.p99.limit.step`        | 30000 ms                            |
-| `checks.slowShare.t.step`           | min 1000, max 10000, medianFactor 2 |
+| Option                          | `step` default |
+| ------------------------------- | -------------- |
+| `checks.time.median.limit.step` | 10000 ms       |
+| `checks.errors.limit.step`      | 5%             |
 
 Durations of steps come from the worker clock in whole milliseconds; steps shorter than about
 20 ms are too short to check. A step that throws or does not finish is an error sample and is left
