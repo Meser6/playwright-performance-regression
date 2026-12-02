@@ -1,14 +1,10 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 playwright-performance-regression · mode: test · 10 tests (10 passed, 0 failed)
 
-┌───────────┬───────────┐
-│           │ Endpoints │
-├───────────┼───────────┤
-│ keys      │         2 │
-│ from file │         2 │
-└───────────┴───────────┘
+Checked: 2 endpoints: 2 checked against their limits only.
+Confirmation: not needed: nothing was slower than usual in the main pass.
 
-╭───────────────────────────────────────────────╮
-│ ✅  PASSED  no violations in 2 evaluated keys │
-╰───────────────────────────────────────────────╯
+╭───────────────────────────────────────────────────────────────╮
+│ ✅  PASSED  nothing too slow or failing (2 endpoints checked) │
+╰───────────────────────────────────────────────────────────────╯
 Report: /work/app/reports/pw-perf/report.html

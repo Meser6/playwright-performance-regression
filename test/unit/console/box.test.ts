@@ -13,8 +13,8 @@ describe('console frames and tables', () => {
     expect(textWidth('⚠️')).toBe(2);
     expect(textWidth('⚠')).toBe(1);
     expect(textWidth('⏳ pw-perf')).toBe(10);
-    expect(marks(false)).toEqual({ ok: '✅', warn: '⚠', error: '❌' });
-    expect(marks(true)).toEqual({ ok: '✔', warn: '!', error: '✖' });
+    expect(marks(false)).toEqual({ ok: '✅', warn: '⚠', error: '❌', info: 'ℹ' });
+    expect(marks(true)).toEqual({ ok: '✔', warn: '!', error: '✖', info: 'i' });
   });
 
   test('09-REQ-27 09-D-23 widths follow wcwidth: U+FE0F sequences two, joiners and marks zero', () => {

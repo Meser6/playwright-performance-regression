@@ -202,15 +202,16 @@ describe('diffThresholds (10, chapter 9)', () => {
     expect(keyDiff(d[0], 'GET /api/two').category).toBe('added');
     const out = formatThresholdsDiff(d, { ...CONSOLE, paths: ['a.json'] });
     expect(out).toMatch(
-      /^│ GET \/api\/notes\/does-not-exist +│ no successful samples \(5 × 404\) +│$/mu,
+      /^│ GET \/api\/notes\/does-not-exist +│ no successful responses \(5 × 404\) +│$/mu,
     );
     expect(out).toMatch(/^│ skipped +│ reason +│$/mu);
     expect(out.match(/^│ GET \/api\/(x-failing|notes)/gmu)).toHaveLength(5);
     expect(out).toContain('  … and 2 more skipped (see thresholds-diff.md)');
-    expect(out).toMatch(/^│ \+ │ k +│ usually 120 ms \(±2%\) {2}errors 0\.050/mu);
+    // A new file has no table of changes (10-REQ-35).
+    expect(out).not.toContain('Biggest changes:');
     const md = formatThresholdsDiffMarkdown(d, ['a.json']);
     expect(md.match(/^- `GET \/api\//gmu)).toHaveLength(7);
-    expect(md).toContain('- `GET /api/notes/does-not-exist`: no successful samples (5 × 404)');
+    expect(md).toContain('- `GET /api/notes/does-not-exist`: no successful responses (5 × 404)');
     expect(md).toContain('usually 120 ms (±2%)');
   });
 
@@ -238,7 +239,8 @@ describe('diffThresholds (10, chapter 9)', () => {
     );
     expect(formatThresholdsDiff(d, { ...CONSOLE, paths: ['a.json'] })).toBe(
       [
-        'Thresholds: a.json (unchanged)',
+        'Thresholds file a.json (unchanged): 1 endpoint unchanged — nothing to commit.',
+        '  Sensitivity: 0 of 1 endpoint detects only a slowdown of ×2 or more.',
         '',
         'The thresholds files are up to date.',
         'Diff: reports/pw-perf/thresholds-diff.md',
@@ -258,7 +260,7 @@ describe('diffThresholds (10, chapter 9)', () => {
       { limit: 'center', before: 75, after: 120, direction: 'looser', large: true },
     ]);
     expect(formatThresholdsDiff(much, { ...CONSOLE, paths: ['a'] })).toMatch(
-      /^│ ↑! │ k +│ usually 75 ms → 120 ms +│$/mu,
+      /^│ ↑! │ k +│ usually 75 → 120 ms \(×1\.60\), limit 125 → 170 ms +│$/mu,
     );
     expect(formatThresholdsDiffMarkdown(much, ['a'])).toContain(
       '| ↑! | `k` | usually 75 ms | usually 120 ms |',
@@ -320,32 +322,92 @@ describe('console and Markdown diff output (10, chapter 9.1, 10-REQ-19)', () => 
       Array.from({ length: n }, (_, i) => [`GET /api/k${String(i).padStart(2, '0')}`, FAST]),
     );
 
-  test('at most 30 rows per file in the console; every row in thresholds-diff.md', () => {
-    const d = diffs({ endpoints: many(35) });
+  /** A file with one other entry: the keys of the run are added to it. */
+  const UPDATED = () => existing(fileOf({ 'GET /api/zzz': { ...FRESH } }));
+
+  test('10-AC-36 at most 10 rows per file in the console; every row in thresholds-diff.md', () => {
+    const d = diffs({ endpoints: many(14) }, UPDATED());
     const text = formatThresholdsDiff(d, { ...CONSOLE, paths: ['api.json'] });
-    expect(text.split('\n').filter((l) => l.startsWith('│ + │')).length).toBe(30);
-    expect(text).toContain('  … and 5 more\n');
+    expect(
+      text.split('\n').filter((l) => l.startsWith('│ +  │') || l.startsWith('│ + │')).length,
+    ).toBe(10);
+    expect(text).toContain('  … and 4 more changes (see thresholds-diff.md)\n');
     const md = formatThresholdsDiffMarkdown(d, ['api.json']);
-    expect(md.split('\n').filter((l) => l.startsWith('| + |')).length).toBe(35);
+    expect(md.split('\n').filter((l) => l.startsWith('| + |')).length).toBe(14);
+  });
+
+  test('10-AC-36 the sentence of the file, the order of the changes and their texts', () => {
+    const entries = {
+      'GET /a-little': centered(110),
+      'GET /b-half': centered(240),
+      'GET /c-much': centered(70),
+      'GET /d-rate': { ...FRESH, maxErrorRate: 0.5 },
+      'GET /e-same': { ...FRESH },
+      'GET /f-gone': { ...FRESH },
+      'GET /g-locked': { ...FRESH, locked: true as const },
+    };
+    const run = Object.fromEntries(
+      [...Object.keys(entries).filter((k) => k !== 'GET /f-gone'), 'GET /h-new'].map((k) => [
+        k,
+        FAST,
+      ]),
+    );
+    const d = diffs({ endpoints: run }, existing(fileOf(entries)));
+    const text = formatThresholdsDiff(d, { ...CONSOLE, width: 400, paths: ['a.json'] });
+    expect(text.split('\n')[0]).toBe(
+      'Thresholds file a.json (updated): 1 endpoint slower, 1 faster, 1 changed, 1 new, 2 unchanged, 1 locked, 1 not seen in this run — review the diff before you commit.',
+    );
+    const rows = text.split('\n').filter((l) => /^│ [↑↓±+-]/u.test(l));
+    expect(
+      rows.map((r) =>
+        r
+          .split('│')
+          .slice(1, 4)
+          .map((c) => c.trim())
+          .join('|'),
+      ),
+    ).toEqual([
+      '↑!|GET /c-much|usually 70 → 120 ms (×1.71), limit 120 → 170 ms',
+      '↓|GET /b-half|usually 240 → 120 ms (×0.50), limit 290 → 170 ms',
+      '↓|GET /d-rate|usually 120 ms, limit 170 ms; failing responses allowed up to 50% → 5%',
+      '+|GET /h-new|new: usually 120 ms, limit 170 ms',
+    ]);
+    expect(text).not.toMatch(/±\d|Typical spread|errors 0\.|\b(?:baseline|spread|factor)\b/u);
+    // The limit is the alarm limit of the check in an environment as fast as the thresholds run.
+    expect(keyDiff(d[0], 'GET /h-new').usual).toEqual({
+      before: null,
+      after: { center: 120, limit: 170 },
+    });
+    const pruned = diffs({ endpoints: run }, existing(fileOf(entries)), cfg(), true);
+    expect(formatThresholdsDiff(pruned, { ...CONSOLE, width: 400, paths: ['a.json'] })).toMatch(
+      /^│ - +│ GET \/f-gone +│ removed \(was usually 120 ms\) +│$/mu,
+    );
+    const created = formatThresholdsDiff(diffs({ endpoints: run }), {
+      ...CONSOLE,
+      paths: ['a.json'],
+    });
+    expect(created).toContain(
+      'Thresholds file a.json (new): 7 endpoints with their usual time — commit it.',
+    );
   });
 
   test('09-D-24 the changes are a table; TERM=dumb draws it with +, - and |', () => {
-    const d = diffs({ endpoints: many(2) });
+    const d = diffs({ endpoints: many(2) }, UPDATED());
     const text = formatThresholdsDiff(d, { ...CONSOLE, paths: ['a'] });
-    expect(text).toMatch(/^│ {3}│ key +│ change +│$/mu);
+    expect(text).toMatch(/^│ {3}│ endpoint +│ change +│$/mu);
     const dumb = formatThresholdsDiff(d, { ...CONSOLE, paths: ['a'], ascii: true });
     expect(dumb).not.toMatch(/[│┌┐└┘├┤┬┴┼─]/u);
     expect(dumb).toMatch(/^\| \+ \| /mu);
   });
 
-  test('long keys are shortened in the middle to the terminal width, at least 30 columns', () => {
+  test('long keys are shortened in the middle, at least 30 columns', () => {
     const key = `GET /api/${'x'.repeat(100)}/end`;
-    const d = diffs({ endpoints: { [key]: FAST } });
+    const d = diffs({ endpoints: { [key]: FAST } }, UPDATED());
     const text = formatThresholdsDiff(d, { ...CONSOLE, width: 80, paths: ['a'] });
     const row = text.split('\n').find((l) => l.startsWith('│ + │'));
-    expect(row).toMatch(/^│ \+ │ GET \/api\/x+…x+\/end │ usually 120 ms/u);
-    // "│ + │ " + key of at least 30 columns + " │ " (09-REQ-22).
-    expect(row?.indexOf('usually 120')).toBe(6 + 30 + 3);
+    expect(row).toMatch(/^│ \+ │ GET \/api\/x+…x+\/end │ new: usually 120 ms/u);
+    // "│ + │ " + key of 30 columns + " │ " (09-REQ-22).
+    expect(row?.indexOf('new: usually')).toBe(6 + 30 + 3);
   });
 
   test('the unseen hint names PW_PERF_PRUNE (04-REQ-70), or locked entries after pruning', () => {
@@ -373,7 +435,9 @@ describe('console and Markdown diff output (10, chapter 9.1, 10-REQ-19)', () => 
   test("the wizard's check: its temporary files are not to be committed (04-REQ-58)", () => {
     const d = diffs({ endpoints: { k: FAST } });
     const text = formatThresholdsDiff(d, { ...CONSOLE, temporary: true, paths: ['/tmp/x/a.json'] });
-    expect(text).toContain('Thresholds: /tmp/x/a.json (created)');
+    expect(text.replace(/\n {2}/gu, ' ')).toContain(
+      'Thresholds file /tmp/x/a.json (new): 1 endpoint with its usual time — temporary, nothing to commit.',
+    );
     expect(text).toContain(
       'These thresholds are temporary (the setup check deletes them); there is nothing to commit.',
     );
@@ -381,7 +445,7 @@ describe('console and Markdown diff output (10, chapter 9.1, 10-REQ-19)', () => 
   });
 
   test('colors only when requested', () => {
-    const d = diffs({ endpoints: { k: FAST } });
+    const d = diffs({ endpoints: { k: FAST } }, UPDATED());
     expect(formatThresholdsDiff(d, { ...CONSOLE, paths: ['a'] })).not.toContain('\u001b[');
     expect(formatThresholdsDiff(d, { ...CONSOLE, color: true, paths: ['a'] })).toContain(
       '\u001b[32m+\u001b[0m',

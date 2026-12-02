@@ -1,13 +1,6 @@
-// Texts of a failed check shared by the console violation table (09-REQ-19) and junit.xml
-// (16-REQ-09): relative exceedance, the `over` column and the formatted actual and limit values.
+// Numbers of a failed check: the relative exceedance (order of the console table, 09-REQ-20), the
+// excess in the HTML report and milliseconds. The texts are in core/describe.
 import type { Check } from '../types/index.ts';
-
-const TIME_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
-  'median',
-  'maxMedian',
-  'percentile',
-  'p99',
-]);
 
 /** Rules on shares: the excess is in percentage points (09-REQ-19, 09-D-20). */
 const SHARE_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
@@ -60,16 +53,4 @@ export function formatFactor(ratio: number, threshold: number | null = null): st
 /** A duration in whole milliseconds: "412 ms". */
 export function formatMs(ms: number): string {
   return `${Math.round(ms)} ms`;
-}
-
-/** Column `actual`: ms for time rules, else the bound with the observed value: "0.781 (0.812)". */
-export function formatActual(check: Pick<Check, 'rule' | 'actual' | 'observed'>): string {
-  if (TIME_RULES.has(check.rule)) return formatMs(check.actual);
-  const observed = check.observed === null ? '' : ` (${check.observed.toFixed(3)})`;
-  return `${check.actual.toFixed(3)}${observed}`;
-}
-
-/** Column `limit`: ms for time rules, else 3 decimal places. */
-export function formatLimit(check: Pick<Check, 'rule' | 'limit'>): string {
-  return TIME_RULES.has(check.rule) ? formatMs(check.limit) : check.limit.toFixed(3);
 }

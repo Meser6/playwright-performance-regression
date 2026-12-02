@@ -285,7 +285,7 @@ describe('validation and error catalog (03-REQ-09 – 03-REQ-12)', () => {
       expect(issues({ run: { passes: { thresholds: value } } })[0]).toMatchObject({
         code: 'CONFIG_INVALID_VALUE',
         path: 'run.passes.thresholds',
-        hint: 'Set at least 3 passes: the usual range of each key is learned from the spread between passes. Default: 5.',
+        hint: 'Set at least 3 passes: the usual range of each key is learned from the differences between passes. Default: 5.',
       });
     }
     const [test] = issues({ run: { passes: { test: 5 } } });

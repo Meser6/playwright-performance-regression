@@ -1,0 +1,20 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: test · 48 tests (48 passed, 0 failed) · main@3f2a91c
+
+ℹ Information (2): THRESHOLDS_WORKLOAD_SHIFT, EVAL_CONFIRMATION_OFF — details in the report (Warnings).
+
+Checked: 5 endpoints: 5 compared with their usual time.
+Confirmation: off (run.confirm: false): 1 endpoint was slower than usual in this single pass; this only warns.
+Environment: as fast as in the thresholds run (×1.00).
+
+┌───┬─────────────────────┬─────────────────────────────────────────────────────────────────────────────┬──────────────┐
+│   │ endpoint            │ what changed                                                                │ result       │
+├───┼─────────────────────┼─────────────────────────────────────────────────────────────────────────────┼──────────────┤
+│ ⚠ │ GET /api/orders/:id │ median: usually 200 ms, limit 250 ms → 900 ms (×4.5; 1 pass, confirmation   │ warning only │
+│   │                     │ off); called 8 times per pass instead of 20                                 │              │
+└───┴─────────────────────┴─────────────────────────────────────────────────────────────────────────────┴──────────────┘
+
+╭──────────────────────────────────────────────────────────────────╮
+│ ⚠  PASSED WITH WARNINGS  1 endpoint too slow; none fails the run │
+╰──────────────────────────────────────────────────────────────────╯
+Report: /home/ci/app/reports/pw-perf/report.html

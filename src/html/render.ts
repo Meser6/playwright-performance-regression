@@ -15,7 +15,7 @@ import { SCRIPT, SCRIPT_SHA256, STYLES, STYLES_SHA256 } from './generated/assets
 import { FAVICON_URI, icon, iconSprite, logo } from './icons.ts';
 import { keyTable } from './keys.ts';
 import { badge, emptyState, kpis, overview, verdictCard } from './overview.ts';
-import { runTab, warningsTab } from './run.ts';
+import { issueCount, runTab, warningsTab } from './run.ts';
 import { testsTab } from './tests.ts';
 
 export { KEY_COLUMN_MAX } from './keys.ts';
@@ -92,7 +92,7 @@ function tabs(ctx: Ctx): Tab[] {
   const endpoints = ctx.order.api.length;
   const steps = ctx.order.step.length;
   const empty = endpoints === 0 && steps === 0;
-  const issues = report.warnings.length + report.toolErrors.length;
+  const issues = issueCount(report);
   const list: Tab[] = [
     {
       id: 'overview',

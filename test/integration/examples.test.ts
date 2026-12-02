@@ -194,7 +194,9 @@ describe.each([
         expectStatus(run, 1);
         expect(run.outcome?.exitCode).toBe(2);
         expect(run.report?.evaluation.status).toBe('failed');
-        expect(run.output).toMatch(/│ ❌ │ api +│ request GET \/api\/products +│ maxMedian/u);
+        expect(run.output).toMatch(
+          /│ ❌ │ request GET \/api\/products +│ median: limit 1 ms \(manual\) → /u,
+        );
         const endpoints = run.report?.endpoints ?? {};
         expect(endpoints['request GET /api/products']?.evaluation.result).toBe('fail');
         expect(endpoints['GET /api/products']?.evaluation.result).toBe('pass');
@@ -217,7 +219,7 @@ describe.each([
       const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
       expectStatus(run, 1);
       expect(run.report?.evaluation.status).toBe('failed');
-      expect(run.output).toMatch(/│ ❌ │ step +│ open shop +│ maxMedian/u);
+      expect(run.output).toMatch(/│ ❌ │ open shop +│ median: limit 1 ms \(manual\) → /u);
     },
     RUN_TIMEOUT,
   );

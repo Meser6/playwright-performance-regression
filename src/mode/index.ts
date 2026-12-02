@@ -193,7 +193,7 @@ export function readModeState(env: ModeEnv): Result<PerfModeState | null, ModeIs
           PASSES,
           PASSES_FORMAT,
           passes,
-          `Set at least 3 passes: the usual range of each key is learned from the spread between passes; or unset ${PASSES} to use run.passes.thresholds from the config.`,
+          `Set at least 3 passes: the usual range of each key is learned from the differences between passes; or unset ${PASSES} to use run.passes.thresholds from the config.`,
         ),
       );
     }

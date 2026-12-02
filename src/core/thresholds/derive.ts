@@ -1,7 +1,8 @@
 // Derivation of the thresholds files from a run report (10, chapters 3–8).
 import type { ResolvedConfig } from '../config/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
-import { listPhrase, RETRY_HINT, sourceForKind } from '../evaluate/index.ts';
+import { listPhrase } from '../describe/text.ts';
+import { RETRY_HINT, sourceForKind } from '../evaluate/index.ts';
 import type { LoadedThresholds, LoadedThresholdsFile, RunSource } from '../evaluate/index.ts';
 import {
   COLD_SAMPLES_HINT,
@@ -311,7 +312,7 @@ function deriveKind(
   ) {
     warnings.push({
       code: 'THRESHOLDS_MANUAL_FILE',
-      message: `${loaded.path} was written by hand (generated: null); its entries with a baseline that are not locked are recomputed.`,
+      message: `${loaded.path} was written by hand (generated: null); its entries with a usual time that are not locked are recomputed.`,
       hint: 'Mark entries you want to keep as they are with "locked": true.',
     });
   }
@@ -498,7 +499,7 @@ export function deriveThresholds(
     const laterText =
       n === 0
         ? ''
-        : ` ${String(n)} ${n === 1 ? 'test' : 'tests'} passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the baseline: ${listPhrase(files)}.`;
+        : ` ${String(n)} ${n === 1 ? 'test' : 'tests'} passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the usual time: ${listPhrase(files)}.`;
     warnings.push({
       code: 'THRESHOLDS_SOURCE_TESTS_FAILED',
       message: `The source report has ${plural(report.tests.unexpected, 'failed test execution')}; samples of failed tests may raise the thresholds.${laterText}`,
@@ -537,7 +538,7 @@ export function deriveThresholds(
     const percent = Math.round(cfg.thresholds.loosenWarnRelative * 100);
     warnings.push({
       code: 'THRESHOLDS_LOOSENED_MUCH',
-      message: `${plural(much, 'entry has', 'entries have')} a usual time (baseline center) that grew by more than ${percent}% in this derivation.`,
+      message: `${plural(much, 'entry has', 'entries have')} a usual time that grew by more than ${percent}% in this derivation.`,
       hint: 'Check that the new thresholds do not accept a regression; the entries are marked with ! in the diff.',
     });
   }

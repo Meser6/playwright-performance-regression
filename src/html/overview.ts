@@ -1,5 +1,7 @@
 // Verdict card, KPI strip and the Overview tab (11, chapters 6.2, 6.3 and 8a).
-import { COLD_WARN_RATIO } from '../core/types/index.ts';
+import { passCounts, describeKey, describeRun, nextSentence } from '../core/describe/index.ts';
+import type { Verdict } from '../core/describe/index.ts';
+import { COLD_WARN_RATIO, THRESHOLDS_COMMAND } from '../core/types/index.ts';
 import type { RunReport } from '../core/types/index.ts';
 import {
   DASH,
@@ -36,7 +38,7 @@ import {
   DEFAULT_ERROR_STATUSES,
   LIST_KEY_MAX,
   NEAR_LIMIT,
-  checkValue,
+  docsLink,
   isErrorStatus,
   kindToken,
   mutedPill,
@@ -52,10 +54,8 @@ const EXPENSIVE_TESTS = 5;
 /** Pips of the Passes field (11-REQ-28). */
 const MAX_PIPS = 10;
 
-export type BannerStatus = 'ERROR' | 'FAILED' | 'PASSED WITH WARNINGS' | 'PASSED';
-
 export interface Banner {
-  status: BannerStatus;
+  status: Verdict;
   sentence: string;
   /** Exit code of the run (00, chapter 11): ERROR 3, FAILED 2, otherwise 0. */
   exitCode: 0 | 2 | 3;
@@ -83,85 +83,28 @@ function failedChecks(report: RunReport, which: 'all' | 'blocking' | 'muted' = '
   return n;
 }
 
-function blockingChecks(report: RunReport): number {
-  return failedChecks(report, 'blocking');
-}
-
-/** "8 violations in 7 keys" (09-REQ-29, 11-REQ-27). */
-function violationsText(report: RunReport): string {
-  return `${plural(failedChecks(report), 'violation')} in ${plural(sum(report, 'violations'), 'key')}`;
-}
-
-/** Status and sentence of the verdict card: the first matching row of 11-REQ-27. */
+/** Status and reason of the verdict card (11-REQ-27): the same as in the console (11-REQ-65). */
 export function banner(report: RunReport): Banner {
-  const ev = report.evaluation;
-  const errors = report.toolErrors;
-  const result = (status: BannerStatus, sentence: string, defaultsOnly = false): Banner => ({
+  const { verdict: status, reason } = describeRun(report);
+  return {
     status,
-    sentence,
+    sentence: reason,
     exitCode: status === 'ERROR' ? 3 : status === 'FAILED' ? 2 : 0,
-    defaultsOnly,
-  });
-  if (errors.length > 0 || ev.status === 'error') {
-    const first = errors[0];
-    return result(
-      'ERROR',
-      first === undefined
-        ? 'Evaluation could not run.'
-        : `The tool reported ${plural(errors.length, 'error')}: ${first.code} — ${first.message}`,
-    );
-  }
-  if (ev.status === 'failed' && ev.gateEnabled && report.mode === 'test') {
-    return result(
-      'FAILED',
-      `${plural(blockingChecks(report), 'blocking violation')} in ${plural(sum(report, 'blockingViolations'), 'key')}: the run fails.`,
-    );
-  }
-  if (ev.status === 'warned') {
-    return result('PASSED WITH WARNINGS', `${violationsText(report)}, none blocking.`);
-  }
-  if (ev.status === 'failed') {
-    return result(
-      'PASSED WITH WARNINGS',
-      `Gate off (thresholds mode): ${violationsText(report)} would fail a test run.`,
-    );
-  }
-  if (report.warnings.length > 0) {
-    return result(
-      'PASSED WITH WARNINGS',
-      `No violations; ${plural(report.warnings.length, 'warning')} to review.`,
-    );
-  }
-  if (report.tests.status !== 'passed') {
-    const failed = report.tests.unexpected;
-    return result(
-      'PASSED WITH WARNINGS',
-      failed > 0
-        ? `${plural(failed, 'test execution')} failed; results may be incomplete.`
-        : `The tests ${report.tests.status === 'timedout' ? 'timed out' : report.tests.status}; results may be incomplete.`,
-    );
-  }
-  const evaluated = sum(report, 'fromFile') + sum(report, 'fromDefaults');
-  if (evaluated === 0) {
-    return result('PASSED', 'No key was evaluated (too few samples or no applicable rules).');
-  }
-  const defaultsOnly =
-    sum(report, 'fromFile') === 0 && !report.thresholdFiles.some((f) => f.status === 'loaded');
-  return result(
-    'PASSED',
-    `All ${String(evaluated)} evaluated keys are within their limits.`,
-    defaultsOnly,
-  );
+    defaultsOnly:
+      sum(report, 'fromDefaults') > 0 &&
+      sum(report, 'fromFile') === 0 &&
+      !report.thresholdFiles.some((f) => f.status === 'loaded'),
+  };
 }
 
 /** Tone of the verdict card (11-REQ-27): ERROR is a tool error, neutral dark, not red. */
-const TONE: Record<BannerStatus, string> = {
+const TONE: Record<Verdict, string> = {
   ERROR: 't-err',
   FAILED: 't-bad',
   'PASSED WITH WARNINGS': 't-warn',
   PASSED: 't-ok',
 };
-const TONE_ICON: Record<BannerStatus, IconName> = {
+const TONE_ICON: Record<Verdict, IconName> = {
   ERROR: 'warn',
   FAILED: 'bad',
   'PASSED WITH WARNINGS': 'warn',
@@ -231,6 +174,26 @@ function legacyBlock(report: RunReport): SafeHtml | null {
   return html`<div class="note warn" role="note">${icon('warn')}<div><p><span class="sr">Requires action: </span><b>${legacy ? 'Thresholds from 1.x:' : 'Approximate usual times from 1.x:'}</b> ${legacy ? 'compared with an approximate usual time until you derive them again.' : 'some entries were not derived again yet.'}</p><p>${warning.message}</p><p>${text}${url === null ? null : html` <a href="${url}" rel="noopener noreferrer">What changed (docs/upgrading.md)</a>`}</p></div></div>`;
 }
 
+/**
+ * The summary lines of the console, the sentence of "Next:" and the docs link of the first tool
+ * error (11-REQ-65).
+ */
+function runLines(report: RunReport): SafeHtml {
+  const run = describeRun(report);
+  const next = nextSentence(report, THRESHOLDS_COMMAND);
+  const code = report.toolErrors[0]?.code;
+  const line = (label: string, text: HtmlValue): SafeHtml =>
+    html`<p class="sub"><b>${label}:</b> ${text}</p>`;
+  return join(
+    code === undefined
+      ? null
+      : line(code, html`${report.toolErrors[0]?.message} ${docsLink(code, report)}`),
+    ...run.lines.map((l) => line(l.label, l.text)),
+    run.comparison === null ? null : line('Compared with the previous thresholds', run.comparison),
+    next === null ? null : line('Next', next),
+  );
+}
+
 /** The verdict card (11-REQ-27) with the detailed verdict (11-REQ-08). */
 export function verdictCard(ctx: Ctx): SafeHtml {
   const v = banner(ctx.report);
@@ -248,6 +211,7 @@ export function verdictCard(ctx: Ctx): SafeHtml {
       ? html`<p class="sub">Report format v1 (${tool.name} v${tool.version}): per-test data, histograms, headroom and hints are not available.</p>`
       : null,
     legacyBlock(ctx.report),
+    runLines(ctx.report),
     v.defaultsOnly && v.status === 'PASSED'
       ? html`<p class="note">${icon('info')}<span>Evaluated with default thresholds only; run your test command with <code>PW_PERF_MODE=thresholds</code> to create thresholds files.</span></p>`
       : null,
@@ -314,6 +278,7 @@ export function kpis(ctx: Ctx): SafeHtml {
   const failedRequests = endpoints.reduce((n, a) => n + a.errorCount, 0);
   const measured = r.runConditions.projects.filter((p) => p.role === 'measured');
   const passes = r.passes;
+  const done = passCounts(passes);
   const t = r.tests;
   // Violations are failed checks, with the number of keys in the caption (11-REQ-28, 09-D-20).
   const keys = sum(r, 'violations');
@@ -383,9 +348,7 @@ export function kpis(ctx: Ctx): SafeHtml {
     // Passes of the run (D-39); "4 of 5" when a pass gave no data.
     field(
       'Passes',
-      passes.completed === passes.planned
-        ? html`${passes.completed}<small>×</small>`
-        : html`${passes.completed}<small> of ${passes.planned}</small>`,
+      html`${done.planned}<small>${done.planned === passes.planned ? '×' : ` of ${String(passes.planned)}`}${done.confirmation === 0 ? '' : ` + ${String(done.confirmation)} confirmation`}</small>`,
       plural(measured.length, 'measured project'),
       pips,
     ),
@@ -425,18 +388,18 @@ export function badge(n: number, tone = ''): SafeHtml {
   return html`<span class="n${tone === '' ? '' : ` ${tone}`}">${n}</span>`;
 }
 
-/** A violation card (11-REQ-52). */
+/** A violation card (11-REQ-52): what changed and the effect on the run (11-REQ-65). */
 function violationCard(ctx: Ctx, e: Entry): SafeHtml {
   const ev = e.agg.evaluation;
   const top = keyCheck(ev.checks);
   const hint = ctx.migrated ? undefined : e.agg.hints[0];
   const muted = ev.muted !== null && !ev.muted.expired;
+  const text = describeKey(e.kind, e.agg, ctx.report);
   return join(
     html`<article class="card vio${muted ? ' mu' : ''}"><p class="top">${resultPill(ev)}${mutedPill(ev.muted)}${kindToken(e.kind)}${sourceToken(ev.thresholdSource)}</p>`,
     keyLink(ctx, e.kind, e.key, KEY_COLUMN_MAX, true),
-    top === undefined
-      ? null
-      : html`<p class="rule"><span>${ruleLabel(top.rule, ctx.level)} <b>${checkValue(top, top.actual)}</b> · limit ${checkValue(top, top.limit)}</span>${ctx.migrated ? null : usageMeter(top)}</p>`,
+    html`<p class="rule"><span>${text.description}</span>${ctx.migrated || top === undefined ? null : usageMeter(top)}</p>`,
+    html`<p class="sub">${text.effect?.long}</p>`,
     hint === undefined
       ? null
       : html`<p class="hint">${icon('bulb')}<span>${hintText(hint, ctx.level, ev.muted, e.kind)}</span></p>`,
@@ -464,7 +427,7 @@ function violations(ctx: Ctx): SafeHtml | null {
       'viol-h',
       'Violations',
       badge(failedChecks(ctx.report), 'bad'),
-      html`<a class="more" href="#tab-endpoints" data-show-violations="">All ${violationsText(ctx.report)} →</a>`,
+      html`<a class="more" href="#tab-endpoints" data-show-violations="">All ${plural(failed.length, 'key')} over the limit →</a>`,
     ),
     html`<div class="vlist">${failed.slice(0, RANKING_SIZE).map((e) => violationCard(ctx, e))}</div></section>`,
   );
@@ -698,7 +661,7 @@ const COUNTERS: [keyof RunReport['evaluation']['counts']['api'], string][] = [
   ['notEvaluated', 'Not evaluated'],
   ['tooFewSamples', 'Not evaluated: too few samples'],
   ['fileEntriesNotEvaluated', 'File entries not evaluated (small n)'],
-  ['withBaseline', 'Evaluated against their baseline'],
+  ['withBaseline', 'Compared with their usual time'],
   ['lowSensitivity', 'Detect only large slowdowns'],
   ['unseenThresholdEntries', 'File entries not seen in this run'],
   ['violations', 'Violations'],

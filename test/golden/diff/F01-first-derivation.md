@@ -16,4 +16,4 @@ Sensitivity: 4 of 4 endpoints detect only a slowdown of ×2 or more; 4 were seen
 
 Skipped (no entry derived):
 
-- `GET /api/always-failing`: no successful samples (12 × 500)
+- `GET /api/always-failing`: no successful responses (12 × 500)

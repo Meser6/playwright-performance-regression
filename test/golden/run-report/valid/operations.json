@@ -407,7 +407,7 @@
       },
       {
         "code": "THRESHOLDS_KEYS_ON_DEFAULTS",
-        "message": "4 endpoint keys have no entry in pw-perf-thresholds.json and are evaluated with default thresholds: GET /api/trpc#a.get+b.list, POST /graphql#CreateOrder, POST /graphql#GetTickets and 1 other key.",
+        "message": "4 endpoints have no entry in pw-perf-thresholds.json and are checked with the default limit: GET /api/trpc#a.get+b.list, POST /graphql#CreateOrder, POST /graphql#GetTickets and 1 other.",
         "hint": "keys.operations changed the endpoint keys (keys with #): derive thresholds again with `PW_PERF_MODE=thresholds PW_PERF_PRUNE=1 <your test command>`, review the diff and commit the files; locked entries are kept."
       }
     ],

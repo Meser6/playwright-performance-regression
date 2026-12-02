@@ -20,8 +20,8 @@ Sensitivity: 0 of 10 endpoints detect only a slowdown of ×2 or more.
 
 Skipped (no entry derived):
 
-- `GET /api/new-small-n`: no successful samples (2 × 404)
-- `GET /api/small-n`: no successful samples (3 × 500)
+- `GET /api/new-small-n`: no successful responses (2 × 404)
+- `GET /api/small-n`: no successful responses (3 × 500)
 
 - `GET /api/muted-expired` muted (expired 2026-11-15)
 

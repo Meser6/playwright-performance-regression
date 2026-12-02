@@ -1,6 +1,7 @@
 // Key tables and key details (11, chapters 6.4–6.9, 8a): one row per key in the default order
 // (11-REQ-09) and its details block, a <details> under the row that the script shows in the key
 // dialog (11-REQ-37).
+import { describeKey, docsUrl } from '../core/describe/index.ts';
 import { overText } from '../core/format/violation.ts';
 import { COLD_WARN_RATIO, REQUEST_KEY_PREFIX } from '../core/types/index.ts';
 import type { Check, KeyEvaluation, RunReport } from '../core/types/index.ts';
@@ -48,6 +49,12 @@ const TIME_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
 
 export function pill(cls: string, text: HtmlValue): SafeHtml {
   return html`<span class="pill${cls === '' ? '' : ` ${cls}`}">${text}</span>`;
+}
+
+/** Link to the section of a code in docs/troubleshooting.md (09-REQ-61), on every entry. */
+export function docsLink(code: string, report: RunReport): SafeHtml | null {
+  const url = docsUrl(code, report.tool.version);
+  return url === null ? null : html`<a href="${url}" rel="noopener noreferrer">Docs</a>`;
 }
 
 export function resultPill(evaluation: KeyEvaluation): SafeHtml {
@@ -143,18 +150,6 @@ export function checkValue(check: Pick<Check, 'rule'>, value: number): string {
 // ---------------------------------------------------------------------------------------------
 // Key details (11, chapter 6.5, 11-REQ-60)
 
-/** The first enabled rule and the minimum number of samples of every rule (D-63). */
-function lowestMinSamples(report: RunReport): { rule: string; n: number } | null {
-  const checks = report.config.checks;
-  if (checks === undefined) return null;
-  // A report migrated from 1.x has no thresholds.method in its snapshot.
-  const n = report.config.thresholds?.method?.minSamples;
-  if (n === undefined) return null;
-  if (checks.time?.median?.enabled !== false) return { rule: 'median', n };
-  if (checks.errors?.enabled !== false) return { rule: 'errors', n };
-  return null;
-}
-
 /** A section of the details block: a small heading with a muted note on the right. */
 function part(title: string, note: HtmlValue, ...content: HtmlValue[]): SafeHtml {
   return html`<div class="ds"><h4>${title}${note === null ? null : html` <span class="sub">${note}</span>`}</h4>${content}</div>`;
@@ -181,17 +176,8 @@ function checksLegend(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml | 
 function checksTable(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
   const ev = agg.evaluation;
   if (ev.result === 'not-evaluated') {
-    const reason = reasonText(ev.reason);
-    const lowest = lowestMinSamples(ctx.report);
-    return part(
-      'Checks',
-      null,
-      html`<p>Not evaluated${reason === null ? '' : `: ${reason}`}.`,
-      lowest === null
-        ? null
-        : ` The lowest rule (${lowest.rule}) needs ${plural(lowest.n, 'sample')}; this key has ${String(agg.successCount)} successful of ${plural(agg.count, 'sample')}.`,
-      html`</p>`,
-    );
+    const text = describeKey(kind, agg, ctx.report).notEvaluated ?? '';
+    return part('Checks', null, html`<p>${text.charAt(0).toUpperCase()}${text.slice(1)}.</p>`);
   }
   const ns = new Set(ev.checks.map((c) => c.n));
   const commonN = ns.size === 1 ? [...ns][0] : undefined;
@@ -384,6 +370,19 @@ function keyHeader(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate): S
   ]}<span class="sub">${plural(agg.count, 'sample')} · ${plural(agg.testCount, 'test')}</span></p></div>`;
 }
 
+/** What changed, the effect on the run and the usual time, as in the console (11-REQ-65). */
+function descriptionPart(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
+  const text = describeKey(kind, agg, ctx.report);
+  const usual =
+    text.usual === null ? '' : `${text.usual.charAt(0).toUpperCase()}${text.usual.slice(1)}.`;
+  return join(
+    text.description === ''
+      ? null
+      : html`<p><b>${text.description}</b> <span class="sub">${text.effect?.long ?? text.summary}</span></p>`,
+    usual === '' ? null : html`<p class="sub">${usual}</p>`,
+  );
+}
+
 function testRef(t: { project: string; file: string; line: number }): SafeHtml {
   const project = t.project === '' ? 'default project' : t.project;
   return html`<code>${t.file}:${t.line}</code> · ${project}`;
@@ -547,6 +546,7 @@ export function keyDetails(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggre
   return join(
     html`<div class="kd">`,
     keyHeader(ctx, kind, key, agg),
+    descriptionPart(ctx, kind, agg),
     texts.length === 0
       ? null
       : html`<ul class="hints">${texts.map((t) => html`<li>${icon('bulb')}${t}</li>`)}</ul>`,

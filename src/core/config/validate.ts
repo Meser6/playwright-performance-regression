@@ -63,7 +63,7 @@ export const REMOVED_OPTIONS_20: ReadonlyMap<string, string> = new Map([
 ]);
 /** Hint for run.passes.thresholds below 3 (03-REQ-23, D-61). */
 export const MIN_THRESHOLDS_PASSES_HINT =
-  'Set at least 3 passes: the usual range of each key is learned from the spread between passes. Default: 5.';
+  'Set at least 3 passes: the usual range of each key is learned from the differences between passes. Default: 5.';
 const MAX_SUGGESTION_DISTANCE = 2;
 /** Validation reports every problem (03-REQ-09); the cap only guards against huge inputs. */
 const MAX_SCHEMA_PROBLEMS = 1000;

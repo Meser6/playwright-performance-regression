@@ -2420,7 +2420,7 @@ svg.bar .bar-limit-text {
   place-items: center;
   background: var(--warn-soft);
   color: var(--warn);
-  grid-row: 1 / 4;
+  grid-row: 1 / 3;
 }
 
 .wn.err .wi {
@@ -2434,8 +2434,13 @@ svg.bar .bar-limit-text {
   overflow-wrap: anywhere;
 }
 
-.wn p {
+.wn > div {
+  display: grid;
+  gap: 4px;
   grid-column: 2 / -1;
+}
+
+.wn p {
   font-size: 13.5px;
   overflow-wrap: anywhere;
 }

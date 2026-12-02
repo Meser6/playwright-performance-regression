@@ -675,7 +675,7 @@ describe('muting (09, chapter 6.5)', () => {
     );
     expect(e.counts.api.muted).toBe(2);
     expect(e.warnings.find((w) => w.code === 'THRESHOLDS_MUTED')?.message).toBe(
-      '2 keys are muted; their violations do not block.',
+      '2 keys are muted; their slowdowns do not fail the run.',
     );
   });
 

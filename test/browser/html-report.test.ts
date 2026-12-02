@@ -213,7 +213,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     expect(await visible()).toEqual(['overview']);
     await pw(page.getByRole('tablist')).toBeVisible();
     await pw(page.getByRole('tab', { name: 'Endpoints 2' })).toBeVisible();
-    await pw(page.getByRole('tab', { name: 'Warnings 1' })).toBeVisible();
+    await pw(page.getByRole('tab', { name: 'Warnings 0' })).toBeVisible();
     await page.getByRole('tab', { name: 'Overview' }).focus();
     await page.keyboard.press('ArrowRight');
     expect(await visible()).toEqual(['endpoints']);

@@ -2,6 +2,7 @@
 import type { PlaywrightTestConfig } from '@playwright/test';
 import { resolveConfig } from '../core/config/index.ts';
 import type { PerfConfigInput, ResolvedConfig } from '../core/config/index.ts';
+import { docsUrl } from '../core/describe/issues.ts';
 import { ConfigError } from '../core/types/index.ts';
 import { PACKAGE_NAME } from '../core/types/index.ts';
 import type { Issue } from '../core/types/index.ts';
@@ -21,6 +22,13 @@ import { reporterEntryPath } from './reporter-path.ts';
 import { planPerfRun } from './run-conditions.ts';
 import { version } from '../../package.json';
 
+const docs = (code: string): string | null => docsUrl(code, version);
+
+/** The configuration error with a link to the docs of every code (09-REQ-61). */
+function invalid(issues: ConfigError['issues']): ConfigError {
+  return new ConfigError(issues, docs);
+}
+
 /**
  * Wraps the Playwright config. Outside perf mode it returns `config` itself and does nothing
  * else (01-REQ-08, P-02). In perf mode it resolves the package config, registers it for the
@@ -35,7 +43,7 @@ export function withPerf<T extends PlaywrightTestConfig>(
   perfConfig?: PerfConfigInput,
 ): T {
   const first = readModeState(process.env);
-  if (!first.ok) throw new ConfigError(first.issues);
+  if (!first.ok) throw invalid(first.issues);
   if (first.value === null) return config;
   const argvIssues = mainProcessSetup(first.value.mode);
   const mode = readModeState(process.env);
@@ -50,7 +58,7 @@ export function withPerf<T extends PlaywrightTestConfig>(
     ...(state.env === undefined ? {} : { env: state.env }),
     ...(state.thresholdsDir === undefined ? {} : { thresholdsDir: state.thresholdsDir }),
   });
-  if (!resolved.ok) throw new ConfigError(resolved.issues);
+  if (!resolved.ok) throw invalid(resolved.issues);
   const { config: perf, snapshot, warnings } = resolved.value;
   const workers = baselineWorkers(state, perf);
 
@@ -61,7 +69,7 @@ export function withPerf<T extends PlaywrightTestConfig>(
     reporterPath: reporterEntryPath(),
     workers: workers?.workers ?? null,
   });
-  if (!plan.ok) throw new ConfigError(plan.issues);
+  if (!plan.ok) throw invalid(plan.issues);
 
   setRegistered({
     config: perf,
@@ -132,12 +140,12 @@ function mainProcessSetup(mode: PerfModeState['mode']): Issue[] {
     process.env[RUN_ID_ENV] = generateRunId(new Date(), Math.random);
   }
   const found = argvWarnings(process.argv, PACKAGE_NAME, mode);
-  if (found.reporter !== null && mode !== 'check') throw new ConfigError([found.reporter]);
+  if (found.reporter !== null && mode !== 'check') throw invalid([found.reporter]);
   const report: Issue[] = [];
   for (const issue of [found.reporter, found.unsupported]) {
     if (issue === null) continue;
     process.stderr.write(
-      `${PACKAGE_NAME}: warning ${issue.code}: ${issue.message}\n  Hint: ${issue.hint}\n`,
+      `${PACKAGE_NAME}: warning ${issue.code}: ${issue.message}\n  Hint: ${issue.hint}\n  Docs: ${docs(issue.code)}\n`,
     );
   }
   if (found.unsupported !== null) report.push(found.unsupported);

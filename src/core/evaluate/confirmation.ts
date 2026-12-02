@@ -2,6 +2,7 @@
 // time rule in the main pass fails the run only when it repeats in every confirmation pass, each
 // evaluated on its own with the same baseline and its own environment factor. Pure: the reporter
 // runs the passes and passes their data in (09-REQ-49).
+import { countPhrase, listPhrase, noun } from '../describe/text.ts';
 import type { ResolvedConfig } from '../config/index.ts';
 import type { MethodSettings, PassData, PassKeys } from '../stats/index.ts';
 import type {
@@ -365,28 +366,6 @@ export function pendingChecks(
   return pending;
 }
 
-/** Nouns of a kind for the confirmation texts (D-64: endpoints and steps, never "keys"). */
-function nouns(kind: Kind, n: number): string {
-  if (kind === 'api') return n === 1 ? 'endpoint' : 'endpoints';
-  return n === 1 ? 'step' : 'steps';
-}
-
-/** "3 endpoints and 1 step" (countPhrase of 09-REQ-56). */
-export function countPhrase(counts: Partial<Record<Kind, number>>): string {
-  return KINDS.filter((kind) => (counts[kind] ?? 0) > 0)
-    .map((kind) => `${String(counts[kind])} ${nouns(kind, counts[kind] ?? 0)}`)
-    .join(' and ');
-}
-
-/** "a, b and c"; more than `max` items end with "and N more". */
-export function listPhrase(items: readonly string[], max = 3): string {
-  const shown = items.slice(0, max);
-  const rest = items.length - shown.length;
-  if (rest > 0) return `${shown.join(', ')} and ${String(rest)} more`;
-  if (shown.length <= 1) return shown.join('');
-  return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1] ?? ''}`;
-}
-
 interface KeyRef {
   kind: Kind;
   key: string;
@@ -443,7 +422,7 @@ function causeText(
       return 'could not be started';
     default: {
       const kinds = KINDS.filter((kind) => keys.some((k) => k.kind === kind));
-      return `had no samples of these ${kinds.map((kind) => nouns(kind, 2)).join(' and ')}`;
+      return `had no samples of these ${kinds.map((kind) => noun(kind, 2)).join(' and ')}`;
     }
   }
 }

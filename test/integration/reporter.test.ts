@@ -156,7 +156,7 @@ describe('reporter with real Playwright', () => {
       expect(derived.outcome?.paths.thresholds).toEqual([join(dir, 'pw-perf-thresholds.json')]);
       const diff = derived.outcome?.paths.thresholdsDiff ?? '';
       expect(readFileSync(diff, 'utf8')).toContain('# Thresholds diff');
-      expect(derived.output.indexOf('Thresholds: ')).toBeGreaterThan(
+      expect(derived.output.indexOf('Thresholds file')).toBeGreaterThan(
         derived.output.indexOf('PASSED'),
       );
 
@@ -228,8 +228,9 @@ describe('reporter with real Playwright', () => {
       });
       expect(run.status, run.output).toBe(0);
       expect(readdirSync(dir)).toContain('pw-perf-thresholds.json');
-      expect(run.output).toContain(`Thresholds: ${join(dir, 'pw-perf-thresholds.json')} (`);
-      expect(run.output).toContain('there is nothing to commit');
+      const output = run.output.replace(/\n {2}/gu, ' ');
+      expect(output).toContain(`Thresholds file ${join(dir, 'pw-perf-thresholds.json')} (`);
+      expect(output).toContain('temporary, nothing to commit');
       expect(run.output).not.toContain('commit the thresholds files');
       expect(run.output).not.toContain('Next: commit');
     },

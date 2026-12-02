@@ -48,10 +48,13 @@ export interface Marks {
   ok: string;
   warn: string;
   error: string;
+  info: string;
 }
 
 export function marks(ascii: boolean): Marks {
-  return ascii ? { ok: '✔', warn: '!', error: '✖' } : { ok: '✅', warn: '⚠', error: '❌' };
+  return ascii
+    ? { ok: '✔', warn: '!', error: '✖', info: 'i' }
+    : { ok: '✅', warn: '⚠', error: '❌', info: 'ℹ' };
 }
 
 interface Cell {
@@ -121,6 +124,31 @@ function wrapCells(cells: Cell[], width: number, indent: number): Cell[][] {
   }
 }
 
+// A number stays with its unit, "3 of 3 passes" stays together (09, chapter 8.1): the spaces inside
+// are not a place to wrap.
+/** Stands for a space inside KEPT until the line is rendered (a private-use character). */
+const NO_BREAK = '\uE000';
+const KEPT = /\d+ (?:of \d+ )?pass(?:es)?\b|\d+ ms\b/gu;
+
+function wrapped(line: BoxLine, width: number, indent: number): Cell[][] {
+  const cells = cellsOf(line);
+  const text = cells.map((c) => c.char);
+  // Clusters of several code units would shift the match positions, so positions are per cell.
+  const plain = text.map((c) => (c.length === 1 ? c : '?')).join('');
+  for (const match of plain.matchAll(KEPT)) {
+    for (let i = match.index; i < match.index + match[0].length; i += 1) {
+      const cell = cells[i];
+      if (cell?.char === ' ') cell.char = NO_BREAK;
+    }
+  }
+  return wrapCells(cells, Math.max(1, width), indent);
+}
+
+/** A line of text outside frames, wrapped at spaces with `line.indent` (09, chapter 8.1). */
+export function wrapLine(line: BoxLine, opts: { width: number; color: boolean }): string[] {
+  return wrapped(line, opts.width, line.indent ?? 0).map((part) => render(part, opts.color));
+}
+
 function render(cells: readonly Cell[], color: boolean): string {
   let out = '';
   let run = '';
@@ -134,7 +162,7 @@ function render(cells: readonly Cell[], color: boolean): string {
       flush();
       style = cell.style;
     }
-    run += cell.char;
+    run += cell.char === NO_BREAK ? ' ' : cell.char;
   }
   flush();
   return out;
@@ -184,6 +212,10 @@ export interface TableColumn {
   /** Takes the remaining width, at least `minWidth`; longer text is shortened in the middle. */
   flex?: boolean;
   minWidth?: number;
+  /** With `flex`: longer text continues on the next lines of the row instead (09-REQ-27). */
+  wrap?: boolean;
+  /** Longer text is shortened in the middle to this width. */
+  maxWidth?: number;
   /** Style of the cells of this column when the row has none (e.g. bold labels). */
   style?: ColorStyle;
 }
@@ -236,7 +268,10 @@ export function table(
     : { v: '│', h: '─', top: ['┌', '┬', '┐'], mid: ['├', '┼', '┤'], bottom: ['└', '┴', '┘'] };
   const header = opts.header !== false;
   const natural = columns.map((c, i) =>
-    Math.max(header ? textWidth(c.header) : 0, ...rows.map((r) => textWidth(r.cells[i] ?? ''))),
+    Math.min(
+      c.maxWidth ?? Infinity,
+      Math.max(header ? textWidth(c.header) : 0, ...rows.map((r) => textWidth(r.cells[i] ?? ''))),
+    ),
   );
   const overhead = 3 * columns.length + 1;
   const widths = columns.map((c, i) => {
@@ -274,7 +309,7 @@ export function table(
     const texts = columns.map((c, i) => {
       const w = widths[i] ?? 0;
       const raw = cells[i] ?? '';
-      const text = c.flex === true ? truncateMiddle(raw, w) : raw;
+      const text = c.flex === true || c.maxWidth !== undefined ? truncateMiddle(raw, w) : raw;
       const padded = c.align === 'right' ? padStart(text, w) : padEnd(text, w);
       const cellStyle = cellStyles[i] ?? style ?? c.style;
       return cellStyle === undefined ? padded : paint(padded, cellStyle, opts.color);
@@ -292,7 +327,21 @@ export function table(
           rule(g.mid),
         ]
       : []),
-    ...rows.map((r) => line(r.cells, r.style, r.cellStyles)),
+    ...rows.flatMap((r) => {
+      const parts = columns.map((c, i) =>
+        c.wrap === true
+          ? wrapLine({ text: r.cells[i] ?? '' }, { width: widths[i] ?? 1, color: false })
+          : [r.cells[i] ?? ''],
+      );
+      const height = Math.max(...parts.map((p) => p.length));
+      return Array.from({ length: height }, (_, n) =>
+        line(
+          parts.map((p) => p[n] ?? ''),
+          r.style,
+          r.cellStyles,
+        ),
+      );
+    }),
     rule(g.bottom),
   ];
 }

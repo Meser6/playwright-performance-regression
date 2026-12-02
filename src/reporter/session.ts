@@ -8,12 +8,16 @@ import {
   assessRun,
   buildOutcome,
   confirmationLabel,
-  countPhrase,
   dueChecks,
   evaluate,
   failedInConfirmationWarning,
-  listPhrase,
 } from '../core/evaluate/index.ts';
+import {
+  confirmationNoDataText,
+  confirmationResultText,
+  confirmationStartText,
+  countPhrase,
+} from '../core/describe/index.ts';
 import type {
   ConfirmationPassInput,
   DueCheck,
@@ -80,6 +84,7 @@ import { colorEnabled, paint } from '../console/color.ts';
 import { nextLine, outcomeLine } from '../console/outcome-line.ts';
 import { formatCheckSummary } from '../console/check-summary.ts';
 import { asciiTerminal } from '../console/box.ts';
+import { outcomeWriteFailed, stderrIssue } from '../console/issues.ts';
 import { formatStartBanner, workersRow } from '../console/start-banner.ts';
 import { formatSummary } from '../console/summary.ts';
 import { formatThresholdsDiff } from '../console/thresholds-diff.ts';
@@ -965,7 +970,7 @@ export class RunSession {
       outcome = this.fallbackOutcome({ status });
       if (this.sharded) outcome.evaluation.gateEnabled = false;
       for (const issue of outcome.toolErrors) {
-        this.host.stderr.write(`${PACKAGE_NAME}: ${issue.code}: ${issue.message}\n`);
+        this.host.stderr.write(stderrIssue(issue, this.settings.packageVersion));
       }
     }
     const written = await this.writeOutcome(outcome);
@@ -976,7 +981,7 @@ export class RunSession {
     }
     // The last line of the output (09-REQ-32).
     if (this.next !== null) {
-      this.host.stdout.write(nextLine(this.next, this.terminal().color));
+      this.host.stdout.write(nextLine(this.next, this.terminal()));
     }
     // A failed test in a later pass fails the command like in one run (04-REQ-64).
     const testsFailed = status === 'failed' && result.status === 'passed';
@@ -1245,9 +1250,7 @@ export class RunSession {
     await this.writeFirstPassFile(status, due.checks);
     if (!this.sharded) this.aggregator.journal = null;
     const color = this.terminal().color;
-    this.info(
-      `${this.slowerText(due.checks)} in the main pass (${this.keysText(due.checks)}). Running ${confirmationLabel(2, max)} to rule out chance: ${shown}`,
-    );
+    this.info(confirmationStartText(this.sortedKeys(due.checks), confirmationLabel(2, max), shown));
     for (let index = 2; index <= total; index += 1) {
       const label = confirmationLabel(index, max);
       const rest =
@@ -1270,9 +1273,7 @@ export class RunSession {
       this.confirmationPasses.push(record);
       if (ran.file === null) {
         if (ran.status === 'no-data') {
-          this.info(
-            `${label} produced no results (exit code ${String(ran.exitCode)}): ${countPhrase(countKeys(before))} could not be confirmed (see the summary).`,
-          );
+          this.info(confirmationNoDataText(label, ran.exitCode, uniqueDue(before)));
         }
         return;
       }
@@ -1291,22 +1292,14 @@ export class RunSession {
     }
   }
 
-  /** "3 endpoints were slower than usual" (04-REQ-76). */
-  private slowerText(checks: readonly DueCheck[]): string {
-    const counts = countKeys(checks);
-    const n = (counts.api ?? 0) + (counts.step ?? 0);
-    return `${countPhrase(counts)} ${n === 1 ? 'was' : 'were'} slower than usual`;
-  }
-
-  /** Keys of the checks by actual / limit descending, at most 3 (04-REQ-76). */
-  private keysText(checks: readonly DueCheck[]): string {
+  /** Keys of the checks by actual / limit descending (04-REQ-76). */
+  private sortedKeys(checks: readonly DueCheck[]): DueCheck[] {
     // A key with two exceeded rules is ordered by the larger ratio.
     const ratio = (check: DueCheck): number =>
       Math.max(
         ...checks.filter((c) => c.kind === check.kind && c.key === check.key).map((c) => c.ratio),
       );
-    const keys = uniqueDue(checks).sort((a, b) => ratio(b) - ratio(a) || compareKeys(a, b));
-    return listPhrase(keys.map((k) => k.key));
+    return uniqueDue(checks).sort((a, b) => ratio(b) - ratio(a) || compareKeys(a, b));
   }
 
   /** The line after confirmation pass `index` (04-REQ-76, point 4). */
@@ -1320,40 +1313,26 @@ export class RunSession {
     color: boolean,
   ): string {
     const still = uniqueDue(pending);
-    const was = uniqueDue(before);
     const isStill = (k: DueCheck): boolean =>
       still.some((s) => s.kind === k.kind && s.key === k.key);
-    const dropped = was.filter((k) => !isStill(k));
-    const noData = dropped.filter((k) => table[index]?.[k.kind][k.key] === undefined);
-    const back = dropped.filter((k) => table[index]?.[k.kind][k.key] !== undefined);
-    const chance = paint('not confirmed (probably chance)', 'dim', color);
-    const parts: string[] = [];
-    if (index < total && still.length > 0) {
-      parts.push(
-        `${countPhrase(countKeys(still))} still slower than usual (${listPhrase(still.map((k) => k.key))})`,
-      );
-      if (back.length > 0) parts.push(`${String(back.length)} back to usual (${chance})`);
-      if (noData.length > 0) {
-        parts.push(`${countPhrase(countKeys(noData))} had no samples (could not be confirmed)`);
-      }
-      return `${label}: ${parts.join('; ')}. Running ${confirmationLabel(index + 1, total - 1)}: ${this.passCommandOf().shown}`;
-    }
-    if (still.length > 0) {
-      const confirmed = paint('confirmed in this run', 'yellow', color);
-      const verb = still.length === 1 ? 'was' : 'were';
-      const head =
-        still.length === 1
-          ? `${still[0]?.key ?? ''} was slower than usual in ${String(total)} of ${String(total)} passes (${confirmed})`
-          : `${countPhrase(countKeys(still))} ${verb} slower than usual in ${String(total)} of ${String(total)} passes (${confirmed}): ${listPhrase(still.map((k) => k.key))}`;
-      parts.push(head);
-    } else if (noData.length === 0) {
-      return `${label}: nothing was slower than usual again; the slowdowns of the main pass are ${chance}.`;
-    }
-    if (back.length > 0) parts.push(`${countPhrase(countKeys(back))} ${chance}`);
-    if (noData.length > 0) {
-      parts.push(`${countPhrase(countKeys(noData))} could not be confirmed (see the summary)`);
-    }
-    return `${label}: ${parts.join('; ')}.`;
+    const dropped = uniqueDue(before).filter((k) => !isStill(k));
+    return confirmationResultText(
+      {
+        label,
+        still,
+        back: dropped.filter((k) => table[index]?.[k.kind][k.key] !== undefined),
+        noData: dropped.filter((k) => table[index]?.[k.kind][k.key] === undefined),
+        next:
+          index < total
+            ? {
+                label: confirmationLabel(index + 1, total - 1),
+                command: this.passCommandOf().shown,
+              }
+            : null,
+        total,
+      },
+      (text, style) => paint(text, style, color),
+    );
   }
 
   /**
@@ -1758,6 +1737,7 @@ export class RunSession {
       formatShardSummary(
         {
           packageName: 'pw-perf',
+          toolVersion: this.settings.packageVersion,
           shard,
           tests: this.passTests,
           passes: this.passes,
@@ -1865,12 +1845,12 @@ export class RunSession {
       });
       outcome = { ...this.fallbackOutcome({ status }) };
       for (const issue of outcome.toolErrors) {
-        this.host.stderr.write(`${PACKAGE_NAME}: ${issue.code}: ${issue.message}\n`);
+        this.host.stderr.write(stderrIssue(issue, this.settings.packageVersion));
       }
     }
     const written = await this.writeOutcome(outcome);
     if (written !== null) this.host.stdout.write(mergeOutcomeLine(outcome, written));
-    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal().color));
+    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal()));
     return outcome.exitCode;
   }
 
@@ -1916,7 +1896,7 @@ export class RunSession {
         // A left-over file in the temporary directory is harmless.
       }
     }
-    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal().color));
+    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal()));
     return outcome.exitCode === 0 ? undefined : { status: 'failed' };
   }
 
@@ -2079,6 +2059,7 @@ export class RunSession {
       formatCheckSummary(
         {
           packageName: 'pw-perf',
+          toolVersion: this.settings.packageVersion,
           ran: c.ran,
           selected: c.selected,
           passed: c.passed,
@@ -2422,7 +2403,7 @@ export class RunSession {
       return file;
     } catch (error) {
       this.host.stderr.write(
-        `${PACKAGE_NAME}: OUTCOME_WRITE_FAILED: the outcome file could not be written to ${file}: ${error instanceof Error ? error.message : String(error)}\n`,
+        stderrIssue(outcomeWriteFailed(file, error), this.settings.packageVersion),
       );
       return null;
     }
@@ -2499,13 +2480,4 @@ function uniqueDue(checks: readonly DueCheck[]): DueCheck[] {
 function compareKeys(a: DueCheck, b: DueCheck): number {
   if (a.kind !== b.kind) return a.kind === 'api' ? -1 : 1;
   return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-}
-
-/** Number of distinct keys per kind. */
-function countKeys(checks: readonly DueCheck[]): { api?: number; step?: number } {
-  const keys = uniqueDue(checks);
-  return {
-    api: keys.filter((k) => k.kind === 'api').length,
-    step: keys.filter((k) => k.kind === 'step').length,
-  };
 }

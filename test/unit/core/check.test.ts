@@ -143,6 +143,7 @@ describe('04-AC-35 estimate and output', () => {
   test('the output of a golden data set equals the golden console file at width 120', () => {
     const data: CheckSummary = {
       packageName: 'pw-perf',
+      toolVersion: '2.0.0',
       ran: 10,
       selected: 214,
       passed: 10,
@@ -213,6 +214,7 @@ describe('04-AC-35 estimate and output', () => {
   test('04-AC-65 a project with request calls only is (no browser) in the check', () => {
     const base: CheckSummary = {
       packageName: 'pw-perf',
+      toolVersion: '2.0.0',
       ran: 2,
       selected: 2,
       passed: 2,
@@ -261,6 +263,7 @@ describe('04-AC-35 estimate and output', () => {
   test('04-AC-70 a measured project with 1 test and 1 request uses the singular; an empty baseURL is (empty)', () => {
     const one: CheckSummary = {
       packageName: 'pw-perf',
+      toolVersion: '2.0.0',
       ran: 1,
       selected: 1,
       passed: 1,

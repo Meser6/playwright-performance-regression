@@ -1065,7 +1065,7 @@
       {
         "code": "THRESHOLDS_FILE_MISSING",
         "hint": "Derive thresholds with `PW_PERF_MODE=thresholds <your test command>`.",
-        "message": "Thresholds file pw-perf-thresholds.json not found; endpoint keys are evaluated with default thresholds."
+        "message": "Thresholds file pw-perf-thresholds.json not found; endpoints are checked with the default limit."
       }
     ]
   },
@@ -2183,7 +2183,7 @@
       {
         "code": "THRESHOLDS_FILE_MISSING",
         "hint": "Derive thresholds with `PW_PERF_MODE=thresholds <your test command>`.",
-        "message": "Thresholds file pw-perf-thresholds.json not found; endpoint keys are evaluated with default thresholds."
+        "message": "Thresholds file pw-perf-thresholds.json not found; endpoints are checked with the default limit."
       }
     ]
   },

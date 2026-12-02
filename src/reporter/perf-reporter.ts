@@ -12,6 +12,7 @@ import type {
 import { getRegistered } from '../registry/index.ts';
 import { processHost } from './process-host.ts';
 import { RunSession, runSettings } from './session.ts';
+import { stderrIssue } from '../console/issues.ts';
 import { version } from '../../package.json';
 
 export class PerfReporter implements Reporter {
@@ -35,7 +36,13 @@ export class PerfReporter implements Reporter {
     this.startError = startError;
     if (startError !== undefined) {
       process.stderr.write(
-        `playwright-performance-regression: REPORTER_INTERNAL_ERROR: the reporter could not start: ${startError instanceof Error ? startError.message : String(startError)}\n`,
+        stderrIssue(
+          {
+            code: 'REPORTER_INTERNAL_ERROR',
+            message: `the reporter could not start: ${startError instanceof Error ? startError.message : String(startError)}`,
+          },
+          version,
+        ),
       );
     }
   }

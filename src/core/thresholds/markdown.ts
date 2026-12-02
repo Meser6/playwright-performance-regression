@@ -62,7 +62,7 @@ export function formatThresholdsDiffMarkdown(diffs: ThresholdsDiff[], paths: str
       lines.push('', 'Skipped (no entry derived):', '');
       for (const k of skipped) {
         if (k.samples !== undefined)
-          lines.push(`- ${code(k.key)}: ${skippedReasonText(k.samples)}`);
+          lines.push(`- ${code(k.key)}: ${skippedReasonText(diff.kind, k.samples)}`);
       }
     }
     const expired = diff.keys.filter((k) => k.muted?.expired === true);

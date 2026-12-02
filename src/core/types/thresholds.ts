@@ -94,6 +94,12 @@ export interface LimitChange {
   large?: true;
 }
 
+/** Center of the baseline and L(F = 1) of 08-REQ-56, in ms. */
+export interface UsualTime {
+  center: number;
+  limit: number;
+}
+
 export interface KeyDiff {
   key: string;
   category: DiffCategory;
@@ -104,6 +110,11 @@ export interface KeyDiff {
    * them; absent for the other categories.
    */
   limits?: EntryLimits;
+  /**
+   * Usual time and alarm limit at environment factor 1 before and after, for the listed
+   * categories (10-REQ-35); null on a side without a measured usual time.
+   */
+  usual?: { before: UsualTime | null; after: UsualTime | null };
   /** Locked because the entry is incomplete (10-REQ-08). */
   incomplete?: true;
   /** Unchanged because of 10-REQ-18. */
@@ -158,13 +169,14 @@ const SKIPPED_STATUSES = 3;
 
 /**
  * Why a key was skipped (10, chapter 9.1, 10-REQ-02): a key without an evaluated sample, with
- * the statuses of its samples: `no successful samples (5 × 404)`.
+ * the statuses of its samples: `no successful responses (5 × 404)`.
  */
-export function skippedReasonText(samples: SkippedSamples): string {
+export function skippedReasonText(kind: Kind, samples: SkippedSamples): string {
+  const unit = kind === 'step' ? 'run' : 'response';
   let text =
     samples.success === 0
-      ? 'no successful samples'
-      : `${String(samples.success)} successful sample${samples.success === 1 ? '' : 's'} without timing`;
+      ? `no successful ${unit}s`
+      : `${String(samples.success)} successful ${unit}${samples.success === 1 ? '' : 's'} without timing`;
   if (samples.count > samples.success) {
     const statuses = Object.entries(samples.statuses)
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
@@ -314,19 +326,6 @@ export function diffValuesText(diff: KeyDiff, side: 'before' | 'after', separato
   }
   return diff.changes
     .map((c) => `${limitLabel(c.limit)} ${limitValueText(c.limit, c[side])}`)
-    .join(separator);
-}
-
-/** Change text of a listed key, e.g. "usually 300 ms → 360 ms" or the added values. */
-export function diffChangeText(diff: KeyDiff, separator: string): string {
-  if (diff.limits !== undefined) {
-    return diffValuesText(diff, diff.category === 'added' ? 'after' : 'before', separator);
-  }
-  return diff.changes
-    .map(
-      (c) =>
-        `${limitLabel(c.limit)} ${limitValueText(c.limit, c.before)} → ${limitValueText(c.limit, c.after)}`,
-    )
     .join(separator);
 }
 
