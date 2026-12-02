@@ -5,11 +5,13 @@ A project closer to a real suite:
 - a `setup` project that logs in once and saves the session, and a teardown project; both run
   once and are not measured;
 - its own `tests/fixtures.ts` with a page object, wrapped in `withPerfFixtures()`;
-- `pw-perf.config.ts` with an origin label for the API, an extra exclude, step timings and a
-  warn-only start;
+- `pw-perf.config.ts` with an origin label for the API, an extra exclude and the sensitivity
+  preset; the `test.step` blocks are measured by default;
 - only tests tagged `@perf` are measured (the `test:perf` script runs `playwright test --grep @perf`).
 
-The tests run against the demo app of this repository, which Playwright starts on ports 3000 and 3001.
+The tests run against the demo app of this repository, which Playwright starts on ports 3000 and 3001
+in every pass. The demo reports of the repository (`scripts/build-demo-report.mjs`) come from this
+project.
 
 ```sh
 # in the repository root, once: build the package

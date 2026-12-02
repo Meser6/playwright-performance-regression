@@ -216,8 +216,14 @@ In CI the same result is in `reports/pw-perf/summary.md`, which also goes to the
 (see [CI](ci.md#markdown-summary)).
 
 The HTML report `reports/pw-perf/report.html` starts with the same verdict, the next step and the
-lines `Checked:`, `Confirmation:` and `Environment:`. Below is the table "What got slower". Click an
-endpoint to see its details:
+lines `Checked:`, `Confirmation:` and `Environment:`. Below is the table "What got slower". This is
+the `slow-endpoint` report of the [demo](https://meser6.github.io/playwright-performance-regression/slow-endpoint.html):
+`GET /api/products` got slower in all 3 passes and fails the run, `GET /api/cart` was slower only in
+the main pass and is not confirmed (probably chance):
+
+![The verdict card of a failed run and the table "What got slower" with a confirmed and a not-confirmed row](img/report.png)
+
+Click an endpoint to see its details:
 
 - **How this was decided**: one line per pass and the result, for example
   `Main pass: median 900 ms, limit 268 ms (other endpoints ×1.07) → slower than usual`, then
@@ -225,6 +231,14 @@ endpoint to see its details:
 - **Usual time**: the usual time, the noise and the smallest slowdown it detects;
 - **Measurements** (collapsed): all numbers of the run, the slowest calls and the tests that made
   them.
+
+The decision trail of the confirmed slowdown, slower than usual in every pass:
+
+![How this was decided for GET /api/products: slower than usual in the main pass and in both confirmation passes, confirmed in this run (3 of 3 passes)](img/decision-trail-confirmed.png)
+
+And of the one that was chance, back to usual in the first confirmation pass:
+
+![How this was decided for GET /api/cart: slower than usual in the main pass, back to usual in confirmation pass 1 of 2, not confirmed (probably chance)](img/decision-trail-not-confirmed.png)
 
 ## What to do when the run fails
 
