@@ -156,7 +156,7 @@ The exit code is Playwright's own; the cause of a failure (a regression, failed 
 error) is in `reports/pw-perf/outcome.json`. The result is also printed in the terminal and written
 to `reports/pw-perf/report.json` and `reports/pw-perf/report.html` (tabs Overview, Endpoints,
 Steps, Tests and Run & config); a `test` run also writes `reports/pw-perf/junit.xml` for the test
-views of CI systems. Every `test` and `thresholds` run empties `reports/pw-perf/` first,
+views of CI systems and every run `reports/pw-perf/summary.md`, its result in Markdown. Every `test` and `thresholds` run empties `reports/pw-perf/` first,
 so it holds only the last run. All variables are described in [Running](docs/cli.md).
 
 Derive thresholds on the same machines that run the check, usually your CI runners (see
@@ -218,7 +218,8 @@ jobs:
 Not ready to block builds yet? Set `continue-on-error: true` on the measure job. The full recipes
 for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines read the exact exit code (**0** ok,
 **2** performance regression, **3** tool or config error) from `reports/pw-perf/outcome.json`:
-[CI](docs/ci.md).
+[CI](docs/ci.md). On GitHub Actions the result is also the job summary of the run, and a
+[copy-paste step](docs/ci.md#markdown-summary) keeps it as one comment in the pull request.
 
 ## Limitations
 

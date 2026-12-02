@@ -39,7 +39,7 @@ const CODE = `(?:${PREFIXES.join('|')})_[A-Z0-9_]+`;
 const WITHDRAWN = ['RUN_SHARDED', 'CONFIG_PERCENTILE_IS_P99', 'EVAL_PERCENTILE_MISMATCH'];
 
 /** Codes of 2.0.0 that are documented before the feature that emits them is merged. */
-const UPCOMING = ['REPORT_SUMMARY_WRITE_FAILED'];
+const UPCOMING: string[] = [];
 
 /**
  * Codes appear in src/ in two forms:

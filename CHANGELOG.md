@@ -59,6 +59,13 @@ Work towards 2.0.0 (new comparison method); not released yet.
   and approximate baselines. A check names a 1.x file (`N entries (from 1.x: derive them
 again)`), and the setup wizard leaves 1.x files alone and adds a point about them to its
   IMPORTANT box.
+- **Markdown summary for CI.** Every `test` and `thresholds` run writes `reports/pw-perf/summary.md`:
+  the verdict, the next step, what got slower, new endpoints, warnings that need action and what was
+  checked, with the sentences of the console; a thresholds run lists the changes of its files. On
+  GitHub Actions the run appends it to the job summary by itself (off with `report.jobSummary: false`
+  or `PW_PERF_JOB_SUMMARY=0`); with shards the merge job does. [CI](docs/ci.md#markdown-summary) has
+  recipes for one updated comment in a GitHub pull request or GitLab merge request, and the Azure
+  recipe shows it on the run page. A failed write is the warning `REPORT_SUMMARY_WRITE_FAILED`.
 
 ### Changed
 

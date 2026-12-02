@@ -62,6 +62,11 @@ jobs:
           failTaskOnFailedTests: false
           failTaskOnMissingResultsFile: false
         displayName: Publish the test results
+      - bash: |
+          file="$(System.DefaultWorkingDirectory)/reports/pw-perf/summary.md"
+          if [ -f "$file" ]; then echo "##vso[task.uploadsummary]$file"; fi
+        condition: always()
+        displayName: Show the summary
       - publish: reports/pw-perf
         artifact: pw-perf-report
         condition: always()

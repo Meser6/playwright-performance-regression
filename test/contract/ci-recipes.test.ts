@@ -225,6 +225,90 @@ describe('13-AC-07 CI recipes in examples/ci', () => {
     expect(github).not.toMatch(/^\s+checks: write/mu);
   });
 
+  test('13-AC-19 Azure: the summary of the run is uploaded always, when the file exists', () => {
+    const steps = list(
+      obj(list(yaml('azure-pipelines.yml').jobs, 'jobs')[0], 'job').steps,
+      'steps',
+    ).map((s, i) => obj(s, `step ${i}`));
+    const step = steps.find((s) => String(s.bash).includes('##vso[task.uploadsummary]'));
+    expect(step?.condition).toBe('always()');
+    expect(step?.bash).toContain('$(System.DefaultWorkingDirectory)/reports/pw-perf/summary.md');
+    expect(step?.bash).toContain('if [ -f "$file" ]');
+  });
+
+  test('13-AC-19 docs/ci.md#markdown-summary: every platform; the comment is found by its first line', async () => {
+    const docs = readFileSync(join(import.meta.dirname, '../../docs/ci.md'), 'utf8');
+    const section = /^## Markdown summary\n[\s\S]*?(?=^## )/mu.exec(docs)?.[0] ?? '';
+    for (const text of [
+      '### GitHub Actions: job summary',
+      'PW_PERF_JOB_SUMMARY: 0',
+      'In a public repository',
+      '### GitHub Actions: pull request comment',
+      'pull_request_target',
+      '### GitLab CI: merge request note',
+      '### Azure Pipelines: summary tab',
+      '### Jenkins',
+    ]) {
+      expect(section).toContain(text);
+    }
+    const recipe = (name: string): Obj =>
+      parse(
+        new RegExp(`<!-- recipe: ${name} -->\\s+\`\`\`yaml\\n([\\s\\S]*?)\`\`\``, 'u').exec(
+          section,
+        )?.[1] ?? '',
+        { strict: true, uniqueKeys: true },
+      ) as Obj;
+    const summary = readFileSync(
+      join(import.meta.dirname, '../golden/summary/failed-run.md'),
+      'utf8',
+    );
+    const marker = '<!-- pw-perf-summary:test:qa -->';
+    expect(summary.startsWith(`${marker}\n`)).toBe(true);
+
+    // GitHub: the script runs against a fake API.
+    const github = recipe('github-comment');
+    expect(obj(github.permissions, 'permissions')['pull-requests']).toBe('write');
+    const steps = list(github.steps, 'steps').map((s, i) => obj(s, `step ${i}`));
+    expect(steps.find((s) => s.id === 'upload')?.if).toBe('always()');
+    const comment = steps.find((s) => String(s.uses).startsWith('actions/github-script@'));
+    expect(comment?.if).toBe("always() && github.event_name == 'pull_request'");
+    const script = String(obj(comment?.with, 'with').script);
+    const run = async (file: string | null, bodies: string[]): Promise<unknown[]> => {
+      const calls: unknown[] = [];
+      const AsyncFunction = (async () => {}).constructor as new (
+        ...args: string[]
+      ) => (...args: unknown[]) => Promise<void>;
+      await new AsyncFunction('require', 'process', 'github', 'context', script)(
+        () => ({ existsSync: () => file !== null, readFileSync: () => file }),
+        { env: { ARTIFACT_URL: 'https://ci.example/artifact' } },
+        {
+          paginate: async () => bodies.map((body, id) => ({ id, body })),
+          rest: {
+            issues: {
+              updateComment: async (a: Obj) => calls.push(['update', a.comment_id, a.body]),
+              createComment: async (a: Obj) => calls.push(['create', a.issue_number, a.body]),
+            },
+          },
+        },
+        { repo: { owner: 'o', repo: 'r' }, issue: { number: 7 } },
+      );
+      return calls;
+    };
+    const body = `${summary}\n[Download the HTML report](https://ci.example/artifact)\n`;
+    expect(await run(summary, ['hello', `quote ${marker}`])).toEqual([['create', 7, body]]);
+    expect(await run(summary, ['hello', `${marker}\nold`])).toEqual([['update', 1, body]]);
+    expect(await run(null, [])).toEqual([]);
+
+    // GitLab: the marker is the first line of the file, notes are compared by their start.
+    const job = obj(recipe('gitlab-note')['perf-mr'], 'perf-mr');
+    const note = list(job.after_script, 'after_script').join('\n');
+    expect(note).toContain('marker=$(head -n 1 "$file")');
+    expect(note).toContain('startswith($m)');
+    expect(note).toContain("jq -Rs '{body: .}'");
+    expect(note).toContain('merge_requests/$CI_MERGE_REQUEST_IID/notes');
+    expect(note).toContain('if [ ! -f "$file" ]');
+  });
+
   test('04-AC-49 Jenkins: balanced declarative pipeline, MODE parameter, UNSTABLE on 2, archive always', () => {
     const text = read('Jenkinsfile');
     const code = groovy(text);

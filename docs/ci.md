@@ -73,6 +73,8 @@ measurement did not work. See [exit codes](cli.md#exit-codes) for all codes.
 
 - The job log contains the summary: what was checked, the table of what got slower or fails,
   the slowest sample of the first endpoints that fail the run, and the verdict.
+- `reports/pw-perf/summary.md` is the same result in Markdown: on GitHub Actions it is the job
+  summary, elsewhere see [Markdown summary](#markdown-summary).
 - `reports/pw-perf/report.html` is a self-contained page: download the artifact and open it.
 - `reports/pw-perf/report.json` is the machine-readable report.
 - `reports/pw-perf/junit.xml` is the result in JUnit XML (see below).
@@ -124,6 +126,136 @@ With your own [`report.dir`](configuration.md#reportdir), change the path in the
 turn the file off, set [`report.junit`](configuration.md#reportjunit) to `false` (and remove the
 step, or leave it: GitLab only warns about a missing file, Jenkins and Azure accept it).
 
+## Markdown summary
+
+Every `test` and `thresholds` run also writes `reports/pw-perf/summary.md`: the verdict, what to do
+next, what got slower (in a thresholds run: what changed in the thresholds files), the warnings that
+need action and where the full report is. It is made to be shown by the CI itself, so most people
+never have to download the report. It has at most 60,000 characters, so it fits a pull request
+comment. A check and the single shards write none; with shards the merge job writes it.
+
+The file contains endpoint and step keys (`GET /api/orders/:id`), not raw addresses, query values or
+test titles.
+
+### GitHub Actions: job summary
+
+Nothing to set up: the run appends the summary to the job summary, the page you see when you open
+the run. With shards the merge job does. To turn it off, set `PW_PERF_JOB_SUMMARY: 0` in the `env` of
+the job or [`report.jobSummary`](configuration.md#reportjobsummary) to `false`; `summary.md` is
+written anyway.
+
+In a public repository everyone can read the job summary, as they can read the log.
+
+### GitHub Actions: pull request comment
+
+One comment per pull request, updated by every run. Copy these parts into a job that runs on
+`pull_request`:
+
+<!-- recipe: github-comment -->
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write # to write the comment
+steps:
+  # ... checkout, install and the performance run, as in the recipe
+  - uses: actions/upload-artifact@v7
+    id: upload
+    if: always()
+    with:
+      name: pw-perf-report
+      path: reports/pw-perf/
+  - uses: actions/github-script@v8
+    if: always() && github.event_name == 'pull_request'
+    continue-on-error: true # the result of the job comes from the performance run only
+    env:
+      ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+    with:
+      script: |
+        const fs = require('node:fs');
+        const file = 'reports/pw-perf/summary.md';
+        if (!fs.existsSync(file)) return;
+        const summary = fs.readFileSync(file, 'utf8');
+        // The first line is an invisible marker with the mode and the environment.
+        const marker = summary.split('\n', 1)[0];
+        const url = process.env.ARTIFACT_URL;
+        const body = url ? `${summary}\n[Download the HTML report](${url})\n` : summary;
+        const { owner, repo } = context.repo;
+        const issue_number = context.issue.number;
+        const comments = await github.paginate(github.rest.issues.listComments, {
+          owner, repo, issue_number, per_page: 100,
+        });
+        const old = comments.find((comment) => comment.body?.startsWith(marker));
+        if (old) {
+          await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
+        } else {
+          await github.rest.issues.createComment({ owner, repo, issue_number, body });
+        }
+```
+
+- **Pull requests from forks** have a read-only token, so the comment is not written; the job summary
+  still is. Do not switch to `pull_request_target` for it: that would run the code of the fork with
+  your secrets.
+- **A measurement on every push is expensive** and needs a test environment that is free at that
+  moment. Consider running it only on a label, by hand or for a small `--grep`.
+
+### GitLab CI: merge request note
+
+GitLab has no job summary. This job writes one note per merge request and updates it. Create a
+project access token with the scope `api` and save it as the masked CI variable
+`PW_PERF_GITLAB_TOKEN` (`CI_JOB_TOKEN` cannot write notes). The job needs `curl` and `jq`:
+
+<!-- recipe: gitlab-note -->
+
+```yaml
+perf-mr:
+  extends: perf # the measurement job of the recipe
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  # after_script runs also after a failure and never changes the result of the job.
+  after_script:
+    - |
+      file=reports/pw-perf/summary.md
+      if [ ! -f "$file" ] || [ -z "$PW_PERF_GITLAB_TOKEN" ]; then exit 0; fi
+      command -v jq >/dev/null || { apt-get update -qq && apt-get install -y -qq jq; }
+      notes="$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes"
+      auth="PRIVATE-TOKEN: $PW_PERF_GITLAB_TOKEN"
+      # The first line is an invisible marker with the mode and the environment.
+      marker=$(head -n 1 "$file")
+      id=""
+      page=1
+      while [ -z "$id" ]; do
+        list=$(curl -sSf -H "$auth" "$notes?per_page=100&page=$page") || exit 0
+        [ "$(echo "$list" | jq length)" -gt 0 ] || break
+        id=$(echo "$list" | jq -r --arg m "$marker" '[.[] | select(.body | startswith($m))][0].id // empty')
+        page=$((page + 1))
+      done
+      {
+        cat "$file"
+        printf '\n[Open the report files](%s/artifacts/browse/reports/pw-perf/)\n' "$CI_JOB_URL"
+      } | jq -Rs '{body: .}' > note.json
+      if [ -n "$id" ]; then method=PUT; url="$notes/$id"; else method=POST; url="$notes"; fi
+      curl -sSf -o /dev/null -X "$method" -H "$auth" -H 'Content-Type: application/json' \
+        --data @note.json "$url"
+```
+
+### Azure Pipelines: summary tab
+
+The recipe has a step that shows the file on the **Extensions** tab of the run:
+
+```yaml
+- bash: |
+    file="$(System.DefaultWorkingDirectory)/reports/pw-perf/summary.md"
+    if [ -f "$file" ]; then echo "##vso[task.uploadsummary]$file"; fi
+  condition: always()
+  displayName: Show the summary
+```
+
+### Jenkins
+
+Jenkins has no view for Markdown. `summary.md` is in the archived `reports/pw-perf/` folder; if your
+Jenkins has a plugin that renders Markdown, point it at that file.
+
 ## Sharded runs
 
 A thresholds run repeats the tests in passes and a measurement run may repeat them to confirm a
@@ -138,7 +270,7 @@ npx pw-perf in the merge job`.
 2. **The merge job** downloads the shard files of all shards to `reports/pw-perf/` and runs
    `PW_PERF_MODE=merge npx pw-perf`. It needs no browsers, only the checkout (with the thresholds
    files) and `npm ci`. It evaluates all samples as one run and writes one `report.json`,
-   `report.html`, `junit.xml` and `outcome.json`; in mode `thresholds` it writes one complete set of
+   `report.html`, `junit.xml`, `summary.md` and `outcome.json`; in mode `thresholds` it writes one complete set of
    thresholds files (copied to `reports/pw-perf/` for the artifact). It exits with 0, 2 or 3 like
    a run without shards; the summary says `merged from 4 shards`.
 
