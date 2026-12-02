@@ -13,6 +13,7 @@ Environment: as fast as in the thresholds run (×1.00).
 │ ⚠ │ GET /api/orders/:id │ median: usually 200 ms, limit 250 ms → 900 ms (×4.5; 1 pass, confirmation   │ warning only │
 │   │                     │ off); called 8 times per pass instead of 20                                 │              │
 └───┴─────────────────────┴─────────────────────────────────────────────────────────────────────────────┴──────────────┘
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary
 
 ╭──────────────────────────────────────────────────────────────────╮
 │ ⚠  PASSED WITH WARNINGS  1 endpoint too slow; none fails the run │

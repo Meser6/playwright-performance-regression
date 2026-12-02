@@ -16,6 +16,7 @@ Environment: not measured (fewer than 5 endpoints with a usual time).
 └────┴──────────────────┴──────────────────────────────────────────────────────────────────────────────┴───────────────┘
   slowest: GET /api/search — 425 ms in "search › finds a ticket" (tests/search.spec.ts:20)
   slowest: GET /api/tickets — 315 ms in "tickets › opens the list" (tests/app.spec.ts:12)
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/performance-testing-101.md#glossary
 
 ╭──────────────────────────────────╮
 │ ❌  FAILED  2 endpoints too slow │

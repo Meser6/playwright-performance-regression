@@ -7,8 +7,10 @@ import {
   diffChange,
   diffFileStatus,
   diffSentence,
+  GLOSSARY_LINK_TEXT,
   docsUrl,
   entryHead,
+  glossaryUrl,
   groupIssues,
   groupedWarnings,
   headerParts,
@@ -316,7 +318,14 @@ function slowerSection(ctx: Ctx): string | null {
       rows.slice(0, ctx.limits.slower).map(cells),
     ),
     ...moreLine(rows.length - ctx.limits.slower, ctx),
+    ...glossaryLine(ctx),
   ].join('\n');
+}
+
+/** The link to the glossary under the table (19-REQ-16): a constant of the package, no escaping. */
+function glossaryLine(ctx: Ctx): string[] {
+  const url = glossaryUrl(null, ctx.report.tool.version);
+  return url === null ? [] : ['', `<sub>[${GLOSSARY_LINK_TEXT}](${url})</sub>`];
 }
 
 /** New endpoints on the default limit (09-REQ-37). */

@@ -11,6 +11,8 @@ playwright-performance-regression 2.0.0 · mode: test · env: `qa` · 3 tests (3
 | ⚠️ | `POST /api/orders` | median: usually 1000 ms, limit 1100 ms → 1600 ms (×1.6; 3 of 3 passes) | within tolerance |
 | ⚠️ | `GET /api/tickets` | median: usually 1000 ms, limit 1100 ms → 1500 ms (×1.5; 3 of 3 passes) | within tolerance |
 
+<sub>[What "usually", "limit" and "confirmed" mean](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary)</sub>
+
 ### New endpoints (38)
 
 No entry in the thresholds file: checked with the default limit.

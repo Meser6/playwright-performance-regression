@@ -6,6 +6,8 @@
 import {
   describeRun,
   failedRows,
+  glossaryUrl,
+  hasGlossaryLink,
   headerParts,
   keyHeader,
   mutedKeys,
@@ -167,6 +169,15 @@ function slowestLines(list: readonly KeyRow[]): string[] {
         `  slowest: ${row.key} — ${formatMs(slowest.duration)} in "${t.title}" (${t.file}:${String(t.line)})`,
       ];
     });
+}
+
+/**
+ * `Glossary: <link>` when something was slower than usual (09-REQ-65, 09-D-47). Never wrapped or
+ * cut, as `Docs:`: a terminal only links an address in one piece.
+ */
+function glossaryLine(report: RunReport, paint: Paint): string[] {
+  const url = hasGlossaryLink(report) ? glossaryUrl(null, report.tool.version) : null;
+  return url === null ? [] : [`${paint('Glossary:', 'bold')} ${paint(url, 'dim')}`];
 }
 
 const VERDICT: Record<Verdict, [mark: keyof Marks, color: ColorStyle, badge: ColorStyle]> = {
@@ -333,11 +344,15 @@ export function formatSummary(report: RunReport, opts: SummaryOptions): string {
       : labelled('Compared with the previous thresholds', run.comparison, frame)),
     ...mutedLines(report, frame),
   ];
-  if (summary.length > 0) lines.push(...summary, '');
+  // Under the table of keys over their limit, else under the summary lines (09-REQ-65).
+  const glossary = glossaryLine(report, paint);
+  const list = report.mode === 'test' ? failedRows(report) : [];
+  if (summary.length > 0) lines.push(...summary, ...(list.length > 0 ? [] : glossary), '');
   lines.push(...defaultKeyLines(report, frame, m, paint));
   // A thresholds run has the comparison line instead of the table (09-REQ-62).
-  const list = report.mode === 'test' ? failedRows(report) : [];
-  if (list.length > 0) lines.push(...tableLines(list, frame, m, paint), ...slowestLines(list), '');
+  if (list.length > 0) {
+    lines.push(...tableLines(list, frame, m, paint), ...slowestLines(list), ...glossary, '');
+  }
   lines.push(...shardLines(report, frame));
   const [mark, color, badge] = VERDICT[run.verdict];
   const indent = textWidth(m.warn) + 1;

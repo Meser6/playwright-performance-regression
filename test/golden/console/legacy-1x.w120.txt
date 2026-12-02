@@ -30,6 +30,7 @@ Muted: GET /api/invoices/:id until 2026-12-31 — "Known slow, JIRA-7"
 │ ❌ │ GET /api/orders?status │ median: usually ≈500 ms, limit 746 ms → 760 ms (×1.5; 3 of 3 passes);  │ fails the run │
 │    │                        │ called 3 times per pass instead of 15                                  │               │
 └────┴────────────────────────┴────────────────────────────────────────────────────────────────────────┴───────────────┘
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/performance-testing-101.md#glossary
 
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ❌  FAILED  1 endpoint too slow                                                             │

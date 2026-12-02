@@ -137,7 +137,8 @@ export function groupedWarnings(report: GroupContext): Record<IssueGroup, IssueE
   return result;
 }
 
-const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+/** A release version: the tag `v<version>` of the docs links exists only for these. */
+export const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
 /**
  * `<repository>/blob/v<version>/docs/troubleshooting.md#<code in lower case>` (09-REQ-61); null for
