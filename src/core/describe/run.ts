@@ -7,7 +7,7 @@ import type { ConfirmationStatus } from '../evaluate/confirmation.ts';
 import { ENV_FACTOR_MIN_KEYS } from '../stats/baseline.ts';
 import { KINDS } from '../types/index.ts';
 import type { Check, Kind, RunReport } from '../types/index.ts';
-import { isRate } from './key.ts';
+import { isRate, isTime, unresolvedCause } from './key.ts';
 import {
   countPhrase,
   envTimes,
@@ -49,9 +49,6 @@ function keyRows(report: Pick<RunReport, 'endpoints' | 'steps'>): KeyRow[] {
     })),
   );
 }
-
-const isTime = (c: Check): c is Extract<Check, { rule: 'median' | 'maxMedian' }> =>
-  c.rule === 'median' || c.rule === 'maxMedian';
 
 /** Worst confirmation status of the time checks of a key (09-REQ-50); null without them. */
 function keyStatus(checks: readonly Check[]): ConfirmationStatus | null {
@@ -211,20 +208,6 @@ function requiredOf(report: RunReport, rows: readonly KeyRow[]): number {
     }
   }
   return 1 + report.evaluation.confirmation.maxPasses;
-}
-
-/** Why checks could not be confirmed (09-REQ-51), from the confirmation passes. */
-function unresolvedCause(report: RunReport): string {
-  const max = report.evaluation.confirmation.maxPasses;
-  const pass = report.evaluation.confirmation.passes.find((p) => p.status !== 'completed');
-  if (pass === undefined) return 'no responses in a confirmation pass';
-  const label = `confirmation ${String(pass.pass - 1)} of ${String(max)}`;
-  const what: Record<string, string> = {
-    'no-data': 'produced no results',
-    interrupted: 'was interrupted',
-    'spawn-failed': 'could not be started',
-  };
-  return `${label} ${what[pass.status] ?? 'gave no data'}`;
 }
 
 /** "Confirmation:" (09-REQ-58); null when no key had a time rule. */

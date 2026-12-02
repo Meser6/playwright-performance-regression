@@ -413,16 +413,6 @@
         "histogram": null,
         "hints": [
           {
-            "code": "HINT_ERRORS_DOMINANT",
-            "params": {
-              "rate": 1,
-              "limit": 0.01,
-              "label": "FAILED",
-              "count": 5,
-              "errors": 5
-            }
-          },
-          {
             "code": "HINT_FAILED_TESTS",
             "params": {
               "share": 1

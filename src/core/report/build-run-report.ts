@@ -1,5 +1,4 @@
 // Assembly of the run report (02, chapters 7 and 9.1).
-import { perfDefaults } from '../config/index.ts';
 import { roundMs } from '../format/index.ts';
 import { SCHEMA_VERSIONS } from '../schema/index.ts';
 import type { TestBreakdownStats } from '../stats/index.ts';
@@ -18,7 +17,6 @@ import type {
   ThresholdFileInfo,
 } from '../types/index.ts';
 import { keyHints, withUsage } from './hints.ts';
-import type { HintOptions } from './hints.ts';
 import { collapseIssues } from './issues.ts';
 
 /** The parts of the aggregation result (08) the report needs. */
@@ -99,7 +97,6 @@ function buildAggregate(
   stats: AggregateStats,
   evaluated: EvaluatedKey,
   rawUrls: boolean,
-  hintOptions: HintOptions,
 ): RunReportAggregate {
   const evaluation: KeyEvaluation = {
     ...structuredClone(evaluated),
@@ -168,7 +165,7 @@ function buildAggregate(
             edges: [...stats.histogram.edges] as typeof stats.histogram.edges,
             counts: [...stats.histogram.counts] as typeof stats.histogram.counts,
           },
-    hints: keyHints({ ...stats, evaluation }, hintOptions) as RunReportAggregate['hints'],
+    hints: keyHints(stats) as RunReportAggregate['hints'],
     // Per-pass data (08-REQ-48, 02-REQ-44).
     perPass: stats.perPass.map((p) => ({ ...p })),
   };
@@ -179,7 +176,6 @@ function buildAggregates(
   aggregates: Record<string, AggregateStats>,
   perKey: Record<string, EvaluatedKey>,
   rawUrls: boolean,
-  hintOptions: HintOptions,
 ): Record<string, RunReportAggregate> {
   for (const key of Object.keys(perKey)) {
     if (!Object.hasOwn(aggregates, key)) {
@@ -193,7 +189,7 @@ function buildAggregates(
     if (stats === undefined || evaluation === undefined) {
       throw new Error(`buildRunReport: no evaluation for ${kind} key "${key}"`);
     }
-    result[key] = buildAggregate(stats, evaluation, rawUrls, hintOptions);
+    result[key] = buildAggregate(stats, evaluation, rawUrls);
   }
   return result;
 }
@@ -202,9 +198,8 @@ function buildAggregates(
 function buildStepAggregates(
   aggregates: Record<string, StepAggregateStats>,
   perKey: Record<string, EvaluatedKey>,
-  hintOptions: HintOptions,
 ): Record<string, RunReportStepAggregate> {
-  const common = buildAggregates('step', aggregates, perKey, false, hintOptions);
+  const common = buildAggregates('step', aggregates, perKey, false);
   const result: Record<string, RunReportStepAggregate> = {};
   for (const [key, aggregate] of Object.entries(common)) {
     const stats = aggregates[key];
@@ -253,17 +248,7 @@ export function buildRunReport(input: RunReportInput): RunReport {
   const { meta, aggregates, evaluation } = input;
   const rawUrls = input.config.report?.rawUrls === true;
   const kindOrder: Record<Kind, number> = { api: 0, step: 1 };
-  // The snapshot is complete in a real run; a sparse one falls back to the defaults (03).
-  const hintOptions: HintOptions = {
-    errorStatuses: input.config.checks?.errors?.statuses ?? perfDefaults.checks.errors.statuses,
-  };
-  const endpoints = buildAggregates(
-    'api',
-    aggregates.endpoints,
-    evaluation.perKey.api,
-    rawUrls,
-    hintOptions,
-  );
+  const endpoints = buildAggregates('api', aggregates.endpoints, evaluation.perKey.api, rawUrls);
   return {
     schemaVersion: SCHEMA_VERSIONS.runReport,
     tool: { ...meta.tool },
@@ -308,7 +293,7 @@ export function buildRunReport(input: RunReportInput): RunReport {
       .map((o) => ({ ...o }))
       .sort((a, b) => compareText(a.origin, b.origin)),
     endpoints,
-    steps: buildStepAggregates(aggregates.steps, evaluation.perKey.step, hintOptions),
+    steps: buildStepAggregates(aggregates.steps, evaluation.perKey.step),
     testBreakdown: buildTestBreakdown(aggregates.testBreakdown, endpoints),
   };
 }

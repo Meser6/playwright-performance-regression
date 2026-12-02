@@ -3,19 +3,34 @@
 // for the console, the HTML report, junit.xml and summary.md (09-REQ-56).
 import { DEFAULT_CONFIG } from '../config/index.ts';
 import { compileStatusMatcher } from '../stats/classification.ts';
-import type { Aggregate, Check, Kind, RunReport } from '../types/index.ts';
+import { REQUEST_KEY_PREFIX } from '../types/index.ts';
+import type { Aggregate, Check, Hint, Kind, RunReport } from '../types/index.ts';
 import { envTimes, ms, noun, pct, plural, times } from './text.ts';
 
 /** The fields of a key aggregate the description reads (endpoints and steps). */
 export type KeyData = Pick<Aggregate, 'count' | 'successCount' | 'errorCount' | 'statuses'> & {
   evaluation: Aggregate['evaluation'];
   nonSuccessCount?: number | null;
+  hints?: readonly Hint[];
 };
 
 /** The fields of the report the description reads. */
-export type DescribeContext = Pick<RunReport, 'mode' | 'config' | 'thresholdFiles'> & {
+export type DescribeContext = Pick<RunReport, 'mode' | 'config' | 'thresholdFiles' | 'passes'> & {
   evaluation: Pick<RunReport['evaluation'], 'gateEnabled' | 'confirmation'>;
 };
+
+/** How a time check was decided, one line per pass (09-REQ-64, 11-REQ-68). */
+export interface TrailList {
+  rule: TimeCheck['rule'];
+  /** "compared with the usual time" or "limit only". */
+  caption: string;
+  /** The shard of a merged run whose passes these are (17-REQ-29). */
+  shard: number | null;
+  /** One line per observed pass, in their order; `exceeded` is null without data. */
+  passes: { text: string; exceeded: boolean | null }[];
+  /** "Result: confirmed in this run (3 of 3 passes)" … */
+  result: string;
+}
 
 export interface KeyDescription {
   /** Phrases of the failed checks, then of time checks not confirmed or unresolved. */
@@ -32,6 +47,10 @@ export interface KeyDescription {
   summary: string;
   /** Result in the table of new keys (09-REQ-37): what is wrong and the effect on the run. */
   result: string;
+  /** How the time checks were decided (09-REQ-64). */
+  trail: TrailList[];
+  /** What to know about the samples of the key: failed tests, one key for all operations. */
+  notes: string[];
 }
 
 type TimeCheck = Extract<Check, { rule: 'median' | 'maxMedian' }>;
@@ -53,7 +72,7 @@ const LABELS: Readonly<Record<string, string>> = {
   PENDING: 'no response',
 };
 
-function isTime(check: Check): check is TimeCheck {
+export function isTime(check: Check): check is TimeCheck {
   return check.rule === 'median' || check.rule === 'maxMedian';
 }
 
@@ -162,7 +181,7 @@ export function samplesPerPass(samples: number, passes: number): number {
 }
 
 /** Notes after the phrases (09-REQ-57): other endpoints, workload, expired muting. */
-function notes(kind: Kind, key: KeyData, failed: readonly Check[]): string[] {
+function changeNotes(kind: Kind, key: KeyData, failed: readonly Check[]): string[] {
   const list: string[] = [];
   const median = failed.find((c) => c.rule === 'median');
   if (median?.rule === 'median' && median.tolerance.factor > 1) {
@@ -249,8 +268,127 @@ function notEvaluatedText(kind: Kind, key: KeyData, ctx: DescribeContext): strin
   return `not checked: only ${plural(n, unit)}, ${String(min)} needed`;
 }
 
-/** Plain-language description of one key (09-REQ-57, 09-REQ-64). */
-export function describeKey(kind: Kind, key: KeyData, ctx: DescribeContext): KeyDescription {
+/** Why checks could not be confirmed (09-REQ-51), from the confirmation passes. */
+export function unresolvedCause(ctx: Pick<DescribeContext, 'evaluation'>): string {
+  const { maxPasses, passes } = ctx.evaluation.confirmation;
+  const pass = passes.find((p) => p.status !== 'completed');
+  if (pass === undefined) return 'no responses in a confirmation pass';
+  const label = `confirmation ${String(pass.pass - 1)} of ${String(maxPasses)}`;
+  const what: Record<string, string> = {
+    'no-data': 'produced no results',
+    interrupted: 'was interrupted',
+    'spawn-failed': 'could not be started',
+  };
+  return `${label} ${what[pass.status] ?? 'gave no data'}`;
+}
+
+function trailResult(check: TimeCheck, ctx: DescribeContext): string {
+  const c = check.confirmation;
+  switch (c.status) {
+    case 'confirmed':
+      return `confirmed in this run (${passesText(check, ctx)})`;
+    case 'not-confirmed':
+      return 'not confirmed (probably chance)';
+    case 'unresolved':
+      return `could not be confirmed (${unresolvedCause(ctx)})`;
+    case 'single-pass':
+      return ctx.evaluation.confirmation.mode === 'off'
+        ? 'checked in one pass only (confirmation off)'
+        : 'checked in the main pass only';
+    default:
+      return check.rule === 'median' ? 'not slower than usual' : 'within the limit';
+  }
+}
+
+/** How one time check was decided, pass by pass (09-REQ-64). */
+function trailOf(kind: Kind, check: TimeCheck, key: KeyData, ctx: DescribeContext): TrailList {
+  const c = check.confirmation;
+  const runPasses = ctx.evaluation.confirmation.mode === 'run-passes';
+  const source = check.rule === 'maxMedian' ? ` (${limitSource(kind, key, ctx)})` : '';
+  const over = check.rule === 'median' ? 'slower than usual' : 'over the limit';
+  const passes = c.passes.map((p) => {
+    const label = runPasses
+      ? `Pass ${String(p.pass)} of ${String(ctx.passes.planned)}`
+      : p.pass === 1
+        ? 'Main pass'
+        : `Confirmation pass ${String(p.pass - 1)} of ${String(c.required - 1)}`;
+    if (p.actual === null || p.limit === null) {
+      const none = kind === 'step' ? 'no runs' : 'no responses';
+      return { text: `${label}: ${none} in this pass`, exceeded: null };
+    }
+    const factor = p.factor ?? 1;
+    const others =
+      envTimes(factor) !== envTimes(1) && factor > 1
+        ? ` (other ${noun(kind, 2)} ${envTimes(factor)})`
+        : '';
+    let outcome: string;
+    if (p.exceeded === true) outcome = p.pass === 1 ? over : `still ${over}`;
+    else if (check.rule === 'median') outcome = p.pass === 1 ? `not ${over}` : 'back to usual';
+    else outcome = p.pass === 1 ? 'within the limit' : 'back within the limit';
+    return {
+      text: `${label}: median ${ms(p.actual)}, limit ${ms(p.limit)}${source}${others} → ${outcome}`,
+      exceeded: p.exceeded,
+    };
+  });
+  return {
+    rule: check.rule,
+    caption: check.rule === 'median' ? 'compared with the usual time' : 'limit only',
+    shard: c.shard,
+    passes,
+    result: `Result: ${trailResult(check, ctx)}`,
+  };
+}
+
+/** Samples from which a key with one GraphQL or tRPC address gets a note (18-REQ-13). */
+export const OPERATIONS_NOTE_MIN_SAMPLES = 20;
+
+/**
+ * The keys.operations note (18-REQ-13): a POST key whose path ends with /graphql or has a trpc
+ * segment, with enough samples, while keys.operations is empty. Null otherwise.
+ */
+function operationsNote(
+  kind: Kind,
+  name: string,
+  count: number,
+  config: DescribeContext['config'],
+): string | null {
+  if (kind !== 'api' || count < OPERATIONS_NOTE_MIN_SAMPLES) return null;
+  if ((config.keys?.operations ?? []).length > 0) return null;
+  const plain = name.startsWith(REQUEST_KEY_PREFIX) ? name.slice(REQUEST_KEY_PREFIX.length) : name;
+  const slash = plain.indexOf('/');
+  if (!plain.startsWith('POST ') || slash < 0) return null;
+  const path = plain.slice(slash).split(/[?#]/u, 1)[0] ?? '';
+  const api = path.endsWith('/graphql')
+    ? 'GraphQL'
+    : path.split('/').includes('trpc')
+      ? 'tRPC'
+      : null;
+  if (api === null) return null;
+  return `This looks like ${api}: one key mixes all operations. Set keys.operations to get a key per operation (docs/configuration.md#operations).`;
+}
+
+/** Notes of a key (09-REQ-64); hints of 1.x in migrated reports have no text. */
+function keyNotes(kind: Kind, name: string, key: KeyData, ctx: DescribeContext): string[] {
+  const list: string[] = [];
+  const share = key.hints?.find((h) => h.code === 'HINT_FAILED_TESTS')?.params['share'];
+  if (typeof share === 'number') {
+    list.push(`${pct(share)} of the samples come from failed tests: the results may be distorted.`);
+  }
+  const operations = operationsNote(kind, name, key.count, ctx.config);
+  if (operations !== null) list.push(operations);
+  return list;
+}
+
+/**
+ * Plain-language description of one key (09-REQ-57, 09-REQ-64). `name` is the key itself; only
+ * the notes read it.
+ */
+export function describeKey(
+  kind: Kind,
+  key: KeyData,
+  ctx: DescribeContext,
+  name = '',
+): KeyDescription {
   const checks = orderedChecks(key.evaluation.checks);
   const failed = checks.filter((c) => !c.passed);
   const open = checks.filter(
@@ -264,7 +402,7 @@ export function describeKey(kind: Kind, key: KeyData, ctx: DescribeContext): Key
   const shown = failed.length > 0 ? failed : open;
   const description = [
     ...(failed.length > 0 ? failedPhrases : openPhrases),
-    ...(shown.length > 0 ? notes(kind, key, shown) : []),
+    ...(shown.length > 0 ? changeNotes(kind, key, shown) : []),
   ].join('; ');
   const effect = effectOf(kind, key, failed, ctx);
   const notEvaluated = notEvaluatedText(kind, key, ctx);
@@ -286,5 +424,7 @@ export function describeKey(kind: Kind, key: KeyData, ctx: DescribeContext): Key
       effect === null
         ? summary
         : `${failed.some((c) => !isRate(c)) ? 'too slow' : kind === 'step' ? 'failed runs' : 'failing responses'}, ${effect.short}`,
+    trail: checks.filter(isTime).map((c) => trailOf(kind, c, key, ctx)),
+    notes: keyNotes(kind, name, key, ctx),
   };
 }

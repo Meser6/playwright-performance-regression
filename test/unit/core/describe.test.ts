@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   ISSUE_CATALOG,
+  OPERATIONS_NOTE_MIN_SAMPLES,
   describeKey,
   describeRun,
   docsUrl,
@@ -136,6 +137,160 @@ describe('phrases of the checks (09-REQ-57)', () => {
     expect(text(cold + 10)).not.toContain('was ');
     report.config = { ...report.config, measure: { ...report.config.measure, coldSamples: 0 } };
     expect(text(10)).toContain('was 10%, limit');
+  });
+});
+
+describe('texts of the key details (09-REQ-64)', () => {
+  type Passes = { actual: number | null; limit: number | null; factor: number | null }[];
+  const report = buildReport({
+    keys: {
+      'GET /a': { durations: [[20, 410]], later: [395, 402], entry: usual(200) },
+      'GET /limit': { durations: [[20, 900]], later: [900, 900], entry: { maxMedian: 800 } },
+      'GET /both': {
+        durations: [[20, 410]],
+        later: [395, 402],
+        entry: { ...usual(200), maxMedian: 300 },
+      },
+      'GET /usual': { durations: [[20, 200]], entry: usual(200) },
+    },
+  });
+  const of = (key: string) => {
+    const aggregate = report.endpoints[key];
+    if (aggregate === undefined) throw new Error(`no ${key}`);
+    return { aggregate, text: describeKey('api', aggregate, report, key) };
+  };
+  /** `GET /a` with the observations of 09-AC-72. */
+  function trailOf(status: string, passes: Passes, kind: 'api' | 'step' = 'api') {
+    const aggregate = structuredClone(of('GET /a').aggregate);
+    const check = aggregate.evaluation.checks.find((c) => c.rule === 'median');
+    if (check?.rule !== 'median') throw new Error('fixture');
+    const exceeded = (p: Passes[number]) =>
+      p.actual === null || p.limit === null ? null : p.actual > p.limit;
+    check.confirmation = {
+      status,
+      required: 3,
+      exceeded: passes.filter((p) => exceeded(p) === true).length,
+      passes: passes.map((p, i) => ({ ...p, pass: i + 1, n: 20, exceeded: exceeded(p) })),
+      shard: null,
+    } as typeof check.confirmation;
+    const list = describeKey(kind, aggregate, report).trail.find((t) => t.rule === 'median');
+    return [...(list?.passes.map((p) => p.text) ?? []), list?.result];
+  }
+  const MAIN = { actual: 410, limit: 268, factor: 1 };
+
+  test('09-AC-72 the trail has one line per pass and the result', () => {
+    expect(
+      trailOf('confirmed', [
+        MAIN,
+        { actual: 395, limit: 279, factor: 1.04 },
+        { actual: 402, limit: 268, factor: 1 },
+      ]),
+    ).toEqual([
+      'Main pass: median 410 ms, limit 268 ms → slower than usual',
+      'Confirmation pass 1 of 2: median 395 ms, limit 279 ms (other endpoints ×1.04) → still slower than usual',
+      'Confirmation pass 2 of 2: median 402 ms, limit 268 ms → still slower than usual',
+      'Result: confirmed in this run (3 of 3 passes)',
+    ]);
+    expect(trailOf('not-confirmed', [MAIN, { actual: 250, limit: 268, factor: 1 }])).toEqual([
+      'Main pass: median 410 ms, limit 268 ms → slower than usual',
+      'Confirmation pass 1 of 2: median 250 ms, limit 268 ms → back to usual',
+      'Result: not confirmed (probably chance)',
+    ]);
+  });
+
+  test('09-AC-72 a pass without data and a single pass', () => {
+    const none = { actual: null, limit: null, factor: null };
+    expect(trailOf('unresolved', [MAIN, none])).toEqual([
+      'Main pass: median 410 ms, limit 268 ms → slower than usual',
+      'Confirmation pass 1 of 2: no responses in this pass',
+      'Result: could not be confirmed (no responses in a confirmation pass)',
+    ]);
+    expect(trailOf('unresolved', [MAIN, none], 'step')[1]).toBe(
+      'Confirmation pass 1 of 2: no runs in this pass',
+    );
+    expect(trailOf('single-pass', [MAIN]).at(-1)).toBe('Result: checked in the main pass only');
+    const off = buildReport({
+      config: { run: { confirm: false } },
+      keys: { 'GET /a': { durations: [[20, 410]], entry: usual(200) } },
+    });
+    const a = off.endpoints['GET /a'];
+    expect(a && describeKey('api', a, off).trail[0]?.result).toBe(
+      'Result: checked in one pass only (confirmation off)',
+    );
+  });
+
+  test('09-AC-72 a manual limit, both rules, a thresholds run and the captions', () => {
+    const [limit] = of('GET /limit').text.trail;
+    expect(limit?.caption).toBe('limit only');
+    expect(limit?.passes.map((p) => p.text)).toEqual([
+      'Main pass: median 900 ms, limit 800 ms (manual) → over the limit',
+      'Confirmation pass 1 of 2: median 900 ms, limit 800 ms (manual) → still over the limit',
+      'Confirmation pass 2 of 2: median 900 ms, limit 800 ms (manual) → still over the limit',
+    ]);
+    expect(of('GET /both').text.trail.map((t) => t.caption)).toEqual([
+      'compared with the usual time',
+      'limit only',
+    ]);
+    const run = golden('thresholds-mode');
+    const trails = Object.entries(run.endpoints).flatMap(([key, a]) =>
+      describeKey('api', a, run, key).trail.flatMap((t) => t.passes.map((p) => p.text)),
+    );
+    expect(trails.length).toBeGreaterThan(0);
+    for (const line of trails) expect(line).toMatch(/^Pass \d of 5: /u);
+  });
+
+  test('09-AC-72 the short result and the notes of a key', () => {
+    expect(of('GET /usual').text.summary).toBe('as usual');
+    expect(of('GET /usual').text.trail[0]?.result).toBe('Result: not slower than usual');
+    const rates = structuredClone(of('GET /usual').aggregate);
+    rates.evaluation.checks = rates.evaluation.checks.filter((c) => c.rule === 'errors');
+    expect(rates.evaluation.checks).toHaveLength(1);
+    expect(describeKey('api', rates, report)).toMatchObject({
+      summary: 'within the limit',
+      trail: [],
+    });
+    rates.evaluation = {
+      ...rates.evaluation,
+      checks: [],
+      result: 'not-evaluated',
+      reason: 'too-few-samples',
+    };
+    expect(describeKey('api', rates, report).summary).toBe('not checked');
+    const notes = (hints: RunReport['endpoints'][string]['hints']) =>
+      describeKey('api', { ...of('GET /a').aggregate, hints }, report, 'GET /a').notes;
+    expect(notes([{ code: 'HINT_FAILED_TESTS', params: { share: 0.5 } }])).toEqual([
+      '50% of the samples come from failed tests: the results may be distorted.',
+    ]);
+    expect(notes([{ code: 'HINT_SLOWDOWN', params: { usage: 1.4 } }])).toEqual([]);
+  });
+
+  test('18-REQ-13 the keys.operations note: a POST key with GraphQL or tRPC, from 20 samples', () => {
+    const notes = (
+      key: string,
+      count: number,
+      operations: unknown[] = [],
+      kind: 'api' | 'step' = 'api',
+    ) =>
+      describeKey(
+        kind,
+        { ...of('GET /a').aggregate, count, hints: [] },
+        { ...report, config: { ...report.config, keys: { operations } } } as RunReport,
+        key,
+      ).notes;
+    const graphql = [
+      'This looks like GraphQL: one key mixes all operations. Set keys.operations to get a key per operation (docs/configuration.md#operations).',
+    ];
+    expect(OPERATIONS_NOTE_MIN_SAMPLES).toBe(20);
+    expect(notes('POST /graphql', 20)).toEqual(graphql);
+    expect(notes('POST api/v1/graphql?x', 25)).toEqual(graphql);
+    expect(notes('request POST /graphql', 20)).toEqual(graphql);
+    expect(notes('POST /api/trpc/post.byId,user.me', 30)[0]).toContain('This looks like tRPC');
+    for (const key of ['GET /graphql', 'POST /graphql/v2', 'POST /api/trpcx/a']) {
+      expect(notes(key, 50)).toEqual([]);
+    }
+    expect(notes('POST /graphql', 19)).toEqual([]);
+    expect(notes('POST /graphql', 50, [], 'step')).toEqual([]);
+    expect(notes('POST /graphql', 50, [{ type: 'graphql', match: '/graphql' }])).toEqual([]);
   });
 });
 

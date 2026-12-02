@@ -762,15 +762,7 @@
             "shifted": true
           }
         },
-        "hints": [
-          {
-            "code": "HINT_NEAR_LIMIT",
-            "params": {
-              "rule": "median",
-              "usage": 0.968
-            }
-          }
-        ]
+        "hints": []
       },
       "GET /api/orders?status": {
         "count": 3,
@@ -926,14 +918,7 @@
             "shifted": true
           }
         },
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.0188
-            }
-          }
-        ]
+        "hints": []
       },
       "POST /api/export": {
         "count": 1,
