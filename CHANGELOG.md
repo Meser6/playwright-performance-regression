@@ -77,6 +77,22 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
 - `maxMedian` checks a key from one evaluated sample.
 - A slowdown of the `median` rule seen in one pass only (`run.confirm: false`) no longer fails the
   run; `maxMedian` without confirmation needs `thresholds.method.minSamples` samples.
+- **Cold samples with several workers.** The cold sample of a key is the one that started first in
+  the pass, no longer the first result to arrive, and whether cold samples stay out of the
+  statistics is decided in each pass for the aggregate too. A key called up to 5 times per pass
+  keeps its first call in a thresholds run as in a measurement run, so both sides describe the
+  same samples.
+- A thresholds run leaves out of its baseline the samples that tests passing in pass 1 recorded in
+  a later pass where they failed (usually data not prepared for a repeat);
+  `THRESHOLDS_SOURCE_TESTS_FAILED` names these tests.
+- Thresholds files record the number of shards of the thresholds run (`generated.shards`); a
+  measurement split into another number of shards gets `EVAL_WORKERS_DIFFER`, and the thresholds
+  diff shows `Workers: 3 → 3 × 4 shards`.
+- The `n` column of the console shows the samples per pass on both sides (`12/14`), and the
+  `Workload:` line counts the main pass of a measurement run with the workers and shards of both
+  runs. The workload comparison of a run with confirmation passes no longer divides by them.
+- `CONFIG_SLOW_MO` is information: the same `slowMo` in both runs gives no false alarms; it only
+  makes step timings less sensitive.
 
 ## [1.1.1] - 2026-11-28
 

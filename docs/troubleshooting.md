@@ -129,9 +129,11 @@ measured.
 
 ### CONFIG_SLOW_MO
 
-**Warning.** `use.launchOptions.slowMo` is greater than 0 in a project measured in this run
-(projects outside the run and setup projects do not count). It delays
-every browser action and distorts the measured times. Remove `slowMo` for perf-mode runs, or set
+**Information.** `use.launchOptions.slowMo` is greater than 0 in a project measured in this run
+(projects outside the run and setup projects do not count). `slowMo` adds a fixed delay to every
+browser action, so step timings are less sensitive to a slower application; endpoint timings are
+not affected. The same `slowMo` in the thresholds run and the measurement gives no false alarms;
+after changing it, derive the thresholds again. To leave it out, remove `slowMo` for perf-mode runs, or set
 `run: { overrideSlowMo: true }` in the package config: perf mode then sets `slowMo` to 0 in every
 measured project (setup projects keep it). `slowMo` set with `test.use()` in a test file is not
 changed.
@@ -653,7 +655,10 @@ workers of the thresholds run (see [Workers](cli.md#workers)), so the hint names
 `--workers` in the command (remove it, or derive the thresholds again with that number), fewer
 CPU cores than the thresholds run had (measure on a similar machine, or derive the thresholds on
 this one), endpoints and steps files from different thresholds runs (derive both in one run), or
-something that changes `workers` after `withPerf()` in the Playwright config. The warning does
+something that changes `workers` after `withPerf()` in the Playwright config. It also appears
+when the measurement is split into another number of shards than the thresholds run
+(`generated.shards`): 4 shards with 3 workers each load the backend like 12 workers, so derive the
+thresholds with the same `--shard` split ([Sharded runs](ci.md#sharded-runs)). The warning does
 not fail the run.
 
 ### EVAL_NOT_CONFIRMED

@@ -157,9 +157,16 @@ Rules for sharded runs:
 
 - **The number of shards is in two places**: the matrix (or `parallel:`) and `--shard=i/n`. Keep
   them equal; shard files with different totals are rejected (`MERGE_SHARD_MISMATCH`).
-- **Same machines.** Run all shards on the same machine type: differences between machines add
-  noise (`MERGE_SHARDS_DIFFERENT_HOSTS`, with a table of the shards in the summary). Derive the
-  thresholds with the same number of shards and machine type as the measurement.
+- **Shards are the last resort.** Narrow the tests first (`--grep @perf`); split only when the
+  estimate with confirmation (`up to … with confirmation`) exceeds the job limit. Each shard runs
+  its own confirmation passes, so a shard job takes up to 3 passes.
+- **Same machines and the same split.** Run all shards on the same machine type: differences
+  between machines add noise (`MERGE_SHARDS_DIFFERENT_HOSTS`, with a table of the shards in the
+  summary). Derive the thresholds with the same `--shard` split and machine type as the
+  measurement: 4 machines with 3 workers load the backend like 12 workers. The thresholds file
+  records the number of shards, and a measurement with another split gets `EVAL_WORKERS_DIFFER`.
+- **Keys called in several shards** are judged by the merge on the merged main pass (all shards
+  together, as in the thresholds run); a shard confirms them on its own data.
 - **Run the merge from the root of the checkout**, the directory where the shards ran the test
   command: it finds the Playwright config and the thresholds files from there
   (`MERGE_WRONG_DIRECTORY` otherwise). Use the same package version on every machine

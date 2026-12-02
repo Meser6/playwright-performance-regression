@@ -21,7 +21,6 @@ import {
 } from '../perf/helpers.ts';
 import type { ProcessRun, Workspace } from '../perf/helpers.ts';
 
-const PASSES = '10';
 const BASE_DELAY = 100;
 const ENDPOINTS = [
   'GET /api/items/1',
@@ -34,6 +33,15 @@ const NOISE_SIGMA = 0.2;
 
 let workspace: Workspace;
 let runs = 0;
+
+/** The parts of report.json these tests read. */
+interface PerfReport {
+  passes: { planned: number; completed: number };
+  endpoints: Record<
+    string,
+    { evaluation: { checks: { rule: string; confirmation?: { status: string } }[] } | null }
+  >;
+}
 
 beforeAll(async () => {
   workspace = await startWorkspace();
@@ -49,26 +57,30 @@ async function setDelays(seed: number, extra: Record<string, number> = {}): Prom
 }
 
 /**
- * `PW_PERF_MODE=<mode> playwright test` in the demo project with its thresholds in `thresholds`
- * (`PW_PERF_PASSES=10` only in a thresholds run since 2.0, D-61); `code` is the exitCode of outcome.json (null without the file).
+ * `PW_PERF_MODE=<mode> playwright test` in the demo project with its thresholds in `thresholds`:
+ * a thresholds run of 5 passes, a test run with confirmation (12-STAT-01…02 since 2.0); `code` is
+ * the exitCode of outcome.json (null without the file), `report` the parsed report.json.
  */
 function perf(
   mode: 'test' | 'thresholds',
   thresholds: string,
-): Promise<ProcessRun & { out: string; code: number | null }> {
+): Promise<ProcessRun & { out: string; code: number | null; report: PerfReport | null }> {
   const out = join(workspace.dir, `run ${++runs}`);
   return runNode([PLAYWRIGHT, 'test'], DEMO_PROJECT, {
     DEMO_URL: workspace.server.url,
     INTEGRATION_OUT: out,
     THRESHOLDS_DIR: join(workspace.dir, thresholds),
     PW_PERF_MODE: mode,
-    ...(mode === 'thresholds' ? { PW_PERF_PASSES: PASSES } : {}),
   }).then((run) => {
     const file = join(out, 'reports/pw-perf', 'outcome.json');
     const code = existsSync(file)
       ? (JSON.parse(readFileSync(file, 'utf8')) as { exitCode: number }).exitCode
       : null;
-    return { ...run, out, code };
+    const reportFile = join(out, 'reports/pw-perf', 'report.json');
+    const report = existsSync(reportFile)
+      ? (JSON.parse(readFileSync(reportFile, 'utf8')) as PerfReport)
+      : null;
+    return { ...run, out, code, report };
   });
 }
 
@@ -94,6 +106,11 @@ describe('statistical tests', () => {
     expect(run.code, run.output).toBe(2);
     expect(run.output).toMatch(violation);
     expect(run.output).toMatch(slowest);
+    // Confirmed in 3 of 3 passes (D-59).
+    const median = run.report?.endpoints['GET /api/cart']?.evaluation?.checks.find(
+      (c) => c.rule === 'median',
+    );
+    expect(median?.confirmation?.status).toBe('confirmed');
   });
 
   test('12-STAT-02 without changes at most 1 of 10 runs fails on noise', async () => {
@@ -101,14 +118,24 @@ describe('statistical tests', () => {
     const thresholds = await perf('thresholds', 'stat-02');
     expect(thresholds.status, thresholds.output).toBe(0);
     const codes: (number | null)[] = [];
+    // Passes of each run: 1 without confirmation, 2–3 with it (time cost, R-12).
+    const passes: number[] = [];
     for (let i = 0; i < 10; i++) {
       await setDelays(100 + i);
       const run = await perf('test', 'stat-02');
       expect([0, 2], run.output).toContain(run.code);
       codes.push(run.code);
+      passes.push(run.report?.passes.completed ?? 0);
     }
     const falseAlarms = codes.filter((code) => code === 2).length;
-    recordResult('12-STAT-02', { runs: codes.length, exitCodes: codes, falseAlarms, limit: 1 });
+    recordResult('12-STAT-02', {
+      runs: codes.length,
+      exitCodes: codes,
+      falseAlarms,
+      limit: 1,
+      confirmationPass1: passes.filter((n) => n >= 2).length,
+      confirmationPass2: passes.filter((n) => n >= 3).length,
+    });
     expect(falseAlarms).toBeLessThanOrEqual(1);
   });
 
