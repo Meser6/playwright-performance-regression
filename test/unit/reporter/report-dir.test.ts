@@ -89,6 +89,7 @@ describe('04-REQ-71 emptying report.dir', () => {
       'outcome.json',
       'report.html',
       'report.json',
+      'summary.md',
     ]);
     expect(readFileSync(join(results, 'report.html'), 'utf8')).not.toBe('old report');
   });
@@ -116,6 +117,7 @@ describe('04-REQ-71 emptying report.dir', () => {
       'outcome.json',
       'report.html',
       'report.json',
+      'summary.md',
     ]);
   });
 

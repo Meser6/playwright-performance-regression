@@ -10,6 +10,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -192,7 +193,7 @@ describe('confirmation passes through the test script (04-REQ-76)', () => {
     ).exitCode;
 
   test(
-    '04-AC-71 16-AC-07 a slowdown in every pass runs the script 3 times and fails the run',
+    '04-AC-71 04-AC-79 16-AC-07 19-AC-07 a slowdown in every pass runs the script 3 times and fails the run',
     async () => {
       // 6 calls per pass: the first is cold, 5 warm ones are evaluated (08-REQ-41).
       const result = await withLimit(() =>
@@ -214,6 +215,15 @@ describe('confirmation passes through the test script (04-REQ-76)', () => {
       // 16-AC-07: one junit.xml, written by pass 1 with the evaluation of all passes.
       const junit = readFileSync(join(dir, 'reports/pw-perf', 'junit.xml'), 'utf8');
       expect(junit).toContain(`name="${SLOW}"`);
+      // 04-AC-79 19-AC-07: one summary.md of all passes, after junit.xml and before outcome.json.
+      const file = (name: string): string => join(dir, 'reports/pw-perf', name);
+      const summary = readFileSync(file('summary.md'), 'utf8');
+      expect(summary.match(/pw-perf-summary:/gu)).toHaveLength(1);
+      expect(summary).toContain(`| ❌ | \`${SLOW}\` |`);
+      const [a = 0, b = 0, c = 0] = ['junit.xml', 'summary.md', 'outcome.json'].map(
+        (name) => statSync(file(name)).mtimeMs,
+      );
+      expect(a <= b && b <= c, [a, b, c].join(' ')).toBe(true);
       // A 1.x file with entries: the thresholds were measured on 1 worker (01-REQ-44, D-62).
       expect(result.output).toContain(
         'Workers  │ 1 (thresholds from 1.x were measured on 1 worker)',

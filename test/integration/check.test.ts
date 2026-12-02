@@ -44,6 +44,7 @@ describe('check', () => {
       expect(existsSync(join(dir, 'reports/pw-perf', 'report.json'))).toBe(false);
       // 16-AC-05: a check writes no junit.xml.
       expect(existsSync(join(dir, 'reports/pw-perf', 'junit.xml'))).toBe(false);
+      expect(existsSync(join(dir, 'reports/pw-perf', 'summary.md'))).toBe(false);
       expect(readdirSync(dir).filter((f) => f.startsWith('pw-perf-thresholds'))).toEqual([]);
       expect(existsSync(join(dir, 'reports/pw-perf', 'outcome.json'))).toBe(false);
       expect(existsSync(stateDir(runId))).toBe(false);

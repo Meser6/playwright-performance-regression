@@ -22,3 +22,7 @@ const cache = join(
 // PLAYWRIGHT_TRANSFORM_CACHE_DIR first.
 process.env.PLAYWRIGHT_TRANSFORM_CACHE_DIR = cache;
 process.env.PWTEST_CACHE_DIR = cache;
+
+// The runs of the tests must not add their summaries to the job summary of this repository's CI;
+// tests of that feature set the variable themselves.
+delete process.env.GITHUB_STEP_SUMMARY;

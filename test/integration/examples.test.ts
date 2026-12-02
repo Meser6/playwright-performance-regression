@@ -55,7 +55,7 @@ describe.each([
   });
 
   test(
-    '01-AC-05 a thresholds run then a test run pass with the derived thresholds',
+    '01-AC-05 19-AC-07 a thresholds run then a test run pass with the derived thresholds',
     async () => {
       const scripts = (
         JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
@@ -77,6 +77,8 @@ describe.each([
       expect(existsSync(join(dir, 'pw-perf-thresholds.json'))).toBe(true);
       // 16-REQ-14: no junit.xml in thresholds mode.
       expect(existsSync(join(dir, 'reports/pw-perf/junit.xml'))).toBe(false);
+      const summary = (): string => readFileSync(join(dir, 'reports/pw-perf/summary.md'), 'utf8');
+      expect(summary()).toContain('### Thresholds file `pw-perf-thresholds.json` (new)');
       expect(endpointKeys(thresholds).filter((key) => key.includes('/api/'))).toEqual(keys);
       if (name === 'with-setup') {
         // The page object's test.step, measured by default (13-REQ-16, 03-REQ-18, docs/steps.md).
@@ -97,16 +99,26 @@ describe.each([
       expectStatus(run, 0);
       expect(run.report?.mode).toBe('test');
       expect(existsSync(join(dir, 'reports/pw-perf/report.html'))).toBe(true);
+      expect(summary()).toMatch(
+        /^<!-- pw-perf-summary:test:[^ ]+ -->\n\n## (?:✅|⚠️) Performance: PASSED/u,
+      );
     },
     RUN_TIMEOUT,
   );
 
   test.runIf(name === 'basic')(
-    '16-AC-05 a test run writes reports/pw-perf/junit.xml; with report.junit false it does not',
+    '16-AC-05 19-AC-08 a test run writes junit.xml and the job summary; report.junit false turns junit.xml off',
     async () => {
       const junit = join(dir, 'reports/pw-perf/junit.xml');
-      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
+      const job = join(dir, 'step-summary.md');
+      writeFileSync(job, 'existing');
+      const run = await harness.run(dir, {
+        env: { PW_PERF_MODE: 'test', GITHUB_STEP_SUMMARY: job },
+      });
       expectStatus(run, 0);
+      expect(readFileSync(job, 'utf8')).toBe(
+        `existing\n\n${readFileSync(join(dir, 'reports/pw-perf/summary.md'), 'utf8')}`,
+      );
       const xml = readFileSync(junit, 'utf8');
       expect(
         xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="pw-perf"'),
