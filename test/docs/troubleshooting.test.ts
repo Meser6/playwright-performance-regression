@@ -36,7 +36,10 @@ const PREFIXES = [
 const CODE = `(?:${PREFIXES.join('|')})_[A-Z0-9_]+`;
 
 /** Withdrawn codes: their sections stay, marked "withdrawn in <version>", for old CI logs. */
-const WITHDRAWN = ['RUN_SHARDED'];
+const WITHDRAWN = ['RUN_SHARDED', 'CONFIG_PERCENTILE_IS_P99', 'EVAL_PERCENTILE_MISMATCH'];
+
+/** Codes of 2.0.0 that are documented before the feature that emits them is merged. */
+const UPCOMING = ['REPORT_SUMMARY_WRITE_FAILED'];
 
 /**
  * Codes appear in src/ in two forms:
@@ -91,7 +94,7 @@ describe('docs', () => {
   test('13-AC-06 docs/troubleshooting.md has no section for a code that src/ no longer emits', () => {
     const codes = codesInSource();
     const stale = [...documentedCodes()]
-      .filter((code) => !codes.has(code) && !WITHDRAWN.includes(code))
+      .filter((code) => !codes.has(code) && ![...WITHDRAWN, ...UPCOMING].includes(code))
       .sort();
     expect(stale, 'sections of codes that do not exist').toEqual([]);
   });
@@ -102,7 +105,7 @@ describe('docs', () => {
     for (const code of WITHDRAWN) {
       expect(codes.has(code), code).toBe(false);
       const section = text.split(/^### /mu).find((s) => s.startsWith(`${code}\n`)) ?? '';
-      expect(section, code).toMatch(/withdrawn in \d+\.\d+\.\d+/iu);
+      expect(section, code).toMatch(/(?:withdrawn|removed) in \d+\.\d+\.\d+/iu);
     }
   });
 

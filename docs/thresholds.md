@@ -126,7 +126,8 @@ added. A time limit that grows by more than `thresholds.loosenWarnRelative` (50%
 
 ## Reviewing the diff
 
-Every thresholds run prints the diff per file and writes it as Markdown to
+Every thresholds run prints one sentence per file (how many endpoints got slower, faster, are new or
+unchanged) with the 10 biggest changes, and writes the whole diff as Markdown to
 `reports/pw-perf/thresholds-diff.md`, ready to paste into the pull request description. Each key is
 listed as added, removed, loosened, tightened, mixed, unchanged, locked, unseen or skipped, with
 the old and new limits.
@@ -214,9 +215,9 @@ hand-written.
 
 When the file has entries but some keys of the run do not (usually new endpoints or steps, or
 keys renamed by a code or normalization change), a test-mode run warns with
-`THRESHOLDS_KEYS_ON_DEFAULTS`, once per kind, and the console prints a table of those keys under
-the counters: kind, key, samples, median, the evaluated percentile, the default limits applied
-(median / percentile) and the result, keys with a violation first, at most 10 rows. Derive
+`THRESHOLDS_KEYS_ON_DEFAULTS`, once per kind, and the console prints a table of those keys:
+the endpoint or step, its median, the default limit and the result, keys over the limit first, at
+most 10 rows. Derive
 thresholds again (`PW_PERF_MODE=thresholds npm run e2e`) to add entries for them; locked entries
 are kept.
 
@@ -244,9 +245,9 @@ default), because many tests call 4xx on purpose. This is how every 1.0.x run en
 with `checks: { nonSuccess: { enabled: false } }`:
 
 ```text
-╭───────────────────────────────────────────────╮
-│ ✅  PASSED  no violations in 8 evaluated keys │
-╰───────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────╮
+│ ✅  PASSED  nothing too slow or failing (7 endpoints and 1 step checked) │
+╰──────────────────────────────────────────────────────────────────────────╯
 ```
 
 The endpoints table shows why, in the samples column:
@@ -256,10 +257,11 @@ The endpoints table shows why, in the samples column:
 Since 1.1.0 the run at least warns, also with the rule turned off:
 
 ```text
-│ ⚠ THRESHOLDS_ENTRY_NOT_TIMED: 1 endpoint key with thresholds was not timed because its responses were not            │
-│   successful: GET /api/products (20 × 401).                                                                          │
-│   Hint: Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key    │
-│         when its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later).                │
+  ⚠ THRESHOLDS_ENTRY_NOT_TIMED: 1 endpoint key with thresholds was not timed because its responses were not successful:
+    GET /api/products (20 × 401).
+    Hint: Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key when
+          its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later).
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v1.0.1/docs/troubleshooting.md#thresholds_entry_not_timed
 ```
 
 ### 3. With the `nonSuccess` rule (1.1.0): the run fails
@@ -267,20 +269,19 @@ Since 1.1.0 the run at least warns, also with the rule turned off:
 The thresholds run wrote `maxNonSuccessRate` for the entry (5% here, the minimum of the margin;
 the share in the thresholds run was 0). The test run has 20 of 20 responses outside the success
 statuses: a share of 1.000, and the lower 95% confidence bound of 0.839 is compared with the
-limit, so even a few samples cannot fail the rule by chance. The column `n` shows `20/20`: all 20
-samples count for this rule, none of them is timed.
+limit, so even a few samples cannot fail the rule by chance. The console says it in plain words:
+how many responses failed now, how many in the thresholds run, and the limit.
 
 ```text
-┌────┬──────┬────────────────────────────────┬────────────┬───────────────┬───────┬────────┬──────┬──────┬──────┐
-│    │ kind │ key                            │ rule       │        actual │ limit │   over │    n │ src  │ flag │
-├────┼──────┼────────────────────────────────┼────────────┼───────────────┼───────┼────────┼──────┼──────┼──────┤
-│ ❌ │ api  │ GET /api/products              │ nonSuccess │ 0.839 (1.000) │ 0.050 │ +79 pp │ 20/2 │ file │      │
-└────┴──────┴────────────────────────────────┴────────────┴───────────────┴───────┴────────┴──────┴──────┴──────┘
-  Workload: 1 pass · 1 worker · 60 samples (thresholds run: 10 passes · 1 worker · 80 samples)
+┌────┬───────────────────┬─────────────────────────────────────────────────────────┬───────────────┐
+│    │ endpoint          │ what changed                                            │ result        │
+├────┼───────────────────┼─────────────────────────────────────────────────────────┼───────────────┤
+│ ❌ │ GET /api/products │ 100% of responses were 401 (20 of 20; was 0%, limit 5%) │ fails the run │
+└────┴───────────────────┴─────────────────────────────────────────────────────────┴───────────────┘
 
-╭──────────────────────────────────────────────────────────╮
-│ ❌  FAILED  1 blocking violation in 1 key (tolerance: 0) │
-╰──────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────────╮
+│ ❌  FAILED  1 endpoint with failing responses │
+╰───────────────────────────────────────────────╯
 ```
 
 In the key details of the HTML report, the checks table and the durations of the unsuccessful
@@ -301,10 +302,7 @@ not comparable with percentiles of 30, and a key whose share of the traffic chan
 change of the tests or of the application. The run warns without blocking:
 
 ```text
-│ ⚠ THRESHOLDS_WORKLOAD_SHIFT: 1 endpoint key gets a different share of the traffic than in the thresholds run: GET    │
-│   /api/cart 3.0 → 1.0 samples per pass (×0.33).                                                                      │
-│   Hint: A change of the tests or fixtures changes the number of samples and the percentiles; after an intended       │
-│         change, derive thresholds again with `PW_PERF_MODE=thresholds <your test command>`.                          │
+ℹ Information (2): STATS_COLD_SLOW, THRESHOLDS_WORKLOAD_SHIFT — details in the report (Warnings).
 ```
 
 The key details compare the two runs:
@@ -314,8 +312,7 @@ The key details compare the two runs:
 Read it as a question: did the tests or the application change on purpose? If yes (a fixture
 change, tests removed or added, a page that calls the endpoint less), derive thresholds again in
 that pull request, so the limits come from the new workload. If not, find out why the calls
-disappeared before trusting the result. The `Workload:` line under the results table shows the
-same for the whole run.
+disappeared before trusting the result.
 
 ### 5. Cold samples: the first call is set apart
 
@@ -327,13 +324,8 @@ calls `GET /api/prices` once per pass, so all its samples are cold and stay in t
 median of 10 samples does not depend on one slow call); the warning compares the slow call with the
 p50 of all its samples.
 
-```text
-│ ⚠ STATS_COLD_SLOW: 1 key is much slower on the first call (cold start): GET api/api/prices 450 ms vs warm p50 65 ms  │
-│   (×6.9).                                                                                                            │
-│   Hint: The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in  │
-│         that pass. To measure the first calls too, warm the application up before the tests or set                   │
-│         measure.coldSamples to 0.                                                                                    │
-```
+The warning is `STATS_COLD_SLOW` in the `ℹ Information` line above; the Warnings tab of the report
+names the endpoint and both times.
 
 ![Cold vs warm of GET api/api/prices: the first call several times slower than the p50 of all samples](img/fast-failure-cold.png)
 

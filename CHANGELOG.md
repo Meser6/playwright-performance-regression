@@ -88,9 +88,22 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
 - Thresholds files record the number of shards of the thresholds run (`generated.shards`); a
   measurement split into another number of shards gets `EVAL_WORKERS_DIFFER`, and the thresholds
   diff shows `Workers: 3 → 3 × 4 shards`.
-- The `n` column of the console shows the samples per pass on both sides (`12/14`), and the
-  `Workload:` line counts the main pass of a measurement run with the workers and shards of both
-  runs. The workload comparison of a run with confirmation passes no longer divides by them.
+- **The console in plain language.** The summary of a measurement run says what changed instead of
+  rule names and statistics: `median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes)`
+  and `80% of responses were 401 (16 of 20; was 0%, limit 5%)`, whether it fails the run, and lines
+  `Checked:`, `Confirmation:` and `Environment:` instead of the counters table. `Next:` names the
+  endpoint and the likely cause, also when there is nothing to do. The HTML report (verdict card,
+  violations, key details) and `junit.xml` use the same sentences. The thresholds diff is one
+  sentence per file with the 10 biggest changes; `thresholds-diff.md` keeps every row.
+- **Warnings in two groups.** `Requires action` shows each warning with its hint and a `Docs:` link
+  to its section in `docs/troubleshooting.md` of the installed version; `Information` is one line
+  of codes in the console, with the full text in the report. Repeated warnings are one entry
+  (`COLLECTOR_REQUESTS_PENDING ×10, e.g.: …`). Configuration errors and the messages of the setup
+  wizard have the same link. The HTML report no longer says `PASSED WITH WARNINGS` for a run that
+  only has warnings: the verdict is the one of the console.
+- `junit.xml`: the property `pw-perf.passes` counts the planned passes (`1/1`, was `3/1` with
+  confirmation), and the new `pw-perf.confirmationPasses` the confirmation passes.
+- The workload comparison of a run with confirmation passes no longer divides by them.
 - `CONFIG_SLOW_MO` is information: the same `slowMo` in both runs gives no false alarms; it only
   makes step timings less sensitive.
 - **BREAKING:** configuration options after the new method. The options of the removed rules and
