@@ -765,7 +765,7 @@
       },
       "GET /api/tickets": {
         "count": 13,
-        "successCount": 8,
+        "successCount": 13,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
@@ -777,36 +777,25 @@
           "node": 0
         },
         "stats": {
-          "min": 306,
-          "avg": 308.9,
-          "max": 312,
+          "min": 305,
+          "avg": 310,
+          "max": 315,
           "percentiles": {
-            "p50": 308.5,
-            "p90": 311.3,
-            "p95": 311.7,
-            "p99": 311.9
+            "p50": 310,
+            "p90": 313.8,
+            "p95": 314.4,
+            "p99": 314.9
           }
         },
         "ttfb": {
-          "p50": 185.1,
-          "p95": 187,
-          "otherP50": 123.4
+          "p50": 186,
+          "p95": 188.6,
+          "otherP50": 124
         },
         "slowest": [
           {
-            "duration": 312,
-            "startedAt": "2026-11-26T10:00:01.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 0
-            }
-          },
-          {
-            "duration": 311,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 315,
+            "startedAt": "2026-11-26T10:01:00.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
@@ -816,14 +805,25 @@
             }
           },
           {
-            "duration": 310,
-            "startedAt": "2026-11-26T10:02:01.000Z",
+            "duration": 314,
+            "startedAt": "2026-11-26T10:02:00.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
               "repeatEachIndex": 2
+            }
+          },
+          {
+            "duration": 313,
+            "startedAt": "2026-11-26T10:03:00.000Z",
+            "test": {
+              "title": "tickets › opens the list",
+              "project": "chromium",
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "repeatEachIndex": 3
             }
           }
         ],
@@ -838,6 +838,7 @@
         ],
         "samples": {
           "durations": [
+            305,
             306,
             307,
             308,
@@ -845,7 +846,11 @@
             309,
             310,
             311,
-            312
+            312,
+            312,
+            313,
+            314,
+            315
           ],
           "sampled": false
         },
@@ -855,13 +860,13 @@
             316.2
           ],
           "counts": [
-            8
+            13
           ]
         },
         "cold": {
           "count": 5,
-          "excluded": true,
-          "reason": null,
+          "excluded": false,
+          "reason": "too-few-samples",
           "durations": [
             305,
             315,
@@ -1017,7 +1022,7 @@
             },
             "now": {
               "count": 13,
-              "successCount": 8,
+              "successCount": 13,
               "passes": 5,
               "workers": 1,
               "share": 0.6842

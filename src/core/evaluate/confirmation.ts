@@ -424,7 +424,8 @@ export const CONFIRMATION_OFF_WARNING: Issue = {
   hint: 'Turn them on again (run.confirm: true) unless the tests must not run twice; without confirmation a single pass gives a false alarm in almost every run.',
 };
 
-const RETRY_HINT =
+/** Hint for tests that fail only when the test command runs again (09-REQ-51, 10-REQ-15). */
+export const RETRY_HINT =
   'Tests that fail only when the test command runs again usually need their data prepared again: run the measurement through the npm script that prepares the test data. For flaky tests, set retries in the Playwright config.';
 
 /** Why a confirmation pass gave no value (09-REQ-51). */

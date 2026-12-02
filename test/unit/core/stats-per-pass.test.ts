@@ -275,3 +275,112 @@ describe('confirmation passes (08-REQ-48, D-59)', () => {
     expect(agg.passData(2).api[KEY]).toEqual({ pass: 2, n: 5, median: 102 });
   });
 });
+
+describe('cold samples and failed tests of a thresholds run (08-REQ-42, 08-REQ-48)', () => {
+  function testMeta(title: string, pass: number, failed: boolean, start = START): TestMeta {
+    const file = `tests/${title}.spec.ts`;
+    return {
+      identity: testIdentity('chromium', file, title),
+      // The repetition index is shifted by the pass in resultId (08-REQ-08).
+      resultId: resultId(`${file}:${title}`, pass - 1, 0),
+      title,
+      project: 'chromium',
+      file,
+      line: 1,
+      repeatEachIndex: 0,
+      retry: 0,
+      failed,
+      startTime: start,
+    };
+  }
+
+  function add(agg: Aggregator, test: TestMeta, durations: number[]): void {
+    durations.forEach((d, ordinal) => {
+      agg.addRequest(KEY, request(test, ordinal, d), 'https://app.example', '', 'chromium');
+    });
+    agg.endResult(test);
+  }
+
+  test('08-AC-32 3 calls per pass keep the cold one in the pass medians and the aggregate alike', () => {
+    const passes = (calls: number[], n: number) => {
+      const agg = new Aggregator(options({ coldSamples: 1 }));
+      for (let pass = 1; pass <= n; pass++) {
+        if (pass > 1) agg.newSegment(pass);
+        add(agg, testMeta('A', pass, false, START + pass * 60_000), calls);
+      }
+      return agg.finalize();
+    };
+    const three = passes([900, 100, 110], 5);
+    const perPass = three.passes.api[KEY];
+    expect(perPass?.perPass).toEqual([1, 2, 3, 4, 5].map((pass) => ({ pass, n: 3, median: 110 })));
+    // The aggregate keeps the cold samples too: its p50 is the center of the pass data.
+    const agg = three.endpoints[KEY];
+    expect(agg?.cold).toMatchObject({ excluded: false, reason: 'too-few-samples' });
+    expect(agg?.successCount).toBe(15);
+    expect(agg?.stats?.percentiles['p50']).toBe(
+      keyBaseline(perPass?.perPass ?? [], perPass?.pooled ?? [], { frequentMinSamplesPerPass: 3 })
+        ?.center,
+    );
+    // A test run with one pass treats the key alike.
+    expect(passes([900, 100, 110], 1).passes.api[KEY]?.perPass).toEqual([
+      { pass: 1, n: 3, median: 110 },
+    ]);
+    const seven = passes([900, 100, 101, 102, 103, 104, 105], 5);
+    expect(seven.passes.api[KEY]?.perPass.every((p) => p.n === 6 && p.median === 102.5)).toBe(true);
+    expect(seven.endpoints[KEY]?.cold?.excluded).toBe(true);
+  });
+
+  test('08-AC-37 a later pass leaves out tests that passed in pass 1 and failed there', () => {
+    const agg = new Aggregator(options());
+    const plain = new Aggregator(options());
+    for (const a of [agg, plain]) {
+      // Pass 1: A and B pass, C fails.
+      add(a, testMeta('A', 1, false), [100]);
+      add(a, testMeta('B', 1, false), [100, 102]);
+      add(a, testMeta('C', 1, true), [104]);
+      a.newSegment(2);
+      add(a, testMeta('A', 2, true), [900]);
+      add(a, testMeta('B', 2, false), [101, 103]);
+      add(a, testMeta('C', 2, false), [105]);
+      a.newSegment(3);
+      add(a, testMeta('A', 3, false), [99]);
+      add(a, testMeta('B', 3, false), [100, 104]);
+      add(a, testMeta('C', 3, false), [102]);
+    }
+    const result = agg.finalize();
+    expect(result.passes.api[KEY]?.perPass).toEqual([
+      { pass: 1, n: 4, median: 101 },
+      { pass: 2, n: 3, median: 103 },
+      { pass: 3, n: 4, median: 101 },
+    ]);
+    // The baseline has no sample of A from pass 2.
+    expect(result.passes.api[KEY]?.pooled).not.toContain(900);
+    // The aggregate keeps all samples of all tests.
+    const key = result.endpoints[KEY];
+    expect(key?.count).toBe(12);
+    expect(key?.successCount).toBe(12);
+    expect(key?.stats?.max).toBe(900);
+    expect(agg.failedInLaterPasses()).toEqual([
+      { project: 'chromium', file: 'tests/A.spec.ts', title: 'A' },
+    ]);
+    plain.finalize();
+  });
+
+  test('a later pass chooses its cold samples from the samples that are left', () => {
+    const agg = new Aggregator(options({ coldSamples: 1 }));
+    add(agg, testMeta('A', 1, false, START), [100]);
+    add(agg, testMeta('B', 1, false, START + 10), [900, 100, 101, 102, 103, 104, 105]);
+    agg.newSegment(2);
+    // A starts first and fails only here: the cold sample of the pass data is B's first one.
+    add(agg, testMeta('A', 2, true, START + 60_000), [700]);
+    add(agg, testMeta('B', 2, false, START + 60_010), [900, 100, 101, 102, 103, 104, 105]);
+    const result = agg.finalize();
+    expect(result.passes.api[KEY]?.perPass).toEqual([
+      { pass: 1, n: 7, median: 103 },
+      { pass: 2, n: 6, median: 102.5 },
+    ]);
+    // The aggregate has A's sample of pass 2 as the cold one, and keeps B's 900 among the warm.
+    expect(result.endpoints[KEY]?.cold?.durations).toEqual([100, 700]);
+    expect(result.endpoints[KEY]?.stats?.max).toBe(900);
+  });
+});

@@ -39,7 +39,7 @@ describe('key details of 1.1.0 (11-REQ-61, 11-REQ-62)', () => {
     expect(tickets).toContain('<h4>Cold vs warm');
     expect(tickets).toContain('<span class="sub">first calls in each pass</span>');
     expect(tickets).toContain(
-      'First 5 calls 1840 ms, 1780 ms, 1720 ms, 1660 ms, 1600 ms · max 1840 ms · warm p50 120 ms · <b class="wv">×15.3</b>',
+      'First 5 calls 1840 ms, 1780 ms, 1720 ms, 1660 ms, 1600 ms · max 1840 ms · warm p50 119 ms · <b class="wv">×15.5</b>',
     );
     expect(tickets).toContain('Cold samples are not evaluated.');
     expect(details(markup, 'GET /api/users')).toContain(

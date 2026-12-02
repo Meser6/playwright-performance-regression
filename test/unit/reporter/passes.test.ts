@@ -230,9 +230,10 @@ describe('passes of the first pass (04-REQ-64)', () => {
     runPass(s, 1);
     await s.end({ status: 'passed' });
     const cold = readReport().endpoints['GET /api/items/:id']?.cold;
-    // The first call of each of the 3 passes is cold (08-REQ-41).
+    // The first call of each of the 3 passes is cold (08-REQ-41); with 3 calls per pass it stays
+    // in the statistics, decided in each pass (08-REQ-42).
     expect(cold?.count).toBe(3);
-    expect(cold?.excluded).toBe(true);
+    expect(cold?.excluded).toBe(false);
   });
 
   test('04-AC-43 a pass without a pass file is RUN_PASS_FAILED; the other passes are evaluated', async () => {

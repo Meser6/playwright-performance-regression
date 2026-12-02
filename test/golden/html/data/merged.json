@@ -252,10 +252,10 @@
           "reason": "too-few-samples",
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 5,
+            "line": 18,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › opens the list"
+            "title": "tickets › filters the list"
           },
           "warmP50": 108
         },
@@ -413,10 +413,10 @@
           "reason": "too-few-samples",
           "test": {
             "file": "tests/admin.spec.ts",
-            "line": 7,
+            "line": 21,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "admin › opens the tickets"
+            "title": "admin › exports the tickets"
           },
           "warmP50": 128
         },
@@ -570,16 +570,16 @@
             1400,
             125
           ],
-          "excluded": true,
+          "excluded": false,
           "max": 1400,
           "ratio": 11.2,
-          "reason": null,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 5,
+            "line": 18,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › opens the list"
+            "title": "tickets › filters the list"
           },
           "warmP50": 125
         },
@@ -615,7 +615,7 @@
         "hints": [],
         "histogram": {
           "counts": [
-            4,
+            8,
             0,
             0,
             0,
@@ -640,8 +640,8 @@
             0,
             0,
             0,
-            1,
-            1
+            2,
+            2
           ],
           "edges": [
             115.5,
@@ -708,10 +708,21 @@
           }
         ],
         "samples": {
-          "retained": 6,
+          "retained": 12,
           "sampled": false
         },
         "slowest": [
+          {
+            "duration": 1400,
+            "startedAt": "2026-11-26T10:00:00.000Z",
+            "test": {
+              "file": "tests/admin.spec.ts",
+              "line": 7,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "admin › opens the tickets"
+            }
+          },
           {
             "duration": 1400,
             "startedAt": "2026-11-26T10:00:00.000Z",
@@ -728,21 +739,10 @@
             "startedAt": "2026-11-26T10:00:00.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
-              "line": 18,
+              "line": 5,
               "project": "chromium",
               "repeatEachIndex": 0,
-              "title": "tickets › filters the list"
-            }
-          },
-          {
-            "duration": 125,
-            "startedAt": "2026-11-26T10:01:00.000Z",
-            "test": {
-              "file": "tests/admin.spec.ts",
-              "line": 21,
-              "project": "chromium",
-              "repeatEachIndex": 1,
-              "title": "admin › exports the tickets"
+              "title": "tickets › opens the list"
             }
           }
         ],
@@ -752,15 +752,15 @@
           "min": 118,
           "percentiles": {
             "p50": 125,
-            "p90": 1350,
-            "p95": 1375,
-            "p99": 1395
+            "p90": 1390,
+            "p95": 1400,
+            "p99": 1400
           }
         },
         "statuses": {
           "200": 12
         },
-        "successCount": 6,
+        "successCount": 12,
         "testCount": 4,
         "timeSources": {
           "browser": 12,
@@ -799,7 +799,7 @@
         "ttfb": {
           "otherP50": 50,
           "p50": 75,
-          "p95": 825
+          "p95": 840
         }
       }
     },
@@ -1474,10 +1474,10 @@
           "reason": "too-few-samples",
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 5,
+            "line": 18,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › opens the list"
+            "title": "tickets › filters the list"
           },
           "warmP50": 108
         },
@@ -1642,10 +1642,10 @@
           "reason": "too-few-samples",
           "test": {
             "file": "tests/admin.spec.ts",
-            "line": 7,
+            "line": 21,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "admin › opens the tickets"
+            "title": "admin › exports the tickets"
           },
           "warmP50": 128
         },
@@ -1806,16 +1806,16 @@
             1400,
             125
           ],
-          "excluded": true,
+          "excluded": false,
           "max": 1400,
           "ratio": 11.2,
-          "reason": null,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 5,
+            "line": 18,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › opens the list"
+            "title": "tickets › filters the list"
           },
           "warmP50": 125
         },
@@ -1851,7 +1851,7 @@
         "hints": [],
         "histogram": {
           "counts": [
-            4,
+            8,
             0,
             0,
             0,
@@ -1876,8 +1876,8 @@
             0,
             0,
             0,
-            1,
-            1
+            2,
+            2
           ],
           "edges": [
             115.5,
@@ -1946,15 +1946,32 @@
         "samples": {
           "durations": [
             118,
+            118,
+            121,
             121,
             125,
             125,
+            125,
+            125,
             1300,
+            1300,
+            1400,
             1400
           ],
           "sampled": false
         },
         "slowest": [
+          {
+            "duration": 1400,
+            "startedAt": "2026-11-26T10:00:00.000Z",
+            "test": {
+              "file": "tests/admin.spec.ts",
+              "line": 7,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "admin › opens the tickets"
+            }
+          },
           {
             "duration": 1400,
             "startedAt": "2026-11-26T10:00:00.000Z",
@@ -1971,21 +1988,10 @@
             "startedAt": "2026-11-26T10:00:00.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
-              "line": 18,
+              "line": 5,
               "project": "chromium",
               "repeatEachIndex": 0,
-              "title": "tickets › filters the list"
-            }
-          },
-          {
-            "duration": 125,
-            "startedAt": "2026-11-26T10:01:00.000Z",
-            "test": {
-              "file": "tests/admin.spec.ts",
-              "line": 21,
-              "project": "chromium",
-              "repeatEachIndex": 1,
-              "title": "admin › exports the tickets"
+              "title": "tickets › opens the list"
             }
           }
         ],
@@ -1995,15 +2001,15 @@
           "min": 118,
           "percentiles": {
             "p50": 125,
-            "p90": 1350,
-            "p95": 1375,
-            "p99": 1395
+            "p90": 1390,
+            "p95": 1400,
+            "p99": 1400
           }
         },
         "statuses": {
           "200": 12
         },
-        "successCount": 6,
+        "successCount": 12,
         "testCount": 4,
         "timeSources": {
           "browser": 12,
@@ -2042,7 +2048,7 @@
         "ttfb": {
           "otherP50": 50,
           "p50": 75,
-          "p95": 825
+          "p95": 840
         }
       }
     },

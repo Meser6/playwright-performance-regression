@@ -663,10 +663,10 @@
             95,
             91
           ],
-          "excluded": true,
+          "excluded": false,
           "max": 95,
           "ratio": 0.99,
-          "reason": null,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
@@ -735,11 +735,15 @@
         "hints": [],
         "histogram": {
           "counts": [
-            2,
+            1,
+            1,
+            5,
             2,
             1
           ],
           "edges": [
+            82.54,
+            86.6,
             90.85,
             95.32,
             100,
@@ -775,7 +779,7 @@
           }
         ],
         "samples": {
-          "retained": 5,
+          "retained": 10,
           "sampled": false
         },
         "slowest": [
@@ -814,20 +818,20 @@
           }
         ],
         "stats": {
-          "avg": 96,
+          "avg": 93.1,
           "max": 100,
-          "min": 92,
+          "min": 85,
           "percentiles": {
-            "p50": 96,
-            "p90": 99.6,
-            "p95": 99.8,
-            "p99": 100
+            "p50": 92.5,
+            "p90": 99.1,
+            "p95": 99.6,
+            "p99": 99.9
           }
         },
         "statuses": {
           "200": 10
         },
-        "successCount": 5,
+        "successCount": 10,
         "testCount": 2,
         "timeSources": {
           "browser": 10,
@@ -850,9 +854,9 @@
           }
         ],
         "ttfb": {
-          "otherP50": 38.4,
-          "p50": 57.6,
-          "p95": 59.9
+          "otherP50": 37,
+          "p50": 55.5,
+          "p95": 59.7
         }
       },
       "POST /graphql#GetTickets+GetUser": {
@@ -2071,10 +2075,10 @@
             95,
             91
           ],
-          "excluded": true,
+          "excluded": false,
           "max": 95,
           "ratio": 0.99,
-          "reason": null,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
@@ -2143,11 +2147,15 @@
         "hints": [],
         "histogram": {
           "counts": [
-            2,
+            1,
+            1,
+            5,
             2,
             1
           ],
           "edges": [
+            82.54,
+            86.6,
             90.85,
             95.32,
             100,
@@ -2184,8 +2192,13 @@
         ],
         "samples": {
           "durations": [
+            85,
+            88,
+            91,
+            92,
             92,
             93,
+            95,
             96,
             99,
             100
@@ -2228,20 +2241,20 @@
           }
         ],
         "stats": {
-          "avg": 96,
+          "avg": 93.1,
           "max": 100,
-          "min": 92,
+          "min": 85,
           "percentiles": {
-            "p50": 96,
-            "p90": 99.6,
-            "p95": 99.8,
-            "p99": 100
+            "p50": 92.5,
+            "p90": 99.1,
+            "p95": 99.6,
+            "p99": 99.9
           }
         },
         "statuses": {
           "200": 10
         },
-        "successCount": 5,
+        "successCount": 10,
         "testCount": 2,
         "timeSources": {
           "browser": 10,
@@ -2264,9 +2277,9 @@
           }
         ],
         "ttfb": {
-          "otherP50": 38.4,
-          "p50": 57.6,
-          "p95": 59.9
+          "otherP50": 37,
+          "p50": 55.5,
+          "p95": 59.7
         }
       },
       "POST /graphql#GetTickets+GetUser": {

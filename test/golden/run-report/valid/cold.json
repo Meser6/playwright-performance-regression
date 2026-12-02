@@ -355,7 +355,7 @@
     "warnings": [
       {
         "code": "STATS_COLD_SLOW",
-        "message": "2 keys are much slower on the first call (cold start): GET /api/tickets 1,840 ms vs warm p50 120 ms (×15.3), GET /api/users 900 ms vs warm p50 102 ms (×8.8).",
+        "message": "2 keys are much slower on the first call (cold start): GET /api/tickets 1,840 ms vs warm p50 119 ms (×15.5), GET /api/users 900 ms vs warm p50 102 ms (×8.8).",
         "hint": "The first calls in each pass stay out of the evaluated statistics when a key has enough warm samples (checks.time.median.minSamples). To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0."
       },
       {
@@ -369,40 +369,62 @@
       {
         "origin": "https://app.example",
         "label": "",
-        "requestCount": 25
+        "requestCount": 50
       }
     ],
     "endpoints": {
       "GET /api/tickets": {
-        "count": 10,
-        "successCount": 5,
+        "count": 35,
+        "successCount": 30,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 10
+          "200": 35
         },
         "timeSources": {
-          "browser": 10,
+          "browser": 35,
           "node": 0
         },
         "stats": {
-          "min": 116,
-          "avg": 120,
-          "max": 124,
+          "min": 115,
+          "avg": 119.5,
+          "max": 125,
           "percentiles": {
-            "p50": 120,
-            "p90": 123.6,
-            "p95": 123.8,
-            "p99": 124
+            "p50": 119,
+            "p90": 123.1,
+            "p95": 124,
+            "p99": 124.7
           }
         },
         "ttfb": {
-          "p50": 72,
-          "p95": 74.3,
-          "otherP50": 48
+          "p50": 71.4,
+          "p95": 74.4,
+          "otherP50": 47.6
         },
         "slowest": [
+          {
+            "duration": 125,
+            "startedAt": "2026-11-26T10:04:06.000Z",
+            "test": {
+              "title": "tickets › opens the list",
+              "project": "chromium",
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "repeatEachIndex": 4
+            }
+          },
+          {
+            "duration": 124,
+            "startedAt": "2026-11-26T10:00:02.000Z",
+            "test": {
+              "title": "tickets › opens the list",
+              "project": "chromium",
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "repeatEachIndex": 0
+            }
+          },
           {
             "duration": 124,
             "startedAt": "2026-11-26T10:01:01.000Z",
@@ -413,28 +435,6 @@
               "line": 12,
               "repeatEachIndex": 1
             }
-          },
-          {
-            "duration": 123,
-            "startedAt": "2026-11-26T10:04:01.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 4
-            }
-          },
-          {
-            "duration": 120,
-            "startedAt": "2026-11-26T10:02:01.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 2
-            }
           }
         ],
         "topTests": [
@@ -443,28 +443,55 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 10
+            "sampleCount": 35
           }
         ],
         "samples": {
           "durations": [
+            115,
+            115,
+            115,
+            115,
+            116,
+            116,
+            116,
             116,
             117,
+            118,
+            118,
+            119,
+            119,
+            119,
+            119,
+            119,
             120,
+            120,
+            120,
+            122,
+            122,
+            122,
             123,
-            124
+            123,
+            123,
+            123,
+            123,
+            124,
+            124,
+            125
           ],
           "sampled": false
         },
         "histogram": {
           "edges": [
+            110.1,
             115.5,
             121.2,
             127.1
           ],
           "counts": [
-            3,
-            2
+            4,
+            15,
+            11
           ]
         },
         "cold": {
@@ -479,8 +506,8 @@
             1600
           ],
           "max": 1840,
-          "warmP50": 120,
-          "ratio": 15.33,
+          "warmP50": 119,
+          "ratio": 15.46,
           "test": {
             "title": "tickets › opens the list",
             "project": "chromium",
@@ -494,28 +521,28 @@
         "perPass": [
           {
             "pass": 1,
-            "n": 2,
-            "median": 978.5
+            "n": 6,
+            "median": 119.5
           },
           {
             "pass": 2,
-            "n": 2,
-            "median": 952
+            "n": 6,
+            "median": 119.5
           },
           {
             "pass": 3,
-            "n": 2,
-            "median": 920
+            "n": 6,
+            "median": 119.5
           },
           {
             "pass": 4,
-            "n": 2,
-            "median": 888
+            "n": 6,
+            "median": 118.5
           },
           {
             "pass": 5,
-            "n": 2,
-            "median": 861.5
+            "n": 6,
+            "median": 120.5
           }
         ],
         "evaluation": {
@@ -532,8 +559,8 @@
             {
               "rule": "maxMedian",
               "pass": 1,
-              "n": 2,
-              "actual": 978.5,
+              "n": 6,
+              "actual": 119.5,
               "observed": null,
               "limit": 2000,
               "passed": true,
@@ -545,20 +572,20 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 978.5,
+                    "actual": 119.5,
                     "limit": 2000,
                     "factor": null,
-                    "n": 2,
+                    "n": 6,
                     "exceeded": false
                   }
                 ],
                 "shard": null
               },
-              "usage": 0.4893
+              "usage": 0.0598
             },
             {
               "rule": "errors",
-              "n": 10,
+              "n": 35,
               "actual": 0,
               "observed": 0,
               "limit": 0.05,
@@ -604,7 +631,7 @@
         "slowest": [
           {
             "duration": 900,
-            "startedAt": "2026-11-26T10:00:02.000Z",
+            "startedAt": "2026-11-26T10:00:07.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
@@ -615,7 +642,7 @@
           },
           {
             "duration": 105,
-            "startedAt": "2026-11-26T10:03:02.000Z",
+            "startedAt": "2026-11-26T10:03:07.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
@@ -626,7 +653,7 @@
           },
           {
             "duration": 102,
-            "startedAt": "2026-11-26T10:01:02.000Z",
+            "startedAt": "2026-11-26T10:01:07.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
@@ -817,7 +844,7 @@
       },
       "POST /api/orders": {
         "count": 10,
-        "successCount": 5,
+        "successCount": 10,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
@@ -830,35 +857,24 @@
         },
         "stats": {
           "min": 122,
-          "avg": 126.4,
-          "max": 130,
+          "avg": 128.3,
+          "max": 135,
           "percentiles": {
-            "p50": 126,
-            "p90": 129.6,
-            "p95": 129.8,
-            "p99": 130
+            "p50": 128.5,
+            "p90": 132.3,
+            "p95": 133.7,
+            "p99": 134.7
           }
         },
         "ttfb": {
-          "p50": 75.6,
-          "p95": 77.9,
-          "otherP50": 50.4
+          "p50": 77.1,
+          "p95": 80.2,
+          "otherP50": 51.4
         },
         "slowest": [
           {
-            "duration": 130,
-            "startedAt": "2026-11-26T10:00:04.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 0
-            }
-          },
-          {
-            "duration": 129,
-            "startedAt": "2026-11-26T10:03:04.000Z",
+            "duration": 135,
+            "startedAt": "2026-11-26T10:03:08.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
@@ -868,14 +884,25 @@
             }
           },
           {
-            "duration": 126,
-            "startedAt": "2026-11-26T10:01:04.000Z",
+            "duration": 132,
+            "startedAt": "2026-11-26T10:01:08.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
               "repeatEachIndex": 1
+            }
+          },
+          {
+            "duration": 131,
+            "startedAt": "2026-11-26T10:04:08.000Z",
+            "test": {
+              "title": "tickets › opens the list",
+              "project": "chromium",
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "repeatEachIndex": 4
             }
           }
         ],
@@ -892,9 +919,14 @@
           "durations": [
             122,
             125,
+            125,
             126,
+            128,
             129,
-            130
+            130,
+            131,
+            132,
+            135
           ],
           "sampled": false
         },
@@ -902,17 +934,19 @@
           "edges": [
             121.2,
             127.1,
-            133.4
+            133.4,
+            139.9
           ],
           "counts": [
-            3,
-            2
+            4,
+            5,
+            1
           ]
         },
         "cold": {
           "count": 5,
-          "excluded": true,
-          "reason": null,
+          "excluded": false,
+          "reason": "too-few-samples",
           "durations": [
             125,
             132,
@@ -1024,16 +1058,16 @@
           "file": "tests/app.spec.ts",
           "line": 12,
           "executions": 5,
-          "requestCount": 25,
+          "requestCount": 50,
           "errorCount": 0,
-          "totalMs": 11789,
+          "totalMs": 14775,
           "maxRequestMs": 1840,
           "keyCount": 3,
           "topKeys": [
             {
               "key": "GET /api/tickets",
-              "count": 10,
-              "totalMs": 9200
+              "count": 35,
+              "totalMs": 12186
             },
             {
               "key": "GET /api/users",
@@ -1060,9 +1094,9 @@
             "line": 12,
             "repeatEachIndex": 0
           },
-          "totalMs": 3112,
-          "requestCount": 5,
-          "spanMs": 4130,
+          "totalMs": 3714,
+          "requestCount": 10,
+          "spanMs": 9130,
           "requests": [
             {
               "offset": 0,
@@ -1078,18 +1112,48 @@
             },
             {
               "offset": 2000,
+              "duration": 124,
+              "key": "GET /api/tickets",
+              "status": "200"
+            },
+            {
+              "offset": 3000,
+              "duration": 120,
+              "key": "GET /api/tickets",
+              "status": "200"
+            },
+            {
+              "offset": 4000,
+              "duration": 116,
+              "key": "GET /api/tickets",
+              "status": "200"
+            },
+            {
+              "offset": 5000,
+              "duration": 123,
+              "key": "GET /api/tickets",
+              "status": "200"
+            },
+            {
+              "offset": 6000,
+              "duration": 119,
+              "key": "GET /api/tickets",
+              "status": "200"
+            },
+            {
+              "offset": 7000,
               "duration": 900,
               "key": "GET /api/users",
               "status": "200"
             },
             {
-              "offset": 3000,
+              "offset": 8000,
               "duration": 125,
               "key": "POST /api/orders",
               "status": "200"
             },
             {
-              "offset": 4000,
+              "offset": 9000,
               "duration": 130,
               "key": "POST /api/orders",
               "status": "200"

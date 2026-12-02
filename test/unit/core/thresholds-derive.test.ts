@@ -668,6 +668,20 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(r.value.files[0]?.changed).toBe(true);
   });
 
+  test('08-AC-37 THRESHOLDS_SOURCE_TESTS_FAILED names the tests that failed only in later passes', () => {
+    const report = runReport({ ...SPEC, passes: 3, tests: { unexpected: 2 } });
+    const r = deriveThresholds(report, cfg(), existing(), {
+      ...deriveOptions(),
+      failedInLaterPasses: [{ file: 'tests/orders.spec.ts' }],
+    });
+    if (!r.ok) throw new Error('refused');
+    const warning = r.value.warnings.find((w) => w.code === 'THRESHOLDS_SOURCE_TESTS_FAILED');
+    expect(warning?.message).toBe(
+      'The source report has 2 failed test executions; samples of failed tests may raise the thresholds. 1 test passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the baseline: tests/orders.spec.ts.',
+    );
+    expect(warning?.hint).toMatch(/prepares the test data/u);
+  });
+
   test('10-AC-17 a center 60% higher gives one THRESHOLDS_LOOSENED_MUCH with the entry count; 40% does not', () => {
     const at = (factor: number): DerivedThresholds => {
       const old = generatedEntry(Math.round(120 / factor), 0.016);

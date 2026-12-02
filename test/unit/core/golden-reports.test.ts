@@ -67,10 +67,11 @@ describe('golden run reports of 1.1.0 (02-REQ-43)', () => {
     const report = goldenReportCase('merged').input;
     expect(report.shards?.total).toBe(2);
     expect(report.shards?.list.map((s) => s.index)).toEqual([1, 2]);
-    // One cold sample per shard and pass: 2 shards × 3 passes (17-REQ-15, 17-AC-11).
+    // One cold sample per shard and pass: 2 shards × 3 passes (17-REQ-15, 17-AC-11); 2 calls
+    // per shard and pass leave too few warm samples, so they stay (08-REQ-42).
     expect(report.endpoints['GET /api/tickets']?.cold).toMatchObject({
       count: 6,
-      excluded: true,
+      excluded: false,
       max: 1400,
     });
     expect(report.endpoints['GET /api/tickets']?.cold?.durations[0]).toBe(1300);

@@ -240,6 +240,11 @@ export function diffThresholds(
           ? null
           : (loaded.generated?.workers ?? null),
       after: after.content === null ? null : (after.content.generated?.workers ?? null),
+      // 17-REQ-30: the shards of the thresholds run on both sides.
+      shards: {
+        before: loaded?.generated?.shards ?? null,
+        after: after.content?.generated?.shards ?? null,
+      },
     },
     sensitivity:
       after.content === null

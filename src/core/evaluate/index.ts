@@ -8,6 +8,7 @@ export {
   countPhrase,
   failedInConfirmationWarning,
   listPhrase,
+  RETRY_HINT,
   worseConfirmation,
 } from './confirmation.ts';
 export type {
