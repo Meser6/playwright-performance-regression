@@ -131,7 +131,7 @@ describe('verdict card (11-REQ-27)', () => {
       const card = hero(page(report));
       expect(console, name).toContain(run.verdict);
       const labels = [...card.matchAll(/<dt>(.*?):<\/dt><dd>(.*?)<\/dd>/gsu)].map((m) => [
-        m[1],
+        text(m[1] ?? ''),
         text(m[2] ?? ''),
       ]);
       expect(labels.slice(0, run.lines.length), name).toEqual(
@@ -149,7 +149,7 @@ describe('verdict card (11-REQ-27)', () => {
       ).toEqual(parts);
     }
     const failed = hero(page(consoleCase('failed-run')));
-    expect([...failed.matchAll(/<dt>(.*?)<\/dt>/gu)].map((m) => m[1])).toEqual([
+    expect([...failed.matchAll(/<dt>(.*?)<\/dt>/gu)].map((m) => text(m[1] ?? ''))).toEqual([
       'Checked:',
       'Confirmation:',
       'Environment:',
@@ -584,6 +584,49 @@ describe('Tests tab and waterfall (11-REQ-35, 11-REQ-36)', () => {
   });
 });
 
+describe('links to the glossary (11-REQ-71)', () => {
+  const BASE =
+    'https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md';
+  const golden = (name: string): string => readFileSync(join(HTML_PAGE, `${name}.html`), 'utf8');
+  const link = (anchor: string, label: string): string =>
+    `<a href="${BASE}#${anchor}" rel="noopener noreferrer" target="_blank">${label}</a>`;
+  const glossary = link(
+    'glossary',
+    'What &quot;usually&quot;, &quot;limit&quot; and &quot;confirmed&quot; mean',
+  );
+
+  test('11-AC-53 failed-run: the verdict card, What got slower, the labels and the key details', () => {
+    const html = golden('failed-run');
+    expect(html).toBe(page(consoleCase('failed-run')));
+    expect(hero(html)).toContain(glossary);
+    expect(section(html, 'slow-h')).toContain(glossary);
+    expect(hero(html)).toContain(`<dt>${link('confirmation', 'Confirmation')}:</dt>`);
+    expect(hero(html)).toContain(`<dt>${link('other-endpoints-environment', 'Environment')}:</dt>`);
+    expect(html).toContain(link('usual-time', 'What is this?'));
+    expect(html).toContain(link('decision-trail', 'What is this?'));
+    // One link per place, not one per word.
+    expect(html.split(link('usual-time', 'What is this?')).length - 1).toBe(
+      html.split('<h3>Usual time').length - 1,
+    );
+  });
+
+  test('11-AC-53 an approximate usual time has its own link', () => {
+    expect(golden('legacy-1x')).toMatch(
+      /<span class="sub"><a href="[^"]+\/blob\/v0\.1\.0\/docs\/performance-testing-101\.md#approximate-usual-time" rel="noopener noreferrer" target="_blank">What is this\?<\/a><\/span>/u,
+    );
+    expect(golden('failed-run')).not.toContain('#approximate-usual-time');
+  });
+
+  test('11-AC-53 no link without a release version, none in the card of a run with nothing slower', () => {
+    const dev = consoleCase('failed-run');
+    dev.tool.version = 'dev';
+    const html = page(dev);
+    expect(html).not.toContain('performance-testing-101.md');
+    expect(text(hero(html))).toContain('Confirmation:');
+    expect(hero(golden('passed'))).not.toContain('performance-testing-101.md');
+  });
+});
+
 describe('migrated reports and golden pages (11-REQ-44, 11-AC-28)', () => {
   test('11-AC-29 a report migrated from v1 renders the reduced view', () => {
     const html = page(migratedCase());
@@ -679,7 +722,7 @@ describe('size budget (11-REQ-43)', () => {
     assets: kB(60),
     keyData: kB(3.6),
     keyRow: kB(0.75),
-    keyDetails: kB(7.1),
+    keyDetails: kB(7.5),
     histogram: kB(1.1),
     checks: kB(1.8),
     hints: kB(0.55),
