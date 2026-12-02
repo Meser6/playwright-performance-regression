@@ -86,43 +86,13 @@
         "time": {
           "median": {
             "enabled": true,
-            "minSamples": 5,
-            "margin": {
-              "relative": 0.4,
-              "minMs": 100,
-              "smallSampleRelative": 0.8
-            },
             "limit": {
               "api": 2000,
               "step": 10000
             }
           },
           "percentile": {
-            "enabled": true,
-            "minSamples": 20,
-            "level": "p95",
-            "limit": {
-              "api": 2000,
-              "step": 15000
-            },
-            "margin": {
-              "relative": 0.4,
-              "minMs": 100,
-              "smallSampleRelative": 0.8
-            }
-          },
-          "p99": {
-            "enabled": true,
-            "minSamples": 100,
-            "margin": {
-              "relative": 0.2,
-              "minGapMs": 50,
-              "minGapRelative": 0.1
-            },
-            "limit": {
-              "api": 4000,
-              "step": 30000
-            }
+            "level": "p95"
           }
         },
         "slowShare": {
@@ -137,38 +107,10 @@
               "max": 10000,
               "medianFactor": 2
             }
-          },
-          "apdex": {
-            "enabled": true,
-            "minSamples": 20,
-            "margin": {
-              "absolute": 0.05,
-              "smallSampleAbsolute": 0.1
-            },
-            "limit": {
-              "api": 0.85,
-              "step": 0.85
-            }
-          },
-          "wilson": {
-            "enabled": true,
-            "minSamples": 20,
-            "margin": {
-              "factor": 1.5,
-              "add": 0.02,
-              "min": 0.03,
-              "max": 0.15,
-              "smallSampleMin": 0.1
-            },
-            "limit": {
-              "api": 0.05,
-              "step": 0.05
-            }
           }
         },
         "errors": {
           "enabled": true,
-          "minSamples": 5,
           "statuses": [
             "5xx",
             "FAILED",
@@ -186,7 +128,6 @@
         },
         "nonSuccess": {
           "enabled": true,
-          "minSamples": 5,
           "limit": {
             "api": null
           },
@@ -199,7 +140,6 @@
       },
       "gate": {
         "tolerance": 0,
-        "hardLimitFactor": 2,
         "defaultThresholds": "block",
         "maxFailedTestShare": 0.1
       },
@@ -208,9 +148,23 @@
         "dir": ".",
         "filePrefix": "pw-perf-thresholds",
         "update": "all",
-        "smallSampleN": 20,
+        "method": {
+          "z": 4,
+          "minChangeFactor": 1.1,
+          "minChangeMs": 50,
+          "shrinkWeight": 4,
+          "frequentMinSamplesPerPass": 3,
+          "fallbackSpread": 0.2,
+          "approximateSpread": 0.1,
+          "confirmationPasses": 2,
+          "environmentWarnFactor": 1.3,
+          "lowSensitivityFactor": 2,
+          "lowSensitivityShare": 0.5,
+          "minSamples": 5
+        },
         "hysteresis": {
           "relative": 0.1,
+          "spread": 0.25,
           "ratio": 0.01
         },
         "loosenWarnRelative": 0.5,

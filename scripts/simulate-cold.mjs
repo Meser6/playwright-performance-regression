@@ -121,7 +121,7 @@ function aggregate(run, cfg, slowKey = null) {
     evaluatedPercentile: cfg.checks.time.percentile.level,
     rawUrls: false,
     coldSamples: cfg.measure.coldSamples,
-    minSamples: cfg.checks.time.median.minSamples,
+    minSamples: cfg.thresholds.method.minSamples,
   });
   const entries =
     slowKey === null

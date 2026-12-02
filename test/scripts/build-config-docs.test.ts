@@ -45,7 +45,9 @@ describe('build-config-docs', () => {
     );
     const schemaPaths = listOptions(schema).map((option) => option.path);
     for (const path of [...schemaPaths, ...leafPaths(DEFAULT_CONFIG)]) {
-      expect(headings, path).toContain(path);
+      // thresholds.method.* are the rows of one table in the appendix "Internals" (13-REQ-32).
+      if (path.startsWith('thresholds.method.')) expect(text, path).toContain(`| \`${path}\` `);
+      else expect(headings, path).toContain(path);
     }
     // Links in the list of options go to distinct headings.
     expect(new Set(schemaPaths.map(anchor)).size).toBe(schemaPaths.length);

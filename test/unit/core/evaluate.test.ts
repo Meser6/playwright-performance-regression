@@ -346,9 +346,16 @@ describe('limits and results (09, chapter 5)', () => {
       thresholdSource: 'file',
       checks: [],
     });
-    const cfg = config({
-      checks: { time: { median: { enabled: false } }, errors: { enabled: false } },
-    });
+    // resolveConfig rejects every rule off (03-REQ-10); evaluate() still handles it.
+    const base = config({ checks: { nonSuccess: { enabled: false } } });
+    const cfg = {
+      ...base,
+      checks: {
+        ...base.checks,
+        time: { ...base.checks.time, median: { ...base.checks.time.median, enabled: false } },
+        errors: { ...base.checks.errors, enabled: false },
+      },
+    };
     const none = one({ durations: [[50, 100]] }, undefined, cfg);
     expect(none).toMatchObject({ result: 'not-evaluated', reason: 'no-rules', checks: [] });
     expect(none.limits.maxMedian).toBe(2000);

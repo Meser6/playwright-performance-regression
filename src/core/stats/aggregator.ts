@@ -46,7 +46,7 @@ export interface AggregatorOptions {
   rawUrls: boolean;
   /** measure.coldSamples (08-REQ-41); default 0: no cold samples. */
   coldSamples?: number;
-  /** checks.time.median.minSamples, for the exclusion of cold samples (08-REQ-42); default 5. */
+  /** thresholds.method.minSamples, for the exclusion of cold samples (08-REQ-42); default 5. */
   minSamples?: number;
 }
 
@@ -1266,7 +1266,8 @@ export class Aggregator {
         message:
           `${plural(n, 'key')} ${n === 1 ? 'is' : 'are'} much slower on the first call (cold start): ` +
           `${top.join(', ')}${n > COLD_WARN_KEYS ? ', …' : ''}.`,
-        hint: 'The first calls in each pass stay out of the evaluated statistics when a key has enough warm samples (checks.time.median.minSamples). To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.',
+        // 08-REQ-44: the number of samples, without the name of the internal option (03-REQ-33).
+        hint: `The first calls in each pass stay out of the evaluated statistics when a key has at least ${String(this.opts.minSamples ?? 5)} warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.`,
       });
     }
     return issues;

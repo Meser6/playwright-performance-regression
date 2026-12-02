@@ -1,6 +1,5 @@
 // Diff of the old and the new thresholds file of one kind (10, chapter 9).
 import type { ResolvedConfig } from '../config/index.ts';
-import { methodSettings } from '../config/index.ts';
 import type { LoadedThresholdsFile } from '../evaluate/index.ts';
 import { compareText } from '../evaluate/files.ts';
 import { dayOf, keyMuting } from '../evaluate/muting.ts';
@@ -131,7 +130,7 @@ export function diffThresholds(
   cfg: DiffConfig,
 ): ThresholdsDiff {
   const kind = after.kind;
-  const method = methodSettings(cfg.thresholds.preset);
+  const method = cfg.thresholds.method;
   const loaded = before.status === 'loaded' ? before.file : null;
   const old = loaded?.entries ?? {};
   const now = after.content === null ? old : after.content.entries;

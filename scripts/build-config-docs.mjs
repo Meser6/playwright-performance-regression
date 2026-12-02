@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // @ts-check
 // Generates docs/configuration.md from schemas/config.schema.json (13-REQ-15): every option with
-// its type, allowed values, default and description. The schema is the single source of the
-// options and defaults; the output is committed and CI runs this script with --check (13-AC-04).
+// its type, allowed values, default and description; the internal options ("x-internal") only in
+// the appendix "Internals" with the values of the presets ("x-preset", 13-REQ-32). The schema is
+// the single source of the options and defaults; the output is committed and CI runs this script
+// with --check (13-AC-04).
 //
 // The schema descriptions refer to specification items, which stay out of the public docs:
 // sanitize() removes them, and the generator fails when a reference is left over.
@@ -182,7 +184,7 @@ export const NOTES = {
 };
 
 /**
- * @typedef {{ path: string, depth: number, node: any, raw: any, leaf: boolean }} Option
+ * @typedef {{ path: string, depth: number, node: any, raw: any, leaf: boolean, internal: boolean }} Option
  */
 
 /**
@@ -194,17 +196,141 @@ export function listOptions(schema) {
   /** @type {Option[]} */
   const out = [];
   /** @param {any} node @param {string} prefix @param {number} depth */
-  const visit = (node, prefix, depth) => {
+  /** @param {any} node @param {string} prefix @param {number} depth @param {boolean} inside */
+  const visit = (node, prefix, depth, inside) => {
     for (const [name, raw] of Object.entries(node.properties ?? {})) {
       const path = prefix === '' ? name : `${prefix}.${name}`;
       const resolved = resolve(raw, schema);
       const leaf = resolved.properties === undefined;
-      out.push({ path, depth, node: resolved, raw, leaf });
-      if (!leaf) visit(resolved, path, depth + 1);
+      const internal = inside || resolved['x-internal'] === true;
+      const option = { path, depth, node: resolved, raw, leaf, internal };
+      out.push(option);
+      if (leaf) continue;
+      const start = out.length;
+      visit(resolved, path, depth + 1, internal);
+      // An object whose options are all internal is internal too (e.g. advanced).
+      option.internal ||= out.slice(start).every((child) => child.internal);
     }
   };
-  visit(schema, '', 0);
+  visit(schema, '', 0, false);
   return out;
+}
+
+const PRESET_PREFIX = 'Internal: set by thresholds.preset.';
+/** Internal options used by the thresholds run: a change needs a new thresholds run (03-REQ-33). */
+const THRESHOLDS_RUN_OPTIONS = [
+  'thresholds.method.frequentMinSamplesPerPass',
+  'thresholds.method.fallbackSpread',
+  'thresholds.method.minSamples',
+  'thresholds.hysteresis',
+  'checks.errors.margin',
+  'checks.nonSuccess.margin',
+];
+/** @param {string} path */
+const appliesFrom = (path) =>
+  THRESHOLDS_RUN_OPTIONS.some((p) => path === p || path.startsWith(`${p}.`))
+    ? 'next thresholds run'
+    : 'next test run';
+
+/**
+ * Values of an option in strict / normal / loose, or null when the preset does not set it.
+ * @param {Option} option
+ * @returns {[unknown, unknown, unknown] | null}
+ */
+function presetValues(option) {
+  const text = option.raw.description ?? option.node.description ?? '';
+  if (!option.leaf || !text.startsWith(PRESET_PREFIX)) return null;
+  const preset = option.node['x-preset'] ?? {};
+  const normal = option.node.default;
+  return [preset.strict ?? normal, normal, preset.loose ?? normal];
+}
+
+/**
+ * Default of a leaf, from its own "default" or from the default object of its parent (e.g.
+ * checks.slowShare.t.api).
+ * @param {Option} option
+ * @param {Option[]} options
+ * @returns {unknown}
+ */
+function defaultOf(option, options) {
+  if (Object.hasOwn(option.node, 'default')) return option.node.default;
+  const cut = option.path.lastIndexOf('.');
+  const parent = options.find((o) => o.path === option.path.slice(0, cut));
+  return parent?.node.default?.[option.path.slice(cut + 1)];
+}
+
+/** Description without the "Internal" prefix, sanitized. @param {Option} option */
+function internalText(option) {
+  const text = String(option.raw.description ?? option.node.description ?? '');
+  const bare = text.replace(/^Internal(?:: set by thresholds\.preset)?\.\s*/u, '');
+  return markdown(sanitize(bare));
+}
+
+const INTERNALS = `## Internals
+
+These options are set by \`thresholds.preset\` or by the package. You do not need them in everyday
+work: to catch smaller slowdowns use \`thresholds.preset: 'strict'\`, for fewer false alarms
+\`'loose'\`. Setting any of them gives the warning \`CONFIG_INTERNAL_OPTION\`; the value still applies.
+They exist to calibrate the comparison method. Their names and meaning do not change within a major
+version; their values may change in a minor release after calibration, always with an entry in the
+CHANGELOG. A changed value used by the thresholds run (marked "next thresholds run") takes
+effect only after you derive thresholds again.
+`;
+
+/**
+ * The appendix "Internals" (13-REQ-32): the table of thresholds.method, then the other internal
+ * options in schema order.
+ * @param {Option[]} options
+ * @param {any} schema
+ * @returns {string[]}
+ */
+function internals(options, schema) {
+  const internal = options.filter((o) => o.internal);
+  const method = internal.filter((o) => o.path.startsWith('thresholds.method.'));
+  /** @type {string[]} */
+  const lines = [INTERNALS, '### `thresholds.method`', ''];
+  const methodNode = internal.find((o) => o.path === 'thresholds.method');
+  if (methodNode !== undefined) lines.push(internalText(methodNode), '');
+  lines.push(
+    '| Option | `strict` | `normal` | `loose` | Meaning | Applies from |',
+    '|---|---|---|---|---|---|',
+  );
+  for (const option of method) {
+    const values = presetValues(option) ?? [
+      option.node.default,
+      option.node.default,
+      option.node.default,
+    ];
+    const from = appliesFrom(option.path);
+    lines.push(
+      `| \`${option.path}\` | ${values.map(code).join(' | ')} | ${internalText(option)} | ${from} |`,
+    );
+  }
+  lines.push('');
+  for (const option of internal) {
+    if (option.path === 'thresholds.method' || option.path.startsWith('thresholds.method.'))
+      continue;
+    lines.push(`### \`${option.path}\``, '', internalText(option), '');
+    if (option.leaf) {
+      lines.push(`- Type: ${typeOf(option.raw, schema)}`);
+      const values = presetValues(option);
+      if (values !== null) {
+        lines.push(`- \`strict\` / \`normal\` / \`loose\`: ${values.map(code).join(' / ')}`);
+      } else {
+        lines.push(`- Default: ${code(defaultOf(option, options))}`);
+      }
+      if (appliesFrom(option.path) === 'next thresholds run') {
+        lines.push('- Applies from: next thresholds run');
+      }
+      lines.push('');
+    } else {
+      const children = Object.keys(option.node.properties).map(
+        (name) => `[\`${name}\`](#${anchor(`${option.path}.${name}`)})`,
+      );
+      lines.push(`Options: ${children.join(', ')}.`, '');
+    }
+  }
+  return lines;
 }
 
 /** GitHub heading anchor of an option heading such as "### `run.env`". */
@@ -347,14 +473,15 @@ a substring of the path); the first matching entry wins.
 /** @returns {Promise<string>} */
 export async function generate() {
   const schema = readSchema('config.schema.json');
-  const options = listOptions(schema);
+  const all = listOptions(schema);
+  const options = all.filter((option) => !option.internal);
   /** @type {string[]} */
   const lines = [INTRO, '## Options', ''];
   for (const option of options) {
     const indent = '  '.repeat(option.depth);
     lines.push(`${indent}- [\`${option.path}\`](#${anchor(option.path)})`);
   }
-  lines.push('');
+  lines.push('', 'Internal options of the comparison method: [Internals](#internals).', '');
   for (const option of options) {
     const note = /** @type {Record<string, { type?: string, description?: string }>} */ (NOTES)[
       option.path
@@ -372,13 +499,13 @@ export async function generate() {
       }
       lines.push('');
     } else {
-      const children = Object.keys(option.node.properties).map(
-        (name) => `[\`${name}\`](#${anchor(`${option.path}.${name}`)})`,
-      );
+      const children = Object.keys(option.node.properties)
+        .filter((name) => !all.find((o) => o.path === `${option.path}.${name}`)?.internal)
+        .map((name) => `[\`${name}\`](#${anchor(`${option.path}.${name}`)})`);
       lines.push(`Options: ${children.join(', ')}.`, '');
     }
   }
-  lines.push(URL_PATTERNS, OPERATIONS);
+  lines.push(URL_PATTERNS, OPERATIONS, ...internals(all, schema));
   const options_ = (await prettier.resolveConfig(outFile)) ?? {};
   return prettier.format(lines.join('\n'), { ...options_, filepath: outFile });
 }

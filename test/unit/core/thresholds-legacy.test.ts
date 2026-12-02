@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { methodSettings } from '../../../src/core/config/index.ts';
+import { DEFAULT_CONFIG } from '../../../src/core/config/index.ts';
 import type { Evaluation, LoadedThresholdsFile } from '../../../src/core/evaluate/index.ts';
 import { formatThresholdsDiff } from '../../../src/console/thresholds-diff.ts';
 import { nextHint } from '../../../src/core/report/next-hint.ts';
@@ -443,7 +443,7 @@ describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
   });
 
   test('08-AC-35 the tolerance of an approximate baseline gives the limits of the golden example', () => {
-    const method = methodSettings('normal');
+    const method = DEFAULT_CONFIG.thresholds.method;
     const t = approximateTolerance(method);
     expect(passExceedance(0, 500, t.threshold, 0, method.minChangeMs).limit).toBe(746);
     expect(passExceedance(0, 180, t.threshold, 0, method.minChangeMs).limit).toBe(268.6);

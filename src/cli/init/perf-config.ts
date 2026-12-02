@@ -5,7 +5,7 @@
 // docs. Defaults and order come from the schema (generated/config-options.ts). The text is
 // English and does not depend on the wizard language (04-REQ-43). Pure.
 import { DEFAULT_CONFIG } from '../../core/config/index.ts';
-import type { MarginPreset } from '../../core/config/index.ts';
+import type { SensitivityPreset } from '../../core/config/index.ts';
 import { DOCS_CONFIG_URL, PACKAGE_NAME } from '../../core/types/index.ts';
 import { CONFIG_OPTIONS } from './generated/config-options.ts';
 import type { TemplateOption } from './generated/config-options.ts';
@@ -19,7 +19,7 @@ export interface InitAnswers {
   /** Step 4: 'api' → measure.steps false, 'steps' → measure.api false (04-REQ-47). */
   measure: MeasureAnswer;
   /** Step 5: thresholds.preset (D-41). */
-  preset: MarginPreset;
+  preset: SensitivityPreset;
   /** Step 6: the test command C as typed, by default the package manager's (04-REQ-55). */
   command: string;
   /** Step 6: false after 'skip' and without a terminal; step 8 asks before the check (04-REQ-58). */
@@ -143,7 +143,7 @@ export const CONFIG_FILE_OPTIONS: readonly { option: string; text: string }[] = 
   },
   {
     option: 'run.overrideSlowMo',
-    text: 'true: slowMo is set to 0 in every measured project in perf mode, because it delays every browser action and distorts the times. false: slowMo stays and perf mode warns about it.',
+    text: 'true: slowMo is set to 0 in every measured project in perf mode. slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected. false: slowMo stays and perf mode notes it.',
   },
   {
     option: 'measure.api',
@@ -170,12 +170,8 @@ export const CONFIG_FILE_OPTIONS: readonly { option: string; text: string }[] = 
     text: "How many endpoints may exceed their thresholds before the run fails: a number, or a share of the measured keys like '5%'. 0: every violation fails the run.",
   },
   {
-    option: 'gate.hardLimitFactor',
-    text: 'A time above threshold x this factor fails the run regardless of tolerance. null turns hard limits off.',
-  },
-  {
     option: 'thresholds.preset',
-    text: "Headroom added to the measured times when thresholds are derived. 'strict' catches smaller regressions but alarms more often on a noisy environment, 'loose' only flags clear regressions.",
+    text: "How sensitive the slowdown check is: the package learns the usual range of every endpoint and step from the thresholds run. 'strict' catches smaller slowdowns but alarms more often without a reason, 'loose' flags only clear slowdowns with the fewest false alarms.",
   },
   {
     option: 'thresholds.dir',

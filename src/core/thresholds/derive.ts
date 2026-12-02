@@ -1,6 +1,5 @@
 // Derivation of the thresholds files from a run report (10, chapters 3–8).
 import type { ResolvedConfig } from '../config/index.ts';
-import { HYSTERESIS_SPREAD, methodSettings } from '../config/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
 import { listPhrase, RETRY_HINT, sourceForKind } from '../evaluate/index.ts';
 import type { LoadedThresholds, LoadedThresholdsFile, RunSource } from '../evaluate/index.ts';
@@ -80,12 +79,13 @@ export function kindDerivation(
 export function fileTypicalSpread(
   old: TypicalSpreads | null,
   fresh: TypicalSpreads,
-  update: ResolvedConfig['thresholds']['update'],
+  thresholds: Pick<ResolvedConfig['thresholds'], 'update' | 'hysteresis'>,
 ): TypicalSpreads {
+  const { update, hysteresis } = thresholds;
   if (old === null) return fresh;
   if (update === 'new-only') return structuredClone(old);
   const pick = (cls: 'frequent' | 'rare'): TypicalSpreads['frequent'] =>
-    keepClassSpread(old[cls], fresh[cls], HYSTERESIS_SPREAD) ? { ...old[cls] } : { ...fresh[cls] };
+    keepClassSpread(old[cls], fresh[cls], hysteresis.spread) ? { ...old[cls] } : { ...fresh[cls] };
   return { frequent: pick('frequent'), rare: pick('rare') };
 }
 
@@ -349,9 +349,9 @@ function deriveKind(
   const typical = fileTypicalSpread(
     loaded?.file.typicalSpread ?? null,
     derivation.typicalSpread,
-    cfg.thresholds.update,
+    cfg.thresholds,
   );
-  const hysteresis = { ...cfg.thresholds.hysteresis, spread: HYSTERESIS_SPREAD };
+  const hysteresis = cfg.thresholds.hysteresis;
 
   // Existing entries (10-REQ-07), then new keys.
   const kindCount = keys.reduce((sum, key) => sum + (aggregates[key]?.count ?? 0), 0);
@@ -517,7 +517,7 @@ export function deriveThresholds(
     });
   }
 
-  const method = methodSettings(cfg.thresholds.preset);
+  const method = cfg.thresholds.method;
   const files: DerivedFile[] = [];
   let much = 0;
   for (const kind of KINDS) {

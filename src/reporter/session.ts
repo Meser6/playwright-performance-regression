@@ -22,7 +22,6 @@ import type {
   RunSource,
   ShardTimeCheck,
 } from '../core/evaluate/index.ts';
-import { methodSettings } from '../core/config/index.ts';
 import {
   compileHostPatterns,
   coveredByOrigins,
@@ -386,7 +385,7 @@ export class RunSession {
 
   /** thresholds.method.confirmationPasses of the preset (10-REQ-23). */
   private get maxConfirmationPasses(): number {
-    return methodSettings(this.settings.config.thresholds.preset).confirmationPasses;
+    return this.settings.config.thresholds.method.confirmationPasses;
   }
 
   /**
@@ -418,7 +417,7 @@ export class RunSession {
       evaluatedPercentile: cfg.checks.time.percentile.level,
       rawUrls: cfg.report.rawUrls,
       coldSamples: cfg.measure.coldSamples,
-      minSamples: cfg.checks.time.median.minSamples,
+      minSamples: cfg.thresholds.method.minSamples,
     });
   }
 

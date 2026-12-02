@@ -12,6 +12,7 @@ import type {
 } from '../types/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
 import { expandSteps } from '../config/steps.ts';
+import { REMOVED_OPTIONS_20 } from '../config/validate.ts';
 import { MAX_PASS_MEDIANS } from '../stats/baseline.ts';
 import { compileStatusMatcher } from '../stats/classification.ts';
 import { child, isRecord, Sink } from './dsl.ts';
@@ -691,11 +692,17 @@ function v6Counts(counts: unknown): unknown {
   return { ...rest, withBaseline: 0, lowSensitivity: 0, approximate: 0 };
 }
 
-/** The config snapshot without run.passes.test, removed in 2.0 (03-REQ-23, D-61; 02, ch. 7.2e). */
-function withoutPassesTest(config: unknown): unknown {
-  if (!isRecord(config) || !isRecord(config.run) || !isRecord(config.run.passes)) return config;
-  const { test: _test, ...passes } = config.run.passes;
-  return { ...config, run: { ...config.run, passes } };
+/**
+ * The config snapshot without the options removed in 2.0 (03-REQ-32, D-61, D-63; 02, ch. 7.2e):
+ * dropped without a warning, as the config schema of 2.0 does not know them.
+ */
+function withoutRemovedOptions(config: unknown, prefix = ''): unknown {
+  if (!isRecord(config)) return config;
+  return Object.fromEntries(
+    Object.entries(config)
+      .filter(([name]) => !REMOVED_OPTIONS_20.has(`${prefix}${name}`))
+      .map(([name, value]) => [name, withoutRemovedOptions(value, `${prefix}${name}.`)]),
+  );
 }
 
 /**
@@ -712,7 +719,7 @@ export function migrateRunReportV5(document: JsonObject): JsonObject {
   const evaluation = document.evaluation;
   return {
     ...document,
-    config: withoutPassesTest(document.config),
+    config: withoutRemovedOptions(document.config),
     evaluation: isRecord(evaluation)
       ? {
           ...evaluation,

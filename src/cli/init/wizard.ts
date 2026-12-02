@@ -9,8 +9,8 @@ import { asciiTerminal, box as renderBox } from '../../console/box.ts';
 import type { BoxLine } from '../../console/box.ts';
 import { colorEnabled, painter } from '../../console/color.ts';
 import type { ColorStyle, Painter } from '../../console/color.ts';
-import { DEFAULT_CONFIG, MARGIN_PRESETS } from '../../core/config/index.ts';
-import type { MarginPreset } from '../../core/config/index.ts';
+import { DEFAULT_CONFIG, PRESETS } from '../../core/config/index.ts';
+import type { SensitivityPreset } from '../../core/config/index.ts';
 import { INIT_COMMAND, PACKAGE_NAME, REPOSITORY_URL } from '../../core/types/index.ts';
 import type { CliIssue } from '../../core/types/index.ts';
 import type { CliHost, Prompt } from '../host.ts';
@@ -321,9 +321,9 @@ async function askAnswers(dialog: Dialog, info: ProjectInfo): Promise<InitAnswer
 
   dialog.stepOf(5, 'stepPreset', 'presetLesson', 'presetStrict', 'presetNormal', 'presetLoose');
   const normal = DEFAULT_CONFIG.thresholds.preset;
-  const preset = await dialog.ask<MarginPreset>(t('presetQuestion'), normal, normal, (a) => {
-    const answer = a.toLowerCase() as MarginPreset;
-    return MARGIN_PRESETS.includes(answer) ? answer : null;
+  const preset = await dialog.ask<SensitivityPreset>(t('presetQuestion'), normal, normal, (a) => {
+    const answer = a.toLowerCase() as SensitivityPreset;
+    return PRESETS.includes(answer) ? answer : null;
   });
 
   // Step 6: the test command C as typed; Enter keeps the default, 'skip' also skips the check

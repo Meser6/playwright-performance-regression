@@ -239,48 +239,22 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
   },
   {
     path: 'checks',
-    description: 'What is checked for every key and how thresholds are derived for it.',
+    description:
+      'What is checked for every key: the median of every pass against the usual range of the key from the thresholds file, the error rate and the share of responses outside measure.successStatuses.',
     leaf: false,
   },
   { path: 'checks.time', description: 'Response-time rules.', leaf: false },
   {
     path: 'checks.time.median',
-    description: 'Median (p50) must not exceed the limit.',
+    description:
+      'The median of every pass must stay within the usual range of the key learned in the thresholds run; a slowdown fails the run when it repeats in the confirmation passes.',
     leaf: false,
   },
   { path: 'checks.time.median.enabled', description: 'Run this rule.', leaf: true, default: true },
   {
-    path: 'checks.time.median.minSamples',
-    description: 'Minimum samples for the rule to run.',
-    leaf: true,
-    default: 5,
-  },
-  {
-    path: 'checks.time.median.margin',
-    description: 'Headroom added to the source run value when deriving this limit.',
-    leaf: false,
-  },
-  {
-    path: 'checks.time.median.margin.relative',
-    description: 'Relative headroom, e.g. 0.4 = +40%.',
-    leaf: true,
-    default: 0.4,
-  },
-  {
-    path: 'checks.time.median.margin.minMs',
-    description: 'Minimum absolute headroom in ms.',
-    leaf: true,
-    default: 100,
-  },
-  {
-    path: 'checks.time.median.margin.smallSampleRelative',
-    description: 'Relative headroom when the key has fewer than thresholds.smallSampleN samples.',
-    leaf: true,
-    default: 0.8,
-  },
-  {
     path: 'checks.time.median.limit',
-    description: 'Limit in ms for keys without an entry in the thresholds file.',
+    description:
+      'Limit in ms of the median of a pass for keys without a baseline, such as new keys.',
     leaf: false,
   },
   {
@@ -297,295 +271,14 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
   },
   {
     path: 'checks.time.percentile',
-    description: 'The percentile chosen in level must not exceed the limit.',
+    description: 'Percentile shown in the report next to the median; it does not fail the run.',
     leaf: false,
-  },
-  {
-    path: 'checks.time.percentile.enabled',
-    description: 'Run this rule.',
-    leaf: true,
-    default: true,
-  },
-  {
-    path: 'checks.time.percentile.minSamples',
-    description: 'Minimum samples for the rule to run.',
-    leaf: true,
-    default: 20,
   },
   {
     path: 'checks.time.percentile.level',
-    description:
-      'Which percentile this rule evaluates, e.g. p95 (the thresholds file records it as evaluatedPercentile).',
+    description: 'Which percentile the report shows, e.g. p95.',
     leaf: true,
     default: 'p95',
-  },
-  {
-    path: 'checks.time.percentile.limit',
-    description: 'Limit in ms for keys without an entry in the thresholds file.',
-    leaf: false,
-  },
-  {
-    path: 'checks.time.percentile.limit.api',
-    description: 'Threshold limit in whole milliseconds, rounded up.',
-    leaf: true,
-    default: 2000,
-  },
-  {
-    path: 'checks.time.percentile.limit.step',
-    description: 'Threshold limit in whole milliseconds, rounded up.',
-    leaf: true,
-    default: 15000,
-  },
-  {
-    path: 'checks.time.percentile.margin',
-    description: 'Headroom added to the source run value when deriving this limit.',
-    leaf: false,
-  },
-  {
-    path: 'checks.time.percentile.margin.relative',
-    description: 'Relative headroom, e.g. 0.4 = +40%.',
-    leaf: true,
-    default: 0.4,
-  },
-  {
-    path: 'checks.time.percentile.margin.minMs',
-    description: 'Minimum absolute headroom in ms.',
-    leaf: true,
-    default: 100,
-  },
-  {
-    path: 'checks.time.percentile.margin.smallSampleRelative',
-    description: 'Relative headroom when the key has fewer than thresholds.smallSampleN samples.',
-    leaf: true,
-    default: 0.8,
-  },
-  { path: 'checks.time.p99', description: 'p99 must not exceed the limit.', leaf: false },
-  { path: 'checks.time.p99.enabled', description: 'Run this rule.', leaf: true, default: true },
-  {
-    path: 'checks.time.p99.minSamples',
-    description: 'Minimum samples for the rule to run.',
-    leaf: true,
-    default: 100,
-  },
-  {
-    path: 'checks.time.p99.margin',
-    description: 'Headroom added to the source run value when deriving this limit.',
-    leaf: false,
-  },
-  {
-    path: 'checks.time.p99.margin.relative',
-    description: 'Relative headroom over the source p99.',
-    leaf: true,
-    default: 0.2,
-  },
-  {
-    path: 'checks.time.p99.margin.minGapMs',
-    description: 'The p99 limit is at least this many ms above the percentile limit.',
-    leaf: true,
-    default: 50,
-  },
-  {
-    path: 'checks.time.p99.margin.minGapRelative',
-    description: 'The p99 limit is at least this share above the percentile limit.',
-    leaf: true,
-    default: 0.1,
-  },
-  {
-    path: 'checks.time.p99.limit',
-    description: 'Limit in ms for keys without an entry in the thresholds file.',
-    leaf: false,
-  },
-  {
-    path: 'checks.time.p99.limit.api',
-    description: 'Threshold limit in whole milliseconds, rounded up.',
-    leaf: true,
-    default: 4000,
-  },
-  {
-    path: 'checks.time.p99.limit.step',
-    description: 'Threshold limit in whole milliseconds, rounded up.',
-    leaf: true,
-    default: 30000,
-  },
-  {
-    path: 'checks.slowShare',
-    description: 'Rules on the share of slow responses, relative to the Apdex threshold T.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.t',
-    description: 'Apdex threshold T: satisfied below T, tolerated up to 4T.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.t.api',
-    description: 'Bounds of the derived T for backend request keys.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.t.api.min',
-    description: 'Lower clamp of derived T.',
-    leaf: true,
-    default: 500,
-  },
-  {
-    path: 'checks.slowShare.t.api.max',
-    description:
-      'Upper clamp of derived T; when p50 is above it, t, minApdex and maxWilson are null.',
-    leaf: true,
-    default: 2000,
-  },
-  {
-    path: 'checks.slowShare.t.api.medianFactor',
-    description: 'Derived T is at most medianFactor × p50.',
-    leaf: true,
-    default: 2,
-  },
-  {
-    path: 'checks.slowShare.t.step',
-    description: 'Bounds of the derived T for test.step keys.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.t.step.min',
-    description: 'Lower clamp of derived T.',
-    leaf: true,
-    default: 1000,
-  },
-  {
-    path: 'checks.slowShare.t.step.max',
-    description:
-      'Upper clamp of derived T; when p50 is above it, t, minApdex and maxWilson are null.',
-    leaf: true,
-    default: 10000,
-  },
-  {
-    path: 'checks.slowShare.t.step.medianFactor',
-    description: 'Derived T is at most medianFactor × p50.',
-    leaf: true,
-    default: 2,
-  },
-  {
-    path: 'checks.slowShare.apdex',
-    description: 'Apdex(T) must not fall below the limit (upper confidence bound compared).',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.apdex.enabled',
-    description: 'Run this rule.',
-    leaf: true,
-    default: true,
-  },
-  {
-    path: 'checks.slowShare.apdex.minSamples',
-    description: 'Minimum samples for the rule to run.',
-    leaf: true,
-    default: 20,
-  },
-  {
-    path: 'checks.slowShare.apdex.margin',
-    description: 'Headroom added to the source run value when deriving this limit.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.apdex.margin.absolute',
-    description: 'Subtracted from the source Apdex.',
-    leaf: true,
-    default: 0.05,
-  },
-  {
-    path: 'checks.slowShare.apdex.margin.smallSampleAbsolute',
-    description: 'Subtracted when the key has fewer than thresholds.smallSampleN samples.',
-    leaf: true,
-    default: 0.1,
-  },
-  {
-    path: 'checks.slowShare.apdex.limit',
-    description: 'minApdex for hand-written thresholds file entries that set t but omit minApdex.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.apdex.limit.api',
-    description: 'Value between 0 and 1 inclusive.',
-    leaf: true,
-    default: 0.85,
-  },
-  {
-    path: 'checks.slowShare.apdex.limit.step',
-    description: 'Value between 0 and 1 inclusive.',
-    leaf: true,
-    default: 0.85,
-  },
-  {
-    path: 'checks.slowShare.wilson',
-    description:
-      'Share of samples slower than T must not exceed the limit (lower Wilson bound compared).',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.wilson.enabled',
-    description: 'Run this rule.',
-    leaf: true,
-    default: true,
-  },
-  {
-    path: 'checks.slowShare.wilson.minSamples',
-    description: 'Minimum samples for the rule to run.',
-    leaf: true,
-    default: 20,
-  },
-  {
-    path: 'checks.slowShare.wilson.margin',
-    description: 'Headroom added to the source run value when deriving this limit.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.wilson.margin.factor',
-    description: 'Multiplier of the source share of slow samples.',
-    leaf: true,
-    default: 1.5,
-  },
-  {
-    path: 'checks.slowShare.wilson.margin.add',
-    description: 'Added after multiplying.',
-    leaf: true,
-    default: 0.02,
-  },
-  {
-    path: 'checks.slowShare.wilson.margin.min',
-    description: 'Lower clamp of the derived limit.',
-    leaf: true,
-    default: 0.03,
-  },
-  {
-    path: 'checks.slowShare.wilson.margin.max',
-    description: 'Upper clamp of the derived limit (self-consistency may exceed it).',
-    leaf: true,
-    default: 0.15,
-  },
-  {
-    path: 'checks.slowShare.wilson.margin.smallSampleMin',
-    description: 'Minimum limit when the key has fewer than thresholds.smallSampleN samples.',
-    leaf: true,
-    default: 0.1,
-  },
-  {
-    path: 'checks.slowShare.wilson.limit',
-    description:
-      'maxWilson for hand-written thresholds file entries that set t but omit maxWilson.',
-    leaf: false,
-  },
-  {
-    path: 'checks.slowShare.wilson.limit.api',
-    description: 'Value between 0 and 1 inclusive.',
-    leaf: true,
-    default: 0.05,
-  },
-  {
-    path: 'checks.slowShare.wilson.limit.step',
-    description: 'Value between 0 and 1 inclusive.',
-    leaf: true,
-    default: 0.05,
   },
   {
     path: 'checks.errors',
@@ -593,12 +286,6 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
     leaf: false,
   },
   { path: 'checks.errors.enabled', description: 'Run this rule.', leaf: true, default: true },
-  {
-    path: 'checks.errors.minSamples',
-    description: 'Minimum samples for the rule to run.',
-    leaf: true,
-    default: 5,
-  },
   {
     path: 'checks.errors.statuses',
     description:
@@ -624,41 +311,12 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
     default: 0.05,
   },
   {
-    path: 'checks.errors.margin',
-    description: 'Headroom added to the source run value when deriving this limit.',
-    leaf: false,
-  },
-  {
-    path: 'checks.errors.margin.factor',
-    description: 'Multiplier of the source error rate.',
-    leaf: true,
-    default: 1.5,
-  },
-  {
-    path: 'checks.errors.margin.add',
-    description: 'Added after multiplying.',
-    leaf: true,
-    default: 0.02,
-  },
-  {
-    path: 'checks.errors.margin.min',
-    description: 'Minimum derived limit.',
-    leaf: true,
-    default: 0.05,
-  },
-  {
     path: 'checks.nonSuccess',
     description:
       'Share of responses outside measure.successStatuses (e.g. fast 401s) must not exceed the limit; lower Wilson bound compared.',
     leaf: false,
   },
   { path: 'checks.nonSuccess.enabled', description: 'Run this rule.', leaf: true, default: true },
-  {
-    path: 'checks.nonSuccess.minSamples',
-    description: 'Minimum samples for the rule to run.',
-    leaf: true,
-    default: 5,
-  },
   {
     path: 'checks.nonSuccess.limit',
     description: 'Limit for keys without an entry in the thresholds file.',
@@ -671,29 +329,6 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
     leaf: true,
     default: null,
   },
-  {
-    path: 'checks.nonSuccess.margin',
-    description: 'Headroom added to the source run value when deriving this limit.',
-    leaf: false,
-  },
-  {
-    path: 'checks.nonSuccess.margin.factor',
-    description: 'Multiplier of the source non-success rate.',
-    leaf: true,
-    default: 1.5,
-  },
-  {
-    path: 'checks.nonSuccess.margin.add',
-    description: 'Added after multiplying.',
-    leaf: true,
-    default: 0.02,
-  },
-  {
-    path: 'checks.nonSuccess.margin.min',
-    description: 'Minimum derived limit.',
-    leaf: true,
-    default: 0.05,
-  },
   { path: 'gate', description: 'Gate policy: when violations fail the run.', leaf: false },
   {
     path: 'gate.tolerance',
@@ -701,12 +336,6 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
       "Number of keys with violations that is still tolerated: an integer, or a percentage of evaluated keys like '5%'.",
     leaf: true,
     default: 0,
-  },
-  {
-    path: 'gate.hardLimitFactor',
-    description: 'A time check exceeding limit x factor always blocks, regardless of tolerance.',
-    leaf: true,
-    default: 2,
   },
   {
     path: 'gate.defaultThresholds',
@@ -726,7 +355,7 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
   {
     path: 'thresholds.preset',
     description:
-      'Headroom preset for derived thresholds: sets the defaults of every checks.*.margin; margin fields set explicitly win.',
+      'Sensitivity of the comparison: the package learns the usual range of every key from the thresholds run, and the preset sets how far outside it a time must be to count as a slowdown.',
     leaf: true,
     default: 'normal',
   },
@@ -749,51 +378,6 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
     leaf: true,
     default: 'all',
   },
-  {
-    path: 'thresholds.smallSampleN',
-    description:
-      'Keys with fewer samples get the small-sample headroom (checks.*.margin.smallSample*) when deriving thresholds.',
-    leaf: true,
-    default: 20,
-  },
-  {
-    path: 'thresholds.hysteresis',
-    description:
-      'When re-deriving, an existing unlocked entry keeps its limit if the new value differs by less than this.',
-    leaf: false,
-  },
-  {
-    path: 'thresholds.hysteresis.relative',
-    description: 'For ms limits: relative difference, e.g. 0.1 = 10%.',
-    leaf: true,
-    default: 0.1,
-  },
-  {
-    path: 'thresholds.hysteresis.ratio',
-    description: 'For ratio limits: absolute difference.',
-    leaf: true,
-    default: 0.01,
-  },
-  {
-    path: 'thresholds.loosenWarnRelative',
-    description:
-      'Warn (THRESHOLDS_LOOSENED_MUCH) when a derived time limit grows by more than this share.',
-    leaf: true,
-    default: 0.5,
-  },
-  {
-    path: 'thresholds.workloadShift',
-    description:
-      'Warning THRESHOLDS_WORKLOAD_SHIFT when a key gets a different number of samples per pass than in the thresholds run.',
-    leaf: false,
-  },
-  {
-    path: 'thresholds.workloadShift.factor',
-    description:
-      'Warn when samples per pass change by this factor or more in either direction; null turns the warning off.',
-    leaf: true,
-    default: 2,
-  },
   { path: 'report', description: 'Run outputs.', leaf: false },
   {
     path: 'report.dir',
@@ -814,18 +398,5 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
     description: 'Include raw URLs of the slowest samples in the run report.',
     leaf: true,
     default: false,
-  },
-  { path: 'advanced', description: 'Rarely changed settings.', leaf: false },
-  {
-    path: 'advanced.maxSamplesPerKey',
-    description: 'Successful durations retained per key.',
-    leaf: true,
-    default: 5000,
-  },
-  {
-    path: 'advanced.seed',
-    description: 'Seed of the sampling random generator.',
-    leaf: true,
-    default: 1,
   },
 ];

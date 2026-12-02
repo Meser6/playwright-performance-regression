@@ -1,6 +1,5 @@
 // Evaluation of all keys and the gate decision (09, chapters 4–7).
 import type { ResolvedConfig } from '../config/index.ts';
-import { methodSettings } from '../config/index.ts';
 import { SCHEMA_VERSIONS, schemaIssueToIssue } from '../schema/index.ts';
 import type { Aggregates, PassKeys } from '../stats/index.ts';
 import type {
@@ -341,7 +340,7 @@ export function evaluate(
     step: aggregates.steps ?? {},
   };
   const perKey: Record<Kind, Record<string, EvaluatedKey>> = { api: {}, step: {} };
-  const method = methodSettings(cfg.thresholds.preset);
+  const method = cfg.thresholds.method;
   const workers = opts.workers ?? 1;
   const table = passTable(byKind);
   const confirmation = opts.confirmation;
@@ -654,7 +653,7 @@ export function dueChecks(
   cfg: ResolvedConfig,
   opts: Pick<EvaluateOptions, 'mode' | 'startedAt' | 'fatalToolError' | 'workers' | 'confirmation'>,
 ): { pass: number; checks: DueCheck[]; pending: DueCheck[] } {
-  const method = methodSettings(cfg.thresholds.preset);
+  const method = cfg.thresholds.method;
   const numbers = Object.keys(passes).map(Number);
   const next = Math.max(0, ...numbers) + 1;
   const pending = pendingChecks(passes, thresholds, cfg, method, opts, dayOf(opts.startedAt));

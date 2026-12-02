@@ -18,7 +18,7 @@ export type ConfigIssueCode =
   | 'CONFIG_INVALID_REGEX'
   | 'CONFIG_DUPLICATE_ORIGIN_LABEL'
   | 'CONFIG_RESOURCE_TYPE_LONG_LIVED'
-  | 'CONFIG_PERCENTILE_IS_P99';
+  | 'CONFIG_INTERNAL_OPTION';
 
 const SCHEMA_FILE = 'schemas/config.schema.json';
 /** Hint for gate.warnOnly, removed with the trial mode (03-REQ-26, D-40). */
@@ -28,9 +28,39 @@ export const REMOVED_WARN_ONLY_HINT =
 /** Hint for the options of the removed custom measurements (03-REQ-19, D-32). */
 const REMOVED_CUSTOM_HINT =
   'custom measurements were removed in 0.1.0-next.3; use measure.steps and limit.step (test.step durations) instead.';
+/** Last sentence of the hint of every option removed in 2.0 (03-REQ-32, 13-REQ-31). */
+const SEE_REMOVED_20 = ' See docs/upgrading.md#removed-options-20.';
 /** Hint for run.passes.test, removed in 2.0 (03-REQ-23, D-61). */
-export const REMOVED_PASSES_TEST_HINT =
-  'Removed in 2.0: the measurement run has 1 pass and up to 2 confirmation passes; set run.confirm: false to turn the confirmation passes off. See docs/upgrading.md#removed-options-20.';
+export const REMOVED_PASSES_TEST_HINT = `Removed in 2.0: the measurement run has 1 pass and up to 2 confirmation passes; set run.confirm: false to turn the confirmation passes off.${SEE_REMOVED_20}`;
+
+const REMOVED_MARGIN_HINT = `Removed in 2.0: thresholds no longer add a fixed margin; the package learns the usual range of each key from the thresholds run. For fewer false alarms set thresholds.preset: 'loose', for smaller slowdowns 'strict'.${SEE_REMOVED_20}`;
+const REMOVED_RULE_HINT = `Removed in 2.0: p95, p99, Apdex and the share of slow responses are shown in the report but no longer fail the run; only the median does (checks.time.median). checks.time.percentile.level still selects the percentile shown in the report.${SEE_REMOVED_20}`;
+const REMOVED_MIN_SAMPLES_HINT = `Removed in 2.0: the median of every pass is checked from 1 sample and a slowdown must repeat in 3 passes; the minimum number of samples for errors is set by thresholds.preset.${SEE_REMOVED_20}`;
+const REMOVED_HARD_LIMIT_HINT = `Removed in 2.0: a slowdown fails the run only when it repeats in 3 passes, without a hard limit. For an absolute limit of one key (e.g. an SLA) add maxMedian to its entry in the thresholds file.${SEE_REMOVED_20}`;
+
+/**
+ * Options removed in 2.0 with the old comparison method (03-REQ-32, D-63), with their hints. A
+ * removed block (e.g. checks.time.p99) gives one issue on its own path.
+ */
+export const REMOVED_OPTIONS_20: ReadonlyMap<string, string> = new Map([
+  ['checks.time.median.margin', REMOVED_MARGIN_HINT],
+  ['checks.time.percentile.margin', REMOVED_MARGIN_HINT],
+  ['checks.time.p99.margin', REMOVED_MARGIN_HINT],
+  ['checks.slowShare.apdex.margin', REMOVED_MARGIN_HINT],
+  ['checks.slowShare.wilson.margin', REMOVED_MARGIN_HINT],
+  ['thresholds.smallSampleN', REMOVED_MARGIN_HINT],
+  ['checks.time.percentile.enabled', REMOVED_RULE_HINT],
+  ['checks.time.percentile.minSamples', REMOVED_RULE_HINT],
+  ['checks.time.percentile.limit', REMOVED_RULE_HINT],
+  ['checks.time.p99', REMOVED_RULE_HINT],
+  ['checks.slowShare.apdex', REMOVED_RULE_HINT],
+  ['checks.slowShare.wilson', REMOVED_RULE_HINT],
+  ['checks.time.median.minSamples', REMOVED_MIN_SAMPLES_HINT],
+  ['checks.errors.minSamples', REMOVED_MIN_SAMPLES_HINT],
+  ['checks.nonSuccess.minSamples', REMOVED_MIN_SAMPLES_HINT],
+  ['gate.hardLimitFactor', REMOVED_HARD_LIMIT_HINT],
+  ['run.passes.test', REMOVED_PASSES_TEST_HINT],
+]);
 /** Hint for run.passes.thresholds below 3 (03-REQ-23, D-61). */
 export const MIN_THRESHOLDS_PASSES_HINT =
   'Set at least 3 passes: the usual range of each key is learned from the spread between passes. Default: 5.';
@@ -184,13 +214,15 @@ function problemToIssue(problem: Problem, document: unknown): ConfigIssue {
         'Renamed to run.passes: the test command now runs once per pass (repeatEach is 1); e.g. run: { passes: { thresholds: 5 } }.',
       );
     }
-    if (
-      problem.property === 'test' &&
-      segments.length === 2 &&
-      segments[0] === 'run' &&
-      segments[1] === 'passes'
-    ) {
-      return issue('CONFIG_UNKNOWN_OPTION', option, 'unknown option', REMOVED_PASSES_TEST_HINT);
+    const removed = REMOVED_OPTIONS_20.get(formatPath(option));
+    if (removed !== undefined) {
+      // A removed block with only its margin set gets the hint of the margins (03-REQ-32).
+      const value = valueAt(document, option);
+      const marginOnly = isRecord(value) && Object.keys(value).join() === 'margin';
+      const hint = marginOnly
+        ? (REMOVED_OPTIONS_20.get(`${formatPath(option)}.margin`) ?? removed)
+        : removed;
+      return issue('CONFIG_UNKNOWN_OPTION', option, 'unknown option', hint);
     }
     if (problem.property === 'warnOnly' && segments.length === 1 && segments[0] === 'gate') {
       return issue('CONFIG_UNKNOWN_OPTION', option, 'unknown option', REMOVED_WARN_ONLY_HINT);
@@ -291,13 +323,9 @@ const numberAt = (config: unknown, segments: readonly Segment[]): number | undef
   return typeof value === 'number' ? value : undefined;
 };
 
-/** Rules of `checks`, as paths relative to the config root (03-REQ-17). */
+/** Rules counted by "at least one rule enabled" (03-REQ-10, D-40; nonSuccess is not). */
 const RULES: readonly (readonly string[])[] = [
   ['checks', 'time', 'median'],
-  ['checks', 'time', 'percentile'],
-  ['checks', 'time', 'p99'],
-  ['checks', 'slowShare', 'apdex'],
-  ['checks', 'slowShare', 'wilson'],
   ['checks', 'errors'],
 ];
 const KINDS = ['api', 'step'] as const;
@@ -349,25 +377,14 @@ export function relationalIssues(
     );
   };
 
-  // Limits never decrease from median to percentile to p99, per kind.
-  const limit = (rule: string, kind: string): Segment[] => ['checks', 'time', rule, 'limit', kind];
-  const limitHint =
-    'Time limits must not decrease from median to percentile to p99; raise the higher limit or lower the other one.';
-  for (const kind of KINDS) {
-    ordered(limit('percentile', kind), limit('p99', kind), limitHint);
-    ordered(limit('median', kind), limit('percentile', kind), limitHint);
-  }
-
-  // Bounds of T and of the Wilson margin.
+  // Bounds of T.
   const boundsHint = 'Set the lower bound at most equal to the upper bound.';
   for (const kind of KINDS) {
     const t: Segment[] = ['checks', 'slowShare', 't', kind];
     ordered([...t, 'min'], [...t, 'max'], boundsHint);
   }
-  const wilsonMargin: Segment[] = ['checks', 'slowShare', 'wilson', 'margin'];
-  ordered([...wilsonMargin, 'min'], [...wilsonMargin, 'max'], boundsHint);
 
-  // Percentile level at least p50; p99 duplicates the p99 rule.
+  // Percentile level at least p50: a lower one says nothing about the tail.
   const levelPath = ['checks', 'time', 'percentile', 'level'];
   const level = percentileLevel(valueAt(config, levelPath));
   if (level !== undefined && level < MIN_PERCENTILE) {
@@ -376,26 +393,8 @@ export function relationalIssues(
         'CONFIG_INVALID_VALUE',
         levelPath,
         `must be at least "p50", got ${describeValue(valueAt(config, levelPath))}`,
-        'A percentile below the median could give a lower limit than the median rule; use a level like "p90" or "p95".',
+        'A percentile below the median says nothing about the slow responses, and the report shows the median anyway; use a level like "p90" or "p95".',
       ),
-    );
-  } else if (level === 99) {
-    warnings.push(
-      issue(
-        'CONFIG_PERCENTILE_IS_P99',
-        levelPath,
-        'the percentile rule checks p99, the same as the p99 rule',
-        'Use a lower level such as "p95", or disable checks.time.p99.',
-      ),
-    );
-  }
-
-  // minSamples of every rule at least that of the median rule; nonSuccess like errors (03-REQ-30).
-  for (const rule of [...RULES.slice(1), ['checks', 'nonSuccess']]) {
-    ordered(
-      ['checks', 'time', 'median', 'minSamples'],
-      [...rule, 'minSamples'],
-      'The median rule needs the fewest samples; raise this minSamples or lower the median one.',
     );
   }
 

@@ -239,49 +239,19 @@ function notBlockingReason(evaluation: KeyEvaluation, report: RunReport): string
   return `within gate.tolerance (${String(gate?.tolerance ?? DEFAULT_CONFIG.gate.tolerance)})`;
 }
 
-/** The rule with the smallest minSamples among the enabled ones (16-REQ-06). */
+/**
+ * The first enabled rule (median, then errors) with the minimum number of samples of every
+ * rule, thresholds.method.minSamples of the snapshot (16-REQ-06, D-63).
+ */
 function mildestRule(report: RunReport): { rule: Check['rule']; minSamples: number } | null {
   const checks = report.config.checks;
-  const d = DEFAULT_CONFIG.checks;
-  const rules: { rule: Check['rule']; enabled: boolean; minSamples: number }[] = [
-    {
-      rule: 'median',
-      enabled: checks?.time?.median?.enabled ?? d.time.median.enabled,
-      minSamples: checks?.time?.median?.minSamples ?? d.time.median.minSamples,
-    },
-    {
-      rule: 'percentile',
-      enabled: checks?.time?.percentile?.enabled ?? d.time.percentile.enabled,
-      minSamples: checks?.time?.percentile?.minSamples ?? d.time.percentile.minSamples,
-    },
-    {
-      rule: 'p99',
-      enabled: checks?.time?.p99?.enabled ?? d.time.p99.enabled,
-      minSamples: checks?.time?.p99?.minSamples ?? d.time.p99.minSamples,
-    },
-    {
-      rule: 'apdex',
-      enabled: checks?.slowShare?.apdex?.enabled ?? d.slowShare.apdex.enabled,
-      minSamples: checks?.slowShare?.apdex?.minSamples ?? d.slowShare.apdex.minSamples,
-    },
-    {
-      rule: 'wilson',
-      enabled: checks?.slowShare?.wilson?.enabled ?? d.slowShare.wilson.enabled,
-      minSamples: checks?.slowShare?.wilson?.minSamples ?? d.slowShare.wilson.minSamples,
-    },
-    {
-      rule: 'errors',
-      enabled: checks?.errors?.enabled ?? d.errors.enabled,
-      minSamples: checks?.errors?.minSamples ?? d.errors.minSamples,
-    },
-  ];
-  let best: { rule: Check['rule']; minSamples: number } | null = null;
-  for (const r of rules) {
-    if (r.enabled && (best === null || r.minSamples < best.minSamples)) {
-      best = { rule: r.rule, minSamples: r.minSamples };
-    }
+  const d = DEFAULT_CONFIG;
+  const minSamples = report.config.thresholds?.method?.minSamples ?? d.thresholds.method.minSamples;
+  if (checks?.time?.median?.enabled ?? d.checks.time.median.enabled) {
+    return { rule: 'median', minSamples };
   }
-  return best;
+  if (checks?.errors?.enabled ?? d.checks.errors.enabled) return { rule: 'errors', minSamples };
+  return null;
 }
 
 function notEvaluatedMessage(kind: Kind, aggregate: Aggregate, report: RunReport): string {
@@ -290,8 +260,7 @@ function notEvaluatedMessage(kind: Kind, aggregate: Aggregate, report: RunReport
       const mildest = mildestRule(report);
       if (mildest === null) return `too few samples (${String(aggregate.successCount)})`;
       const n = mildest.rule === 'errors' ? aggregate.count : aggregate.successCount;
-      const rule = mildest.rule === 'percentile' ? levelOf(report) : mildest.rule;
-      return `too few samples (${String(n)}, the ${rule} rule needs ${String(mildest.minSamples)})`;
+      return `too few samples (${String(n)}, the ${mildest.rule} rule needs ${String(mildest.minSamples)})`;
     }
     case 'thresholds-error': {
       const file = report.thresholdFiles.find((f) => f.kind === kind && f.status === 'invalid');

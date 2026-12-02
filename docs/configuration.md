@@ -87,89 +87,23 @@ export default withPerf(defineConfig({/* your config */}), perfConfig);
   - [`checks.time`](#checkstime)
     - [`checks.time.median`](#checkstimemedian)
       - [`checks.time.median.enabled`](#checkstimemedianenabled)
-      - [`checks.time.median.minSamples`](#checkstimemedianminsamples)
-      - [`checks.time.median.margin`](#checkstimemedianmargin)
-        - [`checks.time.median.margin.relative`](#checkstimemedianmarginrelative)
-        - [`checks.time.median.margin.minMs`](#checkstimemedianmarginminms)
-        - [`checks.time.median.margin.smallSampleRelative`](#checkstimemedianmarginsmallsamplerelative)
       - [`checks.time.median.limit`](#checkstimemedianlimit)
         - [`checks.time.median.limit.api`](#checkstimemedianlimitapi)
         - [`checks.time.median.limit.step`](#checkstimemedianlimitstep)
     - [`checks.time.percentile`](#checkstimepercentile)
-      - [`checks.time.percentile.enabled`](#checkstimepercentileenabled)
-      - [`checks.time.percentile.minSamples`](#checkstimepercentileminsamples)
       - [`checks.time.percentile.level`](#checkstimepercentilelevel)
-      - [`checks.time.percentile.limit`](#checkstimepercentilelimit)
-        - [`checks.time.percentile.limit.api`](#checkstimepercentilelimitapi)
-        - [`checks.time.percentile.limit.step`](#checkstimepercentilelimitstep)
-      - [`checks.time.percentile.margin`](#checkstimepercentilemargin)
-        - [`checks.time.percentile.margin.relative`](#checkstimepercentilemarginrelative)
-        - [`checks.time.percentile.margin.minMs`](#checkstimepercentilemarginminms)
-        - [`checks.time.percentile.margin.smallSampleRelative`](#checkstimepercentilemarginsmallsamplerelative)
-    - [`checks.time.p99`](#checkstimep99)
-      - [`checks.time.p99.enabled`](#checkstimep99enabled)
-      - [`checks.time.p99.minSamples`](#checkstimep99minsamples)
-      - [`checks.time.p99.margin`](#checkstimep99margin)
-        - [`checks.time.p99.margin.relative`](#checkstimep99marginrelative)
-        - [`checks.time.p99.margin.minGapMs`](#checkstimep99marginmingapms)
-        - [`checks.time.p99.margin.minGapRelative`](#checkstimep99marginmingaprelative)
-      - [`checks.time.p99.limit`](#checkstimep99limit)
-        - [`checks.time.p99.limit.api`](#checkstimep99limitapi)
-        - [`checks.time.p99.limit.step`](#checkstimep99limitstep)
-  - [`checks.slowShare`](#checksslowshare)
-    - [`checks.slowShare.t`](#checksslowsharet)
-      - [`checks.slowShare.t.api`](#checksslowsharetapi)
-        - [`checks.slowShare.t.api.min`](#checksslowsharetapimin)
-        - [`checks.slowShare.t.api.max`](#checksslowsharetapimax)
-        - [`checks.slowShare.t.api.medianFactor`](#checksslowsharetapimedianfactor)
-      - [`checks.slowShare.t.step`](#checksslowsharetstep)
-        - [`checks.slowShare.t.step.min`](#checksslowsharetstepmin)
-        - [`checks.slowShare.t.step.max`](#checksslowsharetstepmax)
-        - [`checks.slowShare.t.step.medianFactor`](#checksslowsharetstepmedianfactor)
-    - [`checks.slowShare.apdex`](#checksslowshareapdex)
-      - [`checks.slowShare.apdex.enabled`](#checksslowshareapdexenabled)
-      - [`checks.slowShare.apdex.minSamples`](#checksslowshareapdexminsamples)
-      - [`checks.slowShare.apdex.margin`](#checksslowshareapdexmargin)
-        - [`checks.slowShare.apdex.margin.absolute`](#checksslowshareapdexmarginabsolute)
-        - [`checks.slowShare.apdex.margin.smallSampleAbsolute`](#checksslowshareapdexmarginsmallsampleabsolute)
-      - [`checks.slowShare.apdex.limit`](#checksslowshareapdexlimit)
-        - [`checks.slowShare.apdex.limit.api`](#checksslowshareapdexlimitapi)
-        - [`checks.slowShare.apdex.limit.step`](#checksslowshareapdexlimitstep)
-    - [`checks.slowShare.wilson`](#checksslowsharewilson)
-      - [`checks.slowShare.wilson.enabled`](#checksslowsharewilsonenabled)
-      - [`checks.slowShare.wilson.minSamples`](#checksslowsharewilsonminsamples)
-      - [`checks.slowShare.wilson.margin`](#checksslowsharewilsonmargin)
-        - [`checks.slowShare.wilson.margin.factor`](#checksslowsharewilsonmarginfactor)
-        - [`checks.slowShare.wilson.margin.add`](#checksslowsharewilsonmarginadd)
-        - [`checks.slowShare.wilson.margin.min`](#checksslowsharewilsonmarginmin)
-        - [`checks.slowShare.wilson.margin.max`](#checksslowsharewilsonmarginmax)
-        - [`checks.slowShare.wilson.margin.smallSampleMin`](#checksslowsharewilsonmarginsmallsamplemin)
-      - [`checks.slowShare.wilson.limit`](#checksslowsharewilsonlimit)
-        - [`checks.slowShare.wilson.limit.api`](#checksslowsharewilsonlimitapi)
-        - [`checks.slowShare.wilson.limit.step`](#checksslowsharewilsonlimitstep)
   - [`checks.errors`](#checkserrors)
     - [`checks.errors.enabled`](#checkserrorsenabled)
-    - [`checks.errors.minSamples`](#checkserrorsminsamples)
     - [`checks.errors.statuses`](#checkserrorsstatuses)
     - [`checks.errors.limit`](#checkserrorslimit)
       - [`checks.errors.limit.api`](#checkserrorslimitapi)
       - [`checks.errors.limit.step`](#checkserrorslimitstep)
-    - [`checks.errors.margin`](#checkserrorsmargin)
-      - [`checks.errors.margin.factor`](#checkserrorsmarginfactor)
-      - [`checks.errors.margin.add`](#checkserrorsmarginadd)
-      - [`checks.errors.margin.min`](#checkserrorsmarginmin)
   - [`checks.nonSuccess`](#checksnonsuccess)
     - [`checks.nonSuccess.enabled`](#checksnonsuccessenabled)
-    - [`checks.nonSuccess.minSamples`](#checksnonsuccessminsamples)
     - [`checks.nonSuccess.limit`](#checksnonsuccesslimit)
       - [`checks.nonSuccess.limit.api`](#checksnonsuccesslimitapi)
-    - [`checks.nonSuccess.margin`](#checksnonsuccessmargin)
-      - [`checks.nonSuccess.margin.factor`](#checksnonsuccessmarginfactor)
-      - [`checks.nonSuccess.margin.add`](#checksnonsuccessmarginadd)
-      - [`checks.nonSuccess.margin.min`](#checksnonsuccessmarginmin)
 - [`gate`](#gate)
   - [`gate.tolerance`](#gatetolerance)
-  - [`gate.hardLimitFactor`](#gatehardlimitfactor)
   - [`gate.defaultThresholds`](#gatedefaultthresholds)
   - [`gate.maxFailedTestShare`](#gatemaxfailedtestshare)
 - [`thresholds`](#thresholds)
@@ -177,21 +111,13 @@ export default withPerf(defineConfig({/* your config */}), perfConfig);
   - [`thresholds.dir`](#thresholdsdir)
   - [`thresholds.filePrefix`](#thresholdsfileprefix)
   - [`thresholds.update`](#thresholdsupdate)
-  - [`thresholds.smallSampleN`](#thresholdssmallsamplen)
-  - [`thresholds.hysteresis`](#thresholdshysteresis)
-    - [`thresholds.hysteresis.relative`](#thresholdshysteresisrelative)
-    - [`thresholds.hysteresis.ratio`](#thresholdshysteresisratio)
-  - [`thresholds.loosenWarnRelative`](#thresholdsloosenwarnrelative)
-  - [`thresholds.workloadShift`](#thresholdsworkloadshift)
-    - [`thresholds.workloadShift.factor`](#thresholdsworkloadshiftfactor)
 - [`report`](#report)
   - [`report.dir`](#reportdir)
   - [`report.html`](#reporthtml)
   - [`report.junit`](#reportjunit)
   - [`report.rawUrls`](#reportrawurls)
-- [`advanced`](#advanced)
-  - [`advanced.maxSamplesPerKey`](#advancedmaxsamplesperkey)
-  - [`advanced.seed`](#advancedseed)
+
+Internal options of the comparison method: [Internals](#internals).
 
 ## `$schema`
 
@@ -249,7 +175,7 @@ Confirmation passes in a measurement run: when the main pass is slower than usua
 
 ### `run.overrideSlowMo`
 
-Sets use.launchOptions.slowMo to 0 in every measured project in perf mode. slowMo delays every browser action and distorts the measured times; off by default because some tests are unstable without it. false: slowMo stays and perf mode warns about it (CONFIG_SLOW_MO).
+Sets use.launchOptions.slowMo to 0 in every measured project in perf mode. slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected. Off by default because some tests are unstable without slowMo. false: slowMo stays, as part of the usual run conditions, and perf mode notes it (CONFIG_SLOW_MO). Changing it between the thresholds run and the measurement run shifts step timings: derive thresholds again.
 
 - Type: boolean
 - Default: `false`
@@ -442,21 +368,21 @@ Builds the endpoint key of a request yourself. Return a string to use it as the 
 
 ## `checks`
 
-What is checked for every key and how thresholds are derived for it. Each rule: enabled, minSamples, limit (for keys without an entry in the thresholds file) and margin (headroom added when deriving thresholds).
+What is checked for every key: the median of every pass against the usual range of the key from the thresholds file, the error rate and the share of responses outside measure.successStatuses. Each rule has enabled and a limit for keys without a baseline or without an entry in the thresholds file.
 
-Options: [`time`](#checkstime), [`slowShare`](#checksslowshare), [`errors`](#checkserrors), [`nonSuccess`](#checksnonsuccess).
+Options: [`time`](#checkstime), [`errors`](#checkserrors), [`nonSuccess`](#checksnonsuccess).
 
 ### `checks.time`
 
 Response-time rules.
 
-Options: [`median`](#checkstimemedian), [`percentile`](#checkstimepercentile), [`p99`](#checkstimep99).
+Options: [`median`](#checkstimemedian), [`percentile`](#checkstimepercentile).
 
 ### `checks.time.median`
 
-Median (p50) must not exceed the limit.
+The median of every pass must stay within the usual range of the key learned in the thresholds run; a slowdown fails the run when it repeats in the confirmation passes. Keys without a baseline use the limit.
 
-Options: [`enabled`](#checkstimemedianenabled), [`minSamples`](#checkstimemedianminsamples), [`margin`](#checkstimemedianmargin), [`limit`](#checkstimemedianlimit).
+Options: [`enabled`](#checkstimemedianenabled), [`limit`](#checkstimemedianlimit).
 
 ### `checks.time.median.enabled`
 
@@ -465,43 +391,9 @@ Run this rule.
 - Type: boolean
 - Default: `true`
 
-### `checks.time.median.minSamples`
-
-Minimum samples for the rule to run.
-
-- Type: integer (at least 1)
-- Default: `5`
-
-### `checks.time.median.margin`
-
-Headroom added to the source run value when deriving this limit.
-
-Options: [`relative`](#checkstimemedianmarginrelative), [`minMs`](#checkstimemedianmarginminms), [`smallSampleRelative`](#checkstimemedianmarginsmallsamplerelative).
-
-### `checks.time.median.margin.relative`
-
-Relative headroom, e.g. 0.4 = +40%.
-
-- Type: number (0 to 10)
-- Default: `0.4`
-
-### `checks.time.median.margin.minMs`
-
-Minimum absolute headroom in ms.
-
-- Type: integer (at least 0)
-- Default: `100`
-
-### `checks.time.median.margin.smallSampleRelative`
-
-Relative headroom when the key has fewer than thresholds.smallSampleN samples.
-
-- Type: number (0 to 10)
-- Default: `0.8`
-
 ### `checks.time.median.limit`
 
-Limit in ms for keys without an entry in the thresholds file.
+Limit in ms of the median of a pass for keys without a baseline, such as new keys.
 
 Options: [`api`](#checkstimemedianlimitapi), [`step`](#checkstimemedianlimitstep).
 
@@ -521,353 +413,22 @@ Threshold limit in whole milliseconds, rounded up.
 
 ### `checks.time.percentile`
 
-The percentile chosen in level must not exceed the limit.
+Percentile shown in the report next to the median; it does not fail the run.
 
-Options: [`enabled`](#checkstimepercentileenabled), [`minSamples`](#checkstimepercentileminsamples), [`level`](#checkstimepercentilelevel), [`limit`](#checkstimepercentilelimit), [`margin`](#checkstimepercentilemargin).
-
-### `checks.time.percentile.enabled`
-
-Run this rule.
-
-- Type: boolean
-- Default: `true`
-
-### `checks.time.percentile.minSamples`
-
-Minimum samples for the rule to run.
-
-- Type: integer (at least 1)
-- Default: `20`
+Options: [`level`](#checkstimepercentilelevel).
 
 ### `checks.time.percentile.level`
 
-Which percentile this rule evaluates, e.g. p95 (the thresholds file records it as evaluatedPercentile).
+Which percentile the report shows, e.g. p95.
 
 - Type: string (matching `^p(?:[1-9][0-9]?)(?:\.[0-9])?$`)
 - Default: `"p95"`
-
-### `checks.time.percentile.limit`
-
-Limit in ms for keys without an entry in the thresholds file.
-
-Options: [`api`](#checkstimepercentilelimitapi), [`step`](#checkstimepercentilelimitstep).
-
-### `checks.time.percentile.limit.api`
-
-Threshold limit in whole milliseconds, rounded up.
-
-- Type: integer (at least 0)
-- Default: `2000`
-
-### `checks.time.percentile.limit.step`
-
-Threshold limit in whole milliseconds, rounded up.
-
-- Type: integer (at least 0)
-- Default: `15000`
-
-### `checks.time.percentile.margin`
-
-Headroom added to the source run value when deriving this limit.
-
-Options: [`relative`](#checkstimepercentilemarginrelative), [`minMs`](#checkstimepercentilemarginminms), [`smallSampleRelative`](#checkstimepercentilemarginsmallsamplerelative).
-
-### `checks.time.percentile.margin.relative`
-
-Relative headroom, e.g. 0.4 = +40%.
-
-- Type: number (0 to 10)
-- Default: `0.4`
-
-### `checks.time.percentile.margin.minMs`
-
-Minimum absolute headroom in ms.
-
-- Type: integer (at least 0)
-- Default: `100`
-
-### `checks.time.percentile.margin.smallSampleRelative`
-
-Relative headroom when the key has fewer than thresholds.smallSampleN samples.
-
-- Type: number (0 to 10)
-- Default: `0.8`
-
-### `checks.time.p99`
-
-p99 must not exceed the limit.
-
-Options: [`enabled`](#checkstimep99enabled), [`minSamples`](#checkstimep99minsamples), [`margin`](#checkstimep99margin), [`limit`](#checkstimep99limit).
-
-### `checks.time.p99.enabled`
-
-Run this rule.
-
-- Type: boolean
-- Default: `true`
-
-### `checks.time.p99.minSamples`
-
-Minimum samples for the rule to run.
-
-- Type: integer (at least 1)
-- Default: `100`
-
-### `checks.time.p99.margin`
-
-Headroom added to the source run value when deriving this limit.
-
-Options: [`relative`](#checkstimep99marginrelative), [`minGapMs`](#checkstimep99marginmingapms), [`minGapRelative`](#checkstimep99marginmingaprelative).
-
-### `checks.time.p99.margin.relative`
-
-Relative headroom over the source p99.
-
-- Type: number (0 to 10)
-- Default: `0.2`
-
-### `checks.time.p99.margin.minGapMs`
-
-The p99 limit is at least this many ms above the percentile limit.
-
-- Type: integer (at least 1)
-- Default: `50`
-
-### `checks.time.p99.margin.minGapRelative`
-
-The p99 limit is at least this share above the percentile limit.
-
-- Type: number (0 to 10)
-- Default: `0.1`
-
-### `checks.time.p99.limit`
-
-Limit in ms for keys without an entry in the thresholds file.
-
-Options: [`api`](#checkstimep99limitapi), [`step`](#checkstimep99limitstep).
-
-### `checks.time.p99.limit.api`
-
-Threshold limit in whole milliseconds, rounded up.
-
-- Type: integer (at least 0)
-- Default: `4000`
-
-### `checks.time.p99.limit.step`
-
-Threshold limit in whole milliseconds, rounded up.
-
-- Type: integer (at least 0)
-- Default: `30000`
-
-### `checks.slowShare`
-
-Rules on the share of slow responses, relative to the Apdex threshold T. Run only for keys with a key-specific T from the thresholds file.
-
-Options: [`t`](#checksslowsharet), [`apdex`](#checksslowshareapdex), [`wilson`](#checksslowsharewilson).
-
-### `checks.slowShare.t`
-
-Apdex threshold T: satisfied below T, tolerated up to 4T. Used by the apdex and wilson rules, which run only for keys whose thresholds file entry has a key-specific t. These settings bound the derived T.
-
-Options: [`api`](#checksslowsharetapi), [`step`](#checksslowsharetstep).
-
-### `checks.slowShare.t.api`
-
-Options: [`min`](#checksslowsharetapimin), [`max`](#checksslowsharetapimax), [`medianFactor`](#checksslowsharetapimedianfactor).
-
-### `checks.slowShare.t.api.min`
-
-Lower clamp of derived T.
-
-- Type: integer (at least 0)
-- Default: none
-
-### `checks.slowShare.t.api.max`
-
-Upper clamp of derived T; when p50 is above it, t, minApdex and maxWilson are null.
-
-- Type: integer (at least 0)
-- Default: none
-
-### `checks.slowShare.t.api.medianFactor`
-
-Derived T is at most medianFactor × p50.
-
-- Type: number (1 to 10)
-- Default: none
-
-### `checks.slowShare.t.step`
-
-Options: [`min`](#checksslowsharetstepmin), [`max`](#checksslowsharetstepmax), [`medianFactor`](#checksslowsharetstepmedianfactor).
-
-### `checks.slowShare.t.step.min`
-
-Lower clamp of derived T.
-
-- Type: integer (at least 0)
-- Default: none
-
-### `checks.slowShare.t.step.max`
-
-Upper clamp of derived T; when p50 is above it, t, minApdex and maxWilson are null.
-
-- Type: integer (at least 0)
-- Default: none
-
-### `checks.slowShare.t.step.medianFactor`
-
-Derived T is at most medianFactor × p50.
-
-- Type: number (1 to 10)
-- Default: none
-
-### `checks.slowShare.apdex`
-
-Apdex(T) must not fall below the limit (upper confidence bound compared). Runs only for keys with a key-specific T from the thresholds file.
-
-Options: [`enabled`](#checksslowshareapdexenabled), [`minSamples`](#checksslowshareapdexminsamples), [`margin`](#checksslowshareapdexmargin), [`limit`](#checksslowshareapdexlimit).
-
-### `checks.slowShare.apdex.enabled`
-
-Run this rule.
-
-- Type: boolean
-- Default: `true`
-
-### `checks.slowShare.apdex.minSamples`
-
-Minimum samples for the rule to run.
-
-- Type: integer (at least 1)
-- Default: `20`
-
-### `checks.slowShare.apdex.margin`
-
-Headroom added to the source run value when deriving this limit.
-
-Options: [`absolute`](#checksslowshareapdexmarginabsolute), [`smallSampleAbsolute`](#checksslowshareapdexmarginsmallsampleabsolute).
-
-### `checks.slowShare.apdex.margin.absolute`
-
-Subtracted from the source Apdex.
-
-- Type: number (0 to 1)
-- Default: `0.05`
-
-### `checks.slowShare.apdex.margin.smallSampleAbsolute`
-
-Subtracted when the key has fewer than thresholds.smallSampleN samples.
-
-- Type: number (0 to 1)
-- Default: `0.1`
-
-### `checks.slowShare.apdex.limit`
-
-minApdex for hand-written thresholds file entries that set t but omit minApdex. Keys without an entry never run this rule.
-
-Options: [`api`](#checksslowshareapdexlimitapi), [`step`](#checksslowshareapdexlimitstep).
-
-### `checks.slowShare.apdex.limit.api`
-
-Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places; hand-written values with more decimals are accepted.
-
-- Type: number (0 to 1)
-- Default: `0.85`
-
-### `checks.slowShare.apdex.limit.step`
-
-Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places; hand-written values with more decimals are accepted.
-
-- Type: number (0 to 1)
-- Default: `0.85`
-
-### `checks.slowShare.wilson`
-
-Share of samples slower than T must not exceed the limit (lower Wilson bound compared). Runs only for keys with a key-specific T.
-
-Options: [`enabled`](#checksslowsharewilsonenabled), [`minSamples`](#checksslowsharewilsonminsamples), [`margin`](#checksslowsharewilsonmargin), [`limit`](#checksslowsharewilsonlimit).
-
-### `checks.slowShare.wilson.enabled`
-
-Run this rule.
-
-- Type: boolean
-- Default: `true`
-
-### `checks.slowShare.wilson.minSamples`
-
-Minimum samples for the rule to run.
-
-- Type: integer (at least 1)
-- Default: `20`
-
-### `checks.slowShare.wilson.margin`
-
-Headroom added to the source run value when deriving this limit.
-
-Options: [`factor`](#checksslowsharewilsonmarginfactor), [`add`](#checksslowsharewilsonmarginadd), [`min`](#checksslowsharewilsonmarginmin), [`max`](#checksslowsharewilsonmarginmax), [`smallSampleMin`](#checksslowsharewilsonmarginsmallsamplemin).
-
-### `checks.slowShare.wilson.margin.factor`
-
-Multiplier of the source share of slow samples.
-
-- Type: number (0 to 10)
-- Default: `1.5`
-
-### `checks.slowShare.wilson.margin.add`
-
-Added after multiplying.
-
-- Type: number (0 to 1)
-- Default: `0.02`
-
-### `checks.slowShare.wilson.margin.min`
-
-Lower clamp of the derived limit.
-
-- Type: number (0 to 1)
-- Default: `0.03`
-
-### `checks.slowShare.wilson.margin.max`
-
-Upper clamp of the derived limit (self-consistency may exceed it).
-
-- Type: number (0 to 1)
-- Default: `0.15`
-
-### `checks.slowShare.wilson.margin.smallSampleMin`
-
-Minimum limit when the key has fewer than thresholds.smallSampleN samples.
-
-- Type: number (0 to 1)
-- Default: `0.1`
-
-### `checks.slowShare.wilson.limit`
-
-maxWilson for hand-written thresholds file entries that set t but omit maxWilson. Keys without an entry never run this rule.
-
-Options: [`api`](#checksslowsharewilsonlimitapi), [`step`](#checksslowsharewilsonlimitstep).
-
-### `checks.slowShare.wilson.limit.api`
-
-Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places; hand-written values with more decimals are accepted.
-
-- Type: number (0 to 1)
-- Default: `0.05`
-
-### `checks.slowShare.wilson.limit.step`
-
-Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places; hand-written values with more decimals are accepted.
-
-- Type: number (0 to 1)
-- Default: `0.05`
 
 ### `checks.errors`
 
 Error rate must not exceed the limit (lower Wilson bound compared).
 
-Options: [`enabled`](#checkserrorsenabled), [`minSamples`](#checkserrorsminsamples), [`statuses`](#checkserrorsstatuses), [`limit`](#checkserrorslimit), [`margin`](#checkserrorsmargin).
+Options: [`enabled`](#checkserrorsenabled), [`statuses`](#checkserrorsstatuses), [`limit`](#checkserrorslimit).
 
 ### `checks.errors.enabled`
 
@@ -875,13 +436,6 @@ Run this rule.
 
 - Type: boolean
 - Default: `true`
-
-### `checks.errors.minSamples`
-
-Minimum samples for the rule to run.
-
-- Type: integer (at least 1)
-- Default: `5`
 
 ### `checks.errors.statuses`
 
@@ -910,38 +464,11 @@ Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decim
 - Type: number (0 to 1)
 - Default: `0.05`
 
-### `checks.errors.margin`
-
-Headroom added to the source run value when deriving this limit.
-
-Options: [`factor`](#checkserrorsmarginfactor), [`add`](#checkserrorsmarginadd), [`min`](#checkserrorsmarginmin).
-
-### `checks.errors.margin.factor`
-
-Multiplier of the source error rate.
-
-- Type: number (0 to 10)
-- Default: `1.5`
-
-### `checks.errors.margin.add`
-
-Added after multiplying.
-
-- Type: number (0 to 1)
-- Default: `0.02`
-
-### `checks.errors.margin.min`
-
-Minimum derived limit.
-
-- Type: number (0 to 1)
-- Default: `0.05`
-
 ### `checks.nonSuccess`
 
 Share of responses outside measure.successStatuses (e.g. fast 401s) must not exceed the limit; lower Wilson bound compared. Endpoint keys only.
 
-Options: [`enabled`](#checksnonsuccessenabled), [`minSamples`](#checksnonsuccessminsamples), [`limit`](#checksnonsuccesslimit), [`margin`](#checksnonsuccessmargin).
+Options: [`enabled`](#checksnonsuccessenabled), [`limit`](#checksnonsuccesslimit).
 
 ### `checks.nonSuccess.enabled`
 
@@ -949,13 +476,6 @@ Run this rule.
 
 - Type: boolean
 - Default: `true`
-
-### `checks.nonSuccess.minSamples`
-
-Minimum samples for the rule to run.
-
-- Type: integer (at least 1)
-- Default: `5`
 
 ### `checks.nonSuccess.limit`
 
@@ -970,38 +490,11 @@ Endpoint keys: maximum share of responses outside measure.successStatuses, or nu
 - Type: number (0 to 1) or `null`
 - Default: `null`
 
-### `checks.nonSuccess.margin`
-
-Headroom added to the source run value when deriving this limit.
-
-Options: [`factor`](#checksnonsuccessmarginfactor), [`add`](#checksnonsuccessmarginadd), [`min`](#checksnonsuccessmarginmin).
-
-### `checks.nonSuccess.margin.factor`
-
-Multiplier of the source non-success rate.
-
-- Type: number (0 to 10)
-- Default: `1.5`
-
-### `checks.nonSuccess.margin.add`
-
-Added after multiplying.
-
-- Type: number (0 to 1)
-- Default: `0.02`
-
-### `checks.nonSuccess.margin.min`
-
-Minimum derived limit.
-
-- Type: number (0 to 1)
-- Default: `0.05`
-
 ## `gate`
 
 Gate policy: when violations fail the run.
 
-Options: [`tolerance`](#gatetolerance), [`hardLimitFactor`](#gatehardlimitfactor), [`defaultThresholds`](#gatedefaultthresholds), [`maxFailedTestShare`](#gatemaxfailedtestshare).
+Options: [`tolerance`](#gatetolerance), [`defaultThresholds`](#gatedefaultthresholds), [`maxFailedTestShare`](#gatemaxfailedtestshare).
 
 ### `gate.tolerance`
 
@@ -1009,13 +502,6 @@ Number of keys with violations that is still tolerated: an integer, or a percent
 
 - Type: integer (at least 0) or string (matching `^(?:100|[0-9]{1,2}(?:\.[0-9]+)?)%$`)
 - Default: `0`
-
-### `gate.hardLimitFactor`
-
-A time check exceeding limit x factor always blocks, regardless of tolerance. Null disables hard limits.
-
-- Type: number (at least 1) or `null`
-- Default: `2`
 
 ### `gate.defaultThresholds`
 
@@ -1035,11 +521,11 @@ Highest share of failed test executions (unexpected / executed, skipped excluded
 
 Thresholds files and derivation.
 
-Options: [`preset`](#thresholdspreset), [`dir`](#thresholdsdir), [`filePrefix`](#thresholdsfileprefix), [`update`](#thresholdsupdate), [`smallSampleN`](#thresholdssmallsamplen), [`hysteresis`](#thresholdshysteresis), [`loosenWarnRelative`](#thresholdsloosenwarnrelative), [`workloadShift`](#thresholdsworkloadshift).
+Options: [`preset`](#thresholdspreset), [`dir`](#thresholdsdir), [`filePrefix`](#thresholdsfileprefix), [`update`](#thresholdsupdate).
 
 ### `thresholds.preset`
 
-Headroom preset for derived thresholds: sets the defaults of every `checks.*.margin`; margin fields set explicitly win. strict: small headroom, catches smaller regressions, more false alarms on a noisy environment. normal: recommended start. loose: large headroom, only clear regressions, for shared noisy environments.
+Sensitivity of the comparison: the package learns the usual range of every key from the thresholds run, and the preset sets how far outside it a time must be to count as a slowdown. strict: catches smaller slowdowns, but alarms more often without a reason (a stable environment used only for tests). normal: recommended to start with. loose: only clear slowdowns, the fewest false alarms (shared, noisy environments).
 
 - Type: one of `"strict"`, `"normal"`, `"loose"`
 - Default: `"normal"`
@@ -1064,53 +550,6 @@ File name prefix; files are `<prefix>[.steps][.<env>].json`.
 
 - Type: one of `"all"`, `"new-only"`
 - Default: `"all"`
-
-### `thresholds.smallSampleN`
-
-Keys with fewer samples get the small-sample headroom (`checks.*.margin.smallSample*`) when deriving thresholds.
-
-- Type: integer (at least 1)
-- Default: `20`
-
-### `thresholds.hysteresis`
-
-When re-deriving, an existing unlocked entry keeps its limit if the new value differs by less than this. Avoids noise-only diffs.
-
-Options: [`relative`](#thresholdshysteresisrelative), [`ratio`](#thresholdshysteresisratio).
-
-### `thresholds.hysteresis.relative`
-
-For ms limits: relative difference, e.g. 0.1 = 10%.
-
-- Type: number (0 to 1)
-- Default: `0.1`
-
-### `thresholds.hysteresis.ratio`
-
-For ratio limits: absolute difference. At most 0.01 so a kept entry stays self-consistent.
-
-- Type: number (0 to 0.01)
-- Default: `0.01`
-
-### `thresholds.loosenWarnRelative`
-
-Warn (THRESHOLDS_LOOSENED_MUCH) when a derived time limit grows by more than this share.
-
-- Type: number (0 to 100)
-- Default: `0.5`
-
-### `thresholds.workloadShift`
-
-Warning THRESHOLDS_WORKLOAD_SHIFT when a key gets a different number of samples per pass than in the thresholds run.
-
-Options: [`factor`](#thresholdsworkloadshiftfactor).
-
-### `thresholds.workloadShift.factor`
-
-Warn when samples per pass change by this factor or more in either direction; null turns the warning off.
-
-- Type: number (at most 100) or `null`
-- Default: `2`
 
 ## `report`
 
@@ -1145,26 +584,6 @@ Include raw URLs of the slowest samples in the run report.
 
 - Type: boolean
 - Default: `false`
-
-## `advanced`
-
-Rarely changed settings.
-
-Options: [`maxSamplesPerKey`](#advancedmaxsamplesperkey), [`seed`](#advancedseed).
-
-### `advanced.maxSamplesPerKey`
-
-Successful durations retained per key.
-
-- Type: integer (100 to 100000)
-- Default: `5000`
-
-### `advanced.seed`
-
-Seed of the sampling random generator.
-
-- Type: integer (0 to 4294967295)
-- Default: `1`
 
 ## URL patterns
 
@@ -1245,3 +664,228 @@ a substring of the path); the first matching entry wins.
 - **`keys.keyBuilder`** still comes first: it gets the names as `operation`; when it returns
   `undefined`, the built-in key with the operation part is used.
 - GraphQL subscriptions over WebSocket are not measured.
+
+## Internals
+
+These options are set by `thresholds.preset` or by the package. You do not need them in everyday
+work: to catch smaller slowdowns use `thresholds.preset: 'strict'`, for fewer false alarms
+`'loose'`. Setting any of them gives the warning `CONFIG_INTERNAL_OPTION`; the value still applies.
+They exist to calibrate the comparison method. Their names and meaning do not change within a major
+version; their values may change in a minor release after calibration, always with an entry in the
+CHANGELOG. A changed value used by the thresholds run (marked "next thresholds run") takes
+effect only after you derive thresholds again.
+
+### `thresholds.method`
+
+Values of the comparison method.
+
+| Option                                        | `strict` | `normal` | `loose` | Meaning                                                                                                                          | Applies from        |
+| --------------------------------------------- | -------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `thresholds.method.z`                         | `3.5`    | `4`      | `5`     | How many spreads of a key above its baseline the limit lies.                                                                     | next test run       |
+| `thresholds.method.minChangeFactor`           | `1.1`    | `1.1`    | `1.1`   | Smallest slowdown, as a factor, that the limit of a key allows however small its spread.                                         | next test run       |
+| `thresholds.method.minChangeMs`               | `50`     | `50`     | `50`    | Smallest slowdown in ms that the limit of a key allows.                                                                          | next test run       |
+| `thresholds.method.shrinkWeight`              | `4`      | `4`      | `4`     | Weight of the typical spread when the spread of a key is pulled toward it.                                                       | next test run       |
+| `thresholds.method.frequentMinSamplesPerPass` | `3`      | `3`      | `3`     | Samples per pass from which a key is frequent rather than rare.                                                                  | next thresholds run |
+| `thresholds.method.fallbackSpread`            | `0.2`    | `0.2`    | `0.2`   | Typical spread used when no key of a class can give it.                                                                          | next thresholds run |
+| `thresholds.method.approximateSpread`         | `0.1`    | `0.1`    | `0.1`   | Spread of an approximate baseline from a 1.x thresholds file.                                                                    | next test run       |
+| `thresholds.method.confirmationPasses`        | `2`      | `2`      | `2`     | Most confirmation passes of a measurement run.                                                                                   | next test run       |
+| `thresholds.method.environmentWarnFactor`     | `1.3`    | `1.3`    | `1.3`   | Slowdown of most keys at once from which the run warns EVAL_ENVIRONMENT_SLOW.                                                    | next test run       |
+| `thresholds.method.lowSensitivityFactor`      | `2`      | `2`      | `2`     | Smallest detectable slowdown from which a key counts as having low sensitivity.                                                  | next test run       |
+| `thresholds.method.lowSensitivityShare`       | `0.5`    | `0.5`    | `0.5`   | Share of keys with low sensitivity above which the run warns THRESHOLDS_LOW_SENSITIVITY.                                         | next test run       |
+| `thresholds.method.minSamples`                | `5`      | `5`      | `5`     | Fewest samples for setting cold samples apart, for absolute limits without confirmation and for the errors and nonSuccess rules. | next thresholds run |
+
+### `checks.slowShare`
+
+Apdex shown in the report; it does not fail the run.
+
+Options: [`t`](#checksslowsharet).
+
+### `checks.slowShare.t`
+
+Apdex threshold T per kind of key.
+
+Options: [`api`](#checksslowsharetapi), [`step`](#checksslowsharetstep).
+
+### `checks.slowShare.t.api`
+
+Bounds of the Apdex threshold T of endpoint keys with a baseline; T and Apdex are shown in the report only.
+
+Options: [`min`](#checksslowsharetapimin), [`max`](#checksslowsharetapimax), [`medianFactor`](#checksslowsharetapimedianfactor).
+
+### `checks.slowShare.t.api.min`
+
+Lower clamp of T.
+
+- Type: integer (at least 0)
+- Default: `500`
+
+### `checks.slowShare.t.api.max`
+
+Upper clamp of T; when p50 is above it, the key has no T.
+
+- Type: integer (at least 0)
+- Default: `2000`
+
+### `checks.slowShare.t.api.medianFactor`
+
+T is at most medianFactor × p50.
+
+- Type: number (1 to 10)
+- Default: `2`
+
+### `checks.slowShare.t.step`
+
+Bounds of the Apdex threshold T of step keys with a baseline; T and Apdex are shown in the report only.
+
+Options: [`min`](#checksslowsharetstepmin), [`max`](#checksslowsharetstepmax), [`medianFactor`](#checksslowsharetstepmedianfactor).
+
+### `checks.slowShare.t.step.min`
+
+Lower clamp of T.
+
+- Type: integer (at least 0)
+- Default: `1000`
+
+### `checks.slowShare.t.step.max`
+
+Upper clamp of T; when p50 is above it, the key has no T.
+
+- Type: integer (at least 0)
+- Default: `10000`
+
+### `checks.slowShare.t.step.medianFactor`
+
+T is at most medianFactor × p50.
+
+- Type: number (1 to 10)
+- Default: `2`
+
+### `checks.errors.margin`
+
+Headroom of the derived maxErrorRate in the thresholds file.
+
+Options: [`factor`](#checkserrorsmarginfactor), [`add`](#checkserrorsmarginadd), [`min`](#checkserrorsmarginmin).
+
+### `checks.errors.margin.factor`
+
+Multiplier of the rate in the thresholds run.
+
+- Type: number (1 to 10)
+- `strict` / `normal` / `loose`: `1.25` / `1.5` / `2`
+- Applies from: next thresholds run
+
+### `checks.errors.margin.add`
+
+Added after multiplying.
+
+- Type: number (0 to 1)
+- Default: `0.02`
+- Applies from: next thresholds run
+
+### `checks.errors.margin.min`
+
+Minimum derived limit.
+
+- Type: number (0 to 1)
+- Default: `0.05`
+- Applies from: next thresholds run
+
+### `checks.nonSuccess.margin`
+
+Headroom of the derived maxNonSuccessRate in the thresholds file.
+
+Options: [`factor`](#checksnonsuccessmarginfactor), [`add`](#checksnonsuccessmarginadd), [`min`](#checksnonsuccessmarginmin).
+
+### `checks.nonSuccess.margin.factor`
+
+Multiplier of the rate in the thresholds run.
+
+- Type: number (1 to 10)
+- `strict` / `normal` / `loose`: `1.25` / `1.5` / `2`
+- Applies from: next thresholds run
+
+### `checks.nonSuccess.margin.add`
+
+Added after multiplying.
+
+- Type: number (0 to 1)
+- Default: `0.02`
+- Applies from: next thresholds run
+
+### `checks.nonSuccess.margin.min`
+
+Minimum derived limit.
+
+- Type: number (0 to 1)
+- Default: `0.05`
+- Applies from: next thresholds run
+
+### `thresholds.hysteresis`
+
+When re-deriving, an unlocked entry keeps its baseline and limits if the new ones differ by less than this. Avoids noise-only diffs.
+
+Options: [`relative`](#thresholdshysteresisrelative), [`spread`](#thresholdshysteresisspread), [`ratio`](#thresholdshysteresisratio).
+
+### `thresholds.hysteresis.relative`
+
+Relative change of the center of a baseline, e.g. 0.1 = 10%.
+
+- Type: number (0 to 1)
+- `strict` / `normal` / `loose`: `0.1` / `0.1` / `0.1`
+- Applies from: next thresholds run
+
+### `thresholds.hysteresis.spread`
+
+Relative change of the spread of an entry and of the typical spread of a file.
+
+- Type: number (0 to 1)
+- `strict` / `normal` / `loose`: `0.25` / `0.25` / `0.25`
+- Applies from: next thresholds run
+
+### `thresholds.hysteresis.ratio`
+
+Absolute change of error rate limits. At most 0.01 so a kept entry stays self-consistent.
+
+- Type: number (0 to 0.01)
+- `strict` / `normal` / `loose`: `0.01` / `0.01` / `0.01`
+- Applies from: next thresholds run
+
+### `thresholds.loosenWarnRelative`
+
+Warn (THRESHOLDS_LOOSENED_MUCH) when the center of a baseline grows by more than this share in one derivation.
+
+- Type: number (0 to 100)
+- Default: `0.5`
+
+### `thresholds.workloadShift`
+
+Warning THRESHOLDS_WORKLOAD_SHIFT when a key gets a different number of samples per pass than in the thresholds run.
+
+Options: [`factor`](#thresholdsworkloadshiftfactor).
+
+### `thresholds.workloadShift.factor`
+
+Warn when samples per pass change by this factor or more in either direction; null turns the warning off.
+
+- Type: number (at most 100) or `null`
+- Default: `2`
+
+### `advanced`
+
+Rarely changed settings.
+
+Options: [`maxSamplesPerKey`](#advancedmaxsamplesperkey), [`seed`](#advancedseed).
+
+### `advanced.maxSamplesPerKey`
+
+Successful durations retained per key.
+
+- Type: integer (100 to 100000)
+- Default: `5000`
+
+### `advanced.seed`
+
+Seed of the sampling random generator.
+
+- Type: integer (0 to 4294967295)
+- Default: `1`

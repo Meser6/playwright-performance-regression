@@ -19,7 +19,6 @@
             "factor": 1.5,
             "min": 0.05
           },
-          "minSamples": 5,
           "statuses": [
             "5xx",
             "FAILED",
@@ -35,22 +34,9 @@
             "add": 0.02,
             "factor": 1.5,
             "min": 0.05
-          },
-          "minSamples": 5
+          }
         },
         "slowShare": {
-          "apdex": {
-            "enabled": true,
-            "limit": {
-              "api": 0.85,
-              "step": 0.85
-            },
-            "margin": {
-              "absolute": 0.05,
-              "smallSampleAbsolute": 0.1
-            },
-            "minSamples": 20
-          },
           "t": {
             "api": {
               "max": 2000,
@@ -62,21 +48,6 @@
               "medianFactor": 2,
               "min": 1000
             }
-          },
-          "wilson": {
-            "enabled": true,
-            "limit": {
-              "api": 0.05,
-              "step": 0.05
-            },
-            "margin": {
-              "add": 0.02,
-              "factor": 1.5,
-              "max": 0.15,
-              "min": 0.03,
-              "smallSampleMin": 0.1
-            },
-            "minSamples": 20
           }
         },
         "time": {
@@ -85,46 +56,15 @@
             "limit": {
               "api": 2000,
               "step": 10000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 5
-          },
-          "p99": {
-            "enabled": true,
-            "limit": {
-              "api": 4000,
-              "step": 30000
-            },
-            "margin": {
-              "minGapMs": 50,
-              "minGapRelative": 0.1,
-              "relative": 0.2
-            },
-            "minSamples": 100
+            }
           },
           "percentile": {
-            "enabled": true,
-            "level": "p95",
-            "limit": {
-              "api": 2000,
-              "step": 15000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 20
+            "level": "p95"
           }
         }
       },
       "gate": {
         "defaultThresholds": "block",
-        "hardLimitFactor": 2,
         "maxFailedTestShare": 0.1,
         "tolerance": 0
       },
@@ -227,7 +167,6 @@
         },
         "loosenWarnRelative": 0.5,
         "preset": "normal",
-        "smallSampleN": 20,
         "update": "all",
         "workloadShift": {
           "factor": 2
@@ -2388,7 +2327,7 @@
     "warnings": [
       {
         "code": "STATS_COLD_SLOW",
-        "hint": "The first calls in each pass stay out of the evaluated statistics when a key has enough warm samples (checks.time.median.minSamples). To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.",
+        "hint": "The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.",
         "message": "1 key is much slower on the first call (cold start): GET api/api/prices 449 ms vs warm p50 65 ms (×6.9)."
       },
       {

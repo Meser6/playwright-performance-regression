@@ -26,6 +26,8 @@ export function createAjv(options: { useDefaults?: boolean } = {}): Ajv2020 {
     allErrors: true,
     useDefaults: options.useDefaults ?? false,
   });
+  // Annotations of the package (03-REQ-33): internal options and the values of the presets.
+  for (const keyword of ['x-internal', 'x-preset']) ajv.addKeyword(keyword);
   for (const file of SCHEMA_FILES) ajv.addSchema(readSchema(file));
   return ajv;
 }

@@ -138,14 +138,15 @@ const en = {
   fileReport: 'HTML report and data of the last run; do not commit (listed in .gitignore)',
   oldScripts: 'The perf:* scripts of an earlier wizard ({names}) no longer work; remove them.',
   taggedSaved: '@perf is saved as run.grep in {configFile}; your commands stay the same.',
-  stepPreset: 'Threshold headroom',
+  stepPreset: 'Sensitivity',
   presetLesson:
-    'Thresholds are the times of a thresholds run plus headroom. The preset sets the headroom of every rule:',
+    'The package learns the usual range of the time of every endpoint and step from the thresholds run and raises an alarm when a time is outside it in 3 passes; the preset decides how far outside:',
   presetStrict:
-    'strict: small headroom; catches smaller regressions, more false alarms on a noisy environment.',
+    'strict: catches smaller slowdowns, but alarms more often without a reason (a stable environment used only for tests).',
   presetNormal: 'normal: recommended to start with.',
-  presetLoose: 'loose: large headroom; only clear regressions, for shared or noisy environments.',
-  presetQuestion: 'How much headroom should derived thresholds have? [strict/normal/loose]',
+  presetLoose:
+    'loose: only clear slowdowns, the fewest false alarms (shared, noisy environments). You can change the preset later in thresholds.preset.',
+  presetQuestion: 'How sensitive should the slowdown check be? [strict/normal/loose]',
   stepCheck: 'Check',
   checkLesson:
     'The check runs your test command like the real runs, only shorter: first PW_PERF_MODE=thresholds with 3 passes, then PW_PERF_MODE=test with 1 pass and no confirmation passes. Its thresholds go to a temporary folder that is deleted afterwards; your thresholds files are not touched.',
@@ -325,14 +326,15 @@ const pl: Messages = {
   fileReport: 'raport HTML i dane ostatniego runu; nie commituj (wpis w .gitignore)',
   oldScripts: 'Skrypty perf:* z wcześniejszej wersji kreatora ({names}) już nie działają; usuń je.',
   taggedSaved: '@perf trafia do {configFile} jako run.grep; polecenia zostają bez zmian.',
-  stepPreset: 'Zapas progów',
-  presetLesson: 'Progi to czasy z runu progów plus zapas. Preset ustala zapas wszystkich reguł:',
+  stepPreset: 'Czułość',
+  presetLesson:
+    'Paczka uczy się z runu progów zwykłego zakresu czasu każdego endpointu i kroku i alarmuje, gdy czas wyjdzie poza ten zakres w 3 przebiegach; preset decyduje, jak daleko poza zakres:',
   presetStrict:
-    'strict: mały zapas; łapie mniejsze regresje, częściej fałszywe alarmy na niestabilnym środowisku.',
+    'strict: wykrywa mniejsze spowolnienia, ale częściej alarmuje bez powodu (stabilne środowisko tylko dla testów).',
   presetNormal: 'normal: zalecany na start.',
   presetLoose:
-    'loose: duży zapas; tylko wyraźne regresje, dla współdzielonych lub zaszumionych środowisk.',
-  presetQuestion: 'Jaki zapas mają mieć wyznaczone progi? [strict/normal/loose]',
+    'loose: tylko wyraźne spowolnienia, najmniej fałszywych alarmów (współdzielone, hałaśliwe środowiska). Preset można zmienić później w thresholds.preset.',
+  presetQuestion: 'Jak czułe ma być wykrywanie spowolnień? [strict/normal/loose]',
   stepCheck: 'Sprawdzenie',
   checkLesson:
     'Sprawdzenie uruchamia Twoje polecenie testów jak prawdziwe runy, tylko krócej: najpierw PW_PERF_MODE=thresholds z 3 przebiegami, potem PW_PERF_MODE=test z 1 przebiegiem, bez przebiegów potwierdzających. Jego progi trafiają do katalogu tymczasowego, usuwanego na końcu; Twoje pliki progów zostają nietknięte.',
@@ -512,15 +514,16 @@ const es: Messages = {
   fileReport: 'informe HTML y datos de la última ejecución; no hagas commit (está en .gitignore)',
   oldScripts: 'Los scripts perf:* de un asistente anterior ({names}) ya no funcionan; elimínalos.',
   taggedSaved: '@perf se guarda como run.grep en {configFile}; tus comandos no cambian.',
-  stepPreset: 'Margen de los umbrales',
+  stepPreset: 'Sensibilidad',
   presetLesson:
-    'Los umbrales son los tiempos de una ejecución de umbrales más un margen. El preset fija el margen de todas las reglas:',
+    'El paquete aprende de la ejecución de umbrales el rango habitual del tiempo de cada endpoint y paso, y avisa cuando un tiempo sale de ese rango en 3 pasadas; el preset decide cuánto debe salir:',
   presetStrict:
-    'strict: margen pequeño; detecta regresiones menores, más falsas alarmas en un entorno inestable.',
+    'strict: detecta ralentizaciones menores, pero avisa más a menudo sin motivo (un entorno estable solo para pruebas).',
   presetNormal: 'normal: recomendado para empezar.',
   presetLoose:
-    'loose: margen grande; solo regresiones claras, para entornos compartidos o ruidosos.',
-  presetQuestion: '¿Cuánto margen deben tener los umbrales calculados? [strict/normal/loose]',
+    'loose: solo ralentizaciones claras, el menor número de falsas alarmas (entornos compartidos y ruidosos). Puedes cambiar el preset más tarde en thresholds.preset.',
+  presetQuestion:
+    '¿Qué sensibilidad debe tener la detección de ralentizaciones? [strict/normal/loose]',
   stepCheck: 'Comprobación',
   checkLesson:
     'La comprobación ejecuta tu comando de tests como las ejecuciones reales, solo que más corta: primero PW_PERF_MODE=thresholds con 3 pasadas y luego PW_PERF_MODE=test con 1 pasada, sin pasadas de confirmación. Sus umbrales van a una carpeta temporal que se borra al final; tus archivos de umbrales no se tocan.',
@@ -705,15 +708,16 @@ const fr: Messages = {
     'Les scripts perf:* d’un assistant précédent ({names}) ne fonctionnent plus ; supprimez-les.',
   taggedSaved:
     '@perf est enregistré comme run.grep dans {configFile} ; vos commandes restent les mêmes.',
-  stepPreset: 'Marge des seuils',
+  stepPreset: 'Sensibilité',
   presetLesson:
-    'Les seuils sont les temps d’une exécution de seuils plus une marge. Le preset fixe la marge de toutes les règles :',
+    'Le paquet apprend de l’exécution de seuils la plage habituelle du temps de chaque endpoint et de chaque étape, et alerte quand un temps en sort dans 3 passages ; le preset décide de combien il doit en sortir :',
   presetStrict:
-    'strict : petite marge ; détecte des régressions plus faibles, plus de fausses alertes sur un environnement instable.',
+    'strict : détecte des ralentissements plus faibles, mais alerte plus souvent sans raison (un environnement stable réservé aux tests).',
   presetNormal: 'normal : recommandé pour commencer.',
   presetLoose:
-    'loose : grande marge ; seulement les régressions nettes, pour des environnements partagés ou bruyants.',
-  presetQuestion: 'Quelle marge pour les seuils calculés ? [strict/normal/loose]',
+    'loose : seulement les ralentissements nets, le moins de fausses alertes (environnements partagés et bruyants). Vous pourrez changer le preset plus tard dans thresholds.preset.',
+  presetQuestion:
+    'Quelle sensibilité pour la détection des ralentissements ? [strict/normal/loose]',
   stepCheck: 'Vérification',
   checkLesson:
     'La vérification lance votre commande de tests comme les vraies exécutions, en plus court : d’abord PW_PERF_MODE=thresholds avec 3 passes, puis PW_PERF_MODE=test avec 1 passe, sans passes de confirmation. Ses seuils vont dans un dossier temporaire supprimé à la fin ; vos fichiers de seuils ne sont pas touchés.',
@@ -895,15 +899,16 @@ const it: Messages = {
   oldScripts:
     'Gli script perf:* di una procedura guidata precedente ({names}) non funzionano più; rimuovili.',
   taggedSaved: '@perf viene salvato come run.grep in {configFile}; i tuoi comandi restano uguali.',
-  stepPreset: 'Margine delle soglie',
+  stepPreset: 'Sensibilità',
   presetLesson:
-    'Le soglie sono i tempi di un’esecuzione delle soglie più un margine. Il preset imposta il margine di tutte le regole:',
+    'Il pacchetto impara dall’esecuzione delle soglie l’intervallo abituale del tempo di ogni endpoint e passo, e segnala quando un tempo ne esce in 3 passaggi; il preset decide di quanto deve uscirne:',
   presetStrict:
-    'strict: margine piccolo; rileva regressioni minori, più falsi allarmi su un ambiente instabile.',
+    'strict: rileva rallentamenti minori, ma segnala più spesso senza motivo (un ambiente stabile usato solo per i test).',
   presetNormal: 'normal: consigliato per iniziare.',
   presetLoose:
-    'loose: margine ampio; solo regressioni evidenti, per ambienti condivisi o rumorosi.',
-  presetQuestion: 'Quanto margine devono avere le soglie calcolate? [strict/normal/loose]',
+    'loose: solo rallentamenti evidenti, il minor numero di falsi allarmi (ambienti condivisi e rumorosi). Puoi cambiare il preset più tardi in thresholds.preset.',
+  presetQuestion:
+    'Quanto deve essere sensibile il rilevamento dei rallentamenti? [strict/normal/loose]',
   stepCheck: 'Verifica',
   checkLesson:
     'La verifica esegue il tuo comando di test come le esecuzioni reali, ma più breve: prima PW_PERF_MODE=thresholds con 3 passate, poi PW_PERF_MODE=test con 1 passata, senza passate di conferma. Le sue soglie vanno in una cartella temporanea eliminata alla fine; i tuoi file delle soglie non vengono toccati.',
@@ -1082,14 +1087,15 @@ const uk: Messages = {
   oldScripts:
     'Скрипти perf:* з попередньої версії майстра ({names}) більше не працюють; видаліть їх.',
   taggedSaved: '@perf зберігається як run.grep у {configFile}; ваші команди не змінюються.',
-  stepPreset: 'Запас порогів',
+  stepPreset: 'Чутливість',
   presetLesson:
-    'Пороги — це час із запуску порогів плюс запас. Пресет задає запас для всіх правил:',
+    'Пакет вивчає із запуску порогів звичайний діапазон часу кожного ендпоінта і кроку та сповіщає, коли час виходить за нього у 3 проходах; пресет визначає, наскільки далеко:',
   presetStrict:
-    'strict: малий запас; ловить менші регресії, частіше хибні тривоги в нестабільному середовищі.',
+    'strict: виявляє менші сповільнення, але частіше сповіщає без причини (стабільне середовище лише для тестів).',
   presetNormal: 'normal: рекомендовано для початку.',
-  presetLoose: 'loose: великий запас; лише явні регресії, для спільних або шумних середовищ.',
-  presetQuestion: 'Який запас мають мати обчислені пороги? [strict/normal/loose]',
+  presetLoose:
+    'loose: лише явні сповільнення, найменше хибних тривог (спільні, шумні середовища). Пресет можна змінити пізніше в thresholds.preset.',
+  presetQuestion: 'Наскільки чутливою має бути перевірка сповільнень? [strict/normal/loose]',
   stepCheck: 'Перевірка',
   checkLesson:
     'Перевірка запускає вашу команду тестів як справжні запуски, лише коротше: спершу PW_PERF_MODE=thresholds із 3 проходами, потім PW_PERF_MODE=test з 1 проходом, без підтверджувальних проходів. Її пороги потрапляють у тимчасову папку, яку потім видаляють; ваші файли порогів не змінюються.',
@@ -1267,14 +1273,15 @@ const ru: Messages = {
   fileReport: 'HTML-отчёт и данные последнего запуска; не коммитьте (есть в .gitignore)',
   oldScripts: 'Скрипты perf:* из прежней версии мастера ({names}) больше не работают; удалите их.',
   taggedSaved: '@perf сохраняется как run.grep в {configFile}; ваши команды не меняются.',
-  stepPreset: 'Запас порогов',
+  stepPreset: 'Чувствительность',
   presetLesson:
-    'Пороги — это время из запуска порогов плюс запас. Пресет задаёт запас для всех правил:',
+    'Пакет изучает по запуску порогов обычный диапазон времени каждого эндпоинта и шага и сообщает, когда время выходит за него в 3 проходах; пресет определяет, насколько далеко:',
   presetStrict:
-    'strict: малый запас; ловит меньшие регрессии, чаще ложные тревоги в нестабильном окружении.',
+    'strict: находит меньшие замедления, но чаще срабатывает без причины (стабильное окружение только для тестов).',
   presetNormal: 'normal: рекомендуется для начала.',
-  presetLoose: 'loose: большой запас; только явные регрессии, для общих или шумных окружений.',
-  presetQuestion: 'Какой запас должен быть у вычисленных порогов? [strict/normal/loose]',
+  presetLoose:
+    'loose: только явные замедления, меньше всего ложных тревог (общие, шумные окружения). Пресет можно изменить позже в thresholds.preset.',
+  presetQuestion: 'Насколько чувствительной должна быть проверка замедлений? [strict/normal/loose]',
   stepCheck: 'Проверка',
   checkLesson:
     'Проверка запускает вашу команду тестов как настоящие запуски, только короче: сначала PW_PERF_MODE=thresholds с 3 проходами, затем PW_PERF_MODE=test с 1 проходом, без подтверждающих проходов. Её пороги попадают во временную папку, которая затем удаляется; ваши файлы порогов не меняются.',
