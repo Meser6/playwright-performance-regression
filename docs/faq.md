@@ -17,16 +17,17 @@ isolate the run ([CI](ci.md#isolation-of-the-environment-and-the-runner)), choos
 `loose` headroom preset on a noisy environment (`thresholds: { preset: 'loose' }`), and keep the
 measurement job non-blocking (`continue-on-error`) for the first weeks. The p95 and p99 checks need enough samples to be stable; the
 checks on Apdex, slow share and error rate compare confidence bounds rather than raw values, so a
-single slow sample does not fail them. The checks table in the key details of the HTML report shows
-both: Raw is the share measured in the run, Bound is the 95% confidence bound compared with the
-limit (in the console the bound comes first and the raw share follows in parentheses).
+single slow sample does not fail them. The checks table in the key details of the HTML report (under
+"Measurements") shows both: the share measured in the run and, in parentheses, the lower bound of
+the 95% confidence interval that is compared with the limit.
 
 ## Exit code 2: what now?
 
 At least one endpoint key broke a limit in a way that blocks. Open
-`reports/pw-perf/report.html` (or read the summary in the log): the violations table lists each key,
-the check, the measured value, the limit and how far over it is; the details show the slowest
-samples and the tests that made the requests. Then:
+`reports/pw-perf/report.html` (or read the summary in the log): "What got slower" lists each
+endpoint and step with its usual time, its limit and the time of this run. Click one: "How this was
+decided" shows every pass, and "Measurements" the slowest samples and the tests that made the
+requests. Then:
 
 - a real regression: fix it, or, if the slowdown is accepted, re-derive the thresholds in that pull
   request so the reviewers see the change ([Thresholds](thresholds.md#when-to-derive));

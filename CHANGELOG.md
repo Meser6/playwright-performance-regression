@@ -69,6 +69,18 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
 
 ### Changed
 
+- **Calmer HTML report.** The verdict card uses the words of the console: the verdict, its reason, the
+  next step, and what was checked, confirmed and muted. Overview starts with "What got slower" (the
+  table of `summary.md`) and the new endpoints; rankings and the most expensive tests are collapsed
+  under "More from this run". The details of an endpoint or step show first "How this was decided",
+  every pass with its median and limit, and its usual time; numbers and charts are collapsed under
+  "Measurements". Key tables have the columns Median, Usual and Limit, and labels for approximate
+  usual times and limits from 1.x. Red now marks only what fails the run and orange only what
+  requires action. The KPI strip, violation cards, the "Muted keys" section, "Limit used" meters and
+  the "Closest to limit" ranking are gone. Run & config also shows the confirmation passes, the
+  environment per pass and where the number of workers comes from.
+- The run report stores only the hint `HINT_FAILED_TESTS` in `hints`; the other hints repeated what the
+  checks and the new descriptions say. Reports of earlier versions still open.
 - **BREAKING:** one mode of work. A measurement run has 1 pass and up to 2 confirmation passes;
   `run.passes.test` is removed (`CONFIG_UNKNOWN_OPTION` with a hint) and `PW_PERF_PASSES` in a
   measurement run is `MODE_INVALID_VALUE`. `run.passes.thresholds` defaults to 5 (was 10) and

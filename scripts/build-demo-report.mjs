@@ -18,7 +18,11 @@
 // the golden console cases test/golden/console/fast-failure*.json (then run
 // `GOLDEN_UPDATE=1 pnpm vitest run test/unit/console`) and the screenshots in docs/img/.
 //
+// --images only takes the screenshots again, from the stored golden console cases: after a change of
+// the report layout, without new runs, so the numbers stay those of the document.
+//
 // Usage: node scripts/build-demo-report.mjs --out <dir> [--passes <n>] [--docs]
+//        node scripts/build-demo-report.mjs --images
 // Needs `pnpm build` and the Chromium of the installed Playwright.
 import { spawn } from 'node:child_process';
 import {
@@ -318,9 +322,12 @@ async function screenshots({ fastPage, offPage, dir }) {
     };
     /** @param {string} key */
     const keyHash = (key) => `#key=api:${encodeURIComponent(key)}`;
-    /** One part of the open key dialog by its heading. @param {string} title */
-    const part = (title) =>
-      page.locator('#key-dialog .ds').filter({ has: page.locator('h4', { hasText: title }) });
+    /** One part of "Measurements" of the open key dialog by its heading. @param {string} title */
+    const part = async (title) => {
+      const details = page.locator('#key-dialog details.more');
+      if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
+      return details.locator('.ds').filter({ has: page.locator('h3', { hasText: title }) });
+    };
 
     await open(offPage, '#tab=endpoints');
     await page
@@ -330,23 +337,58 @@ async function screenshots({ fastPage, offPage, dir }) {
       .first()
       .screenshot({ path: join(dir, 'fast-failure-rule-off.png') });
     await open(fastPage, keyHash(FAILING_ENDPOINT));
-    await part('Checks').screenshot({ path: join(dir, 'fast-failure-checks.png') });
-    await part('Unsuccessful responses').screenshot({
+    await (await part('Checks')).screenshot({ path: join(dir, 'fast-failure-checks.png') });
+    await (
+      await part('Unsuccessful responses')
+    ).screenshot({
       path: join(dir, 'fast-failure-unsuccessful.png'),
     });
     await open(fastPage, keyHash('GET /api/cart'));
-    await part('Compared with the thresholds run').screenshot({
+    await (
+      await part('Compared with the thresholds run')
+    ).screenshot({
       path: join(dir, 'fast-failure-workload.png'),
     });
     await open(fastPage, keyHash(COLD_KEY));
-    await part('Cold vs warm').screenshot({ path: join(dir, 'fast-failure-cold.png') });
+    await (await part('Cold vs warm')).screenshot({ path: join(dir, 'fast-failure-cold.png') });
   } finally {
     await browser.close();
   }
 }
 
+/** The screenshots of docs/img/ from the stored golden console cases of the same runs. */
+async function imagesFromGoldens() {
+  const scratch = mkdtempSync(join(tmpdir(), 'pw-perf-images-'));
+  try {
+    /** @param {string} name */
+    const page = (name) => {
+      const golden = join(root, 'test/golden/console', `${name}.json`);
+      const parsed = parseRunReport(
+        JSON.stringify(JSON.parse(readFileSync(golden, 'utf8')).input),
+        golden,
+      );
+      if (!parsed.ok) throw new Error(`${golden} is invalid: ${JSON.stringify(parsed.issues)}`);
+      const file = join(scratch, `${name}.html`);
+      writeFileSync(file, renderHtmlReport(parsed.value));
+      return file;
+    };
+    await screenshots({
+      fastPage: page('fast-failure'),
+      offPage: page('fast-failure-rule-off'),
+      dir: join(root, 'docs/img'),
+    });
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
+  if (args.includes('--images')) {
+    await imagesFromGoldens();
+    console.log('Screenshots written to docs/img.');
+    process.exit(0);
+  }
   const out = option('--out', args);
   if (out === undefined) {
     console.error('Usage: node scripts/build-demo-report.mjs --out <dir> [--passes <n>] [--docs]');

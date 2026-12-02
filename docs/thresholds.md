@@ -252,7 +252,7 @@ with `checks: { nonSuccess: { enabled: false } }`:
 
 The endpoints table shows why, in the samples column:
 
-![The endpoint row: pass, 0 / 20 samples, 20 × 401 (not timed)](img/fast-failure-rule-off.png)
+![The endpoint row: within the limit, 0 / 20 samples, 20 × 401 (not timed)](img/fast-failure-rule-off.png)
 
 Since 1.1.0 the run at least warns, also with the rule turned off:
 
@@ -284,10 +284,10 @@ how many responses failed now, how many in the thresholds run, and the limit.
 ╰───────────────────────────────────────────────╯
 ```
 
-In the key details of the HTML report, the checks table and the durations of the unsuccessful
+In the key details of the HTML report, under "Measurements", the checks table and the durations of the unsuccessful
 responses per status (not part of the time statistics):
 
-![Checks of GET /api/products: error rate passes, non-success share 83.9% bound over the 5.0% limit, blocking](img/fast-failure-checks.png)
+![Checks of GET /api/products: the error share passes, the non-success share of 100% (lower bound 83.9%) is over the 5.0% limit and fails the run](img/fast-failure-checks.png)
 
 ![Unsuccessful responses of GET /api/products: 20 × 401 with p50 and p95](img/fast-failure-unsuccessful.png)
 
@@ -305,7 +305,7 @@ change of the tests or of the application. The run warns without blocking:
 ℹ Information (2): STATS_COLD_SLOW, THRESHOLDS_WORKLOAD_SHIFT — details in the report (Warnings).
 ```
 
-The key details compare the two runs:
+The key details compare the two runs (under "Measurements"):
 
 ![Compared with the thresholds run: GET /api/cart 3.0 → 1.0 samples per pass](img/fast-failure-workload.png)
 
