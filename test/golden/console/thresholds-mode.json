@@ -433,52 +433,52 @@
     "warnings": [
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "2 requests were still pending at the end of a test; most in: tests/live-1.spec.ts.",
+        "message": "2 requests were still pending at the end of a test; most in: GET /api/events/live (2).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "3 requests were still pending at the end of a test; most in: tests/live-2.spec.ts.",
+        "message": "3 requests were still pending at the end of a test; most in: GET /api/events/live (3).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "4 requests were still pending at the end of a test; most in: tests/live-3.spec.ts.",
+        "message": "4 requests were still pending at the end of a test; most in: GET /api/events/live (4).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "5 requests were still pending at the end of a test; most in: tests/live-4.spec.ts.",
+        "message": "5 requests were still pending at the end of a test; most in: GET /api/events/live (5).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "6 requests were still pending at the end of a test; most in: tests/live-5.spec.ts.",
+        "message": "6 requests were still pending at the end of a test; most in: GET /api/events/live (6).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "7 requests were still pending at the end of a test; most in: tests/live-6.spec.ts.",
+        "message": "7 requests were still pending at the end of a test; most in: GET /api/events/live (7).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "8 requests were still pending at the end of a test; most in: tests/live-7.spec.ts.",
+        "message": "8 requests were still pending at the end of a test; most in: GET /api/events/live (8).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "9 requests were still pending at the end of a test; most in: tests/live-8.spec.ts.",
+        "message": "9 requests were still pending at the end of a test; most in: GET /api/events/live (9).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "10 requests were still pending at the end of a test; most in: tests/live-9.spec.ts.",
+        "message": "10 requests were still pending at the end of a test; most in: GET /api/events/live (10).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
-        "message": "11 requests were still pending at the end of a test; most in: tests/live-10.spec.ts.",
+        "message": "11 requests were still pending at the end of a test; most in: GET /api/events/live (11).",
         "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       }
     ],

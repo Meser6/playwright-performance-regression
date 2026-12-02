@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import type { LoadedThresholdsFile } from '../../../src/core/evaluate/index.ts';
 import { parseThresholdsFile } from '../../../src/core/schema/index.ts';
 import { buildRunReport } from '../../../src/core/report/index.ts';
-import type { Kind, RunReport } from '../../../src/core/types/index.ts';
+import type { Issue, Kind, RunReport } from '../../../src/core/types/index.ts';
+import { requestsPendingWarning } from '../../../src/reporter/session.ts';
 import { loadCases } from '../../contract/golden.ts';
 import {
   NO_TEST_BREAKDOWN,
@@ -86,7 +87,10 @@ export function legacyReport(): RunReport {
     aggregates: { steps: {}, ...aggs, origins: [], testBreakdown: NO_TEST_BREAKDOWN },
     evaluation,
     warnings: [
-      { code: 'RUN_EXAMPLE_FIRST', message: 'A warning raised before the evaluation.' },
+      // A warning raised before the evaluation, with the text of the current code (12-REQ-23).
+      ...[requestsPendingWarning(new Map([['GET /api/orders/:id', 1]]))].filter(
+        (w): w is Issue => w !== null,
+      ),
       ...evaluation.warnings,
     ],
     toolErrors: evaluation.toolErrors,

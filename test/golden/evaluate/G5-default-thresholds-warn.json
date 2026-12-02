@@ -8,7 +8,7 @@
       "api": {
         "status": "loaded",
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
+        "path": "pw-perf-thresholds.json",
         "file": {"schemaVersion":4,"kind":"api","generated":null,"typicalSpread":null,"entries":{}}
       }
     },

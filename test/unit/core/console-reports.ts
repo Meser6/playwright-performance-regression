@@ -24,6 +24,7 @@ import {
   options,
 } from './evaluate-helpers.ts';
 import { generated } from './thresholds-helpers.ts';
+import { requestsPendingWarning } from '../../../src/reporter/session.ts';
 
 /** A key of the main pass: its spec, and the medians of confirmation passes 2 and 3. */
 export interface KeySpec extends Omit<AggregateSpec, 'perPass'> {
@@ -179,12 +180,13 @@ const OPEN_ORDER = {
   line: 42,
 };
 
-/** Ten warnings with their own message and the same hint (09-REQ-60). */
-export const PENDING: Issue[] = Array.from({ length: 10 }, (_, i) => ({
-  code: 'COLLECTOR_REQUESTS_PENDING',
-  message: `${String(i + 2)} requests were still pending at the end of a test; most in: tests/live-${String(i + 1)}.spec.ts.`,
-  hint: 'Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.',
-}));
+/**
+ * Ten warnings with their own message and the same hint (09-REQ-60), built by the reporter's own
+ * function so the texts are those of the current code (12-REQ-23).
+ */
+export const PENDING: Issue[] = Array.from({ length: 10 }, (_, i) =>
+  requestsPendingWarning(new Map([['GET /api/events/live', i + 2]])),
+).filter((w): w is Issue => w !== null);
 
 const FAILED_RUN: ReportSpec = {
   env: 'qa',

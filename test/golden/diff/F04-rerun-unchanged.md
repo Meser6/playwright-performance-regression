@@ -1,6 +1,6 @@
 # Thresholds diff
 
-## pw-perf-thresholds.api.json (unchanged)
+## pw-perf-thresholds.json (unchanged)
 
 2 unchanged (2 within hysteresis)
 

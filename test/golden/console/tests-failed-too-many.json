@@ -481,7 +481,7 @@
       {
         "generated": null,
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
+        "path": "pw-perf-thresholds.json",
         "status": "loaded",
         "unseenKeys": [],
         "legacy": null

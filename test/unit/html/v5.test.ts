@@ -40,10 +40,10 @@ describe('key details of 1.1.0 (11-REQ-61, 11-REQ-62)', () => {
   test('11-AC-44 fast-failure: Unsuccessful responses and the nonSuccess check', () => {
     const markup = page('fast-failure');
     const me = details(markup, 'GET /api/me');
-    expect(me).toContain('<h3>Unsuccessful responses <span class="sub">20 responses</span>');
-    expect(me).toContain('<th scope="row">401</th><td>20</td><td>8.0 ms</td>');
+    expect(me).toContain('<h3>Unsuccessful responses <span class="sub">6 responses</span>');
+    expect(me).toContain('<th scope="row">401</th><td>6</td><td>7.5 ms</td>');
     expect(me).toContain('Not part of the time statistics; the nonSuccess and errors rules count');
-    expect(me).toMatch(/<th scope="row">non-success share<\/th>.*83\.9%/su);
+    expect(me).toMatch(/<th scope="row">non-success share<\/th>.*61\.0%/su);
     // A 500 is an error status: said in words, without a colour (11-REQ-70).
     expect(details(markup, 'POST /api/orders')).toContain('<th scope="row">500 (error)</th>');
     expect(markup).not.toContain('rank-cold');

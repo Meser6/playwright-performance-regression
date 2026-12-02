@@ -264,6 +264,25 @@ function plural(n: number, word: string, many = `${word}s`): string {
   return `${n} ${n === 1 ? word : many}`;
 }
 
+/**
+ * COLLECTOR_REQUESTS_PENDING: requests still pending at the end of a test, per key; null without
+ * any. Exported for the golden data check (12-AC-08).
+ */
+export function requestsPendingWarning(pending: ReadonlyMap<string, number>): Issue | null {
+  if (pending.size === 0) return null;
+  let total = 0;
+  for (const n of pending.values()) total += n;
+  const top = [...pending]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .slice(0, PENDING_TOP_KEYS)
+    .map(([key, n]) => `${key} (${n})`);
+  return {
+    code: 'COLLECTOR_REQUESTS_PENDING',
+    message: `${plural(total, 'request was', 'requests were')} still pending at the end of a test; most in: ${top.join(', ')}.`,
+    hint: 'Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.',
+  };
+}
+
 export interface SessionOptions {
   /** Renders report.html from the run report (11); renderHtmlReport by default. */
   renderHtml?: ((report: RunReport) => string) | undefined;
@@ -814,18 +833,7 @@ export class RunSession {
   }
 
   private pendingWarning(): Issue | null {
-    if (this.pending.size === 0) return null;
-    let total = 0;
-    for (const n of this.pending.values()) total += n;
-    const top = [...this.pending]
-      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-      .slice(0, PENDING_TOP_KEYS)
-      .map(([key, n]) => `${key} (${n})`);
-    return {
-      code: 'COLLECTOR_REQUESTS_PENDING',
-      message: `${plural(total, 'request was', 'requests were')} still pending at the end of a test; most in: ${top.join(', ')}.`,
-      hint: 'Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.',
-    };
+    return requestsPendingWarning(this.pending);
   }
 
   /** Test counts of this pass only. */

@@ -211,15 +211,15 @@ const SCENARIOS: Record<GoldenReportName, Scenario> = {
   },
   // 09-REQ-38, 09-REQ-39, 08-REQ-46/47: an endpoint that answered 200 now answers fast 401s.
   'fast-failure': {
-    name: 'fast failures: 20 × 401 in 8 ms on a key whose thresholds run had 20 × 200 (09-REQ-38, G11)',
+    name: 'fast failures: 6 × 401 in 8 ms in the main pass on a key whose thresholds run had 6 × 200 per pass (09-REQ-38, G11)',
     config: {},
-    passes: 10,
-    results: passesOf(10, 'account › shows the profile', (pass) => [
-      ['GET /api/me', 401, around(8, pass)],
-      ['GET /api/me', 401, around(8, pass + 4)],
-      ['GET /api/cart', pass % 4 === 0 ? 403 : 200, pass % 4 === 0 ? 6 : around(120, pass)],
+    // A test run of 2.0: one main pass; nothing is slower than usual, so no confirmation passes.
+    passes: 1,
+    results: passesOf(1, 'account › shows the profile', (pass) => [
+      ...Array.from({ length: 6 }, (_, i): Call => ['GET /api/me', 401, around(8, pass + i)]),
+      ['GET /api/cart', 403, 6],
       ['GET /api/cart', 200, around(118, pass + 2)],
-      ['POST /api/orders', pass === 3 ? 500 : 200, around(240, pass)],
+      ['POST /api/orders', 500, around(240, pass)],
       ['POST /api/orders', 200, around(235, pass + 1)],
     ]),
     thresholds: (source) => {
@@ -227,13 +227,13 @@ const SCENARIOS: Record<GoldenReportName, Scenario> = {
         baseline: baseline(120, success),
         maxErrorRate: 0.05,
         ...limits,
-        source: { count, successCount: success, passes: 10, share: 0.3333, workers: 1 },
+        source: { count, successCount: success, passes: 10, share: count / 100, workers: 1 },
       });
       return files(
         loaded(
           'api',
           {
-            'GET /api/me': entry({ maxNonSuccessRate: 0.05 }, 20, 20),
+            'GET /api/me': entry({ maxNonSuccessRate: 0.05 }, 60, 60),
             'GET /api/cart': entry({ maxNonSuccessRate: 0.395 }, 20, 15),
             'POST /api/orders': entry(
               { baseline: baseline(240, 20), maxNonSuccessRate: 0.05 },

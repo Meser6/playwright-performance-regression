@@ -1,4 +1,4 @@
-Thresholds file pw-perf-thresholds.api.json (updated): 3 endpoints slower, 3 faster, 1 new, 1 removed, 1 unchanged, 3
+Thresholds file pw-perf-thresholds.json (updated): 3 endpoints slower, 3 faster, 1 new, 1 removed, 1 unchanged, 3
   locked, 1 not seen in this run, 2 not measured — review the diff before you commit.
   Sensitivity: 0 of 10 endpoints detect only a slowdown of ×2 or more.
 

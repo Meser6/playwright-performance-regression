@@ -457,8 +457,9 @@
         "hint": "Derive the thresholds again: PW_PERF_MODE=thresholds <your test command> (on the CI machines, as before). What changed: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/upgrading.md#from-1x-to-20"
       },
       {
-        "code": "RUN_EXAMPLE_FIRST",
-        "message": "A warning raised before the evaluation."
+        "code": "COLLECTOR_REQUESTS_PENDING",
+        "message": "1 request was still pending at the end of a test; most in: GET /api/orders/:id (1).",
+        "hint": "Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs."
       },
       {
         "code": "THRESHOLDS_SOURCE_MISMATCH",
