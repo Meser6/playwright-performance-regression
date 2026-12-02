@@ -147,6 +147,7 @@
       "report": {
         "dir": "reports/pw-perf",
         "html": true,
+        "jobSummary": true,
         "junit": true,
         "rawUrls": false
       },
@@ -1217,6 +1218,7 @@
       "report": {
         "dir": "reports/pw-perf",
         "html": true,
+        "jobSummary": true,
         "junit": true,
         "rawUrls": false
       },

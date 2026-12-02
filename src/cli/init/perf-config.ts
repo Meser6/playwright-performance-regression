@@ -179,7 +179,7 @@ export const CONFIG_FILE_OPTIONS: readonly { option: string; text: string }[] = 
   },
   {
     option: 'report.dir',
-    text: 'Directory of report.json, report.html and junit.xml (do not commit it), relative to the Playwright config directory.',
+    text: 'Directory of report.json, report.html, junit.xml and summary.md (do not commit it), relative to the Playwright config directory.',
   },
 ];
 

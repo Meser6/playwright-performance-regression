@@ -107,7 +107,7 @@ export const DEFAULT_CONFIG: DefaultConfigJson = {
     loosenWarnRelative: 0.5,
     workloadShift: { factor: 2 },
   },
-  report: { dir: 'reports/pw-perf', html: true, junit: true, rawUrls: false },
+  report: { dir: 'reports/pw-perf', html: true, junit: true, jobSummary: true, rawUrls: false },
   advanced: { maxSamplesPerKey: 5000, seed: 1 },
 };
 

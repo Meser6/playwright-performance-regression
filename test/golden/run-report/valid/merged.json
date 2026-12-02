@@ -189,6 +189,7 @@
         "dir": "reports/pw-perf",
         "html": true,
         "junit": true,
+        "jobSummary": true,
         "rawUrls": false
       },
       "advanced": {

@@ -15,6 +15,21 @@ function issuesOf(env: Record<string, string | undefined>): { code: string; mess
 }
 
 describe('readModeState', () => {
+  test('19-AC-08 PW_PERF_JOB_SUMMARY is 0 or 1; another value is MODE_INVALID_VALUE', () => {
+    for (const [value, jobSummary] of [
+      ['0', false],
+      ['1', true],
+    ] as const) {
+      expect(readModeState({ PW_PERF_MODE: 'thresholds', PW_PERF_JOB_SUMMARY: value })).toEqual({
+        ok: true,
+        value: { mode: 'thresholds', jobSummary },
+      });
+    }
+    const found = issuesOf({ PW_PERF_MODE: 'test', PW_PERF_JOB_SUMMARY: 'yes' });
+    expect(found.map((i) => i.code)).toEqual(['MODE_INVALID_VALUE']);
+    expect(found[0]?.message).toContain('PW_PERF_JOB_SUMMARY');
+  });
+
   test('03-AC-24 PW_PERF_CONFIRM is 0 or 1; another value is MODE_INVALID_VALUE', () => {
     expect(readModeState({ PW_PERF_MODE: 'test', PW_PERF_CONFIRM: '0' })).toEqual({
       ok: true,

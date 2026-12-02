@@ -735,7 +735,7 @@ export interface PackageConfig {
    */
   report?: {
     /**
-     * Directory of report.json, report.html and junit.xml, relative to the Playwright config directory. Emptied when the first test of a test or thresholds run starts; never the project directory or a folder with thresholds files.
+     * Directory of report.json, report.html, junit.xml and summary.md, relative to the Playwright config directory. Emptied when the first test of a test or thresholds run starts; never the project directory or a folder with thresholds files.
      */
     dir?: string;
     /**
@@ -746,6 +746,10 @@ export interface PackageConfig {
      * Write junit.xml next to report.json in test mode (16).
      */
     junit?: boolean;
+    /**
+     * Append summary.md to the GitHub Actions job summary ($GITHUB_STEP_SUMMARY) when it is set (19). PW_PERF_JOB_SUMMARY=0 or 1 overrides it for one run; summary.md itself is always written.
+     */
+    jobSummary?: boolean;
     /**
      * Include raw URLs of the slowest samples in the run report (D-11).
      */

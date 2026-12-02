@@ -122,8 +122,8 @@
 +
 +  // Run outputs.
 +  report: {
-+    // Directory of report.json, report.html and junit.xml (do not commit it), relative to the
-+    // Playwright config directory.
++    // Directory of report.json, report.html, junit.xml and summary.md (do not commit it),
++    // relative to the Playwright config directory.
 +    dir: 'reports/pw-perf',
 +  },
 +});
