@@ -15,12 +15,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 /** Default values distinctive enough not to appear in src/ for another reason. */
-const DEFAULT_LITERALS = [
-  /\b5000\b/u,
-  /\b10000\b/u,
-  /socket\.io/u,
-  /reports\/pw-perf/u,
-];
+const DEFAULT_LITERALS = [/\b5000\b/u, /\b10000\b/u, /socket\.io/u, /reports\/pw-perf/u];
 
 test('03-AC-02 default values appear in src/ only in generated files', () => {
   const hits = sourceFiles(join(root, 'src')).flatMap((file) => {
