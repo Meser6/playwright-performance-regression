@@ -18,6 +18,8 @@ playwright-performance-regression 2.0.0 · mode: test · env: `qa` · 48 tests (
 
 … and 995 more (see the HTML report)
 
+<sub>[What "usually", "limit" and "confirmed" mean](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary)</sub>
+
 ### ⚠️ Requires action (12)
 
 - **TESTS_NOT_INSTRUMENTED**: Case 0: ```GET /0000/a|b\|c/`x``y/@team/<img src=x>…ent/segment/segment/segment/segment/seg```, ```GET /0001/a|b\|c/`x``y/@team/<img src=x>…ent/segment/segment/segment/segment/seg```, ```GET /0002/a|b\|c/`x``y/@team/<img src=x>…ent/segment/segment/segment/segment/seg``` and more. A long text. A long text. A long te…<br>

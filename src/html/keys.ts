@@ -2,7 +2,8 @@
 // (11-REQ-09) and its details block, a <details> under the row that the script shows in the key
 // dialog (11-REQ-37). What happened and why comes first, the numbers are in the collapsed
 // "Measurements"; the sentences are those of core/describe (11-REQ-65).
-import { docsUrl, limitOrigin } from '../core/describe/index.ts';
+import { docsUrl, glossaryUrl, limitOrigin } from '../core/describe/index.ts';
+import type { GlossaryTerm } from '../core/describe/index.ts';
 import type { TrailList } from '../core/describe/index.ts';
 import { COLD_WARN_RATIO } from '../core/types/index.ts';
 import type { Check, RunReport } from '../core/types/index.ts';
@@ -71,10 +72,37 @@ function approximateToken(agg: HtmlAggregate): SafeHtml | null {
     : null;
 }
 
+/** "What is this?" next to the token of an approximate usual time (11-REQ-71). */
+function approximateLink(report: RunReport, agg: HtmlAggregate): SafeHtml | null {
+  const link =
+    agg.evaluation.baseline?.approximate === true ? whatIsThis(report, 'approximate') : null;
+  return link === null ? null : html`<span class="sub">${link}</span>`;
+}
+
 /** Link to the section of a code in docs/troubleshooting.md (09-REQ-61), on every entry. */
 export function docsLink(code: string, report: RunReport): SafeHtml | null {
   const url = docsUrl(code, report.tool.version);
   return url === null ? null : html`<a href="${url}" rel="noopener noreferrer">Docs</a>`;
+}
+
+/**
+ * Link to the glossary of docs/performance-testing-101.md (11-REQ-71); without a release version
+ * the text stays without a link. A new tab keeps the state of a report opened from a file.
+ */
+export function glossaryLink(
+  report: RunReport,
+  term: GlossaryTerm | null,
+  text: HtmlValue,
+): SafeHtml | null {
+  const url = glossaryUrl(term, report.tool.version);
+  return url === null
+    ? null
+    : html`<a href="${url}" rel="noopener noreferrer" target="_blank">${text}</a>`;
+}
+
+/** "What is this?" after a heading or a token (11-REQ-71). */
+function whatIsThis(report: RunReport, term: GlossaryTerm): SafeHtml | null {
+  return glossaryLink(report, term, 'What is this?');
 }
 
 /** "muted until 2026-12-31" or "mute expired" (11, chapter 6.4). */
@@ -489,7 +517,7 @@ function keyHeader(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate): S
   return join(
     html`<div class="kh"><p class="fkl"><code class="fk">${full}</code></p>`,
     html`<p class="res">${statusIcon(rowClass(agg))}<b>${text?.summary}</b>${long === undefined || long === text?.summary ? null : html`<span>${long}</span>`}</p>`,
-    html`<p class="toks">${token(KIND_LABEL[kind])}${approximateToken(agg)}<span class="sub">${plural(agg.count, 'sample')} · ${plural(agg.testCount, 'test')}</span></p></div>`,
+    html`<p class="toks">${token(KIND_LABEL[kind])}${approximateToken(agg)}${approximateLink(ctx.report, agg)}<span class="sub">${plural(agg.count, 'sample')} · ${plural(agg.testCount, 'test')}</span></p></div>`,
   );
 }
 
@@ -526,10 +554,16 @@ export function keyDetails(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggre
       ? null
       : part(
           'How this was decided',
-          null,
+          whatIsThis(ctx.report, 'decisionTrail'),
           text.trail.map((t) => trailList(t, cls === 'blocking', text.trail.length > 1)),
         ),
-    text.usual === null ? null : part('Usual time', null, html`<p>${sentence(text.usual)}</p>`),
+    text.usual === null
+      ? null
+      : part(
+          'Usual time',
+          whatIsThis(ctx.report, 'usualTime'),
+          html`<p>${sentence(text.usual)}</p>`,
+        ),
     measurements(ctx, kind, key, agg, ROW_GROUP[cls] <= 2),
     html`</div>`,
   );

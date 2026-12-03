@@ -4,11 +4,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
+  GLOSSARY_LINK_TEXT,
+  GLOSSARY_TERMS,
   ISSUE_CATALOG,
   OPERATIONS_NOTE_MIN_SAMPLES,
   describeKey,
   describeRun,
   docsUrl,
+  glossaryUrl,
+  hasGlossaryLink,
   issueGroup,
   groupedWarnings,
 } from '../../../src/core/describe/index.ts';
@@ -83,6 +87,37 @@ describe('the code catalog and the warning groups (09-REQ-59, 09-REQ-63)', () =>
     );
     expect(docsUrl('SOMETHING_NEW', '2.0.0')).toBeNull();
     expect(docsUrl('EVAL_NOT_CONFIRMED', '2.0.0/../../evil')).toBeNull();
+  });
+});
+
+describe('links to the glossary (09-REQ-65)', () => {
+  test('09-AC-73 glossaryUrl: #glossary for no term, the anchor of a term, null without semver', () => {
+    expect(glossaryUrl(null, '2.0.0')).toBe(
+      'https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary',
+    );
+    expect(glossaryUrl('notConfirmed', '2.0.0')).toMatch(/#not-confirmed-probably-chance$/u);
+    expect(glossaryUrl('usualTime', 'x')).toBeNull();
+    expect(glossaryUrl(null, 'dev')).toBeNull();
+    expect(GLOSSARY_LINK_TEXT).toBe('What "usually", "limit" and "confirmed" mean');
+  });
+
+  test('09-AC-73 GLOSSARY_TERMS has the 21 terms of the glossary with their anchors', () => {
+    expect(Object.keys(GLOSSARY_TERMS)).toHaveLength(21);
+    expect(GLOSSARY_TERMS).toMatchObject({
+      usualTime: 'usual-time',
+      environment: 'other-endpoints-environment',
+      notConfirmed: 'not-confirmed-probably-chance',
+      decisionTrail: 'decision-trail',
+      approximate: 'approximate-usual-time',
+    });
+    expect(new Set(Object.values(GLOSSARY_TERMS)).size).toBe(21);
+  });
+
+  test('09-AC-73 a link only when something was slower than usual in a measurement run', () => {
+    expect(hasGlossaryLink(golden('failed-run'))).toBe(true);
+    expect(hasGlossaryLink(golden('unconfirmed-only'))).toBe(true);
+    expect(hasGlossaryLink(golden('passed'))).toBe(false);
+    expect(hasGlossaryLink(golden('thresholds-mode'))).toBe(false);
   });
 });
 

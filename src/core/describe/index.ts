@@ -8,3 +8,4 @@ export * from './run.ts';
 export * from './next.ts';
 export * from './passes.ts';
 export * from './diff.ts';
+export * from './glossary.ts';

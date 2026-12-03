@@ -278,6 +278,7 @@ how many responses failed now, how many in the thresholds run, and the limit.
 ├────┼───────────────────┼─────────────────────────────────────────────────────────┼───────────────┤
 │ ❌ │ GET /api/products │ 100% of responses were 401 (20 of 20; was 0%, limit 5%) │ fails the run │
 └────┴───────────────────┴─────────────────────────────────────────────────────────┴───────────────┘
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v1.0.1/docs/performance-testing-101.md#glossary
 
 ╭───────────────────────────────────────────────╮
 │ ❌  FAILED  1 endpoint with failing responses │

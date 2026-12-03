@@ -9,6 +9,8 @@ fits most projects, and without a config all defaults apply.
 - [Basics](#basics): the options teams change, with an example each.
 - [Advanced reference](#advanced-reference): every option with its type, default and allowed values.
 - [Internals](#internals): the values of the comparison method that `thresholds.preset` sets.
+- New to performance testing? [Performance testing 101 for QA](performance-testing-101.md)
+  explains what "usually", "limit" and "confirmed" mean.
 - Coming from 1.x: options removed in 2.0 are listed in
   [Upgrading](upgrading.md#removed-options-20).
 
@@ -828,20 +830,20 @@ effect only after you derive thresholds again.
 
 Values of the comparison method.
 
-| Option                                        | `strict` | `normal` | `loose` | Meaning                                                                                                                          | Applies from        |
-| --------------------------------------------- | -------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `thresholds.method.z`                         | `3.5`    | `4`      | `5`     | How many spreads of a key above its baseline the limit lies.                                                                     | next test run       |
-| `thresholds.method.minChangeFactor`           | `1.1`    | `1.1`    | `1.1`   | Smallest slowdown, as a factor, that the limit of a key allows however small its spread.                                         | next test run       |
-| `thresholds.method.minChangeMs`               | `50`     | `50`     | `50`    | Smallest slowdown in ms that the limit of a key allows.                                                                          | next test run       |
-| `thresholds.method.shrinkWeight`              | `4`      | `4`      | `4`     | Weight of the typical spread when the spread of a key is pulled toward it.                                                       | next test run       |
-| `thresholds.method.frequentMinSamplesPerPass` | `3`      | `3`      | `3`     | Samples per pass from which a key is frequent rather than rare.                                                                  | next thresholds run |
-| `thresholds.method.fallbackSpread`            | `0.2`    | `0.2`    | `0.2`   | Typical spread used when no key of a class can give it.                                                                          | next thresholds run |
-| `thresholds.method.approximateSpread`         | `0.1`    | `0.1`    | `0.1`   | Spread of an approximate baseline from a 1.x thresholds file.                                                                    | next test run       |
-| `thresholds.method.confirmationPasses`        | `2`      | `2`      | `2`     | Most confirmation passes of a measurement run.                                                                                   | next test run       |
-| `thresholds.method.environmentWarnFactor`     | `1.3`    | `1.3`    | `1.3`   | Slowdown of most keys at once from which the run warns EVAL_ENVIRONMENT_SLOW.                                                    | next test run       |
-| `thresholds.method.lowSensitivityFactor`      | `2`      | `2`      | `2`     | Smallest detectable slowdown from which a key counts as having low sensitivity.                                                  | next test run       |
-| `thresholds.method.lowSensitivityShare`       | `0.5`    | `0.5`    | `0.5`   | Share of keys with low sensitivity above which the run warns THRESHOLDS_LOW_SENSITIVITY.                                         | next test run       |
-| `thresholds.method.minSamples`                | `5`      | `5`      | `5`     | Fewest samples for setting cold samples apart, for absolute limits without confirmation and for the errors and nonSuccess rules. | next thresholds run |
+| Option                                        | `strict` | `normal` | `loose` | Meaning                                                                                                                                                                                                                 | Applies from        |
+| --------------------------------------------- | -------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `thresholds.method.z`                         | `3.5`    | `4`      | `5`     | How many spreads of a key above its baseline the limit lies. More: [Smallest detectable slowdown](performance-testing-101.md#smallest-detectable-slowdown).                                                             | next test run       |
+| `thresholds.method.minChangeFactor`           | `1.1`    | `1.1`    | `1.1`   | Smallest slowdown, as a factor, that the limit of a key allows however small its spread. More: [Smallest detectable slowdown](performance-testing-101.md#smallest-detectable-slowdown).                                 | next test run       |
+| `thresholds.method.minChangeMs`               | `50`     | `50`     | `50`    | Smallest slowdown in ms that the limit of a key allows. More: [Smallest detectable slowdown](performance-testing-101.md#smallest-detectable-slowdown).                                                                  | next test run       |
+| `thresholds.method.shrinkWeight`              | `4`      | `4`      | `4`     | Weight of the typical spread when the spread of a key is pulled toward it. More: [Noise](performance-testing-101.md#noise).                                                                                             | next test run       |
+| `thresholds.method.frequentMinSamplesPerPass` | `3`      | `3`      | `3`     | Samples per pass from which a key is frequent rather than rare. More: [Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns).                          | next thresholds run |
+| `thresholds.method.fallbackSpread`            | `0.2`    | `0.2`    | `0.2`   | Typical spread used when no key of a class can give it. More: [Noise](performance-testing-101.md#noise).                                                                                                                | next thresholds run |
+| `thresholds.method.approximateSpread`         | `0.1`    | `0.1`    | `0.1`   | Spread of an approximate baseline from a 1.x thresholds file. More: [Approximate usual time](performance-testing-101.md#approximate-usual-time).                                                                        | next test run       |
+| `thresholds.method.confirmationPasses`        | `2`      | `2`      | `2`     | Most confirmation passes of a measurement run. More: [Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes).                                                       | next test run       |
+| `thresholds.method.environmentWarnFactor`     | `1.3`    | `1.3`    | `1.3`   | Slowdown of most keys at once from which the run warns EVAL_ENVIRONMENT_SLOW. More: [When everything got slower](performance-testing-101.md#when-everything-got-slower).                                                | next test run       |
+| `thresholds.method.lowSensitivityFactor`      | `2`      | `2`      | `2`     | Smallest detectable slowdown from which a key counts as having low sensitivity. More: [Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns).          | next test run       |
+| `thresholds.method.lowSensitivityShare`       | `0.5`    | `0.5`    | `0.5`   | Share of keys with low sensitivity above which the run warns THRESHOLDS_LOW_SENSITIVITY. More: [Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns). | next test run       |
+| `thresholds.method.minSamples`                | `5`      | `5`      | `5`     | Fewest samples for setting cold samples apart, for absolute limits without confirmation and for the errors and nonSuccess rules. More: [Sample and cold sample](performance-testing-101.md#sample-and-cold-sample).     | next thresholds run |
 
 ### `checks.slowShare`
 
@@ -867,6 +869,7 @@ Lower clamp of T.
 
 - Type: integer (at least 0)
 - Default: `500`
+- Explained in: [Median and p95](performance-testing-101.md#median-and-p95)
 
 ### `checks.slowShare.t.api.max`
 
@@ -874,6 +877,7 @@ Upper clamp of T; when p50 is above it, the key has no T.
 
 - Type: integer (at least 0)
 - Default: `2000`
+- Explained in: [Median and p95](performance-testing-101.md#median-and-p95)
 
 ### `checks.slowShare.t.api.medianFactor`
 
@@ -881,6 +885,7 @@ T is at most medianFactor × p50.
 
 - Type: number (1 to 10)
 - Default: `2`
+- Explained in: [Median and p95](performance-testing-101.md#median-and-p95)
 
 ### `checks.slowShare.t.step`
 
@@ -894,6 +899,7 @@ Lower clamp of T.
 
 - Type: integer (at least 0)
 - Default: `1000`
+- Explained in: [Median and p95](performance-testing-101.md#median-and-p95)
 
 ### `checks.slowShare.t.step.max`
 
@@ -901,6 +907,7 @@ Upper clamp of T; when p50 is above it, the key has no T.
 
 - Type: integer (at least 0)
 - Default: `10000`
+- Explained in: [Median and p95](performance-testing-101.md#median-and-p95)
 
 ### `checks.slowShare.t.step.medianFactor`
 
@@ -908,6 +915,7 @@ T is at most medianFactor × p50.
 
 - Type: number (1 to 10)
 - Default: `2`
+- Explained in: [Median and p95](performance-testing-101.md#median-and-p95)
 
 ### `checks.errors.margin`
 
@@ -922,6 +930,7 @@ Multiplier of the rate in the thresholds run.
 - Type: number (1 to 10)
 - `strict` / `normal` / `loose`: `1.25` / `1.5` / `2`
 - Applies from: next thresholds run
+- Explained in: [Failing responses](performance-testing-101.md#failing-responses)
 
 ### `checks.errors.margin.add`
 
@@ -930,6 +939,7 @@ Added after multiplying.
 - Type: number (0 to 1)
 - Default: `0.02`
 - Applies from: next thresholds run
+- Explained in: [Failing responses](performance-testing-101.md#failing-responses)
 
 ### `checks.errors.margin.min`
 
@@ -938,6 +948,7 @@ Minimum derived limit.
 - Type: number (0 to 1)
 - Default: `0.05`
 - Applies from: next thresholds run
+- Explained in: [Failing responses](performance-testing-101.md#failing-responses)
 
 ### `checks.nonSuccess.margin`
 
@@ -952,6 +963,7 @@ Multiplier of the rate in the thresholds run.
 - Type: number (1 to 10)
 - `strict` / `normal` / `loose`: `1.25` / `1.5` / `2`
 - Applies from: next thresholds run
+- Explained in: [Failing responses](performance-testing-101.md#failing-responses)
 
 ### `checks.nonSuccess.margin.add`
 
@@ -960,6 +972,7 @@ Added after multiplying.
 - Type: number (0 to 1)
 - Default: `0.02`
 - Applies from: next thresholds run
+- Explained in: [Failing responses](performance-testing-101.md#failing-responses)
 
 ### `checks.nonSuccess.margin.min`
 
@@ -968,6 +981,7 @@ Minimum derived limit.
 - Type: number (0 to 1)
 - Default: `0.05`
 - Applies from: next thresholds run
+- Explained in: [Failing responses](performance-testing-101.md#failing-responses)
 
 ### `thresholds.hysteresis`
 
@@ -982,6 +996,7 @@ Relative change of the center of a baseline, e.g. 0.1 = 10%.
 - Type: number (0 to 1)
 - `strict` / `normal` / `loose`: `0.1` / `0.1` / `0.1`
 - Applies from: next thresholds run
+- Explained in: [The usual time of an endpoint](performance-testing-101.md#the-usual-time-of-an-endpoint)
 
 ### `thresholds.hysteresis.spread`
 
@@ -990,6 +1005,7 @@ Relative change of the spread of an entry and of the typical spread of a file.
 - Type: number (0 to 1)
 - `strict` / `normal` / `loose`: `0.25` / `0.25` / `0.25`
 - Applies from: next thresholds run
+- Explained in: [The usual time of an endpoint](performance-testing-101.md#the-usual-time-of-an-endpoint)
 
 ### `thresholds.hysteresis.ratio`
 
@@ -998,6 +1014,7 @@ Absolute change of error rate limits. At most 0.01 so a kept entry stays self-co
 - Type: number (0 to 0.01)
 - `strict` / `normal` / `loose`: `0.01` / `0.01` / `0.01`
 - Applies from: next thresholds run
+- Explained in: [The usual time of an endpoint](performance-testing-101.md#the-usual-time-of-an-endpoint)
 
 ### `thresholds.loosenWarnRelative`
 
@@ -1005,6 +1022,7 @@ Warn (THRESHOLDS_LOOSENED_MUCH) when the center of a baseline grows by more than
 
 - Type: number (0 to 100)
 - Default: `0.5`
+- Explained in: [The usual time of an endpoint](performance-testing-101.md#the-usual-time-of-an-endpoint)
 
 ### `thresholds.workloadShift`
 
@@ -1018,6 +1036,7 @@ Warn when samples per pass change by this factor or more in either direction; nu
 
 - Type: number (at most 100) or `null`
 - Default: `2`
+- Explained in: [Workload context](performance-testing-101.md#workload-context)
 
 ### `advanced`
 
@@ -1031,6 +1050,7 @@ Successful durations retained per key.
 
 - Type: integer (100 to 100000)
 - Default: `5000`
+- Explained in: [Sample and cold sample](performance-testing-101.md#sample-and-cold-sample)
 
 ### `advanced.seed`
 
@@ -1038,3 +1058,4 @@ Seed of the sampling random generator.
 
 - Type: integer (0 to 4294967295)
 - Default: `1`
+- Explained in: [Sample and cold sample](performance-testing-101.md#sample-and-cold-sample)

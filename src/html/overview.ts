@@ -3,16 +3,18 @@
 import {
   describeRun,
   entryHead,
+  GLOSSARY_LINK_TEXT,
   generalNextStep,
   groupedWarnings,
   groupIssues,
+  hasGlossaryLink,
   keyHeader,
   mutedKeys,
   newKeyRows,
   newKeysHeading,
   passCounts,
 } from '../core/describe/index.ts';
-import type { KeyRow, Verdict } from '../core/describe/index.ts';
+import type { GlossaryTerm, KeyRow, Verdict } from '../core/describe/index.ts';
 import { COLD_WARN_RATIO } from '../core/types/index.ts';
 import type { RunReport } from '../core/types/index.ts';
 import {
@@ -40,6 +42,7 @@ import {
   LIST_KEY_MAX,
   docsLink,
   emptyState,
+  glossaryLink,
   isErrorStatus,
   statusIcon,
 } from './keys.ts';
@@ -161,7 +164,13 @@ export function verdictCard(ctx: Ctx): SafeHtml {
   const next = generalNextStep(report, mark);
   const muted = mutedLine(ctx);
   const [name, tone] = VERDICT_ICON[run.verdict];
-  const lines: [string, HtmlValue][] = run.lines.map((l) => [l.label, l.text]);
+  // Links to the glossary only when something was slower than usual (11-REQ-71, 09-D-47).
+  const explain = hasGlossaryLink(report);
+  const labelOf = (label: string): HtmlValue => {
+    const term = explain ? LABEL_TERM[label] : undefined;
+    return term === undefined ? label : (glossaryLink(report, term, label) ?? label);
+  };
+  const lines: [HtmlValue, HtmlValue][] = run.lines.map((l) => [labelOf(l.label), l.text]);
   if (run.comparison !== null) {
     lines.push(['Compared with the previous thresholds', run.comparison]);
   }
@@ -182,8 +191,21 @@ export function verdictCard(ctx: Ctx): SafeHtml {
       ? null
       : html`<dl class="vl">${lines.map(([label, text]) => html`<dt>${label}:</dt><dd>${text}</dd>`)}</dl>`,
     metaLine(report),
+    explain ? glossaryParagraph(report) : null,
     html`</section>`,
   );
+}
+
+/** Summary labels explained by the glossary (11-REQ-71). */
+const LABEL_TERM: Readonly<Record<string, GlossaryTerm>> = {
+  Confirmation: 'confirmation',
+  Environment: 'environment',
+};
+
+/** The link to the whole glossary (11-REQ-71). */
+function glossaryParagraph(report: RunReport): SafeHtml | null {
+  const link = glossaryLink(report, null, GLOSSARY_LINK_TEXT);
+  return link === null ? null : html`<p class="tfoot">${link}</p>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -257,6 +279,7 @@ function whatGotSlower(ctx: Ctx): SafeHtml | null {
       rows.slice(0, SLOWER_MAX).map(row),
     ),
     rows.length > SLOWER_MAX ? allLink(rows, 'g=0,1,2') : null,
+    glossaryParagraph(ctx.report),
     html`</div></section>`,
   );
 }

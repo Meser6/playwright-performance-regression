@@ -14,6 +14,8 @@ playwright-performance-regression 2.0.0 · mode: test · env: `qa` · 3 tests (3
 |---|---|---|---|
 | ❌ | `GET /api/orders?status` | median: usually ≈500 ms, limit 746 ms → 760 ms (×1.5; 3 of 3 passes); called 3 times per pass instead of 15 | fails the run |
 
+<sub>[What "usually", "limit" and "confirmed" mean](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary)</sub>
+
 ### ⚠️ Requires action (3)
 
 - **THRESHOLDS_METHOD_OUTDATED**: Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns before it fails a run, which removes most false alarms. Your thresholds come from version 1.x (pw-perf-thresholds.json): until you derive them again, 4 endpoints are compared with an approximate usual time and 1 with its old median limit; 1 had only limits that 2.0 no longer checks and uses the default limit.<br>

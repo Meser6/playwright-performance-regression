@@ -12,6 +12,8 @@ playwright-performance-regression 0.1.0 · mode: test · env: `qa` · 3 tests (3
 |---|---|---|---|
 | ❌ | `POST /api/orders` | 100% of responses were errors (5 × network error; 5 of 5; limit 1%) | fails the run |
 
+<sub>[What "usually", "limit" and "confirmed" mean](https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/performance-testing-101.md#glossary)</sub>
+
 **Checked:** 2 endpoints: 1 checked against its limits only, 1 new with the default limit 2000 ms.
 
 **Confirmation:** not needed: nothing was slower than usual in the main pass.

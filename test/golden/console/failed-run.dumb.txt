@@ -37,6 +37,7 @@ New endpoints (no entry in the thresholds file, default limit):
 |   |                          | (3 of 3 passes)                                   |               |
 +---+--------------------------+---------------------------------------------------+---------------+
   slowest: GET /api/orders/:id — 1240 ms in "orders › open order" (tests/orders.spec.ts:42)
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary
 
 +-------------------------------------------------------------------+
 | ✖  FAILED  1 endpoint too slow, 1 endpoint with failing responses |

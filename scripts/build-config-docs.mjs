@@ -260,6 +260,64 @@ function defaultOf(option, options) {
   return parent?.node.default?.[option.path.slice(cut + 1)];
 }
 
+/**
+ * The section of docs/performance-testing-101.md that explains the effect of an internal option
+ * (13-REQ-32, 13-REQ-36), by the longest matching path prefix: [anchor, heading].
+ * @type {Readonly<Record<string, [string, string]>>}
+ */
+const EXPLAINED_IN = {
+  'checks.slowShare': ['median-and-p95', 'Median and p95'],
+  'checks.errors.margin': ['failing-responses', 'Failing responses'],
+  'checks.nonSuccess.margin': ['failing-responses', 'Failing responses'],
+  'thresholds.method': ['smallest-detectable-slowdown', 'Smallest detectable slowdown'],
+  'thresholds.method.shrinkWeight': ['noise', 'Noise'],
+  'thresholds.method.fallbackSpread': ['noise', 'Noise'],
+  'thresholds.method.frequentMinSamplesPerPass': [
+    'why-some-endpoints-detect-only-big-slowdowns',
+    'Why some endpoints detect only big slowdowns',
+  ],
+  'thresholds.method.approximateSpread': ['approximate-usual-time', 'Approximate usual time'],
+  'thresholds.method.confirmationPasses': [
+    'why-a-slowdown-must-repeat-in-3-passes',
+    'Why a slowdown must repeat in 3 passes',
+  ],
+  'thresholds.method.environmentWarnFactor': [
+    'when-everything-got-slower',
+    'When everything got slower',
+  ],
+  'thresholds.method.lowSensitivityFactor': [
+    'why-some-endpoints-detect-only-big-slowdowns',
+    'Why some endpoints detect only big slowdowns',
+  ],
+  'thresholds.method.lowSensitivityShare': [
+    'why-some-endpoints-detect-only-big-slowdowns',
+    'Why some endpoints detect only big slowdowns',
+  ],
+  'thresholds.method.minSamples': ['sample-and-cold-sample', 'Sample and cold sample'],
+  'thresholds.hysteresis': ['the-usual-time-of-an-endpoint', 'The usual time of an endpoint'],
+  'thresholds.loosenWarnRelative': [
+    'the-usual-time-of-an-endpoint',
+    'The usual time of an endpoint',
+  ],
+  'thresholds.workloadShift': ['workload-context', 'Workload context'],
+  advanced: ['sample-and-cold-sample', 'Sample and cold sample'],
+};
+
+/**
+ * Link to the section of the 101 page for an internal option; throws when none matches, so a new
+ * internal option cannot go without one.
+ * @param {string} path
+ * @returns {string}
+ */
+export function explainedIn(path) {
+  const prefix = Object.keys(EXPLAINED_IN)
+    .filter((p) => path === p || path.startsWith(`${p}.`))
+    .sort((a, b) => b.length - a.length)[0];
+  const target = prefix === undefined ? undefined : EXPLAINED_IN[prefix];
+  if (target === undefined) throw new Error(`No section of performance-testing-101.md for ${path}`);
+  return `[${target[1]}](performance-testing-101.md#${target[0]})`;
+}
+
 /** Description without the "Internal" prefix, sanitized. @param {Option} option */
 function internalText(option) {
   const text = String(option.raw.description ?? option.node.description ?? '');
@@ -304,7 +362,7 @@ function internals(options, schema) {
     ];
     const from = appliesFrom(option.path);
     lines.push(
-      `| \`${option.path}\` | ${values.map(code).join(' | ')} | ${internalText(option)} | ${from} |`,
+      `| \`${option.path}\` | ${values.map(code).join(' | ')} | ${internalText(option)} More: ${explainedIn(option.path)}. | ${from} |`,
     );
   }
   lines.push('');
@@ -323,6 +381,7 @@ function internals(options, schema) {
       if (appliesFrom(option.path) === 'next thresholds run') {
         lines.push('- Applies from: next thresholds run');
       }
+      lines.push(`- Explained in: ${explainedIn(option.path)}`);
       lines.push('');
     } else {
       const children = Object.keys(option.node.properties).map(
@@ -352,6 +411,8 @@ fits most projects, and without a config all defaults apply.
 - [Basics](#basics): the options teams change, with an example each.
 - [Advanced reference](#advanced-reference): every option with its type, default and allowed values.
 - [Internals](#internals): the values of the comparison method that \`thresholds.preset\` sets.
+- New to performance testing? [Performance testing 101 for QA](performance-testing-101.md)
+  explains what "usually", "limit" and "confirmed" mean.
 - Coming from 1.x: options removed in 2.0 are listed in
   [Upgrading](upgrading.md#removed-options-20).
 

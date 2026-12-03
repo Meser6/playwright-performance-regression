@@ -16,6 +16,8 @@ playwright-performance-regression 2.0.0 · mode: test · env: `qa` · 48 tests (
 | ℹ️ | `GET /api/search?q` | median: usually 300 ms, limit 700 ms → 900 ms (×3; 1 of 2 passes, not confirmed); other endpoints ×1.07 | not confirmed (probably chance) |
 | ℹ️ | `GET /api/reports/:id` | median: usually 800 ms, limit 1868 ms → 2400 ms (×3; 1 of 2 passes, not confirmed); other endpoints ×1.07 | not confirmed (probably chance) |
 
+<sub>[What "usually", "limit" and "confirmed" mean](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary)</sub>
+
 ### New endpoints (1)
 
 No entry in the thresholds file: checked with the default limit.

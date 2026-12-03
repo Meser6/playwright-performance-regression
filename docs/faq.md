@@ -4,22 +4,24 @@
 
 A thresholds run executes every measured test several times (5 passes by default), and a
 measurement run repeats a slower one up to twice to confirm it; both use the same number of
-workers, so the load on the backend and the timings are comparable.
+workers, so the load on the backend and the timings are comparable. Why the passes are needed:
+[Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes).
 Measure a representative subset: tag tests with `@perf` and run
 `PW_PERF_MODE=test npx playwright test --grep @perf`, or select projects with `--project`. See [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure).
 
 ## Where do false alarms come from?
 
-Most often from a noisy environment: shared CI runners, a QA environment used by other pipelines
-at the same time, or thresholds derived on a different machine than the one running the gate.
-Derive thresholds on the CI runners ([Thresholds](thresholds.md#deriving-thresholds-the-recommended-flow)),
-isolate the run ([CI](ci.md#isolation-of-the-environment-and-the-runner)), choose the
-`loose` headroom preset on a noisy environment (`thresholds: { preset: 'loose' }`), and keep the
-measurement job non-blocking (`continue-on-error`) for the first weeks. The p95 and p99 checks need enough samples to be stable; the
-checks on Apdex, slow share and error rate compare confidence bounds rather than raw values, so a
-single slow sample does not fail them. The checks table in the key details of the HTML report (under
-"Measurements") shows both: the share measured in the run and, in parentheses, the lower bound of
-the 95% confidence interval that is compared with the limit.
+With hundreds of endpoints, almost every run has one that is twice as slow for no reason in one
+pass. Version 2.0 fails a run only when an endpoint is slower than usual in all 3 passes of the run,
+so such jumps end as "not confirmed (probably chance)"; see
+[Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes)
+and [Why a run can pass with a suspicious endpoint](performance-testing-101.md#why-a-run-can-pass-with-a-suspicious-endpoint).
+Alarms that remain usually come from thresholds derived on a different machine than the one running
+the gate, or from an environment shared with other pipelines. Derive thresholds on the CI runners
+([Thresholds](thresholds.md#deriving-thresholds-the-recommended-flow)), isolate the run
+([CI](ci.md#isolation-of-the-environment-and-the-runner)), choose `thresholds: { preset: 'loose' }`
+on a noisy environment, and keep the measurement job non-blocking (`continue-on-error`) for the
+first weeks.
 
 ## Exit code 2: what now?
 
@@ -35,6 +37,9 @@ requests. Then:
   ([Muting](thresholds.md#muting-a-flaky-key));
 - noise: see the previous question.
 
+Step by step for someone new to this:
+[What to do when the run fails](performance-testing-101.md#what-to-do-when-the-run-fails).
+
 Exit code 3 is different: the measurement itself did not work. The summary lists the tool errors;
 each code is explained in [Troubleshooting](troubleshooting.md).
 
@@ -46,14 +51,13 @@ Usually the endpoint now fails fast: a 401 or 500 in a few milliseconds instead 
 thresholds run of 1.1.0 or later), and `THRESHOLDS_ENTRY_NOT_TIMED` warns about it. A real run,
 step by step: [Fast failures and workload changes](thresholds.md#fast-failures-and-workload-changes).
 
-## Why do most keys have too few samples, or are evaluated by median only?
+## Why does this endpoint detect only big slowdowns?
 
-Each check needs a minimum number of successful samples per key: 5 for the median and the error
-rate, 20 for p95, Apdex and the slow share, 100 for p99. Endpoints called once by one test get
-only as many samples as passes. Keys below a minimum are not failed; the summary counts them
-as "checked by median only (few samples)" or "skipped (too few samples)". To get more checks on important endpoints, measure more tests
-that call them. The arithmetic is in
-[Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure).
+An endpoint called rarely, or one whose time varies a lot, has a wide usual range, and a smaller
+slowdown is lost in that noise: an endpoint called 1–2 times per pass is watched only from about
+×2.4–×3. The key details in the HTML report show "detects a slowdown of ×… or more" for each
+endpoint. How to make it more sensitive:
+[Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns).
 
 ## My mocked routes show up as endpoints
 

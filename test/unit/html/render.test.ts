@@ -239,10 +239,15 @@ describe('renderHtmlReport', () => {
       expect(rawPage).toContain(`<span class="url">${escapeHtml(url)}</span>`);
       expect(rawPage).not.toContain(`href="${escapeHtml(url)}"`);
     }
-    // Besides in-page anchors only the build URL, the Docs links and the footer link leave the page.
-    expect(
-      [...renderHtmlReport(fullRun()).matchAll(/<a href="([^"#][^"]*)"/gu)].map((m) => m[1]),
-    ).toEqual([
+    // Besides in-page anchors only the build URL, the Docs and glossary links (11-REQ-71) and the
+    // footer link leave the page.
+    const glossary =
+      /^https:\/\/github\.com\/Meser6\/playwright-performance-regression\/blob\/v0\.1\.0\/docs\/performance-testing-101\.md#[a-z-]+$/u;
+    const links = [...renderHtmlReport(fullRun()).matchAll(/<a href="([^"#][^"]*)"/gu)].map(
+      (m) => m[1] ?? '',
+    );
+    expect(links.filter((l) => glossary.test(l)).length).toBeGreaterThan(0);
+    expect(links.filter((l) => !glossary.test(l))).toEqual([
       'https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#thresholds_muted',
       'https://github.com/o/r/actions/runs/1',
       'https://github.com/Meser6/playwright-performance-regression',
