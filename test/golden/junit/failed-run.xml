@@ -28,7 +28,7 @@ THRESHOLDS_KEYS_ON_DEFAULTS: 1 endpoint has no entry in pw-perf-thresholds.qa.js
 hint: New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries with `PW_PERF_MODE=thresholds &lt;your test command&gt;` (environment &quot;qa&quot;); locked entries are kept.
 docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#thresholds_keys_on_defaults
 Information:
-COLLECTOR_REQUESTS_PENDING ×10, e.g.: 2 requests were still pending at the end of a test; most in: tests/live-1.spec.ts.
+COLLECTOR_REQUESTS_PENDING ×10, e.g.: 2 requests were still pending at the end of a test; most in: GET /api/events/live (2).
 hint: Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.
 docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#collector_requests_pending
 EVAL_NOT_CONFIRMED: 2 endpoints were slower than usual in the main pass but not in the confirmation passes (not confirmed, probably chance): GET /api/reports/:id and GET /api/search?q.

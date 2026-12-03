@@ -173,6 +173,12 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   pass. `examples/with-setup` calls `GET /api/products` and `GET api/api/prices` 6 times per pass.
   The "Fast failures and workload changes" section of `docs/thresholds.md` and the 101 page show
   these runs.
+- `docs/thresholds.md`, `docs/adoption.md` and `docs/faq.md` describe 2.0: an entry with its
+  `baseline` (usual time and noise) instead of limits with margins, `maxMedian` for locked and
+  hand-written entries, the environment file names `pw-perf-thresholds.<env>.json`, and the number
+  of calls per pass instead of the minimum samples of the removed rules. Golden test data has only
+  texts of the current code (no `--prune`, `--repeat`, `run.repeat` or `pw-perf-thresholds.api.*`
+  hints), so they cannot reach the documentation or the demo.
 
 ### Fixed
 

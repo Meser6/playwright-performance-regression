@@ -1,5 +1,5 @@
 {
-  "name": "fast failures: 20 × 401 in 8 ms on a key whose thresholds run had 20 × 200 (09-REQ-38, G11)",
+  "name": "fast failures: 6 × 401 in 8 ms in the main pass on a key whose thresholds run had 6 × 200 per pass (09-REQ-38, G11)",
   "input": {
     "schemaVersion": 6,
     "tool": {
@@ -217,8 +217,8 @@
       "version": "1.57.0"
     },
     "passes": {
-      "planned": 10,
-      "completed": 10,
+      "planned": 1,
+      "completed": 1,
       "failed": []
     },
     "shards": null,
@@ -237,7 +237,7 @@
     },
     "tests": {
       "status": "passed",
-      "expected": 10,
+      "expected": 1,
       "unexpected": 0,
       "flaky": 0,
       "skipped": 0
@@ -283,7 +283,7 @@
           "shard": null,
           "kind": "api",
           "keys": 2,
-          "medianLogRatio": -0.0254,
+          "medianLogRatio": -0.0232,
           "logFactor": 0,
           "factor": 1,
           "applied": false,
@@ -368,7 +368,7 @@
     "warnings": [
       {
         "code": "THRESHOLDS_ENTRY_NOT_TIMED",
-        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/me (20 × 401).",
+        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/me (6 × 401).",
         "hint": "Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key when its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later)."
       }
     ],
@@ -377,72 +377,50 @@
       {
         "origin": "https://app.example",
         "label": "",
-        "requestCount": 60
+        "requestCount": 10
       }
     ],
     "endpoints": {
       "GET /api/cart": {
-        "count": 20,
-        "successCount": 17,
+        "count": 2,
+        "successCount": 1,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 17,
-          "403": 3
+          "200": 1,
+          "403": 1
         },
         "timeSources": {
-          "browser": 20,
+          "browser": 2,
           "node": 0
         },
         "stats": {
-          "min": 113,
-          "avg": 119.2,
-          "max": 125,
+          "min": 116,
+          "avg": 116,
+          "max": 116,
           "percentiles": {
-            "p50": 119,
-            "p90": 123.4,
-            "p95": 124.2,
-            "p99": 124.8
+            "p50": 116,
+            "p90": 116,
+            "p95": 116,
+            "p99": 116
           }
         },
         "ttfb": {
-          "p50": 71.4,
-          "p95": 74.5,
-          "otherP50": 47.6
+          "p50": 69.6,
+          "p95": 69.6,
+          "otherP50": 46.4
         },
         "slowest": [
           {
-            "duration": 125,
-            "startedAt": "2026-11-26T10:03:02.000Z",
+            "duration": 116,
+            "startedAt": "2026-11-26T10:00:07.000Z",
             "test": {
               "title": "account › shows the profile",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
-              "repeatEachIndex": 3
-            }
-          },
-          {
-            "duration": 124,
-            "startedAt": "2026-11-26T10:06:02.000Z",
-            "test": {
-              "title": "account › shows the profile",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 6
-            }
-          },
-          {
-            "duration": 123,
-            "startedAt": "2026-11-26T10:01:03.000Z",
-            "test": {
-              "title": "account › shows the profile",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 1
+              "repeatEachIndex": 0
             }
           }
         ],
@@ -452,58 +430,34 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 20
+            "sampleCount": 2
           }
         ],
         "samples": {
           "durations": [
-            113,
-            114,
-            115,
-            116,
-            117,
-            117,
-            118,
-            118,
-            119,
-            120,
-            121,
-            122,
-            122,
-            123,
-            123,
-            124,
-            125
+            116
           ],
           "sampled": false
         },
         "histogram": {
           "edges": [
-            110.1,
             115.5,
-            121.2,
-            127.1
+            121.2
           ],
           "counts": [
-            3,
-            8,
-            6
+            1
           ]
         },
         "cold": {
-          "count": 10,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            116,
-            122,
-            118,
-            125,
-            122
+            116
           ],
-          "max": 125,
-          "warmP50": 118,
-          "ratio": 1.06,
+          "max": 116,
+          "warmP50": 116,
+          "ratio": 1,
           "test": {
             "title": "account › shows the profile",
             "project": "chromium",
@@ -512,11 +466,11 @@
             "repeatEachIndex": 0
           }
         },
-        "nonSuccessCount": 3,
+        "nonSuccessCount": 1,
         "failedTimings": [
           {
             "status": 403,
-            "count": 3,
+            "count": 1,
             "p50": 6,
             "p95": 6
           }
@@ -526,51 +480,6 @@
             "pass": 1,
             "n": 1,
             "median": 116
-          },
-          {
-            "pass": 2,
-            "n": 2,
-            "median": 122.5
-          },
-          {
-            "pass": 3,
-            "n": 2,
-            "median": 118.5
-          },
-          {
-            "pass": 4,
-            "n": 2,
-            "median": 120
-          },
-          {
-            "pass": 5,
-            "n": 1,
-            "median": 122
-          },
-          {
-            "pass": 6,
-            "n": 2,
-            "median": 117.5
-          },
-          {
-            "pass": 7,
-            "n": 2,
-            "median": 119
-          },
-          {
-            "pass": 8,
-            "n": 2,
-            "median": 120.5
-          },
-          {
-            "pass": 9,
-            "n": 1,
-            "median": 117
-          },
-          {
-            "pass": 10,
-            "n": 2,
-            "median": 118
           }
         ],
         "evaluation": {
@@ -632,26 +541,6 @@
                 "deltaMs": -4
               },
               "usage": 0.6824
-            },
-            {
-              "rule": "errors",
-              "n": 20,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
-            },
-            {
-              "rule": "nonSuccess",
-              "n": 20,
-              "actual": 0.0524,
-              "observed": 0.15,
-              "limit": 0.395,
-              "passed": true,
-              "blocking": false,
-              "usage": 0.1327
             }
           ],
           "muted": null,
@@ -661,14 +550,14 @@
               "successCount": 15,
               "passes": 10,
               "workers": 1,
-              "share": 0.3333
+              "share": 0.2
             },
             "now": {
-              "count": 20,
-              "successCount": 17,
-              "passes": 10,
+              "count": 2,
+              "successCount": 1,
+              "passes": 1,
               "workers": 1,
-              "share": 0.3333
+              "share": 0.2
             },
             "perPassRatio": 1,
             "shifted": false
@@ -677,16 +566,16 @@
         "hints": []
       },
       "GET /api/me": {
-        "count": 20,
+        "count": 6,
         "successCount": 0,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "401": 20
+          "401": 6
         },
         "timeSources": {
-          "browser": 20,
+          "browser": 6,
           "node": 0
         },
         "stats": null,
@@ -698,7 +587,7 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 20
+            "sampleCount": 6
           }
         ],
         "samples": {
@@ -707,13 +596,13 @@
         },
         "histogram": null,
         "cold": null,
-        "nonSuccessCount": 20,
+        "nonSuccessCount": 6,
         "failedTimings": [
           {
             "status": 401,
-            "count": 20,
-            "p50": 8,
-            "p95": 12.1
+            "count": 6,
+            "p50": 7.5,
+            "p95": 12.3
           }
         ],
         "perPass": [],
@@ -743,7 +632,7 @@
           "checks": [
             {
               "rule": "errors",
-              "n": 20,
+              "n": 6,
               "actual": 0,
               "observed": 0,
               "limit": 0.05,
@@ -753,30 +642,30 @@
             },
             {
               "rule": "nonSuccess",
-              "n": 20,
-              "actual": 0.8389,
+              "n": 6,
+              "actual": 0.6097,
               "observed": 1,
               "limit": 0.05,
               "passed": false,
               "blocking": true,
-              "usage": 16.778
+              "usage": 12.194
             }
           ],
           "muted": null,
           "workload": {
             "base": {
-              "count": 20,
-              "successCount": 20,
+              "count": 60,
+              "successCount": 60,
               "passes": 10,
               "workers": 1,
-              "share": 0.3333
+              "share": 0.6
             },
             "now": {
-              "count": 20,
+              "count": 6,
               "successCount": 0,
-              "passes": 10,
+              "passes": 1,
               "workers": 1,
-              "share": 0.3333
+              "share": 0.6
             },
             "perPassRatio": 1,
             "shifted": false
@@ -785,67 +674,45 @@
         "hints": []
       },
       "POST /api/orders": {
-        "count": 20,
-        "successCount": 19,
+        "count": 2,
+        "successCount": 1,
         "errorCount": 1,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 19,
+          "200": 1,
           "500": 1
         },
         "timeSources": {
-          "browser": 20,
+          "browser": 2,
           "node": 0
         },
         "stats": {
-          "min": 231,
-          "avg": 237.4,
-          "max": 244,
+          "min": 237,
+          "avg": 237,
+          "max": 237,
           "percentiles": {
             "p50": 237,
-            "p90": 242.2,
-            "p95": 243.1,
-            "p99": 243.8
+            "p90": 237,
+            "p95": 237,
+            "p99": 237
           }
         },
         "ttfb": {
           "p50": 142.2,
-          "p95": 145.9,
+          "p95": 142.2,
           "otherP50": 94.8
         },
         "slowest": [
           {
-            "duration": 244,
-            "startedAt": "2026-11-26T10:06:04.000Z",
+            "duration": 237,
+            "startedAt": "2026-11-26T10:00:09.000Z",
             "test": {
               "title": "account › shows the profile",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
-              "repeatEachIndex": 6
-            }
-          },
-          {
-            "duration": 243,
-            "startedAt": "2026-11-26T10:09:04.000Z",
-            "test": {
-              "title": "account › shows the profile",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 9
-            }
-          },
-          {
-            "duration": 242,
-            "startedAt": "2026-11-26T10:01:04.000Z",
-            "test": {
-              "title": "account › shows the profile",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 1
+              "repeatEachIndex": 0
             }
           }
         ],
@@ -855,58 +722,34 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 20
+            "sampleCount": 2
           }
         ],
         "samples": {
           "durations": [
-            231,
-            232,
-            233,
-            234,
-            235,
-            235,
-            236,
-            236,
-            237,
-            237,
-            238,
-            238,
-            239,
-            240,
-            240,
-            241,
-            242,
-            243,
-            244
+            237
           ],
           "sampled": false
         },
         "histogram": {
           "edges": [
             226,
-            237.1,
-            248.8
+            237.1
           ],
           "counts": [
-            10,
-            9
+            1
           ]
         },
         "cold": {
-          "count": 10,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            235,
-            242,
-            238,
-            236,
-            241
+            237
           ],
-          "max": 244,
-          "warmP50": 235,
-          "ratio": 1.04,
+          "max": 237,
+          "warmP50": 237,
+          "ratio": 1,
           "test": {
             "title": "account › shows the profile",
             "project": "chromium",
@@ -920,60 +763,15 @@
           {
             "status": 500,
             "count": 1,
-            "p50": 245,
-            "p95": 245
+            "p50": 235,
+            "p95": 235
           }
         ],
         "perPass": [
           {
             "pass": 1,
-            "n": 2,
-            "median": 236
-          },
-          {
-            "pass": 2,
-            "n": 2,
-            "median": 237.5
-          },
-          {
-            "pass": 3,
-            "n": 2,
-            "median": 239
-          },
-          {
-            "pass": 4,
             "n": 1,
-            "median": 236
-          },
-          {
-            "pass": 5,
-            "n": 2,
-            "median": 236.5
-          },
-          {
-            "pass": 6,
-            "n": 2,
-            "median": 238
-          },
-          {
-            "pass": 7,
-            "n": 2,
-            "median": 239.5
-          },
-          {
-            "pass": 8,
-            "n": 2,
-            "median": 235.5
-          },
-          {
-            "pass": 9,
-            "n": 2,
             "median": 237
-          },
-          {
-            "pass": 10,
-            "n": 2,
-            "median": 238.5
           }
         ],
         "evaluation": {
@@ -1003,8 +801,8 @@
             {
               "rule": "median",
               "pass": 1,
-              "n": 2,
-              "actual": 236,
+              "n": 1,
+              "actual": 237,
               "observed": null,
               "limit": 290,
               "passed": true,
@@ -1016,10 +814,10 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 236,
+                    "actual": 237,
                     "limit": 290,
                     "factor": 1,
-                    "n": 2,
+                    "n": 1,
                     "exceeded": false
                   }
                 ],
@@ -1028,33 +826,13 @@
               "tolerance": {
                 "exceeded": false,
                 "factor": 1,
-                "normalized": 236,
-                "ratio": 0.98,
-                "normalizedRatio": 0.98,
-                "logRatio": -0.0168,
-                "deltaMs": -4
+                "normalized": 237,
+                "ratio": 0.99,
+                "normalizedRatio": 0.99,
+                "logRatio": -0.0126,
+                "deltaMs": -3
               },
-              "usage": 0.8138
-            },
-            {
-              "rule": "errors",
-              "n": 20,
-              "actual": 0.0089,
-              "observed": 0.05,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0.178
-            },
-            {
-              "rule": "nonSuccess",
-              "n": 20,
-              "actual": 0.0089,
-              "observed": 0.05,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0.178
+              "usage": 0.8172
             }
           ],
           "muted": null,
@@ -1064,14 +842,14 @@
               "successCount": 20,
               "passes": 10,
               "workers": 1,
-              "share": 0.3333
+              "share": 0.2
             },
             "now": {
-              "count": 20,
-              "successCount": 19,
-              "passes": 10,
+              "count": 2,
+              "successCount": 1,
+              "passes": 1,
               "workers": 1,
-              "share": 0.3333
+              "share": 0.2
             },
             "perPassRatio": 1,
             "shifted": false
@@ -1088,26 +866,26 @@
           "project": "chromium",
           "file": "tests/app.spec.ts",
           "line": 12,
-          "executions": 10,
-          "requestCount": 60,
+          "executions": 1,
+          "requestCount": 10,
           "errorCount": 1,
-          "totalMs": 6538,
-          "maxRequestMs": 244,
+          "totalMs": 353,
+          "maxRequestMs": 237,
           "keyCount": 3,
           "topKeys": [
             {
               "key": "POST /api/orders",
-              "count": 20,
-              "totalMs": 4511
+              "count": 2,
+              "totalMs": 237
             },
             {
               "key": "GET /api/cart",
-              "count": 20,
-              "totalMs": 2027
+              "count": 2,
+              "totalMs": 116
             },
             {
               "key": "GET /api/me",
-              "count": 20,
+              "count": 6,
               "totalMs": 0
             }
           ],
@@ -1125,11 +903,11 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "repeatEachIndex": 1
+            "repeatEachIndex": 0
           },
-          "totalMs": 720,
-          "requestCount": 6,
-          "spanMs": 5233,
+          "totalMs": 353,
+          "requestCount": 10,
+          "spanMs": 9237,
           "requests": [
             {
               "offset": 0,
@@ -1145,25 +923,49 @@
             },
             {
               "offset": 2000,
-              "duration": 122,
-              "key": "GET /api/cart",
-              "status": "200"
+              "duration": null,
+              "key": "GET /api/me",
+              "status": "401"
             },
             {
               "offset": 3000,
-              "duration": 123,
+              "duration": null,
+              "key": "GET /api/me",
+              "status": "401"
+            },
+            {
+              "offset": 4000,
+              "duration": null,
+              "key": "GET /api/me",
+              "status": "401"
+            },
+            {
+              "offset": 5000,
+              "duration": null,
+              "key": "GET /api/me",
+              "status": "401"
+            },
+            {
+              "offset": 6000,
+              "duration": null,
+              "key": "GET /api/cart",
+              "status": "403"
+            },
+            {
+              "offset": 7000,
+              "duration": 116,
               "key": "GET /api/cart",
               "status": "200"
             },
             {
-              "offset": 4000,
-              "duration": 242,
+              "offset": 8000,
+              "duration": null,
               "key": "POST /api/orders",
-              "status": "200"
+              "status": "500"
             },
             {
-              "offset": 5000,
-              "duration": 233,
+              "offset": 9000,
+              "duration": 237,
               "key": "POST /api/orders",
               "status": "200"
             }

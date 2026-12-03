@@ -34,7 +34,7 @@ No entry in the thresholds file: checked with the default limit.
 
 ### ⚠️ Requires action (1)
 
-- **THRESHOLDS_KEYS_ON_DEFAULTS**: 38 endpoints have no entry in pw-perf-thresholds.api.json and are checked with the default limit: `GET /api/filler-01`, `GET /api/filler-02`, `GET /api/filler-03` and 35 others.<br>
+- **THRESHOLDS_KEYS_ON_DEFAULTS**: 38 endpoints have no entry in pw-perf-thresholds.json and are checked with the default limit: `GET /api/filler-01`, `GET /api/filler-02`, `GET /api/filler-03` and 35 others.<br>
   Hint: New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries with `PW_PERF_MODE=thresholds <your test command>`; locked entries are kept.<br>
   [Docs](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#thresholds_keys_on_defaults)
 

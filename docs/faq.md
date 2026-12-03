@@ -49,9 +49,10 @@ each code is explained in [Troubleshooting](troubleshooting.md#codes).
 ## My endpoint got faster but the app is broken
 
 Usually the endpoint now fails fast: a 401 or 500 in a few milliseconds instead of a 200 in
-120 ms. Failed responses are not timed, so the time rules see nothing to compare. Since 1.1.0 the
-`nonSuccess` rule fails such a key once its thresholds entry has `maxNonSuccessRate` (written by a
-thresholds run of 1.1.0 or later), and `THRESHOLDS_ENTRY_NOT_TIMED` warns about it. A real run,
+120 ms. Failed responses are not timed, so the time rules see nothing to compare. The `nonSuccess`
+rule fails such a key when its thresholds entry has `maxNonSuccessRate` (every thresholds run since
+1.1.0 writes it) and the main pass has at least 5 responses of the endpoint, and
+`THRESHOLDS_ENTRY_NOT_TIMED` warns about it. A real run,
 step by step: [Fast failures and workload changes](thresholds.md#fast-failures-and-workload-changes).
 
 ## Why does this endpoint detect only big slowdowns?

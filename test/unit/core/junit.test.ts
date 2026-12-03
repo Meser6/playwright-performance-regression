@@ -360,7 +360,7 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
       (c) => c.name === 'GET /api/users',
     );
     expect(invalid?.body).toContain(
-      'not checked: thresholds file pw-perf-thresholds.api.json is invalid',
+      'not checked: thresholds file pw-perf-thresholds.json is invalid',
     );
     const report = fullRun();
     const aggregate = report.endpoints['POST /api/orders'] as Aggregate;
@@ -577,7 +577,7 @@ describe('1.1.0 in junit.xml (16-REQ-21)', () => {
   test('16-REQ-21 a nonSuccess failure has its type and the statuses in plain language', () => {
     const xml = buildJunitXml(inputOf('run-report', 'valid', 'fast-failure.json'));
     expect(xml).toContain(
-      '<failure type="nonSuccess" message="100% of responses were 401 (20 of 20; was 0%, limit 5%)',
+      '<failure type="nonSuccess" message="100% of responses were 401 (6 of 6; was 0%, limit 5%)',
     );
   });
 

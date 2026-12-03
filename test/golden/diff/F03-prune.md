@@ -1,6 +1,6 @@
 # Thresholds diff
 
-## pw-perf-thresholds.api.json (updated)
+## pw-perf-thresholds.json (updated)
 
 1 added · 1 removed · 2 loosened · 3 tightened · 1 mixed · 1 unchanged (1 within hysteresis, 1 +new fields) · 3 locked (2 incomplete entries) · 1 unseen · 2 skipped
 
