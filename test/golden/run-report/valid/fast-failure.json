@@ -21,6 +21,7 @@
         },
         "grep": null,
         "keepReporters": [],
+        "confirm": true,
         "overrideSlowMo": false
       },
       "measure": {
@@ -336,7 +337,17 @@
             "run": 1
           }
         }
-      ]
+      ],
+      "confirmation": {
+        "mode": "extra-passes",
+        "maxPasses": 2,
+        "passes": [],
+        "exceededInMainPass": 0,
+        "confirmed": 0,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
     },
     "thresholdFiles": [
       {
@@ -626,6 +637,22 @@
               "limit": 170,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 116,
+                    "limit": 170,
+                    "factor": 1,
+                    "n": 1,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "tolerance": {
                 "exceeded": false,
                 "factor": 1,
@@ -1001,6 +1028,22 @@
               "limit": 290,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 236,
+                    "limit": 290,
+                    "factor": 1,
+                    "n": 2,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "tolerance": {
                 "exceeded": false,
                 "factor": 1,

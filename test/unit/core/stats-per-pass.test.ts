@@ -69,7 +69,7 @@ function request(test: TestMeta, ordinal: number, duration: number): EnrichedReq
 function run(passes: (number[] | null)[], overrides: Partial<AggregatorOptions> = {}) {
   const agg = new Aggregator(options(overrides));
   passes.forEach((durations, i) => {
-    if (i > 0) agg.startSegment(i + 1);
+    if (i > 0) agg.newSegment(i + 1);
     const test = meta();
     (durations ?? []).forEach((d, ordinal) => {
       agg.addRequest(KEY, request(test, ordinal, d), 'https://app.example', '', 'chromium');
@@ -122,11 +122,11 @@ describe('per-pass data (08-REQ-48)', () => {
       agg.endResult(test);
     };
     add(100);
-    agg.startSegment();
+    agg.newSegment();
     add(200);
-    agg.startSegment(1);
+    agg.newSegment(1);
     add(120);
-    agg.startSegment();
+    agg.newSegment();
     add(220);
     expect(agg.finalize().passes.api[KEY]?.perPass).toEqual([
       { pass: 1, n: 2, median: 110 },
@@ -152,5 +152,126 @@ describe('per-pass data (08-REQ-48)', () => {
     const { passes } = agg.finalize();
     expect(passes.step.login?.perPass).toEqual([{ pass: 1, n: 1, median: 40 }]);
     expect(passes.api).toEqual({});
+  });
+});
+
+describe('confirmation passes (08-REQ-48, D-59)', () => {
+  function testMeta(title: string, failed: boolean, retry = 0): TestMeta {
+    const file = `tests/${title}.spec.ts`;
+    return {
+      identity: testIdentity('chromium', file, title),
+      resultId: resultId(`${file}:${title}`, 0, retry),
+      title,
+      project: 'chromium',
+      file,
+      line: 1,
+      repeatEachIndex: 0,
+      retry,
+      failed,
+      startTime: START,
+    };
+  }
+
+  function add(agg: Aggregator, test: TestMeta, durations: number[]): void {
+    durations.forEach((d, ordinal) => {
+      agg.addRequest(KEY, request(test, ordinal, d), 'https://app.example', '', 'chromium');
+    });
+    agg.endResult(test);
+  }
+
+  function mainPass(agg: Aggregator): void {
+    add(agg, testMeta('A', false), [200, 210]);
+    add(agg, testMeta('B', false), [220]);
+    add(agg, testMeta('C', true), [400]);
+  }
+
+  test('08-AC-34 a confirmation segment feeds only perPass, without tests that failed only there', () => {
+    const plain = new Aggregator(options());
+    mainPass(plain);
+    const expected = plain.finalize();
+
+    const agg = new Aggregator(options());
+    mainPass(agg);
+    agg.closeSegment();
+    expect(agg.passData(1).api[KEY]).toEqual({ pass: 1, n: 4, median: 215 });
+    agg.newSegment(2, 'confirmation');
+    add(agg, testMeta('A', true), [900]);
+    add(agg, testMeta('B', false), [230]);
+    add(agg, testMeta('C', true), [410]);
+    agg.closeSegment();
+    expect(agg.passData(2).api[KEY]).toEqual({ pass: 2, n: 2, median: 320 });
+    expect(agg.failedInConfirmation(2)).toEqual([
+      { project: 'chromium', file: 'tests/A.spec.ts', title: 'A' },
+    ]);
+    const result = agg.finalize();
+    const key = result.endpoints[KEY];
+    const base = expected.endpoints[KEY];
+    expect(key?.perPass).toEqual([
+      { pass: 1, n: 4, median: 215 },
+      { pass: 2, n: 2, median: 320 },
+    ]);
+    for (const field of [
+      'count',
+      'successCount',
+      'statuses',
+      'stats',
+      'slowest',
+      'topTests',
+      'histogram',
+    ] as const) {
+      expect(key?.[field]).toEqual(base?.[field]);
+    }
+    expect(result.testBreakdown).toEqual(expected.testBreakdown);
+  });
+
+  test('08-AC-34 a flaky test in the confirmation pass stays in its data', () => {
+    const agg = new Aggregator(options());
+    mainPass(agg);
+    agg.newSegment(2, 'confirmation');
+    const first = testMeta('A', true, 0);
+    agg.endResult(first);
+    add(agg, testMeta('A', false, 1), [900]);
+    add(agg, testMeta('B', false), [230]);
+    agg.closeSegment();
+    expect(agg.passData(2).api[KEY]).toEqual({ pass: 2, n: 2, median: 565 });
+    expect(agg.failedInConfirmation(2)).toEqual([]);
+  });
+
+  test('09-AC-54 errors and non-success responses of a confirmation pass do not reach the aggregate', () => {
+    const plain = new Aggregator(options({ coldSamples: 0 }));
+    const agg = new Aggregator(options({ coldSamples: 0 }));
+    const twenty = Array.from({ length: 20 }, (_, i) => 100 + i);
+    add(plain, testMeta('A', false), twenty);
+    add(agg, testMeta('A', false), twenty);
+    agg.newSegment(2, 'confirmation');
+    const test = testMeta('A', false);
+    twenty.forEach((d, ordinal) => {
+      agg.addRequest(
+        KEY,
+        { ...request(test, ordinal, d), status: 500 },
+        'https://app.example',
+        '',
+        'chromium',
+      );
+    });
+    agg.endResult(test);
+    const key = agg.finalize().endpoints[KEY];
+    const base = plain.finalize().endpoints[KEY];
+    expect(key?.count).toBe(20);
+    expect(key?.errorCount ?? 0).toBe(0);
+    for (const field of ['statuses', 'stats', 'slowest', 'histogram'] as const) {
+      expect(key?.[field]).toEqual(base?.[field]);
+    }
+    // 500 responses give no usable sample: pass 2 has no element (08-REQ-48).
+    expect(key?.perPass.map((p) => p.pass)).toEqual([1]);
+  });
+
+  test('a confirmation pass decides its cold samples on the samples that are left', () => {
+    const agg = new Aggregator(options({ coldSamples: 1 }));
+    mainPass(agg);
+    agg.newSegment(2, 'confirmation');
+    add(agg, testMeta('B', false), [900, 100, 101, 102, 103, 104]);
+    agg.closeSegment();
+    expect(agg.passData(2).api[KEY]).toEqual({ pass: 2, n: 5, median: 102 });
   });
 });

@@ -73,7 +73,17 @@
       },
       "gateEnabled": false,
       "status": "passed",
-      "environment": []
+      "environment": [],
+      "confirmation": {
+        "mode": "run-passes",
+        "maxPasses": 0,
+        "passes": [],
+        "exceededInMainPass": 0,
+        "confirmed": 0,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
     },
     "finishedAt": "2026-11-18T10:05:00.000Z",
     "host": {

@@ -4,6 +4,9 @@ export type {
   AggregatorOptions,
   EnrichedApiRequestSample,
   Aggregates,
+  ConfirmationFailedTest,
+  PassKeys,
+  SegmentKind,
   StatsIssue,
   StatsIssueCode,
 } from './aggregator.ts';

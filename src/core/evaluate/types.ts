@@ -1,6 +1,8 @@
 // Types of the evaluation (09, chapter 10).
 import type { SchemaIssue } from '../schema/index.ts';
+import type { ConfirmationOptions, ShardTimeChecks } from './confirmation.ts';
 import type {
+  ConfirmationSummary,
   EnvironmentFactor,
   EvaluationCounts,
   HostFingerprint,
@@ -61,6 +63,16 @@ export interface EvaluateOptions {
   passes?: number;
   /** Effective workers of the run (09-REQ-40); default 1. */
   workers?: number;
+  /**
+   * 09-REQ-49, 09-REQ-52: run.confirm and the passes used as confirmation (the extra passes of a
+   * test run, passes 2 and 3 of a thresholds run, 09-REQ-15).
+   */
+  confirmation: ConfirmationOptions;
+  /**
+   * 17-REQ-29: merge of a sharded test run — time checks and factors decided in the shards; split
+   * keys (checks of a rule in ≥ 2 shards) are evaluated again on the merged main pass.
+   */
+  shardTimeChecks?: ShardTimeChecks[];
 }
 
 export type EvaluationStatus = RunReport['evaluation']['status'];
@@ -73,8 +85,10 @@ export interface Evaluation {
   status: EvaluationStatus;
   gateEnabled: boolean;
   counts: Record<Kind, EvaluationCounts>;
-  /** Environment factor of the main pass per kind with a baseline (09-REQ-45). */
+  /** Environment factor of every evaluated pass per kind with a baseline (09-REQ-45). */
   environment: EnvironmentFactor[];
+  /** 09-REQ-50. */
+  confirmation: ConfirmationSummary;
   perKey: Record<Kind, Record<string, EvaluatedKey>>;
   thresholdFiles: ThresholdFileInfo[];
   warnings: Issue[];

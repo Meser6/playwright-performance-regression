@@ -9,6 +9,8 @@ export interface PerfModeState {
   maxTests?: number;
   /** PW_PERF_PASSES: passes of the test command (D-39); overrides run.passes.<mode>. */
   passes?: number;
+  /** PW_PERF_CONFIRM=0|1: overrides run.confirm (03-REQ-31). */
+  confirm?: boolean;
   /** PW_PERF_PASS=k/N: set by the first pass for passes 2…N (04-REQ-64). */
   pass?: { index: number; total: number };
   env?: string;
@@ -26,6 +28,7 @@ export type ModeEnv = Readonly<Record<string, string | undefined>>;
 const MODE = 'PW_PERF_MODE';
 const PASSES = 'PW_PERF_PASSES';
 const PASS = 'PW_PERF_PASS';
+const CONFIRM = 'PW_PERF_CONFIRM';
 /** Replaced by PW_PERF_PASSES (D-39); a set value is an error with a hint. */
 const REPEAT = 'PW_PERF_REPEAT';
 const ENV = 'PW_PERF_ENV';
@@ -184,6 +187,21 @@ export function readModeState(env: ModeEnv): Result<PerfModeState | null, ModeIs
     }
   }
 
+  const confirm = read(env, CONFIRM);
+  if (confirm !== undefined) {
+    if (confirm === '0' || confirm === '1') state.confirm = confirm === '1';
+    else {
+      issues.push(
+        invalid(
+          CONFIRM,
+          '"0" or "1"',
+          confirm,
+          `Set ${CONFIRM}=0 to turn the confirmation passes off or ${CONFIRM}=1 to turn them on, or unset it to use run.confirm from the config.`,
+        ),
+      );
+    }
+  }
+
   const pass = read(env, PASS);
   if (pass !== undefined) {
     const parsed = parsePass(pass);
@@ -262,6 +280,7 @@ export function readModeState(env: ModeEnv): Result<PerfModeState | null, ModeIs
 export function writeModeState(state: PerfModeState): Record<string, string> {
   const env: Record<string, string> = { [MODE]: state.mode };
   if (state.passes !== undefined) env[PASSES] = String(state.passes);
+  if (state.confirm !== undefined) env[CONFIRM] = state.confirm ? '1' : '0';
   if (state.pass !== undefined)
     env[PASS] = `${String(state.pass.index)}/${String(state.pass.total)}`;
   if (state.env !== undefined) env[ENV] = state.env;
@@ -271,6 +290,18 @@ export function writeModeState(state: PerfModeState): Record<string, string> {
   if (state.prune === true) env[PRUNE] = '1';
   if (state.maxTests !== undefined) env[MAX_TESTS] = String(state.maxTests);
   return env;
+}
+
+/**
+ * The passes override of the mode state (03-REQ-07): PW_PERF_PASS=k/N in passes 2…N of a thresholds
+ * run, so every pass has the same snapshot, else PW_PERF_PASSES; none in a check (04-REQ-48). In a
+ * test run PW_PERF_PASS is not an override: passes after the planned ones are confirmation passes
+ * (04-REQ-76), and the planned passes stay those of the config.
+ */
+export function passesOverride(state: PerfModeState): { passes?: number } {
+  if (state.mode === 'check') return {};
+  if (state.pass !== undefined && state.mode === 'thresholds') return { passes: state.pass.total };
+  return state.passes === undefined ? {} : { passes: state.passes };
 }
 
 export interface InitEnv {

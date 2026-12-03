@@ -2,7 +2,7 @@
 import type { ResolvedConfig } from '../config/index.ts';
 import { methodSettings } from '../config/index.ts';
 import { SCHEMA_VERSIONS, schemaIssueToIssue } from '../schema/index.ts';
-import type { Aggregates, MethodSettings } from '../stats/index.ts';
+import type { Aggregates, PassKeys } from '../stats/index.ts';
 import type {
   AggregateStats,
   EvaluatedCheck,
@@ -26,30 +26,36 @@ import {
   plural,
   unseenWarning,
 } from './files.ts';
+import {
+  CONFIRMATION_OFF_WARNING,
+  confirmCheck,
+  confirmationIncompleteErrors,
+  confirmationMode,
+  confirmationSummary,
+  kindTimeInPass,
+  mergeShardChecks,
+  notConfirmedWarning,
+  pendingChecks,
+  requiredPasses,
+} from './confirmation.ts';
+import type {
+  ConfirmationMode,
+  ConfirmedCheck,
+  DueCheck,
+  EvaluatedPass,
+  PassTable,
+  UnresolvedCause,
+} from './confirmation.ts';
 import { defaultLimits, entryLimits } from './limits.ts';
 import { dayOf, isMuteActive, keyMuting, mutingWarnings } from './muting.ts';
 import type { MutedKey } from './muting.ts';
 import { runRateRules } from './rules.ts';
-import { environmentSlowWarning, evaluateKindTime, lowSensitivityWarning } from './tolerance.ts';
-import type {
-  BaselineEvaluation,
-  KindTimeEvaluation,
-  TimeCheck,
-  TimeKeyInput,
-} from './tolerance.ts';
+import { environmentSlowWarning, lowSensitivityWarning } from './tolerance.ts';
+import type { BaselineEvaluation, KindTimeEvaluation, TimeCheck } from './tolerance.ts';
 import { sourceForKind } from './types.ts';
-import type {
-  EvaluateOptions,
-  Evaluation,
-  EvaluationStatus,
-  LoadedThresholds,
-  LoadedThresholdsFile,
-} from './types.ts';
+import type { EvaluateOptions, Evaluation, EvaluationStatus, LoadedThresholds } from './types.ts';
 import { entryNotTimedWarning, keyWorkload, workloadShiftWarning } from './workload.ts';
 import type { WorkloadRun } from './workload.ts';
-
-/** The main pass of a run: the only pass of a test run, pass 1 of a thresholds run (09-REQ-15). */
-const MAIN_PASS = 1;
 
 /**
  * Number of keys with qualified violations that is still tolerated (09-REQ-13, step 5): the
@@ -77,6 +83,7 @@ function evaluateKey(
   runDay: string,
   run: WorkloadRun,
   minSamples: number,
+  confirm: (check: TimeCheck, qualified: boolean) => ConfirmedCheck,
 ): EvaluatedKey {
   const file = thresholds[kind];
   if (file.status === 'invalid' || time === null) {
@@ -98,7 +105,13 @@ function evaluateKey(
     entry === undefined ? defaultLimits(cfg.checks, kind) : entryLimits(entry, cfg.checks, kind);
   const timed = time.perKey[key];
   const rates = runRateRules(stats, limits, cfg.checks, minSamples);
-  const checks: EvaluatedCheck[] = [...(timed?.checks ?? []).map(timeCheck), ...rates.checks];
+  const muted = entry === undefined ? null : keyMuting(entry, runDay);
+  const qualified =
+    entry === undefined ? cfg.gate.defaultThresholds !== 'warn' : !isMuteActive(muted);
+  const checks: EvaluatedCheck[] = [
+    ...(timed?.checks ?? []).map((check) => timeCheck(check, confirm(check, qualified))),
+    ...rates.checks,
+  ];
   const applicable = (timed?.applicable ?? false) || rates.applicable;
   return {
     result: checks.length === 0 ? 'not-evaluated' : checks.some((c) => !c.passed) ? 'fail' : 'pass',
@@ -110,18 +123,45 @@ function evaluateKey(
         ? null
         : reportBaseline(timed.baseline),
     checks,
-    muted: entry === undefined ? null : keyMuting(entry, runDay),
+    muted,
     workload: keyWorkload(entry, stats, run, cfg.thresholds.workloadShift.factor),
   };
 }
 
-/** A time check of the main pass as it goes to the report (09-REQ-48). */
-function timeCheck(check: TimeCheck): EvaluatedCheck {
-  const { rule, pass, actual, limit, observed, n, passed, tolerance } = check;
+/**
+ * A time check of the main pass as it goes to the report (09-REQ-48) with its confirmation
+ * (09-REQ-49): `passed` is false only when the exceedance is confirmed in this run or evaluated
+ * without confirmation (single-pass).
+ */
+function timeCheck(check: TimeCheck, confirmed: ConfirmedCheck): EvaluatedCheck {
+  const { rule, pass, actual, limit, observed, n, tolerance } = check;
+  const { confirmation } = confirmed;
+  const passed = confirmation.status !== 'confirmed' && confirmation.status !== 'single-pass';
   if (rule === 'median' && tolerance !== undefined) {
-    return { rule, pass, n, actual, observed, limit, passed, blocking: false, tolerance };
+    return {
+      rule,
+      pass,
+      n,
+      actual,
+      observed,
+      limit,
+      passed,
+      blocking: false,
+      confirmation,
+      tolerance,
+    };
   }
-  return { rule: 'maxMedian', pass, n, actual, observed, limit, passed, blocking: false };
+  return {
+    rule: 'maxMedian',
+    pass,
+    n,
+    actual,
+    observed,
+    limit,
+    passed,
+    blocking: false,
+    confirmation,
+  };
 }
 
 /**
@@ -147,46 +187,18 @@ function reportBaseline(baseline: BaselineEvaluation): KeyEvaluation['baseline']
   };
 }
 
-/**
- * Time rules of one kind in the main pass (09-REQ-43…46): entries with a baseline get the median
- * rule against their tolerance, entries with maxMedian and keys without a baseline the absolute
- * limit. The main pass is pass 1, in a thresholds run too (09-REQ-15).
- */
-function kindTime(
-  kind: Kind,
-  aggregates: Record<string, AggregateStats>,
-  file: LoadedThresholdsFile,
-  cfg: ResolvedConfig,
-  method: MethodSettings,
-  workers: number,
-): KindTimeEvaluation | null {
-  if (file.status === 'invalid') return null;
-  const loaded = file.status === 'loaded' ? file.file : null;
-  const entries = loaded?.entries ?? {};
-  const keys: Record<string, TimeKeyInput> = {};
-  for (const [key, stats] of Object.entries(aggregates)) {
-    const entry = Object.hasOwn(entries, key) ? entries[key] : undefined;
-    keys[key] = {
-      entry:
-        entry === undefined
-          ? null
-          : { baseline: entry.baseline ?? null, maxMedian: entry.maxMedian ?? null },
-      pass: stats.perPass.find((p) => p.pass === MAIN_PASS) ?? null,
-    };
+/** Per-pass data of the run by pass, kind and key, from the aggregates (08-REQ-48). */
+function passTable(byKind: Record<Kind, Record<string, AggregateStats>>): PassTable {
+  const table: PassTable = {};
+  for (const kind of KINDS) {
+    for (const key of Object.keys(byKind[kind]).sort(compareText)) {
+      for (const element of byKind[kind][key]?.perPass ?? []) {
+        const pass = (table[element.pass] ??= { api: {}, step: {} } as PassKeys);
+        pass[kind][key] = { ...element };
+      }
+    }
   }
-  return evaluateKindTime({
-    kind,
-    pass: MAIN_PASS,
-    enabled: cfg.checks.time.median.enabled,
-    // Confirmation passes (09-REQ-49) are not run yet: the main pass decides, as with
-    // confirmation on, so absolute limits need no minimum of samples (09-REQ-44).
-    singlePass: false,
-    defaultLimit: cfg.checks.time.median.limit[kind],
-    typicalSpread: loaded?.typicalSpread ?? null,
-    method,
-    workers: { baseline: loaded?.generated?.workers ?? null, run: workers },
-    keys,
-  });
+  return table;
 }
 
 /** Violations of this key may block the run (09-REQ-13, step 2). */
@@ -195,21 +207,44 @@ function qualifies(evaluation: EvaluatedKey, gate: ResolvedConfig['gate']): bool
   return !isMuteActive(evaluation.muted);
 }
 
+/**
+ * A failed check that may block (09-REQ-13, step 2): from 2.0.0 not a median check evaluated in
+ * one pass without confirmation (09-REQ-52).
+ */
+function qualifiedFailure(check: EvaluatedCheck): boolean {
+  if (check.passed) return false;
+  return !(check.rule === 'median' && check.confirmation.status === 'single-pass');
+}
+
+/** The key of an evaluation may block (09-REQ-13, step 2); undefined: no evaluation. */
+function keyQualifies(evaluation: EvaluatedKey | undefined, gate: ResolvedConfig['gate']): boolean {
+  return evaluation !== undefined && qualifies(evaluation, gate);
+}
+
+/** Each key once, in input order. */
+function uniqueKeys<T extends { kind: Kind; key: string }>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const id = `${item.kind}\u0000${item.key}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 /** Sets `blocking` of every check (09-REQ-13, steps 1–6). */
 function applyGate(
   perKey: Record<Kind, Record<string, EvaluatedKey>>,
   gate: ResolvedConfig['gate'],
 ): void {
   const all = KINDS.flatMap((kind) => Object.values(perKey[kind]));
-  const qualified = all.filter(
-    (e) => qualifies(e, gate) && e.checks.some((check) => !check.passed),
-  );
+  const qualified = all.filter((e) => qualifies(e, gate) && e.checks.some(qualifiedFailure));
   const evaluated = all.filter((e) => e.result !== 'not-evaluated').length;
   const overTolerance = qualified.length > allowedViolations(gate.tolerance, evaluated);
   for (const evaluation of qualified) {
     for (const check of evaluation.checks) {
       // No hard limit from 2.0.0 (09-REQ-14): over the tolerance every qualified failure blocks.
-      check.blocking = !check.passed && overTolerance;
+      check.blocking = qualifiedFailure(check) && overTolerance;
     }
   }
 }
@@ -287,9 +322,53 @@ export function evaluate(
   const perKey: Record<Kind, Record<string, EvaluatedKey>> = { api: {}, step: {} };
   const method = methodSettings(cfg.thresholds.preset);
   const workers = opts.workers ?? 1;
+  const table = passTable(byKind);
+  const confirmation = opts.confirmation;
+  const mode: ConfirmationMode = confirmationMode(opts.mode, confirmation);
+  const inputPasses = mode === 'off' ? [] : confirmation.passes;
+  const required = requiredPasses(mode, method.confirmationPasses, inputPasses.length);
+  const maxPasses =
+    mode === 'off' ? 0 : mode === 'extra-passes' ? method.confirmationPasses : required - 1;
   const time: Record<Kind, KindTimeEvaluation | null> = { api: null, step: null };
+  const shardChecks = opts.mode === 'test' ? opts.shardTimeChecks : undefined;
+  let splitKeys = 0;
+  const later = new Map<number, Record<Kind, KindTimeEvaluation | null>>();
+  // The merge does not evaluate the passes of the shards again (17-REQ-29).
+  for (const pass of shardChecks === undefined ? inputPasses : []) {
+    if (pass.status === 'completed') later.set(pass.pass, { api: null, step: null });
+  }
+  const evaluated: { kind: Kind; key: string; check: TimeCheck; confirmed: ConfirmedCheck }[] = [];
   for (const kind of KINDS) {
-    time[kind] = kindTime(kind, byKind[kind], thresholds[kind], cfg, method, workers);
+    const ctx = { kind, file: thresholds[kind], cfg, method, workers };
+    time[kind] = kindTimeInPass(
+      ctx,
+      1,
+      table[1]?.[kind] ?? {},
+      mode === 'off',
+      Object.keys(byKind[kind]),
+    );
+    // Merge of a sharded test run (17-REQ-29): the time checks come from the shards.
+    const fromShards =
+      shardChecks === undefined
+        ? null
+        : mergeShardChecks(kind, time[kind], shardChecks, confirmation.passes);
+    const merged = time[kind];
+    if (fromShards !== null && merged !== null) {
+      splitKeys += fromShards.split;
+      for (const key of Object.keys(merged.perKey)) {
+        const entry = merged.perKey[key];
+        if (entry !== undefined) entry.checks = fromShards.checks.get(key) ?? [];
+      }
+    }
+    for (const [pass, record] of later) {
+      record[kind] = kindTimeInPass(ctx, pass, table[pass]?.[kind] ?? {}, false);
+    }
+    const passes: EvaluatedPass[] = inputPasses.map((p) => ({
+      pass: p.pass,
+      shard: p.shard,
+      status: p.status,
+      time: later.get(p.pass) ?? null,
+    }));
     const run: WorkloadRun = {
       passes: opts.passes ?? 1,
       workers,
@@ -308,6 +387,15 @@ export function evaluate(
           runDay,
           run,
           method.minSamples,
+          (check, qualified) => {
+            // Extra passes start only for checks that may block (09-REQ-49, step 2); the others
+            // are evaluated in the passes started for them.
+            const confirmed =
+              fromShards?.confirmed.get(`${key}\u0000${check.rule}`) ??
+              confirmCheck(check, kind, key, passes, { mode, required, qualified });
+            evaluated.push({ kind, key, check, confirmed });
+            return confirmed;
+          },
         );
       }
     }
@@ -416,14 +504,58 @@ export function evaluate(
     api: countKind(perKey.api, unseenCount.api, time.api),
     step: countKind(perKey.step, unseenCount.step, time.step),
   };
-  // Environment factor of the main pass per kind (09-REQ-45), api before step.
-  const environment = activeKinds.flatMap((kind) => {
-    const factor = time[kind]?.environment ?? null;
-    return factor === null ? [] : [factor];
+  const summary = confirmationSummary(
+    mode,
+    maxPasses,
+    inputPasses,
+    evaluated.map(({ kind, key, confirmed }) => ({
+      kind,
+      key,
+      confirmation: confirmed.confirmation,
+    })),
+  );
+  // Environment factor of every evaluated pass per kind (09-REQ-45): the main pass and the passes
+  // used as confirmation, by pass, api before step.
+  const usedPasses = summary.passes.filter((p) => p.status === 'completed').map((p) => p.pass);
+  const mainFactors = activeKinds.flatMap((kind) => {
+    const factor = time[kind]?.environment;
+    return factor === null || factor === undefined ? [] : [factor];
   });
+  const environment =
+    shardChecks === undefined
+      ? [1, ...usedPasses].flatMap((pass) =>
+          activeKinds.flatMap((kind) => {
+            const factor = (pass === 1 ? time[kind] : (later.get(pass)?.[kind] ?? null))
+              ?.environment;
+            return factor === null || factor === undefined ? [] : [factor];
+          }),
+        )
+      : // Merge (17-REQ-29): the factors of the shards, and of the merged main pass for split keys.
+        [
+          ...(splitKeys > 0 ? mainFactors : []),
+          ...shardChecks
+            .flatMap((shard) => shard.environment.map((f) => ({ ...f, shard: shard.shard })))
+            .sort((a, b) => a.shard - b.shard || a.pass - b.pass || compareText(a.kind, b.kind)),
+        ];
   if (opts.mode === 'test') {
     const slow = environmentSlowWarning(environment);
     if (slow !== null) warnings.push(slow);
+    if (mode === 'off') warnings.push(CONFIRMATION_OFF_WARNING);
+    const notConfirmed = notConfirmedWarning(
+      uniqueKeys(evaluated.filter((e) => e.confirmed.confirmation.status === 'not-confirmed')),
+    );
+    if (notConfirmed !== null) warnings.push(notConfirmed);
+    // Checks left unresolved by a confirmation pass that started (09-REQ-51); a check that cannot
+    // block gives no tool error.
+    const unresolved = evaluated.flatMap(({ kind, key, confirmed }) => {
+      const cause = confirmed.cause;
+      if (confirmed.confirmation.status !== 'unresolved' || cause === null) return [];
+      if (!keyQualifies(perKey[kind][key], cfg.gate)) return [];
+      return [{ kind, key, cause }];
+    });
+    const exitCodes = (cause: UnresolvedCause): number | null =>
+      inputPasses.find((p) => p.pass === cause.pass && p.shard === cause.shard)?.exitCode ?? null;
+    toolErrors.push(...confirmationIncompleteErrors(unresolved, maxPasses, exitCodes));
   }
 
   if (KINDS.every((kind) => Object.keys(byKind[kind]).length === 0)) {
@@ -455,9 +587,33 @@ export function evaluate(
     gateEnabled: opts.mode === 'test',
     counts,
     environment,
+    confirmation: summary,
     perKey,
     thresholdFiles,
     warnings,
     toolErrors,
+  };
+}
+
+/**
+ * The next confirmation pass and the checks due in it (09-REQ-49, 04-REQ-76), from the passes
+ * evaluated so far (pass 1 is the main pass; a pass without data has an empty entry). Same logic
+ * as evaluate(); checks: [] when no further pass is needed. `pending` are the checks exceeded in
+ * every pass so far, also after the last confirmation pass (for the console line).
+ */
+export function dueChecks(
+  passes: PassTable,
+  thresholds: LoadedThresholds,
+  cfg: ResolvedConfig,
+  opts: Pick<EvaluateOptions, 'mode' | 'startedAt' | 'fatalToolError' | 'workers' | 'confirmation'>,
+): { pass: number; checks: DueCheck[]; pending: DueCheck[] } {
+  const method = methodSettings(cfg.thresholds.preset);
+  const numbers = Object.keys(passes).map(Number);
+  const next = Math.max(0, ...numbers) + 1;
+  const pending = pendingChecks(passes, thresholds, cfg, method, opts, dayOf(opts.startedAt));
+  return {
+    pass: next,
+    checks: next > 1 + method.confirmationPasses ? [] : pending,
+    pending,
   };
 }

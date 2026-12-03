@@ -471,6 +471,15 @@ report, but the result is incomplete. Run the measurement again.
 manager of the script is no longer on the path. The message shows the command. Check that the test
 command runs on its own, or set `run.passes` to 1.
 
+### TESTS_FAILED_IN_CONFIRMATION
+
+**Warning.** Tests passed in the main pass but failed when the test command ran again for a
+confirmation pass. Their samples from that pass are left out of the confirmation, and the run
+keeps the test results of the main pass, so these failures alone do not fail the run. The usual
+cause is test data that the tests change and nothing prepares again: run the measurement through
+the npm script that prepares the data, so every pass starts from the same state. For flaky tests,
+set `retries` in the Playwright config. See [cli.md](cli.md#passes).
+
 ### RUN_REPORT_DIR_NOT_CLEANED
 
 **Warning.** Every `test` and `thresholds` run empties `report.dir` (default `reports/pw-perf/`)
@@ -631,6 +640,29 @@ factor in the message, measured as the median over the keys that have a baseline
 compared after this factor, so a slower runner or environment does not fail every key at once.
 Check the load of the test environment and run again. A slowdown of the whole application looks
 the same and is not reported per key. The warning does not fail the run.
+
+### EVAL_NOT_CONFIRMED
+
+**Information.** An endpoint (or step) was slower than usual in the main pass but not when the
+test command ran again: the slowdown was not confirmed and is probably chance. It does not fail
+the run. A real slowdown repeats in every pass; if the same key shows up in the next runs, look at
+it in the report.
+
+### EVAL_CONFIRMATION_OFF
+
+**Information.** Confirmation passes are off (`run.confirm: false` or `PW_PERF_CONFIRM=0`), so a
+slowdown seen in the main pass is reported as a warning and does not fail the run. Absolute
+limits (`maxMedian`), errors and non-success responses still fail it. Turn confirmation on again
+unless the tests must not run twice: a single pass gives a false alarm in almost every run.
+
+### EVAL_CONFIRMATION_INCOMPLETE
+
+**Tool error (exit code 3).** A key was slower than usual in the main pass, but a confirmation
+pass gave no value for it: the pass produced no results (for example a setup step of the test
+script failed), was interrupted, could not be started, or had no samples of that key (for example
+every test that calls it failed in that pass). The slowdown is neither confirmed nor dismissed, so
+the result is not trustworthy. Fix the cause in the output of that pass and run the measurement
+again; see also `RUN_PASS_FAILED` and `TESTS_FAILED_IN_CONFIRMATION`.
 
 ### THRESHOLDS_LOW_SENSITIVITY
 

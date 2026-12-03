@@ -21,6 +21,7 @@
         },
         "grep": null,
         "keepReporters": [],
+        "confirm": true,
         "overrideSlowMo": false
       },
       "measure": {
@@ -320,7 +321,17 @@
           "muted": 0
         }
       },
-      "environment": []
+      "environment": [],
+      "confirmation": {
+        "mode": "extra-passes",
+        "maxPasses": 2,
+        "passes": [],
+        "exceededInMainPass": 0,
+        "confirmed": 0,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
     },
     "thresholdFiles": [
       {
@@ -524,6 +535,22 @@
               "limit": 2000,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 978.5,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 2,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "usage": 0.4893
             },
             {
@@ -751,6 +778,22 @@
               "limit": 2000,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 900,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 1,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "usage": 0.45
             },
             {
@@ -934,6 +977,22 @@
               "limit": 2000,
               "passed": true,
               "blocking": false,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 127.5,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 2,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              },
               "usage": 0.0638
             },
             {

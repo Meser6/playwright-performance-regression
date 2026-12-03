@@ -707,3 +707,54 @@ describe('formats of 1.1.0 (02-REQ-43)', () => {
     expect(result.value.config.measure).toEqual({ coldSamples: 0 });
   });
 });
+
+describe('confirmation in the run report (02-REQ-48)', () => {
+  const ajv = createAjv();
+  const valid = validator(ajv, 'run-report.schema.json');
+  const full = validInput('run-report', 'full-run.json');
+  type Json = Record<string, unknown>;
+  const checksOf = (r: Json): Json[] =>
+    Object.values(r['endpoints'] as Record<string, { evaluation: { checks: Json[] } }>).flatMap(
+      (a) => a.evaluation.checks,
+    );
+
+  test('02-AC-28 the golden v6 report with confirmation is valid; a missing or extra confirmation is not', () => {
+    expect(valid(full), JSON.stringify(valid.errors)).toBe(true);
+    expect(parseRunReport(text(full), 'report.json').ok).toBe(true);
+
+    const noCheck = structuredClone(full);
+    const time = checksOf(noCheck).find((c) => c['rule'] === 'maxMedian' || c['rule'] === 'median');
+    if (time === undefined) throw new Error('no time check');
+    delete time['confirmation'];
+    const a = parseRunReport(text(noCheck), 'report.json');
+    expect(a.ok ? null : a.issues.map((i) => i.code)).toContain('SCHEMA_VALIDATION_FAILED');
+
+    const extra = structuredClone(full);
+    const errors = checksOf(extra).find((c) => c['rule'] === 'errors');
+    if (errors === undefined) throw new Error('no errors check');
+    errors['confirmation'] = (time as Json)['confirmation'] ?? { status: 'not-exceeded' };
+    const b = parseRunReport(text(extra), 'report.json');
+    expect(b.ok ? null : b.issues.map((i) => i.code)).toContain('SCHEMA_VALIDATION_FAILED');
+
+    const noSummary = structuredClone(full);
+    delete (noSummary['evaluation'] as Json)['confirmation'];
+    const c = parseRunReport(text(noSummary), 'report.json');
+    expect(c.ok ? null : c.issues.map((i) => i.code)).toContain('SCHEMA_VALIDATION_FAILED');
+  });
+
+  test('02-AC-28 a v5 report is migrated with single-pass or not-exceeded and mode off', () => {
+    const v5 = readFileSync(join(GOLDEN_DIR, 'run-report', 'v5', 'full-run.json'), 'utf8');
+    const parsed = parseRunReport(v5, 'report.json');
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+    expect(parsed.value.evaluation.confirmation).toMatchObject({ mode: 'off', passes: [] });
+    const statuses = Object.values(parsed.value.endpoints).flatMap((a) =>
+      a.evaluation.checks.flatMap((check) =>
+        check.rule === 'maxMedian' ? [[check.passed, check.confirmation.status]] : [],
+      ),
+    );
+    expect(statuses.length).toBeGreaterThan(0);
+    for (const [passed, status] of statuses) {
+      expect(status).toBe(passed === true ? 'not-exceeded' : 'single-pass');
+    }
+  });
+});

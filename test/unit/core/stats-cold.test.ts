@@ -152,7 +152,7 @@ describe('cold samples (08-REQ-41 – 08-REQ-44)', () => {
     const other = 'GET /api/users';
     for (let pass = 0; pass < 5; pass++) {
       // A new pass, as the reporter starts one before each later pass (08-REQ-41).
-      if (pass > 0) agg.startSegment();
+      if (pass > 0) agg.newSegment();
       const test = meta(pass);
       agg.addRequest(KEY, sample(test, 0, 200, 900), 'https://app.example', '', 'chromium');
       agg.addRequest(KEY, sample(test, 1, 200, 100 + pass), 'https://app.example', '', 'chromium');
@@ -184,7 +184,7 @@ describe('cold samples (08-REQ-41 – 08-REQ-44)', () => {
   test('more than 5 cold samples keep the first 5 durations and the largest of all as max', () => {
     const agg = new Aggregator(options());
     for (let pass = 0; pass < 8; pass++) {
-      if (pass > 0) agg.startSegment();
+      if (pass > 0) agg.newSegment();
       const test = meta(pass);
       agg.addRequest(
         KEY,

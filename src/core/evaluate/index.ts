@@ -1,5 +1,21 @@
 // Evaluation of keys, gate policy and exit outcome (09).
-export { allowedViolations, evaluate } from './evaluate.ts';
+export { allowedViolations, dueChecks, evaluate } from './evaluate.ts';
+export {
+  confirmationLabel,
+  confirmationMode,
+  countPhrase,
+  failedInConfirmationWarning,
+  listPhrase,
+  worseConfirmation,
+} from './confirmation.ts';
+export type {
+  ConfirmationOptions,
+  ConfirmationPassInput,
+  DueCheck,
+  PassTable,
+  ShardTimeCheck,
+  ShardTimeChecks,
+} from './confirmation.ts';
 export { defaultLimits, entryLimits } from './limits.ts';
 export type { Limits } from './limits.ts';
 export { MUTE_EXPIRY_WARN_DAYS } from './muting.ts';

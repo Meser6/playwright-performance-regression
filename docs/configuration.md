@@ -54,6 +54,7 @@ export default withPerf(defineConfig({/* your config */}), perfConfig);
     - [`run.passes.thresholds`](#runpassesthresholds)
   - [`run.grep`](#rungrep)
   - [`run.keepReporters`](#runkeepreporters)
+  - [`run.confirm`](#runconfirm)
   - [`run.overrideSlowMo`](#runoverrideslowmo)
 - [`measure`](#measure)
   - [`measure.api`](#measureapi)
@@ -203,7 +204,7 @@ Optional, for editor support in a JSON config file: `"./node_modules/playwright-
 
 How the measurement run is executed.
 
-Options: [`env`](#runenv), [`passes`](#runpasses), [`grep`](#rungrep), [`keepReporters`](#runkeepreporters), [`overrideSlowMo`](#runoverrideslowmo).
+Options: [`env`](#runenv), [`passes`](#runpasses), [`grep`](#rungrep), [`keepReporters`](#runkeepreporters), [`confirm`](#runconfirm), [`overrideSlowMo`](#runoverrideslowmo).
 
 ### `run.env`
 
@@ -245,6 +246,13 @@ Reporters kept in perf mode by name, as in the Playwright reporter config (e.g. 
 
 - Type: array of string (at least 1 character); no duplicates
 - Default: `[]`
+
+### `run.confirm`
+
+Confirmation passes in a measurement run: when the main pass is slower than usual, the whole test command runs up to twice more and a slowdown fails the run only when it repeats in every pass. Overridden by PW_PERF_CONFIRM=0|1. false: one pass; a slowdown of the median rule is only a warning (for tests that must not run twice).
+
+- Type: boolean
+- Default: `true`
 
 ### `run.overrideSlowMo`
 

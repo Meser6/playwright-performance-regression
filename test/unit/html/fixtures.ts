@@ -1,7 +1,12 @@
 // Run reports for the HTML report tests: golden reports and synthetic large ones.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Aggregate, Check, RunReport } from '../../../src/core/types/index.ts';
+import type {
+  Aggregate,
+  Check,
+  PassObservation,
+  RunReport,
+} from '../../../src/core/types/index.ts';
 import { checkUsage } from '../../../src/core/report/index.ts';
 import { histogram } from '../../../src/core/stats/index.ts';
 import { GOLDEN_DIR } from '../../contract/golden.ts';
@@ -66,7 +71,21 @@ function check(
     usage: checkUsage({ rule, actual, limit }),
   };
   if (rule === 'errors' || rule === 'nonSuccess') return { rule, ...base, observed: 0.01 };
-  if (rule === 'maxMedian') return { rule, ...base, observed: null, pass: 1 };
+  const confirmation = {
+    status: passed ? ('not-exceeded' as const) : ('confirmed' as const),
+    required: 3,
+    exceeded: passed ? 0 : 3,
+    passes: [1, ...(passed ? [] : [2, 3])].map((pass) => ({
+      pass,
+      actual,
+      limit,
+      factor: rule === 'median' ? 1 : null,
+      n: 5000,
+      exceeded: !passed,
+    })) as [PassObservation, ...PassObservation[]],
+    shard: null,
+  };
+  if (rule === 'maxMedian') return { rule, ...base, observed: null, pass: 1, confirmation };
   // The baseline center is limit / 1.2 (a tolerance of ×1.2).
   const center = Math.round((limit / 1.2) * 10) / 10;
   return {
@@ -74,6 +93,7 @@ function check(
     ...base,
     observed: null,
     pass: 1,
+    confirmation,
     tolerance: {
       exceeded: !passed,
       factor: 1,

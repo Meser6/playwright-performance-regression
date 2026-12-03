@@ -13,6 +13,11 @@ export interface StartBannerInput {
   /** Tests of measured projects in one pass. */
   tests: number;
   passes: number;
+  /**
+   * Test run with one planned pass (04-REQ-76): the passes at most with confirmation
+   * (1 + thresholds.method.confirmationPasses), or 'off' with run.confirm false.
+   */
+  confirmation?: number | 'off';
   /** Check: PW_PERF_MAX_TESTS. */
   maxTests?: number;
   /** Estimate value; null leaves the row out (check). */
@@ -50,6 +55,12 @@ export function formatStartBanner(
       'Tests',
       `${plural(input.tests, 'test')}; the first test of each file runs once, at most ${String(input.maxTests ?? input.tests)}`,
     ]);
+  } else if (input.confirmation !== undefined) {
+    const more =
+      input.confirmation === 'off'
+        ? 'confirmation off'
+        : `up to ${String(input.confirmation)} if something is slower`;
+    rows.push(['Tests', `${plural(input.tests, 'test')} × 1 pass (${more})`]);
   } else {
     rows.push([
       'Tests',

@@ -36,8 +36,10 @@ export interface RunReportEvaluation {
   status: RunReport['evaluation']['status'];
   gateEnabled: boolean;
   counts: RunReport['evaluation']['counts'];
-  /** Environment factor of the main pass per kind (09-REQ-45). */
+  /** Environment factor of every evaluated pass per kind (09-REQ-45). */
   environment: RunReport['evaluation']['environment'];
+  /** 09-REQ-50. */
+  confirmation: RunReport['evaluation']['confirmation'];
   perKey: Record<Kind, Record<string, EvaluatedKey>>;
   thresholdFiles: ThresholdFileInfo[];
 }
@@ -291,6 +293,7 @@ export function buildRunReport(input: RunReportInput): RunReport {
       gateEnabled: evaluation.gateEnabled,
       counts: structuredClone(evaluation.counts),
       environment: structuredClone(evaluation.environment),
+      confirmation: structuredClone(evaluation.confirmation),
     },
     thresholdFiles: evaluation.thresholdFiles
       .map((file) => ({

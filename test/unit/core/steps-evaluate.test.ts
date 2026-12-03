@@ -1,6 +1,6 @@
 // Evaluation and thresholds derivation of step keys (09-REQ-31, 10-REQ-22).
 import { describe, expect, test } from 'vitest';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import { deriveThresholds, diffThresholds } from '../../../src/core/thresholds/index.ts';
 import type { AggregateStats, StepAggregateStats } from '../../../src/core/types/index.ts';
 import {

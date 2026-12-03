@@ -175,7 +175,13 @@ describe('17 sharded runs', () => {
       expect(report(m).shards?.missing).toEqual([2]);
       expect(readFileSync(join(m, 'pw-perf-thresholds.json'), 'utf8')).toBe(written);
 
-      // 17-AC-04: a slower key in the measurement fails the merged run with exit code 2.
+      // 17-AC-04: a slower key in the measurement fails the merged run with exit code 2. Each
+      // shard decides its own keys with the thresholds files of its checkout (17-REQ-28).
+      for (const dir of [s1, s2]) {
+        for (const name of readdirSync(m).filter((f) => f.startsWith('pw-perf-thresholds'))) {
+          cpSync(join(m, name), join(dir, name));
+        }
+      }
       await control({ delays: { 'GET /api/a': 400, 'GET /api/b': 60, 'GET /api/shared': 60 } });
       try {
         await shards('test');

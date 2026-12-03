@@ -244,7 +244,39 @@
               "passed": false,
               "rule": "maxMedian",
               "usage": 50,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "confirmed",
+                "required": 3,
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 50,
+                    "limit": 1,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 2,
+                    "actual": 50,
+                    "limit": 1,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 3,
+                    "actual": 50,
+                    "limit": 1,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": true
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 50,
@@ -371,7 +403,39 @@
               "passed": false,
               "rule": "maxMedian",
               "usage": 1.3,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "confirmed",
+                "required": 3,
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 2600,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 2,
+                    "actual": 2600,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 3,
+                    "actual": 2600,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": true
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 2600,
@@ -561,7 +625,23 @@
               "passed": true,
               "rule": "maxMedian",
               "usage": 0.4,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 200,
+                    "limit": 500,
+                    "factor": null,
+                    "n": 100,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 1500,
@@ -846,7 +926,39 @@
               "passed": false,
               "rule": "maxMedian",
               "usage": 1.2714,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "confirmed",
+                "required": 3,
+                "exceeded": 3,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 890,
+                    "limit": 700,
+                    "factor": null,
+                    "n": 40,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 2,
+                    "actual": 890,
+                    "limit": 700,
+                    "factor": null,
+                    "n": 40,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 3,
+                    "actual": 890,
+                    "limit": 700,
+                    "factor": null,
+                    "n": 40,
+                    "exceeded": true
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 1712,
@@ -1045,7 +1157,23 @@
               "passed": true,
               "rule": "maxMedian",
               "usage": 0.06,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 120,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 120,
@@ -1160,7 +1288,23 @@
               "passed": true,
               "rule": "maxMedian",
               "usage": 0.045,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 90,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 8,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 0,
@@ -1339,7 +1483,23 @@
               "passed": true,
               "rule": "maxMedian",
               "usage": 0.86,
-              "pass": 1
+              "pass": 1,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 2150,
+                    "limit": 2500,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 2150,
@@ -1480,7 +1640,52 @@
       },
       "gateEnabled": true,
       "status": "failed",
-      "environment": []
+      "environment": [],
+      "confirmation": {
+        "mode": "extra-passes",
+        "maxPasses": 2,
+        "passes": [
+          {
+            "pass": 2,
+            "shard": null,
+            "extra": true,
+            "status": "completed",
+            "keys": 3,
+            "exceeded": 3,
+            "tests": {
+              "expected": 127,
+              "unexpected": 1,
+              "flaky": 0,
+              "skipped": 2
+            },
+            "failedOnlyHere": 0,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "finishedAt": "2026-11-18T10:05:00.000Z"
+          },
+          {
+            "pass": 3,
+            "shard": null,
+            "extra": true,
+            "status": "completed",
+            "keys": 3,
+            "exceeded": 3,
+            "tests": {
+              "expected": 127,
+              "unexpected": 1,
+              "flaky": 0,
+              "skipped": 2
+            },
+            "failedOnlyHere": 0,
+            "startedAt": "2026-11-18T10:05:00.000Z",
+            "finishedAt": "2026-11-18T10:05:00.000Z"
+          }
+        ],
+        "exceededInMainPass": 3,
+        "confirmed": 3,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
     },
     "finishedAt": "2026-11-18T10:05:00.000Z",
     "host": {

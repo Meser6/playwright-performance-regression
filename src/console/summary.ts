@@ -463,6 +463,8 @@ function errorCauses(report: RunReport): string[] {
   const named: Record<string, string> = {
     TESTS_FAILED_TOO_MANY: `too many failed tests (${t.unexpected} of ${t.expected + t.unexpected + t.flaky} executions)`,
     RUN_INCOMPLETE: 'the run did not complete',
+    // 09-REQ-51: a confirmation pass without data left slowdowns of the main pass open.
+    EVAL_CONFIRMATION_INCOMPLETE: 'slowdowns could not be confirmed',
   };
   const causes: string[] = [];
   let other = 0;

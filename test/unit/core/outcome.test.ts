@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { assessRun, buildOutcome, evaluate } from '../../../src/core/evaluate/index.ts';
+import { assessRun, buildOutcome } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import type { LoadedThresholds } from '../../../src/core/evaluate/index.ts';
 import { stringifyStable } from '../../../src/core/format/index.ts';
 import { buildRunReport } from '../../../src/core/report/index.ts';

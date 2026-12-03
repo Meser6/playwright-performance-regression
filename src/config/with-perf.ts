@@ -5,7 +5,13 @@ import type { PerfConfigInput } from '../core/config/index.ts';
 import { ConfigError } from '../core/types/index.ts';
 import { PACKAGE_NAME } from '../core/types/index.ts';
 import type { Issue } from '../core/types/index.ts';
-import { RUN_ID_ENV, argvWarnings, generateRunId, readModeState } from '../mode/index.ts';
+import {
+  RUN_ID_ENV,
+  argvWarnings,
+  generateRunId,
+  passesOverride,
+  readModeState,
+} from '../mode/index.ts';
 import type { PerfModeState } from '../mode/index.ts';
 import { setRegistered } from '../registry/index.ts';
 import { reporterEntryPath } from './reporter-path.ts';
@@ -37,6 +43,7 @@ export function withPerf<T extends PlaywrightTestConfig>(
   const resolved = resolveConfig(perfConfig, {
     mode: state.mode === 'check' ? 'test' : state.mode,
     ...passesOverride(state),
+    ...(state.confirm === undefined ? {} : { confirm: state.confirm }),
     ...(state.env === undefined ? {} : { env: state.env }),
     ...(state.thresholdsDir === undefined ? {} : { thresholdsDir: state.thresholdsDir }),
     ...(state.minSamples === undefined ? {} : { minSamples: state.minSamples }),
@@ -63,16 +70,6 @@ export function withPerf<T extends PlaywrightTestConfig>(
     perfConfigPassed: perfConfig !== undefined,
   });
   return plan.value.config;
-}
-
-/**
- * The passes override of the mode state (03-REQ-07): PW_PERF_PASS=k/N in passes 2…N, so every pass
- * has the same snapshot, else PW_PERF_PASSES; none in a check (04-REQ-48).
- */
-export function passesOverride(state: PerfModeState): { passes?: number } {
-  if (state.mode === 'check') return {};
-  if (state.pass !== undefined) return { passes: state.pass.total };
-  return state.passes === undefined ? {} : { passes: state.passes };
 }
 
 /** Set once per process: the config may be loaded more than once in the main process. */

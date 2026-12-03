@@ -680,6 +680,19 @@ describe('run.overrideSlowMo (03-REQ-27, D-45)', () => {
   });
 });
 
+describe('run.confirm (03-REQ-31, D-59)', () => {
+  test('03-AC-24 run.confirm is true by default; PW_PERF_CONFIRM overrides it', () => {
+    expect(DEFAULT_CONFIG.run.confirm).toBe(true);
+    expect(resolved({}, { confirm: false }).snapshot.run.confirm).toBe(false);
+    expect(resolved({}, { confirm: false }).config.run.confirm).toBe(false);
+    expect(resolved({ run: { confirm: false } }, { confirm: true }).snapshot.run.confirm).toBe(
+      true,
+    );
+    expect(resolved({ run: { confirm: false } }).snapshot.run.confirm).toBe(false);
+    expect(codes(issues({ run: { confirm: 'no' } }))).toEqual(['CONFIG_INVALID_TYPE']);
+  });
+});
+
 describe('measure.api (03-REQ-28, D-46)', () => {
   test('03-AC-20 measure.api is true by default; api and steps cannot both be off', () => {
     expect(DEFAULT_CONFIG.measure.api).toBe(true);

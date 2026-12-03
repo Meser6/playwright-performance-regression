@@ -118,6 +118,8 @@ export interface ConfigOverrides {
   env?: string | null;
   /** From PW_PERF_PASSES or PW_PERF_PASS; replaces run.passes.<mode> (03-REQ-07). */
   passes?: number;
+  /** From PW_PERF_CONFIRM=0|1; replaces run.confirm (03-REQ-31). */
+  confirm?: boolean;
   /** Mode the passes override applies to. Default 'test'. */
   mode?: 'test' | 'thresholds';
   /** From the internal PW_PERF_THRESHOLDS_DIR (the wizard's check, 04-REQ-58); replaces thresholds.dir. */
