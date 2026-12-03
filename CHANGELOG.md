@@ -187,6 +187,12 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   of after all passes with exit code 3. A missing file and a file from 1.x still run;
   `PW_PERF_MODE=check` and the merge of shards report the file as before. The reporter uses the
   files read before the tests, so each file is read once per run.
+- **A merge with a missing shard leaves out the warnings that the missing data causes.**
+  `THRESHOLDS_UNSEEN_ENTRIES`, `THRESHOLDS_WORKLOAD_SHIFT` and `THRESHOLDS_ENTRIES_NOT_EVALUATED`
+  only repeated that a shard was missing; the run still ends with `MERGE_SHARD_MISSING` and exit
+  code 3, whose message now says that these warnings are left out (the report data stays). The
+  hints of `MERGE_SHARD_MISSING` and `MERGE_NO_SHARD_FILES` name a shard job that stopped before its
+  tests, e.g. on an invalid thresholds file, as a cause of a missing shard file.
 
 ### Fixed
 

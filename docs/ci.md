@@ -308,7 +308,9 @@ Rules for sharded runs:
   (`npm ci` from one lock file).
 - **Every shard must upload its file, also when it failed.** A missing file is
   `MERGE_SHARD_MISSING` (exit code 3): the report covers the other shards, no thresholds files are
-  written.
+  written, and warnings that only the missing data causes (entries not seen, a changed share of the
+  traffic, too few samples) are left out. A shard job that stopped before its tests, e.g. on an
+  invalid thresholds file, writes no shard file: see its log.
 - `PW_PERF_ENV`, `PW_PERF_PRUNE` and `PW_PERF_PASSES` belong to the shard jobs; the merge uses the
   values of the shard files (`MERGE_ENV_IGNORED` when the merge job sets others).
 - **With your own [`report.dir`](configuration.md#reportdir)** the shards write their files there,
