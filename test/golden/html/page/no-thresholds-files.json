@@ -397,13 +397,6 @@
             "params": {
               "share": 1
             }
-          },
-          {
-            "code": "HINT_NEAR_LIMIT",
-            "params": {
-              "rule": "errors",
-              "usage": 0.9
-            }
           }
         ],
         "cold": null,

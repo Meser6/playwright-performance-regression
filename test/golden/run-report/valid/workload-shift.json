@@ -709,14 +709,7 @@
             "shifted": true
           }
         },
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.1957
-            }
-          }
-        ]
+        "hints": []
       },
       "GET /api/tickets": {
         "count": 13,
@@ -986,14 +979,7 @@
             "shifted": false
           }
         },
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.1407
-            }
-          }
-        ]
+        "hints": []
       }
     },
     "steps": {},

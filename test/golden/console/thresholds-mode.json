@@ -863,14 +863,7 @@
             "shifted": true
           }
         },
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 3.6
-            }
-          }
-        ]
+        "hints": []
       },
       "GET /api/tickets": {
         "count": 8,

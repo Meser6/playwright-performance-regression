@@ -32,7 +32,7 @@ export interface KeyRow {
 function keyRow(report: RunReport, kind: Kind, key: string, aggregate: Aggregate): KeyRow {
   const failed = aggregate.evaluation.checks.filter((c) => !c.passed);
   const rank = failed.some((c) => c.blocking) ? 2 : failed.length > 0 ? 1 : 0;
-  return { kind, key, aggregate, failed, text: describeKey(kind, aggregate, report), rank };
+  return { kind, key, aggregate, failed, text: describeKey(kind, aggregate, report, key), rank };
 }
 
 /** Code unit order, never localeCompare (02-REQ-04). */
@@ -144,14 +144,14 @@ export function newKeysHeading(rows: readonly Pick<KeyRow, 'kind'>[]): string {
 /** Actively muted keys with the text after the key: `until 2026-12-31 — "note"` (09-REQ-26). */
 export function mutedKeys(
   report: Pick<RunReport, 'endpoints' | 'steps'>,
-): { key: string; text: string }[] {
+): { kind: Kind; key: string; text: string }[] {
   return KINDS.flatMap((kind) =>
     Object.entries(aggregatesOf(report, kind))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .flatMap(([key, a]) => {
         const muted = a.evaluation.muted;
         if (muted === null || muted.expired) return [];
-        return [{ key, text: `until ${muted.until} — "${muted.note}"` }];
+        return [{ kind, key, text: `until ${muted.until} — "${muted.note}"` }];
       }),
   );
 }

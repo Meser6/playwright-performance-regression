@@ -904,14 +904,7 @@
             "shifted": false
           }
         },
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 3.3532
-            }
-          }
-        ]
+        "hints": []
       },
       "GET /api/reports/:id": {
         "count": 20,
@@ -1098,15 +1091,7 @@
             "shifted": false
           }
         },
-        "hints": [
-          {
-            "code": "HINT_NEAR_LIMIT",
-            "params": {
-              "rule": "median",
-              "usage": 1.2851
-            }
-          }
-        ]
+        "hints": []
       },
       "GET /api/search?q": {
         "count": 20,
@@ -1293,15 +1278,7 @@
             "shifted": false
           }
         },
-        "hints": [
-          {
-            "code": "HINT_NEAR_LIMIT",
-            "params": {
-              "rule": "median",
-              "usage": 1.2852
-            }
-          }
-        ]
+        "hints": []
       },
       "GET /api/teams": {
         "count": 20,
@@ -2116,12 +2093,7 @@
           },
           "workload": null
         },
-        "hints": [
-          {
-            "code": "HINT_MUTED",
-            "params": {}
-          }
-        ]
+        "hints": []
       }
     },
     "steps": {},

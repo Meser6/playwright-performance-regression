@@ -8,11 +8,6 @@ import type { SafeHtml } from './escape.ts';
 import { formatMs, plural, truncateMiddle } from './format.ts';
 import { splitEndpoint } from './keyview.ts';
 
-/** Concatenates SVG parts. */
-function join2(...parts: (SafeHtml | null)[]): SafeHtml {
-  return html`${parts}`;
-}
-
 /** Coordinates are rounded to 0.1 (11-REQ-42). */
 function r(x: number): number {
   return Math.round(x * 10) / 10;
@@ -31,7 +26,8 @@ export interface Mark {
   value: number;
   /** Value outside the drawn range: drawn at the edge, the label gets an arrow. */
   side?: 'left' | 'right';
-  limit?: boolean;
+  /** A vertical line of the usual time (thin) or the limit (dashed) instead of a marker. */
+  line?: 'usual' | 'limit';
 }
 
 interface Placed extends Mark {
@@ -45,7 +41,7 @@ interface Placed extends Mark {
 function merge(marks: readonly (Mark & { x: number })[]): (Mark & { x: number })[] {
   const out: (Mark & { x: number })[] = [];
   for (const mark of marks) {
-    const same = out.find((m) => m.x === mark.x && m.limit === mark.limit);
+    const same = out.find((m) => m.x === mark.x && m.line === mark.line);
     if (same === undefined) out.push({ ...mark });
     else same.label = `${same.label}, ${mark.label}`;
   }
@@ -85,10 +81,10 @@ const H_BARS = 72;
 export interface HistogramInput {
   edges: readonly number[];
   counts: readonly number[];
-  /** p50, the evaluated percentile and p99, in this order. */
+  /** p50 and the informational percentile. */
   markers: readonly Mark[];
-  /** Limit of the evaluated percentile; null when unknown. */
-  limit: Mark | null;
+  /** The usual time and the limit of the median. */
+  lines: readonly Mark[];
   retained: number;
   sampled: boolean;
 }
@@ -122,7 +118,7 @@ export function histogramSvg(input: HistogramInput): SafeHtml {
   const bins = counts.length;
   const width = (H_RIGHT - H_LEFT) / bins;
   const most = Math.max(1, ...counts);
-  const marks = [...input.markers, ...(input.limit === null ? [] : [input.limit])].map((m) => {
+  const marks = [...input.markers, ...input.lines].map((m) => {
     const at = histogramX(edges, m.value);
     return { ...m, x: at.x, ...(at.side === undefined ? {} : { side: at.side }) };
   });
@@ -132,38 +128,22 @@ export function histogramSvg(input: HistogramInput): SafeHtml {
   const base = top + H_BARS;
   const height = base + 16;
 
-  // Two outlines, one horizontal step per bin (also empty bins), heights linear in the counts:
-  // `bars` for the bins below the limit of the evaluated percentile and `bars-hi` for the bins
-  // whose lower edge is at or above it (11-REQ-32). The bins above the limit are a suffix,
-  // because the edges grow.
-  const limitValue = input.limit?.value ?? null;
-  let split = bins;
-  if (limitValue !== null) {
-    const at = edges.findIndex((e, i) => i < bins && e >= limitValue);
-    if (at !== -1) split = at;
-  }
-  const outline = (from: number, to: number): string => {
-    let previous = base;
-    const steps = counts
-      .slice(from, to)
-      .map((count) => {
-        const y = r(base - (H_BARS * count) / most);
-        // A bin as high as the previous one needs no vertical step.
-        const step = y === previous ? '' : `V${y}`;
-        previous = y;
-        return `${step}h${r(width)}`;
-      })
-      .join('');
-    return `M${r(H_LEFT + from * width)} ${base}${steps}V${base}Z`;
-  };
-  const bars = join2(
-    split > 0 ? html`<path class="bars" d="${outline(0, split)}"/>` : null,
-    split < bins ? html`<path class="bars-hi" d="${outline(split, bins)}"/>` : null,
-  );
+  // One outline, one horizontal step per bin (also empty bins), heights linear in the counts.
+  let previous = base;
+  const steps = counts
+    .map((count) => {
+      const y = r(base - (H_BARS * count) / most);
+      // A bin as high as the previous one needs no vertical step.
+      const step = y === previous ? '' : `V${y}`;
+      previous = y;
+      return `${step}h${r(width)}`;
+    })
+    .join('');
+  const bars = html`<path class="bars" d="M${H_LEFT} ${base}${steps}V${base}Z"/>`;
   const grid = html`<path class="gr" d="M${H_LEFT} ${top}H${H_RIGHT}M${H_LEFT} ${r(top + H_BARS / 2)}H${H_RIGHT}"/>`;
   const markSvg = placed.map((m) => {
     const y = top - 3 - ROW * (rows - 1 - m.row);
-    return html`<path class="${m.limit === true ? 'hl' : 'hm'}" d="M${m.x} ${y + 2}V${base}"/><text class="${ANCHOR[m.anchor]}" x="${m.x}" y="${y}">${m.text}</text>`;
+    return html`<path class="${m.line === undefined ? 'hm' : m.line === 'limit' ? 'hl' : 'hu'}" d="M${m.x} ${y + 2}V${base}"/><text class="${ANCHOR[m.anchor]}" x="${m.x}" y="${y}">${m.text}</text>`;
   });
 
   // Axis labels: first and last edge and powers of 10 inside the range.
@@ -244,7 +224,7 @@ export function waterfallSvg(waterfall: Waterfall, id: string): SafeHtml {
     return html`<text class="wt ${ANCHOR[anchor]}" x="${x(value)}" y="12">+${formatMs(value)}</text><path class="wg" d="M${x(value)} 16V${height}"/>`;
   });
   let longest: Waterfall['requests'][number] | null = null;
-  // One label per distinct key: method in its colour, then origin and path (11-REQ-53).
+  // One label per distinct key: method, then origin and path (11-REQ-53).
   const labels = new Map<string, { ref: string; svg: SafeHtml }>();
   for (const req of rows) {
     if (labels.has(req.key)) continue;
@@ -257,7 +237,7 @@ export function waterfallSvg(waterfall: Waterfall, id: string): SafeHtml {
     const ref = `${id}-${String(labels.size)}`;
     labels.set(req.key, {
       ref,
-      svg: html`<text id="${ref}"><tspan class="wkm m${method}">${method}</tspan><tspan x="${W_PATH}">${parts.map((p, i) => (i % 2 === 1 ? html`<tspan class="wkp">${p}</tspan>` : p))}</tspan></text>`,
+      svg: html`<text id="${ref}"><tspan class="wkm">${method}</tspan><tspan x="${W_PATH}">${parts.map((p, i) => (i % 2 === 1 ? html`<tspan class="wkp">${p}</tspan>` : p))}</tspan></text>`,
     });
   }
   const defs = html`<defs>${[...labels.values()].map((l) => l.svg)}</defs>`;

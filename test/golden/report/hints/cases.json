@@ -1,6 +1,6 @@
 [
   {
-    "name": "HINT_SLOWDOWN: the median is over its limit",
+    "name": "a median over its limit gives no hint",
     "input": {
       "count": 50,
       "errorCount": 0,
@@ -32,20 +32,11 @@
         ]
       }
     },
-    "expected": [
-      {
-        "code": "HINT_SLOWDOWN",
-        "params": {
-          "usage": 1.1
-        }
-      }
-    ],
-    "texts": [
-      "The median is 10% over its limit: most responses are slower, not only the tail."
-    ]
+    "expected": [],
+    "notes": []
   },
   {
-    "name": "HINT_ERRORS_DOMINANT: the largest error label has exactly 50% of the errors",
+    "name": "a dominating error status gives no hint",
     "input": {
       "count": 100,
       "errorCount": 10,
@@ -90,147 +81,11 @@
         ]
       }
     },
-    "expected": [
-      {
-        "code": "HINT_ERRORS_DOMINANT",
-        "params": {
-          "rate": 0.1,
-          "limit": 0.05,
-          "label": "500",
-          "count": 5,
-          "errors": 10
-        }
-      }
-    ],
-    "texts": [
-      "Error rate 10.0% is above the limit of 5.0%, mostly 500 (5 of 10 errors)."
-    ]
+    "expected": [],
+    "notes": []
   },
   {
-    "name": "HINT_ERRORS_MIXED: no label has 50%; ties by label",
-    "input": {
-      "count": 100,
-      "errorCount": 10,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 90,
-        "500": 4,
-        "503": 3,
-        "FAILED": 3
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "maxMedian": 1000,
-          "maxErrorRate": 0.05,
-          "maxNonSuccessRate": null
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 500,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "blocking": false
-          },
-          {
-            "rule": "errors",
-            "n": 50,
-            "actual": 0.0551,
-            "observed": 0.1,
-            "limit": 0.05,
-            "passed": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_ERRORS_MIXED",
-        "params": {
-          "rate": 0.1,
-          "limit": 0.05,
-          "label1": "500",
-          "count1": 4,
-          "label2": "503",
-          "count2": 3,
-          "label3": "FAILED",
-          "count3": 3
-        }
-      }
-    ],
-    "texts": [
-      "Error rate 10.0% is above the limit of 5.0%; errors are spread over 500 (4), 503 (3) and FAILED (3)."
-    ]
-  },
-  {
-    "name": "HINT_ERRORS_DOMINANT follows checks.errors.statuses: with ABORTED an error it dominates",
-    "input": {
-      "count": 50,
-      "errorCount": 6,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 44,
-        "500": 2,
-        "ABORTED": 4
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "maxMedian": 1000,
-          "maxErrorRate": 0.05,
-          "maxNonSuccessRate": null
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "errors",
-            "n": 50,
-            "actual": 0.07,
-            "observed": 0.12,
-            "limit": 0.05,
-            "passed": false,
-            "blocking": true
-          }
-        ]
-      },
-      "options": {
-        "errorStatuses": [
-          "5xx",
-          "FAILED",
-          "PENDING",
-          "ABORTED"
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_ERRORS_DOMINANT",
-        "params": {
-          "rate": 0.12,
-          "limit": 0.05,
-          "label": "ABORTED",
-          "count": 4,
-          "errors": 6
-        }
-      }
-    ],
-    "texts": [
-      "Error rate 12.0% is above the limit of 5.0%, mostly ABORTED (4 of 6 errors)."
-    ]
-  },
-  {
-    "name": "HINT_MUTED: an active muting of a failed key; an expired one gives no hint",
+    "name": "an active muting gives no hint",
     "input": {
       "count": 50,
       "errorCount": 0,
@@ -266,71 +121,8 @@
         ]
       }
     },
-    "expected": [
-      {
-        "code": "HINT_SLOWDOWN",
-        "params": {
-          "usage": 1.1
-        }
-      },
-      {
-        "code": "HINT_MUTED",
-        "params": {}
-      }
-    ],
-    "texts": [
-      "The median is 10% over its limit: most responses are slower, not only the tail.",
-      "Muted until 2026-12-31: this violation does not fail the run (Known slow)."
-    ]
-  },
-  {
-    "name": "HINT_MUTED is not given for an expired muting",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "fail",
-        "limits": {
-          "maxMedian": 1000,
-          "maxErrorRate": 0.05,
-          "maxNonSuccessRate": null
-        },
-        "muted": {
-          "until": "2026-01-31",
-          "note": "Old",
-          "expired": true
-        },
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 1100,
-            "observed": null,
-            "limit": 1000,
-            "passed": false,
-            "blocking": true
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_SLOWDOWN",
-        "params": {
-          "usage": 1.1
-        }
-      }
-    ],
-    "texts": [
-      "The median is 10% over its limit: most responses are slower, not only the tail."
-    ]
+    "expected": [],
+    "notes": []
   },
   {
     "name": "HINT_FAILED_TESTS: half of the samples come from failed tests",
@@ -373,8 +165,8 @@
         }
       }
     ],
-    "texts": [
-      "50.0% of the samples come from failed tests: the results may be distorted."
+    "notes": [
+      "50% of the samples come from failed tests: the results may be distorted."
     ]
   },
   {
@@ -411,7 +203,7 @@
       }
     },
     "expected": [],
-    "texts": []
+    "notes": []
   },
   {
     "name": "HINT_FAILED_TESTS also for a key without checks",
@@ -442,12 +234,12 @@
         }
       }
     ],
-    "texts": [
-      "100.0% of the samples come from failed tests: the results may be distorted."
+    "notes": [
+      "100% of the samples come from failed tests: the results may be distorted."
     ]
   },
   {
-    "name": "HINT_NEAR_LIMIT: headroom exactly 0.9",
+    "name": "a key at 90% of its limit gives no hint",
     "input": {
       "count": 50,
       "errorCount": 0,
@@ -471,52 +263,6 @@
             "rule": "median",
             "n": 50,
             "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "blocking": false
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_NEAR_LIMIT",
-        "params": {
-          "rule": "median",
-          "usage": 0.9
-        }
-      }
-    ],
-    "texts": [
-      "All checks pass, but median is at 90% of its limit: the next run may fail."
-    ]
-  },
-  {
-    "name": "HINT_NEAR_LIMIT is not given at 0.8999",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "pass",
-        "limits": {
-          "maxMedian": 1000,
-          "maxErrorRate": 0.05,
-          "maxNonSuccessRate": null
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 899.9,
             "observed": null,
             "limit": 1000,
             "passed": true,
@@ -526,65 +272,10 @@
       }
     },
     "expected": [],
-    "texts": []
+    "notes": []
   },
   {
-    "name": "HINT_NEAR_LIMIT: on equal usage the first rule in rule order",
-    "input": {
-      "count": 50,
-      "errorCount": 0,
-      "fromFailedTests": 0,
-      "statuses": {
-        "200": 50
-      },
-      "stats": {
-        "max": 3100
-      },
-      "evaluation": {
-        "result": "pass",
-        "limits": {
-          "maxMedian": 1000,
-          "maxErrorRate": 0.05,
-          "maxNonSuccessRate": null
-        },
-        "muted": null,
-        "checks": [
-          {
-            "rule": "errors",
-            "n": 50,
-            "actual": 0.045,
-            "observed": 0.01,
-            "limit": 0.05,
-            "passed": true,
-            "blocking": false
-          },
-          {
-            "rule": "median",
-            "n": 50,
-            "actual": 900,
-            "observed": null,
-            "limit": 1000,
-            "passed": true,
-            "blocking": false
-          }
-        ]
-      }
-    },
-    "expected": [
-      {
-        "code": "HINT_NEAR_LIMIT",
-        "params": {
-          "rule": "median",
-          "usage": 0.9
-        }
-      }
-    ],
-    "texts": [
-      "All checks pass, but median is at 90% of its limit: the next run may fail."
-    ]
-  },
-  {
-    "name": "a key matching four rules gets the first three in rule order",
+    "name": "HINT_FAILED_TESTS is the only hint of a key that is also slow and failing",
     "input": {
       "count": 10,
       "errorCount": 6,
@@ -628,32 +319,14 @@
     },
     "expected": [
       {
-        "code": "HINT_SLOWDOWN",
-        "params": {
-          "usage": 2.5
-        }
-      },
-      {
-        "code": "HINT_ERRORS_DOMINANT",
-        "params": {
-          "rate": 0.6,
-          "limit": 0.05,
-          "label": "500",
-          "count": 6,
-          "errors": 6
-        }
-      },
-      {
         "code": "HINT_FAILED_TESTS",
         "params": {
           "share": 0.6
         }
       }
     ],
-    "texts": [
-      "The median is 150% over its limit: most responses are slower, not only the tail.",
-      "Error rate 60.0% is above the limit of 5.0%, mostly 500 (6 of 6 errors).",
-      "60.0% of the samples come from failed tests: the results may be distorted."
+    "notes": [
+      "60% of the samples come from failed tests: the results may be distorted."
     ]
   },
   {
@@ -690,6 +363,6 @@
       }
     },
     "expected": [],
-    "texts": []
+    "notes": []
   }
 ]

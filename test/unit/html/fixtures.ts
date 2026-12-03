@@ -27,7 +27,18 @@ export function runReportNames(): string[] {
     .sort();
 }
 
-/** Inputs of the html/page golden cases: every run report case plus the page-only cases. */
+/** Golden reports of the console that also have a golden page (11, chapter 15). */
+const CONSOLE_PAGES = ['failed-run', 'legacy-1x', 'passed', 'thresholds-mode', 'tool-error'];
+
+/** A golden report of the console (09, chapter 14). */
+export function consoleCase(name: string): RunReport {
+  return readCase(join(GOLDEN_DIR, 'console', `${name}.json`)).input;
+}
+
+/**
+ * Inputs of the html/page golden cases: every run report case, golden reports of the console and
+ * the page-only cases.
+ */
 export function pageCases(): { name: string; report: RunReport }[] {
   const own = readdirSync(HTML_PAGE)
     .filter((f) => f.endsWith('.json'))
@@ -39,7 +50,10 @@ export function pageCases(): { name: string; report: RunReport }[] {
     name,
     report: readCase(join(RUN_REPORTS, `${name}.json`)).input,
   }));
-  return [...shared, ...own].sort((a, b) => (a.name < b.name ? -1 : 1));
+  const fromConsole = CONSOLE_PAGES.map((name) => ({ name, report: consoleCase(name) }));
+  return [...shared, ...fromConsole, ...own, { name: 'steps', report: stepsRun() }].sort((a, b) =>
+    a.name < b.name ? -1 : 1,
+  );
 }
 
 export function fullRun(): RunReport {
@@ -166,7 +180,7 @@ const REFERENCE_KEY = (i: number): string =>
 /**
  * The reference report of the size budget (11-REQ-43, 11-AC-25): 500 endpoint keys of about 60
  * characters, each with every check, 3 slowest samples, 5 top tests, a histogram of 30 bins,
- * 3 hints and the TTFB split; 500 tests with 3 top keys and 2 violated keys; 5 waterfalls of
+ * a usual time, 3 passes, the failed-tests hint and the TTFB split; 500 tests with 3 top keys and 2 violated keys; 5 waterfalls of
  * 200 requests. `retained` durations per key.
  */
 export function referenceReport(retained = 100): RunReport {
@@ -194,11 +208,25 @@ export function referenceReport(retained = 100): RunReport {
         edges: Array.from({ length: 31 }, (_, b) => Math.round((10 + b * 41.27) * 100) / 100),
         counts,
       } as Aggregate['histogram'],
-      hints: [
-        { code: 'HINT_TAIL', params: { usage: 1.2345, medianUsage: 0.4567 } },
-        { code: 'HINT_OUTLIERS', params: { usage: 1.1234, max: 1100 } },
-        { code: 'HINT_FAILED_TESTS', params: { share: 0.5123 } },
-      ],
+      perPass: [1, 2, 3].map((pass) => ({ pass, n: 5000, median: 512.3 + pass })),
+      evaluation: {
+        ...agg.evaluation,
+        baseline: {
+          center: 426.5,
+          seenInPasses: 5,
+          class: 'frequent',
+          spread: 0.05,
+          typicalSpread: 0.02,
+          fromTypicalSpread: false,
+          shrunkSpread: 0.0381,
+          usualRangePct: 4,
+          threshold: 0.1669,
+          minDetectableChange: 1.18,
+          approximate: false,
+          legacy: null,
+        },
+      },
+      hints: [{ code: 'HINT_FAILED_TESTS', params: { share: 0.5123 } }],
     };
   });
   const failing = keys.filter((_, i) => i % 7 === 0);

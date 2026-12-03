@@ -377,16 +377,6 @@
         "fromFailedTests": 5,
         "hints": [
           {
-            "code": "HINT_ERRORS_DOMINANT",
-            "params": {
-              "count": 5,
-              "errors": 5,
-              "label": "FAILED",
-              "limit": 0.01,
-              "rate": 1
-            }
-          },
-          {
             "code": "HINT_FAILED_TESTS",
             "params": {
               "share": 1
@@ -1067,16 +1057,6 @@
         "failedTimings": [],
         "fromFailedTests": 5,
         "hints": [
-          {
-            "code": "HINT_ERRORS_DOMINANT",
-            "params": {
-              "count": 5,
-              "errors": 5,
-              "label": "FAILED",
-              "limit": 0.01,
-              "rate": 1
-            }
-          },
           {
             "code": "HINT_FAILED_TESTS",
             "params": {

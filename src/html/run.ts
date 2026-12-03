@@ -1,38 +1,41 @@
-// Warnings tab (11-REQ-45) and Run & config tab (11-REQ-46), as cards (11-REQ-56, 11-REQ-57).
-import { groupIssues, groupedWarnings, passCounts } from '../core/describe/index.ts';
+// Warnings tab (11-REQ-45, 11-REQ-65) and Run & config tab (11-REQ-46): lists and tables.
+import {
+  groupIssues,
+  groupedWarnings,
+  notMeasuredReason,
+  passCounts,
+} from '../core/describe/index.ts';
 import type { IssueEntry, IssueGroup } from '../core/describe/index.ts';
-import type { RunReport, ThresholdFileInfo } from '../core/types/index.ts';
-import { DASH, join } from './context.ts';
+import type { Kind, RunReport, ThresholdFileInfo } from '../core/types/index.ts';
+import { DASH, KIND_LABEL, KIND_NAME, LINK_KINDS, join, sr, withCode } from './context.ts';
 import { stableJson } from './data.ts';
 import { html } from './escape.ts';
 import type { HtmlValue, SafeHtml } from './escape.ts';
 import { formatDate, formatRunDuration, plural } from './format.ts';
 import { icon } from './icons.ts';
-import type { IconName } from './icons.ts';
-import { docsLink, pill } from './keys.ts';
-import { emptyState } from './overview.ts';
+import { docsLink, emptyState } from './keys.ts';
 
 type Group = 'error' | IssueGroup;
-const GROUPS: Record<Group, readonly [title: string, icon: IconName, tone: string]> = {
-  error: ['Errors', 'bad', ' err'],
-  action: ['Requires action', 'warn', ''],
-  info: ['Information', 'info', ''],
+/** An error of the tool is not a failed test: its icon has no colour (11-REQ-45, 11-REQ-70). */
+const GROUP_ICON = {
+  error: () => html`${icon('x')}${sr('Error: ')}`,
+  action: () => html`${icon('warn', 'warn')}${sr('Requires action: ')}`,
+  info: () => html`${icon('info', 'dim')}${sr('Information: ')}`,
 };
 
 /** One entry after grouping (09-REQ-60): the messages of a merged entry are a collapsed list. */
-function issueCard(e: IssueEntry, group: Group, report: RunReport): SafeHtml {
-  const [title, name, tone] = GROUPS[group];
+export function issueEntry(e: IssueEntry, group: Group, report: RunReport, id?: string): SafeHtml {
   const docs = docsLink(e.code, report);
   return join(
-    html`<article class="card wn${tone}"><span class="wi">${icon(name)}</span>`,
-    html`<code>${e.code}</code><span class="n ${group === 'error' ? 'bad' : group === 'action' ? 'warn' : ''}">×${e.count}</span>`,
-    html`<div><p><span class="sr">${title}: </span>${e.same ? null : 'e.g. '}${e.message}</p>`,
+    html`<li${id === undefined ? null : html` id="${id}" tabindex="-1"`}>${GROUP_ICON[group]()}<div><p><code>${e.code}</code>${e.count > 1 ? ` ×${String(e.count)}` : ''}</p>`,
+    html`<p>${e.same ? null : 'e.g. '}${withCode(e.message)}</p>`,
     e.same
       ? null
-      : html`<details><summary>All ${e.messages.length} messages</summary><ul>${e.messages.map((m) => html`<li>${m}</li>`)}</ul></details>`,
-    e.hint === undefined ? null : html`<p class="hint">${icon('info')}<span>${e.hint}</span></p>`,
-    docs === null ? null : html`<p class="sub">${docs}</p>`,
-    html`</div></article>`,
+      : html`<details><summary>All ${e.messages.length} messages</summary><ul class="plain">${e.messages.map((m) => html`<li>${withCode(m)}</li>`)}</ul></details>`,
+    e.hint === undefined && docs === null
+      ? null
+      : html`<p class="hint">${e.hint === undefined ? null : html`<b>Hint:</b> ${withCode(e.hint)} `}${docs}</p>`,
+    html`</div></li>`,
   );
 }
 
@@ -47,18 +50,19 @@ export function warningsTab(report: RunReport): SafeHtml {
   if (warnings.length === 0 && toolErrors.length === 0) {
     return emptyState('No warnings', 'No warnings or tool errors.', null);
   }
-  const highlight = report.evaluation.status === 'error' ? ' hl-err' : '';
-  const lists = { error: groupIssues(toolErrors), ...groupedWarnings(report) };
+  const errors = groupIssues(toolErrors);
+  const { action, info } = groupedWarnings(report);
+  const section = (group: 'error' | 'action', title: string, list: IssueEntry[]) =>
+    list.length === 0
+      ? null
+      : html`<section aria-labelledby="${group}-h"><div class="ph"><h3 id="${group}-h">${title} (${list.length})</h3></div><ul class="wl">${list.map((e) => issueEntry(e, group, report))}</ul></section>`;
   return join(
-    ...(['error', 'action', 'info'] as const).map((group) => {
-      const list = lists[group];
-      if (list.length === 0) return null;
-      const title = `${GROUPS[group][0]} (${String(list.length)})`;
-      const cards = list.map((e) => issueCard(e, group, report));
-      return group === 'info'
-        ? html`<details class="wl"><summary class="sh">${title}</summary>${cards}</details>`
-        : html`<section class="wl${group === 'error' ? highlight : ''}" aria-labelledby="${group}-h"><h3 id="${group}-h" class="sh">${title}</h3>${cards}</section>`;
-    }),
+    section('error', 'Errors', errors),
+    section('action', 'Requires action', action),
+    info.length === 0
+      ? null
+      : // Overview links to these entries (11-REQ-29).
+        html`<details class="more"><summary>Information (${info.length})</summary><ul class="wl">${info.map((e, i) => issueEntry(e, 'info', report, `issue-${String(i)}`))}</ul></details>`,
   );
 }
 
@@ -75,8 +79,13 @@ function facts(items: readonly [string, HtmlValue][]): SafeHtml {
   return html`<dl class="kvl">${items.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>`;
 }
 
-function card(id: string, title: string, ...content: HtmlValue[]): SafeHtml {
-  return html`<section aria-labelledby="${id}"><div class="ph"><h3 id="${id}">${title}</h3></div><div class="card">${content}</div></section>`;
+function section(id: string, title: string, ...content: HtmlValue[]): SafeHtml {
+  return html`<section aria-labelledby="${id}"><div class="ph"><h3 id="${id}">${title}</h3></div>${content}</section>`;
+}
+
+/** A table in its own scrolling card; `#` in front of a column: numbers. */
+function table(title: string, columns: readonly string[], rows: readonly SafeHtml[]): SafeHtml {
+  return html`<div class="card scroll" tabindex="0" role="region" aria-label="${title} table"><table><caption>${title}</caption><thead><tr>${columns.map((c) => (c.startsWith('#') ? html`<th scope="col" class="num">${c.slice(1)}</th>` : html`<th scope="col">${c}</th>`))}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function runSection(report: RunReport): SafeHtml {
@@ -113,15 +122,15 @@ function runSection(report: RunReport): SafeHtml {
       ['Build', buildLink(ci.buildUrl)],
     );
   }
-  return card('run-h', 'Run', facts(items));
+  return section('run-h', 'Run', facts(items));
 }
 
 function originsSection(report: RunReport): SafeHtml {
-  return card(
+  return section(
     'origins-h',
     'Origins',
     report.origins.length === 0
-      ? html`<p class="card-p">No request was measured.</p>`
+      ? html`<p>No request was measured.</p>`
       : facts(
           report.origins.map((o) => [
             o.label === '' ? 'base' : o.label,
@@ -175,7 +184,6 @@ function sourceCell(file: ThresholdFileInfo): SafeHtml {
 }
 
 function thresholdsFileRow(file: ThresholdFileInfo, report: RunReport): SafeHtml {
-  const percentile = textOf(field(file.generated, 'evaluatedPercentile'));
   const fingerprint = textOf(field(file.generated, 'normalization'));
   // A step file carries the step fingerprint (06-REQ-25), an endpoint file the URL one (07-REQ-21).
   const run = file.kind === 'step' ? report.stepNormalization : report.normalization;
@@ -186,21 +194,17 @@ function thresholdsFileRow(file: ThresholdFileInfo, report: RunReport): SafeHtml
   else if (fingerprint === run) normalization = html`<code>${fingerprint}</code> matches this run`;
   else
     // The reporter reports the difference as THRESHOLDS_SOURCE_MISMATCH (09-REQ-04).
-    normalization = html`file <code>${fingerprint}</code>, run <code>${run}</code> ${pill('w', 'differs: keys may not match')} (see Warnings)`;
+    normalization = html`file <code>${fingerprint}</code>, run <code>${run}</code>: <b>differs</b>, see Warnings`;
   // A 1.x file: format version and the counters of its conversion (11-REQ-64, 02-REQ-49).
   const legacy = file.legacy;
   const status =
     file.status === 'loaded' && legacy !== null
-      ? html`${pill('w', `1.x (format v${String(legacy.schemaVersion)})`)} ${legacy.approximate} approximate, ${legacy.absolute} with the 1.x median limit, ${legacy.noMedianLimit} with the default limit`
-      : file.status === 'loaded'
-        ? pill('p', 'loaded')
-        : file.status === 'invalid'
-          ? pill('fb', 'invalid')
-          : pill('ne', 'missing');
+      ? `1.x (format v${String(legacy.schemaVersion)}): ${String(legacy.approximate)} approximate, ${String(legacy.absolute)} with the 1.x median limit, ${String(legacy.noMedianLimit)} with the default limit`
+      : file.status;
   const unseen = file.unseenKeys;
   return join(
     html`<tr><td>${file.kind}</td><td class="loc">${file.path}</td>`,
-    html`<td>${status}</td><td>${percentile ?? DASH}</td>`,
+    html`<td>${status}</td>`,
     sourceCell(file),
     html`<td>${normalization}</td><td>`,
     unseen.length === 0
@@ -212,17 +216,15 @@ function thresholdsFileRow(file: ThresholdFileInfo, report: RunReport): SafeHtml
 
 function thresholdsSection(report: RunReport): SafeHtml {
   const files = report.thresholdFiles;
-  return card(
+  return section(
     'thresholds-h',
     'Thresholds files',
     files.length === 0
-      ? html`<p class="card-p">No thresholds files were loaded in this run.</p>`
-      : join(
-          html`<div class="scroll" tabindex="0" role="region" aria-label="Thresholds files table"><table><caption>Thresholds files of this run</caption><thead><tr>`,
-          html`<th scope="col">Kind</th><th scope="col">Path</th><th scope="col">Status</th>`,
-          html`<th scope="col">Percentile</th><th scope="col">Source</th>`,
-          html`<th scope="col">Normalization fingerprint</th><th scope="col">Unseen keys</th>`,
-          html`</tr></thead><tbody>${files.map((f) => thresholdsFileRow(f, report))}</tbody></table></div>`,
+      ? html`<p>No thresholds files were loaded in this run.</p>`
+      : table(
+          'Thresholds files',
+          ['Kind', 'Path', 'Status', 'Source', 'Normalization fingerprint', 'Unseen keys'],
+          files.map((f) => thresholdsFileRow(f, report)),
         ),
   );
 }
@@ -248,36 +250,156 @@ function conditionsSection(report: RunReport): SafeHtml {
     rc.overriddenSettings.length === 0
       ? 'none'
       : rc.overriddenSettings.map((s, i) => html`${i > 0 ? ', ' : ''}<code>${s}</code>`);
+  // withPerf() overrides `workers` only to repeat the number of the thresholds run (04-REQ-77).
+  const workers = `${String(rc.workers)} (${rc.overriddenSettings.includes('workers') ? 'as in the thresholds run' : 'Playwright configuration'})`;
   const project = (p: RunReport['runConditions']['projects'][number]): SafeHtml =>
     join(
       html`<tr><th scope="row">${p.name === '' ? '(default)' : p.name}</th><td>${p.role}</td>`,
       html`<td>${p.requestOnly === true ? 'no browser' : (p.browserName ?? DASH)}</td><td class="num">${p.repeatEach}</td><td class="num">${p.retries}</td></tr>`,
     );
-  return card(
+  return section(
     'conditions-h',
     'Run conditions',
     facts([
       ['Passes', passesText(report.passes)],
-      ['Workers', String(rc.workers)],
+      ['Workers', workers],
       ['Overridden by withPerf()', overridden],
     ]),
     rc.projects.length === 0
       ? null
-      : join(
-          html`<div class="scroll" tabindex="0" role="region" aria-label="Projects table"><table><caption>Projects</caption><thead><tr>`,
-          html`<th scope="col">Project</th><th scope="col">Role</th><th scope="col">Browser</th>`,
-          html`<th scope="col" class="num">repeatEach</th><th scope="col" class="num">retries</th>`,
-          html`</tr></thead><tbody>${rc.projects.map(project)}</tbody></table></div>`,
+      : table(
+          'Projects',
+          ['Project', 'Role', 'Browser', '#repeatEach', '#retries'],
+          rc.projects.map(project),
         ),
   );
 }
 
-function configurationSection(report: RunReport): SafeHtml {
-  return join(
-    html`<section aria-labelledby="config-h"><div class="ph"><h3 id="config-h">Configuration</h3></div>`,
-    html`<details class="card cfg"><summary>Configuration snapshot (JSON)</summary>`,
-    html`<pre><code>${stableJson(report.config, '  ')}</code></pre></details></section>`,
+const PASS_STATUS: Record<
+  RunReport['evaluation']['confirmation']['passes'][number]['status'],
+  string
+> = {
+  completed: 'completed',
+  'no-data': 'no results',
+  interrupted: 'interrupted',
+  'spawn-failed': 'could not be started',
+};
+
+/** Passes that confirmed the slowdowns of the main pass and the result per key (09-REQ-50). */
+function confirmationSection(report: RunReport): SafeHtml {
+  const c = report.evaluation.confirmation;
+  const modes = {
+    'extra-passes': `up to ${plural(c.maxPasses, 'confirmation pass', 'confirmation passes')} after the main pass`,
+    'run-passes': 'the next passes of this run',
+    off: 'off (run.confirm: false)',
+  };
+  return section(
+    'confirmation-h',
+    'Confirmation',
+    facts([
+      ['Mode', modes[c.mode]],
+      ['Over a limit in the main pass', plural(c.exceededInMainPass, 'key')],
+      ['Confirmed', c.confirmed],
+      ['Not confirmed', c.notConfirmed],
+      ['Could not be confirmed', c.unresolved],
+      ['Checked in one pass only', c.singlePass],
+    ]),
+    c.passes.length === 0
+      ? null
+      : table(
+          'Confirmation passes',
+          [
+            'Pass',
+            ...(report.shards === null ? [] : ['#Shard']),
+            'Status',
+            '#Keys checked again',
+            '#Still over the limit',
+            '#Tests failed only here',
+            '#Duration',
+          ],
+          c.passes.map((p) =>
+            join(
+              html`<tr><td>${p.pass}</td>${report.shards === null ? null : html`<td class="num">${p.shard ?? DASH}</td>`}`,
+              html`<td>${PASS_STATUS[p.status]}</td><td class="num">${p.keys}</td><td class="num">${p.exceeded}</td><td class="num">${p.failedOnlyHere}</td>`,
+              html`<td class="num">${p.startedAt === null || p.finishedAt === null ? DASH : formatRunDuration(p.startedAt, p.finishedAt)}</td></tr>`,
+            ),
+          ),
+        ),
   );
+}
+
+/** How fast the other keys were in every pass (09-REQ-45); null without usual times. */
+function environmentSection(report: RunReport): SafeHtml | null {
+  const list = report.evaluation.environment;
+  if (list.length === 0) return null;
+  const shards = list.some((e) => e.shard !== null);
+  return section(
+    'environment-h',
+    'Environment',
+    html`<p class="sub lead">How fast the other endpoints and steps were compared with the thresholds run; limits are multiplied by the applied value.</p>`,
+    table(
+      'Environment',
+      [
+        'Pass',
+        ...(shards ? ['#Shard'] : []),
+        'Kind',
+        '#Compared with usual',
+        '#Keys',
+        'Applied',
+        '#Workers (thresholds run)',
+        '#Workers (this run)',
+      ],
+      list.map((e) =>
+        join(
+          html`<tr><td>${e.pass}</td>${shards ? html`<td class="num">${e.shard ?? DASH}</td>` : null}`,
+          html`<td>${KIND_LABEL[e.kind]}</td><td class="num">×${e.factor.toFixed(2)}</td><td class="num">${e.keys}</td>`,
+          html`<td>${e.applied ? 'yes' : `no: ${notMeasuredReason(e.kind)}`}</td>`,
+          html`<td class="num">${e.workers.baseline ?? DASH}</td><td class="num">${e.workers.run}</td></tr>`,
+        ),
+      ),
+    ),
+  );
+}
+
+const COUNTERS: [keyof RunReport['evaluation']['counts']['api'], string][] = [
+  ['keys', 'Keys'],
+  ['fromFile', 'Evaluated with thresholds from the file'],
+  ['withBaseline', 'Compared with their usual time'],
+  ['lowSensitivity', 'Detect only large slowdowns'],
+  ['approximate', 'Approximate usual time (from 1.x)'],
+  ['fromDefaults', 'Evaluated with default thresholds'],
+  ['notEvaluated', 'Not evaluated'],
+  ['tooFewSamples', 'Not evaluated: too few samples'],
+  ['fileEntriesNotEvaluated', 'File entries not evaluated (small n)'],
+  ['unseenThresholdEntries', 'File entries not seen in this run'],
+  ['violations', 'Keys with a failed check'],
+  ['blockingViolations', 'Keys that fail the run'],
+  ['muted', 'Muted (active)'],
+];
+
+/** Evaluation counts per kind (09-REQ-17), collapsed. */
+function countsSection(report: RunReport): SafeHtml {
+  const counts = report.evaluation.counts;
+  // The step column only for a report with step keys or step file entries (11-REQ-47).
+  const kinds: Kind[] = LINK_KINDS.filter(
+    (k) => k === 'api' || counts[k].keys > 0 || counts[k].unseenThresholdEntries > 0,
+  );
+  return join(
+    html`<details class="more"><summary>Evaluation counts</summary>`,
+    table(
+      'Evaluation counts',
+      ['Counter', ...kinds.map((k) => `#${KIND_NAME[k]}`)],
+      COUNTERS.map(
+        ([f, label]) =>
+          html`<tr><th scope="row">${label}</th>${kinds.map((k) => html`<td class="num">${counts[k][f]}</td>`)}</tr>`,
+      ),
+    ),
+    html`</details>`,
+  );
+}
+
+function configurationSection(report: RunReport): SafeHtml {
+  return html`<details class="more"><summary>Configuration snapshot (JSON)</summary><pre tabindex="0"><code>${stableJson(report.config, '  ')}</code></pre></details>`;
 }
 
 /** The merged shards (17-REQ-21): one row per shard, missing shards included; null without shards. */
@@ -299,15 +421,14 @@ function shardsSection(report: RunReport): SafeHtml | null {
       row: html`<tr><th scope="row">${index}/${shards.total}</th><td colspan="6">missing: no shard file</td></tr>`,
     })),
   ].sort((a, b) => a.index - b.index);
-  return card(
+  return section(
     'shards-h',
     'Shards',
-    html`<p class="card-p">Merged from ${shards.list.length} of ${plural(shards.total, 'shard')} with PW_PERF_MODE=merge.</p>`,
-    join(
-      html`<div class="scroll" tabindex="0" role="region" aria-label="Shards table"><table><caption>Shards</caption><thead><tr>`,
-      html`<th scope="col">Shard</th><th scope="col" class="num">Duration</th><th scope="col" class="num">Tests</th>`,
-      html`<th scope="col" class="num">Samples</th><th scope="col">Passes</th><th scope="col">Machine</th><th scope="col">Build</th>`,
-      html`</tr></thead><tbody>${rows.map((r) => r.row)}</tbody></table></div>`,
+    html`<p>Merged from ${shards.list.length} of ${plural(shards.total, 'shard')} with PW_PERF_MODE=merge.</p>`,
+    table(
+      'Shards',
+      ['Shard', '#Duration', '#Tests', '#Samples', 'Passes', 'Machine', 'Build'],
+      rows.map((r) => r.row),
     ),
   );
 }
@@ -323,6 +444,9 @@ export function runTab(report: RunReport): SafeHtml {
     html`</div></div>`,
     shardsSection(report),
     thresholdsSection(report),
+    confirmationSection(report),
+    environmentSection(report),
+    countsSection(report),
     configurationSection(report),
   );
 }

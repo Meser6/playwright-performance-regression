@@ -527,7 +527,7 @@ describe('the shard merge (17, chapter 7)', () => {
     expect(out).toContain('merged from 1 of 2 shards');
     expect(out).toMatch(/│ 2\/2 +│/u);
     const html = readFileSync(join(partial.dir, REPORTS, 'report.html'), 'utf8');
-    expect(html).toContain('<span class="chip warn">');
+    expect(html).toContain('<b>1 of 2 shards</b>');
   });
 
   test('17-REQ-15 RUN_INCOMPLETE from an interrupted shard and from maxFailures per shard', async () => {

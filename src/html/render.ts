@@ -5,7 +5,7 @@
 // hashes for the Content-Security-Policy (11-REQ-23, 11-REQ-24).
 import { PACKAGE_NAME, REPOSITORY_URL } from '../core/types/index.ts';
 import type { RunReport } from '../core/types/index.ts';
-import { context, join } from './context.ts';
+import { context, join, rowClass } from './context.ts';
 import type { Ctx } from './context.ts';
 import { embeddedJson } from './data.ts';
 import { html, trustedHtml } from './escape.ts';
@@ -13,15 +13,14 @@ import type { HtmlValue, SafeHtml } from './escape.ts';
 import { formatDate, plural } from './format.ts';
 import { SCRIPT, SCRIPT_SHA256, STYLES, STYLES_SHA256 } from './generated/assets.ts';
 import { FAVICON_URI, icon, iconSprite, logo } from './icons.ts';
-import { keyTable } from './keys.ts';
-import { badge, emptyState, kpis, overview, verdictCard } from './overview.ts';
+import { emptyState, keyTable } from './keys.ts';
+import { overview, verdictCard } from './overview.ts';
 import { issueCount, runTab, warningsTab } from './run.ts';
 import { testsTab } from './tests.ts';
 
 export { KEY_COLUMN_MAX } from './keys.ts';
-export { defaultOrder, limitRatio, rowGroup } from './context.ts';
+export { defaultOrder, rowClass } from './context.ts';
 export { buildLink } from './run.ts';
-export { banner } from './overview.ts';
 
 /** Tabs in their order (11-REQ-26); `api-requests` appears with 15 (D-28). */
 export type TabId = 'overview' | 'endpoints' | 'steps' | 'tests' | 'warnings' | 'run';
@@ -30,9 +29,7 @@ interface Tab {
   id: TabId;
   label: string;
   count: number | null;
-  /** Badge tone (11-REQ-50): orange for warnings, neutral otherwise. */
-  tone: string;
-  /** Keys with a violation, a second red badge when > 0 (11-REQ-50, F2 decision 9). */
+  /** Keys that fail the run, a second red badge when > 0 (11-REQ-50). */
   failing: number;
   /** A sentence next to the panel heading. */
   note: HtmlValue;
@@ -45,14 +42,17 @@ function chip(name: Parameters<typeof icon>[0], content: HtmlValue): SafeHtml {
   return html`<span class="chip">${icon(name)}${content}</span>`;
 }
 
-/** "merged from 4 shards", or "3 of 4 shards" in the warning color (17-REQ-21); null without shards. */
+/** "merged from 4 shards", or "3 of 4 shards" (17-REQ-21); null without shards. */
 function shardsChip(report: RunReport): SafeHtml | null {
   const shards = report.shards;
   if (shards === null) return null;
   if (shards.missing.length === 0) {
     return chip('env', html`merged from <b>${plural(shards.total, 'shard')}</b>`);
   }
-  return html`<span class="chip warn">${icon('warn')}<b>${String(shards.list.length)} of ${plural(shards.total, 'shard')}</b></span>`;
+  return chip(
+    'env',
+    html`<b>${String(shards.list.length)} of ${plural(shards.total, 'shard')}</b>`,
+  );
 }
 
 /** The app bar (11-REQ-49). */
@@ -84,7 +84,7 @@ function header(report: RunReport): SafeHtml {
 
 function failing(ctx: Ctx, kind: 'api' | 'step'): number {
   const data = kind === 'api' ? ctx.data.endpoints : ctx.data.steps;
-  return Object.values(data).filter((a) => a.evaluation.result === 'fail').length;
+  return Object.values(data).filter((a) => rowClass(a) === 'blocking').length;
 }
 
 function tabs(ctx: Ctx): Tab[] {
@@ -98,7 +98,6 @@ function tabs(ctx: Ctx): Tab[] {
       id: 'overview',
       label: 'Overview',
       count: null,
-      tone: '',
       failing: 0,
       note: null,
       content: overview(ctx, DOCS_URL),
@@ -107,9 +106,8 @@ function tabs(ctx: Ctx): Tab[] {
       id: 'endpoints',
       label: 'Endpoints',
       count: endpoints,
-      tone: '',
       failing: failing(ctx, 'api'),
-      note: 'Browser requests and request calls to measured origins, worst first.',
+      note: 'Browser requests and request calls to measured origins; what needs attention comes first.',
       content:
         endpoints > 0
           ? keyTable(ctx, 'api', 'Endpoints')
@@ -132,7 +130,6 @@ function tabs(ctx: Ctx): Tab[] {
       id: 'steps',
       label: 'Steps',
       count: steps,
-      tone: '',
       failing: failing(ctx, 'step'),
       note: html`<code>test.step</code> durations, grouped by step path across tests.`,
       content: keyTable(ctx, 'step', 'Steps'),
@@ -143,7 +140,6 @@ function tabs(ctx: Ctx): Tab[] {
       id: 'tests',
       label: 'Tests',
       count: report.testBreakdown?.tests.length ?? null,
-      tone: '',
       failing: 0,
       note:
         (report.testBreakdown?.tests.length ?? 0) > 0
@@ -155,19 +151,14 @@ function tabs(ctx: Ctx): Tab[] {
       id: 'warnings',
       label: 'Warnings',
       count: issues,
-      tone: issues > 0 ? 'warn' : '',
       failing: 0,
-      note:
-        report.toolErrors.length === 0
-          ? 'No tool errors.'
-          : `${String(report.toolErrors.length)} tool ${report.toolErrors.length === 1 ? 'error' : 'errors'}.`,
+      note: null,
       content: warningsTab(report),
     },
     {
       id: 'run',
       label: 'Run & config',
       count: null,
-      tone: '',
       failing: 0,
       note: null,
       content: runTab(report),
@@ -180,7 +171,7 @@ function tabs(ctx: Ctx): Tab[] {
 function tabBar(list: readonly Tab[]): SafeHtml {
   return html`<nav class="tabs" aria-label="Report sections"><div class="seg" data-tabs="">${list.map(
     (t) =>
-      html`<a href="#tab-${t.id}" id="tab-${t.id}-link" data-tab="${t.id}">${t.label}${t.count === null ? null : html` ${badge(t.count, t.tone)}`}${t.failing === 0 ? null : html` <span class="n bad">${t.failing}<span class="sr"> with violations</span></span>`}</a>`,
+      html`<a href="#tab-${t.id}" id="tab-${t.id}-link" data-tab="${t.id}">${t.label}${t.count === null ? null : html` <span class="n">${t.count}</span>`}${t.failing === 0 ? null : html` <span class="n bad">${t.failing}<span class="sr"> fail the run</span></span>`}</a>`,
   )}</div></nav>`;
 }
 
@@ -233,7 +224,6 @@ export function renderHtmlReport(report: RunReport): string {
   const main = join(
     html`<main id="main" class="wrap">`,
     verdictCard(ctx),
-    kpis(ctx),
     tabBar(list),
     html`<p class="status-msg" id="status" role="status"></p>`,
     list.map(panel),
