@@ -1,5 +1,5 @@
 {
-  "specCommit": "npm-spec@b00c2ab",
+  "specCommit": "npm-spec@c58df03",
   "ids": [
     {"id":"01-AC-01","kind":"AC"},
     {"id":"01-AC-02","kind":"AC"},
@@ -934,6 +934,7 @@
     {"id":"09-D-45","kind":"D"},
     {"id":"09-D-46","kind":"D"},
     {"id":"09-D-47","kind":"D"},
+    {"id":"09-D-48","kind":"D"},
     {"id":"09-REQ-01","kind":"REQ"},
     {"id":"09-REQ-02","kind":"REQ"},
     {"id":"09-REQ-03","kind":"REQ"},
