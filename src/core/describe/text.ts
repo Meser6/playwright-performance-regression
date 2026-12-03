@@ -3,6 +3,10 @@
 import { KINDS } from '../types/index.ts';
 import type { Kind } from '../types/index.ts';
 
+/** Marks keys and commands in a sentence as code; the console shows them as they are. */
+export type Mark = (code: string) => string;
+export const noMark: Mark = (code) => code;
+
 /** "endpoint", "endpoints", "step", "steps" (09-REQ-56: no "key"). */
 export function noun(kind: Kind, n: number): string {
   const word = kind === 'api' ? 'endpoint' : 'step';

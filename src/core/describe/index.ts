@@ -3,6 +3,7 @@
 export * from './text.ts';
 export * from './issues.ts';
 export * from './key.ts';
+export * from './rows.ts';
 export * from './run.ts';
 export * from './passes.ts';
 export * from './diff.ts';

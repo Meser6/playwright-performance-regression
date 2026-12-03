@@ -106,6 +106,10 @@ export interface ReporterIo {
   scanDirSync(dir: string, limit: number): string[] | null;
   /** Removes the contents of a directory and keeps it (04-REQ-71). */
   emptyDirSync(dir: string): void;
+  /** Size of a file in bytes, null when missing (19-REQ-10). */
+  fileSize(path: string): Promise<number | null>;
+  /** Appends to an existing file, never creates one (19-REQ-10). */
+  appendText(path: string, text: string): Promise<void>;
 }
 
 /** How a pass process ended (04-REQ-64). */

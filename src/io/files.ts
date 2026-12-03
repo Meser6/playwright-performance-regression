@@ -1,7 +1,7 @@
 // Reading files and file paths for the reporter and the wizard (01, chapter 4.7). The reporter may
 // not import node:* itself (01, chapter 5), so the path helpers it needs live here too.
-import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
-import { access, readFile } from 'node:fs/promises';
+import { constants, lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { access, appendFile, readFile, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
@@ -35,6 +35,21 @@ export async function readTextFile(path: string): Promise<string | null> {
     if (isNotFound(error)) return null;
     throw error;
   }
+}
+
+/** Size of a file in bytes, or null when it does not exist (19-REQ-10). */
+export async function fileSize(path: string): Promise<number | null> {
+  try {
+    return (await stat(path)).size;
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
+}
+
+/** Appends UTF-8 text to an existing file; throws when there is none (19-REQ-10). */
+export async function appendText(path: string, text: string): Promise<void> {
+  await appendFile(path, text, { flag: constants.O_APPEND | constants.O_WRONLY });
 }
 
 /** Synchronous readTextFile for Reporter.onBegin (04-REQ-66): null when missing or unreadable. */

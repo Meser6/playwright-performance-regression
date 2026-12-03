@@ -39,7 +39,9 @@ import {
 import type { KeySample, KeyResult } from '../core/normalize/index.ts';
 import {
   buildRunReport,
+  buildSummaryMarkdown,
   collapseIssues,
+  markCode,
   nextHint,
   packageManager,
   scriptCommand,
@@ -55,6 +57,7 @@ import {
 import type { CommandContext, PerfMode, WrittenFile } from '../core/report/index.ts';
 import { StepRecorder } from './steps.ts';
 import { writeJunitFile } from './junit.ts';
+import { JOB_SUMMARY_ENV, writeSummaryFile } from './summary.ts';
 import type { JunitBuilder } from './junit.ts';
 import type { RunReportInput } from '../core/report/index.ts';
 import {
@@ -264,6 +267,8 @@ function plural(n: number, word: string, many = `${word}s`): string {
 export interface SessionOptions {
   /** Renders report.html from the run report (11); renderHtmlReport by default. */
   renderHtml?: ((report: RunReport) => string) | undefined;
+  /** Builds summary.md (19); buildSummaryMarkdown by default. */
+  buildSummary?: typeof buildSummaryMarkdown;
   /** Builds junit.xml from the run report (16); buildJunitXml by default. */
   buildJunit?: JunitBuilder | undefined;
 }
@@ -1520,9 +1525,34 @@ export class RunSession {
       }
     }
 
-    const { width, color } = this.terminal();
     // Thresholds of the wizard's check go to a temporary folder (04-REQ-58).
     const temporary = this.settings.mode.thresholdsDir !== undefined;
+    const commands = this.commands();
+    const hint = { report, commands, written: this.written, temporary };
+    // summary.md after the other reports, so its verdict has their errors (19-REQ-02).
+    const summaryIssues = await writeSummaryFile(
+      io,
+      () =>
+        (this.options.buildSummary ?? buildSummaryMarkdown)({
+          report,
+          next: nextHint({ ...hint, mark: markCode }),
+          thresholdsCommand: commands.thresholds,
+          files: diffs.map((diff) => ({ path: loaded[diff.kind].path, diff })),
+          html: paths.reportHtml !== null,
+          diffFile: paths.thresholdsDiff !== null,
+          setupCheck: temporary,
+        }),
+      reportDir,
+      this.jobSummaryPath(temporary),
+    );
+    if (summaryIssues.length > 0) {
+      // A warning in report.json and the console; the exit code stays (19-REQ-13).
+      warnings.push(...summaryIssues);
+      report = build();
+      if (paths.reportJson !== null) await writeJson();
+    }
+
+    const { width, color } = this.terminal();
     this.host.stdout.write(
       formatSummary(report, {
         width,
@@ -1530,7 +1560,7 @@ export class RunSession {
         ascii: asciiTerminal(this.host.env),
         html: paths.reportHtml !== null,
         reportDir,
-        thresholdsCommand: this.commands().thresholds,
+        thresholdsCommand: commands.thresholds,
       }),
     );
     const noSteps = this.steps.noStepsLine(Object.keys(aggregates.steps));
@@ -1551,13 +1581,18 @@ export class RunSession {
         }),
       );
     }
-    this.next = nextHint({
-      report,
-      commands: this.commands(),
-      written: this.written,
-      temporary,
-    });
+    this.next = nextHint({ ...hint, report });
     return buildOutcome(report, paths);
+  }
+
+  /**
+   * The file of the GitHub Actions job summary, or null: not set, turned off with
+   * report.jobSummary or PW_PERF_JOB_SUMMARY (19-REQ-12), or the wizard's check (19-REQ-10).
+   */
+  private jobSummaryPath(setupCheck: boolean): string | null {
+    const enabled = this.settings.mode.jobSummary ?? this.settings.config.report.jobSummary;
+    const path = this.host.env[JOB_SUMMARY_ENV] ?? '';
+    return enabled && !setupCheck && path !== '' ? path : null;
   }
 
   /**

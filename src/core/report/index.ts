@@ -40,3 +40,13 @@ export type {
   PerfMode,
   WrittenFile,
 } from './next-hint.ts';
+export {
+  MAX_SUMMARY_CHARS,
+  SUMMARY_FILE,
+  buildSummaryMarkdown,
+  codeSpan,
+  escapeMarkdown,
+  markCode,
+  summaryMarker,
+} from './summary.ts';
+export type { SummaryInput } from './summary.ts';

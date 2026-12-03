@@ -23,16 +23,17 @@ To set the package up, run `npm init playwright-performance-regression` (see
 
 ## Variables
 
-| Variable            | Meaning                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `PW_PERF_MODE`      | `test`, `thresholds` or `check`; perf mode is off when it is unset or empty; `merge` only for `npx pw-perf`  |
-| `PW_PERF_ENV`       | environment label: the run uses `pw-perf-thresholds[.steps].<label>.json`; overrides `run.env` of the config |
-| `PW_PERF_PASSES`    | in a thresholds run: passes of the test command (3 to 1000); overrides `run.passes.thresholds`               |
-| `PW_PERF_CONFIRM`   | `0` or `1` in a measurement run: turns the confirmation passes off or on; overrides `run.confirm`            |
-| `PW_PERF_PRUNE`     | `1` in a thresholds run: remove unlocked entries of keys that were not seen in this run                      |
-| `PW_PERF_MAX_TESTS` | in a check: measured tests to run, 1 to 1000 (default 10)                                                    |
-| `PW_PERF_PASS`      | `k/N`, set by the package for passes 2 to N; do not set it yourself                                          |
-| `PW_PERF_RUN_ID`    | id of the run, set by the package; do not set it yourself                                                    |
+| Variable              | Meaning                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `PW_PERF_MODE`        | `test`, `thresholds` or `check`; perf mode is off when it is unset or empty; `merge` only for `npx pw-perf`              |
+| `PW_PERF_ENV`         | environment label: the run uses `pw-perf-thresholds[.steps].<label>.json`; overrides `run.env` of the config             |
+| `PW_PERF_PASSES`      | in a thresholds run: passes of the test command (3 to 1000); overrides `run.passes.thresholds`                           |
+| `PW_PERF_CONFIRM`     | `0` or `1` in a measurement run: turns the confirmation passes off or on; overrides `run.confirm`                        |
+| `PW_PERF_JOB_SUMMARY` | `0` or `1`: turns the GitHub Actions job summary off or on ([CI](ci.md#markdown-summary)); overrides `report.jobSummary` |
+| `PW_PERF_PRUNE`       | `1` in a thresholds run: remove unlocked entries of keys that were not seen in this run                                  |
+| `PW_PERF_MAX_TESTS`   | in a check: measured tests to run, 1 to 1000 (default 10)                                                                |
+| `PW_PERF_PASS`        | `k/N`, set by the package for passes 2 to N; do not set it yourself                                                      |
+| `PW_PERF_RUN_ID`      | id of the run, set by the package; do not set it yourself                                                                |
 
 An invalid value never turns perf mode off silently: the run stops with
 [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value). `PW_PERF_ENV` is a label of
@@ -194,7 +195,7 @@ PW_PERF_MODE=merge npx pw-perf
 ```
 
 The merge starts no browser and no Playwright. It takes the config, mode, environment label and
-passes from the shard files, writes `report.json`, `report.html`, `junit.xml` (mode `test`), the
+passes from the shard files, writes `report.json`, `report.html`, `summary.md`, `junit.xml` (mode `test`), the
 thresholds files (mode `thresholds`) and `outcome.json` to `reports/pw-perf/`, and exits with the
 exit code of the run (0, 2 or 3) itself. With an argument (`npx pw-perf merge`) it stops with
 [`CLI_UNKNOWN_COMMAND`](troubleshooting.md#cli_unknown_command); `PW_PERF_MODE=merge` in front of
@@ -324,14 +325,15 @@ with [`CLI_UNKNOWN_COMMAND`](troubleshooting.md#cli_unknown_command).
 
 ## Output files
 
-| File                                      | Written by                                   |
-| ----------------------------------------- | -------------------------------------------- |
-| `reports/pw-perf/report.json`             | every run (`report.dir`)                     |
-| `reports/pw-perf/report.html`             | every run unless `report.html` is `false`    |
-| `reports/pw-perf/junit.xml`               | `test` runs unless `report.junit` is `false` |
-| `reports/pw-perf/outcome.json`            | every `test` and `thresholds` run            |
-| `reports/pw-perf/thresholds-diff.md`      | thresholds runs                              |
-| `pw-perf-thresholds[.steps][.<env>].json` | thresholds runs (in `thresholds.dir`)        |
+| File                                      | Written by                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| `reports/pw-perf/report.json`             | every run (`report.dir`)                                         |
+| `reports/pw-perf/report.html`             | every run unless `report.html` is `false`                        |
+| `reports/pw-perf/junit.xml`               | `test` runs unless `report.junit` is `false`                     |
+| `reports/pw-perf/summary.md`              | every `test` and `thresholds` run ([CI](ci.md#markdown-summary)) |
+| `reports/pw-perf/outcome.json`            | every `test` and `thresholds` run                                |
+| `reports/pw-perf/thresholds-diff.md`      | thresholds runs                                                  |
+| `pw-perf-thresholds[.steps][.<env>].json` | thresholds runs (in `thresholds.dir`)                            |
 
 Paths are relative to the directory of `playwright.config` and follow
 [`report.dir`](configuration.md#reportdir), [`thresholds.dir`](configuration.md#thresholdsdir) and

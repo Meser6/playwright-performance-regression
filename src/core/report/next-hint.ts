@@ -1,6 +1,8 @@
 // The `Next:` hint after a run (09-REQ-32) and the commands it names (D-35, 04-REQ-55). Pure:
 // the reporter reads the environment and the files and passes them in.
 import { nextSentence } from '../describe/run.ts';
+import { noMark } from '../describe/text.ts';
+import type { Mark } from '../describe/text.ts';
 import type { RunReport } from '../types/index.ts';
 
 export type PerfMode = 'test' | 'thresholds' | 'check';
@@ -170,6 +172,8 @@ export interface NextHintInput {
   written: readonly WrittenFile[];
   /** The thresholds files are temporary: the wizard's check (04-REQ-58, 09-REQ-32 row 5). */
   temporary?: boolean;
+  /** Marks keys, commands and file names as code, for summary.md (19-REQ-07). */
+  mark?: Mark;
 }
 
 /**
@@ -186,16 +190,16 @@ export function pruneCommand(thresholds: string): string {
 
 /** Text after `Next: `, or null when there is no hint (09-REQ-32, rows 1–8). */
 export function nextHint(input: NextHintInput): string | null {
-  const { report, commands, written } = input;
+  const { report, commands, written, mark = noMark } = input;
   if (report.toolErrors.length > 0) return null;
   const measured = Object.keys(report.endpoints).length > 0 || Object.keys(report.steps).length > 0;
   if (!measured) {
-    return `nothing was measured: check use.baseURL and the projects of the test command, then run ${commands.check}`;
+    return `nothing was measured: check use.baseURL and the projects of the test command, then run ${mark(commands.check)}`;
   }
   if (report.mode === 'thresholds') {
     if (written.length === 0 || input.temporary === true) return null;
     const files = written
-      .map((f) => `${f.name} (${String(f.entries)} ${f.entries === 1 ? 'key' : 'keys'})`)
+      .map((f) => `${mark(f.name)} (${String(f.entries)} ${f.entries === 1 ? 'key' : 'keys'})`)
       .join(' and ');
     const local =
       report.ci === null ? '; for CI, derive them on the CI machines (docs/thresholds.md)' : '';
@@ -206,14 +210,14 @@ export function nextHint(input: NextHintInput): string | null {
       (w) => w.code === 'THRESHOLDS_FILE_MISSING' || w.code === 'THRESHOLDS_FILE_EMPTY',
     )
   ) {
-    return `derive thresholds: ${commands.thresholds}`;
+    return `derive thresholds: ${mark(commands.thresholds)}`;
   }
   // Row 6a (D-62): thresholds of 1.x, also with a FAILED verdict.
   if (report.warnings.some((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED')) {
     return (report.thresholdFiles ?? []).some((f) => f.legacy !== null)
-      ? `derive the thresholds again with the 2.0 method: ${commands.thresholds}`
-      : `derive thresholds with the tests that call the approximate keys, or remove them: ${pruneCommand(commands.thresholds)}`;
+      ? `derive the thresholds again with the 2.0 method: ${mark(commands.thresholds)}`
+      : `derive thresholds with the tests that call the approximate keys, or remove them: ${mark(pruneCommand(commands.thresholds))}`;
   }
   // Rows 7 and 7a: one sentence without statistics (D-64).
-  return nextSentence(report, commands.thresholds);
+  return nextSentence(report, commands.thresholds, mark);
 }

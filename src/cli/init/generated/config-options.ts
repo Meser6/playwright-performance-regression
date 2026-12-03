@@ -382,7 +382,7 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
   {
     path: 'report.dir',
     description:
-      'Directory of report.json, report.html and junit.xml, relative to the Playwright config directory.',
+      'Directory of report.json, report.html, junit.xml and summary.md, relative to the Playwright config directory.',
     leaf: true,
     default: 'reports/pw-perf',
   },
@@ -390,6 +390,13 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
   {
     path: 'report.junit',
     description: 'Write junit.xml next to report.json in test mode.',
+    leaf: true,
+    default: true,
+  },
+  {
+    path: 'report.jobSummary',
+    description:
+      'Append summary.md to the GitHub Actions job summary ($GITHUB_STEP_SUMMARY) when it is set.',
     leaf: true,
     default: true,
   },

@@ -6,7 +6,7 @@ import type { Issue, Outcome, RunReport } from '../../../src/core/types/index.ts
 import { generateRunId } from '../../../src/mode/index.ts';
 import { stripAnsi } from '../../../src/console/color.ts';
 import { renderHtmlReport } from '../../../src/html/index.ts';
-import { buildJunitXml } from '../../../src/core/report/index.ts';
+import { buildJunitXml, buildSummaryMarkdown } from '../../../src/core/report/index.ts';
 import { configFileNotPassedWarning, runSettings } from '../../../src/reporter/session.ts';
 import { createAjv, validator } from '../../contract/schemas.ts';
 import {
@@ -739,6 +739,156 @@ describe('reporter session: junit.xml (16)', () => {
     const report = readReport();
     expect(codes(report.toolErrors)).toEqual(['REPORT_JUNIT_WRITE_FAILED']);
     expect(report.toolErrors[0]?.message).toContain('junit bug');
+  });
+});
+
+describe('reporter session: summary.md (19)', () => {
+  const summaryPath = (): string => join(dir, 'reports/pw-perf', 'summary.md');
+  const jobFile = (): string => join(dir, 'step-summary.md');
+  const read = (path: string): string => readFileSync(path, 'utf8');
+
+  async function run(
+    options: {
+      input?: Parameters<typeof registered>[0];
+      mode?: Partial<Parameters<typeof registered>[1]>;
+      session?: Parameters<typeof session>[2];
+      job?: boolean;
+    } = {},
+  ): Promise<{ outcome: Outcome; out: string }> {
+    const captured = fakeHost(dir, {
+      env: options.job === true ? { GITHUB_STEP_SUMMARY: jobFile() } : {},
+    });
+    const s = session(
+      captured,
+      registered(options.input ?? {}, { mode: 'test', ...options.mode }),
+      options.session,
+    );
+    s.begin(fakeConfig(dir), ROOT);
+    runTests(s, dir, 20, PATHS, steady);
+    await s.end({ status: 'passed' });
+    return {
+      outcome: readOutcome(join(dir, 'reports/pw-perf', 'outcome.json')),
+      out: captured.stdout.join(''),
+    };
+  }
+
+  test('19-AC-07 a test run writes summary.md after junit.xml from the written report', async () => {
+    let junit = false;
+    const { outcome } = await run({
+      session: {
+        buildSummary: (input) => {
+          junit = existsSync(join(dir, 'reports/pw-perf', 'junit.xml'));
+          expect(existsSync(join(dir, 'reports/pw-perf', 'outcome.json'))).toBe(false);
+          expect(JSON.parse(JSON.stringify(input.report))).toEqual(readReport());
+          expect(input).toMatchObject({ files: [], html: true, diffFile: false });
+          return buildSummaryMarkdown(input);
+        },
+      },
+    });
+    expect(junit).toBe(true);
+    expect(outcome.exitCode).toBe(0);
+    expect(read(summaryPath())).toMatch(
+      /^<!-- pw-perf-summary:test:- -->\n\n## ✅ Performance: PASSED — /u,
+    );
+    expect(read(summaryPath())).toContain('**Next:** derive thresholds: `PW_PERF_MODE=thresholds');
+  });
+
+  test('19-AC-07 a thresholds run writes summary.md with the section of the thresholds file', async () => {
+    await run({ mode: { mode: 'thresholds' } });
+    const text = read(summaryPath());
+    expect(text).toContain('\n## ✅ Performance thresholds derived\n');
+    expect(text).toContain('\n### Thresholds file `pw-perf-thresholds.json` (new)\n');
+    expect(text).toContain('**Next:** commit `pw-perf-thresholds.json` (2 keys)');
+    expect(text).toContain(' · diff: thresholds-diff.md · ');
+  });
+
+  test('19-AC-08 the summary is appended to GITHUB_STEP_SUMMARY after a blank line, once per run', async () => {
+    writeFileSync(jobFile(), 'existing');
+    await run({ job: true });
+    const first = read(summaryPath());
+    expect(read(jobFile())).toBe(`existing\n\n${first}`);
+    await run({ job: true });
+    expect(read(jobFile())).toBe(`existing\n\n${first}\n${read(summaryPath())}`);
+  });
+
+  test('19-AC-08 an empty job summary gets the same bytes as summary.md', async () => {
+    writeFileSync(jobFile(), '');
+    await run({ job: true });
+    expect(read(jobFile())).toBe(read(summaryPath()));
+  });
+
+  test('19-AC-08 19-REQ-12 report.jobSummary and PW_PERF_JOB_SUMMARY turn the job summary off', async () => {
+    writeFileSync(jobFile(), 'existing');
+    await run({ job: true, input: { report: { jobSummary: false } } });
+    await run({ job: true, mode: { jobSummary: false } });
+    expect(read(jobFile())).toBe('existing');
+    expect(existsSync(summaryPath())).toBe(true);
+    // The variable wins over the configuration.
+    await run({ job: true, input: { report: { jobSummary: false } }, mode: { jobSummary: true } });
+    expect(read(jobFile())).toContain('## ✅ Performance: PASSED');
+  });
+
+  test('04-AC-79 the check of the wizard writes summary.md, never the job summary', async () => {
+    writeFileSync(jobFile(), 'existing');
+    const thresholdsDir = join(dir, 'temporary');
+    mkdirSync(thresholdsDir);
+    await run({ job: true, mode: { mode: 'thresholds', thresholdsDir } });
+    expect(read(jobFile())).toBe('existing');
+    expect(read(summaryPath())).toContain('derived (temporary, setup check)');
+  });
+
+  test('19-AC-08 a missing or full job summary file is a warning and is not created or grown', async () => {
+    const missing = await run({ job: true });
+    expect(existsSync(jobFile())).toBe(false);
+    expect(missing.outcome.exitCode).toBe(0);
+    const [warning] = readReport().warnings.filter((w) => w.code === 'REPORT_SUMMARY_WRITE_FAILED');
+    expect(warning?.message).toContain('GITHUB_STEP_SUMMARY points to a file that does not exist');
+    expect(warning?.hint).toContain('PW_PERF_JOB_SUMMARY=0');
+    writeFileSync(jobFile(), 'x'.repeat(1_048_000));
+    const full = await run({ job: true });
+    expect(read(jobFile())).toHaveLength(1_048_000);
+    expect(full.outcome.exitCode).toBe(0);
+    expect(
+      readReport()
+        .warnings.map((w) => w.message)
+        .join('\n'),
+    ).toContain('the job summary of this step would exceed 1 MiB');
+  });
+
+  test('19-AC-09 a directory in place of summary.md is a warning; the job summary is still written', async () => {
+    writeFileSync(jobFile(), '');
+    const { outcome, out } = await run({
+      job: true,
+      session: {
+        buildSummary: (input) => {
+          mkdirSync(summaryPath(), { recursive: true });
+          return buildSummaryMarkdown(input);
+        },
+      },
+    });
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.toolErrors).toEqual([]);
+    const report = readReport();
+    expect(codes(report.toolErrors)).toEqual([]);
+    expect(report.warnings.at(-1)).toMatchObject({
+      code: 'REPORT_SUMMARY_WRITE_FAILED',
+      hint: 'Check that report.dir is writable.',
+    });
+    expect(out.slice(out.indexOf('Requires action'))).toContain('REPORT_SUMMARY_WRITE_FAILED');
+    expect(read(jobFile())).toContain('## ✅ Performance: PASSED');
+  });
+
+  test('19-REQ-13 an exception while building the summary is a warning with its text', async () => {
+    const { outcome } = await run({
+      session: {
+        buildSummary: () => {
+          throw new Error('summary bug');
+        },
+      },
+    });
+    expect(outcome.exitCode).toBe(0);
+    expect(existsSync(summaryPath())).toBe(false);
+    expect(readReport().warnings.at(-1)?.message).toContain('summary bug');
   });
 });
 

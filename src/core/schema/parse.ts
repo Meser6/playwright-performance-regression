@@ -705,6 +705,13 @@ function withoutRemovedOptions(config: unknown, prefix = ''): unknown {
   );
 }
 
+/** report.jobSummary off (19-REQ-15): old runs appended nothing to a job summary. */
+function withJobSummaryOff(config: unknown): unknown {
+  return isRecord(config) && isRecord(config.report)
+    ? { ...config, report: { ...config.report, jobSummary: false } }
+    : config;
+}
+
 /**
  * Run report v5 → v6 (02-REQ-44, 02-AC-27), a pure change of format: aggregates get perPass []
  * and baseline null; the median check of 1.x becomes a maxMedian check with the same actual and
@@ -713,13 +720,14 @@ function withoutRemovedOptions(config: unknown, prefix = ''): unknown {
  * so result, blocking, the counts and the status stay consistent with the keys (02-REQ-15); the
  * counts lose medianOnly and get withBaseline, lowSensitivity and approximate 0;
  * evaluation.environment is []. The maxMedian check gets a confirmation of one pass and
- * evaluation.confirmation mode off (02-REQ-48); thresholdFiles get legacy null (02-REQ-49).
+ * evaluation.confirmation mode off (02-REQ-48); thresholdFiles get legacy null (02-REQ-49); the
+ * config snapshot gets report.jobSummary false (19-REQ-15).
  */
 export function migrateRunReportV5(document: JsonObject): JsonObject {
   const evaluation = document.evaluation;
   return {
     ...document,
-    config: withoutRemovedOptions(document.config),
+    config: withJobSummaryOff(withoutRemovedOptions(document.config)),
     evaluation: isRecord(evaluation)
       ? {
           ...evaluation,

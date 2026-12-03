@@ -3,17 +3,26 @@
 // TERM=dumb, and prints the text. The texts come from core/describe (09-REQ-56); frames, tables,
 // emoji and colors follow 09-REQ-27, without colors the text is the same apart from the ANSI
 // sequences.
-import { passCounts, describeKey, describeRun } from '../core/describe/index.ts';
-import type { KeyDescription, Verdict } from '../core/describe/index.ts';
-import { exceedance, formatMs } from '../core/format/violation.ts';
-import { KINDS, THRESHOLDS_COMMAND } from '../core/types/index.ts';
-import type { Check, Kind, RunReport } from '../core/types/index.ts';
+import {
+  describeRun,
+  failedRows,
+  headerParts,
+  keyHeader,
+  mutedKeys,
+  newKeyRows,
+  newKeysHeading,
+  passCounts,
+} from '../core/describe/index.ts';
+import type { KeyRow, Verdict } from '../core/describe/index.ts';
+import { formatMs } from '../core/format/violation.ts';
+import { THRESHOLDS_COMMAND } from '../core/types/index.ts';
+import type { RunReport } from '../core/types/index.ts';
 import { boxLines, marks, table, wrapLine } from './box.ts';
 import type { BoxLine, Marks, TableRow } from './box.ts';
 import { painter } from './color.ts';
 import type { ColorStyle, Painter } from './color.ts';
 import { errorSection, warningSections } from './issues.ts';
-import { compareText, plural, textWidth, truncateMiddle } from './text.ts';
+import { plural, textWidth, truncateMiddle } from './text.ts';
 
 export interface SummaryOptions {
   /** Terminal columns; 120 without a terminal (09-REQ-22). */
@@ -40,47 +49,6 @@ export const MAX_DEFAULT_ROWS = 10;
 export const MIN_KEY_WIDTH = 30;
 
 type Paint = Painter;
-type Aggregate = RunReport['endpoints'][string];
-
-/** Aggregates of one kind in the report. */
-function aggregatesOf(report: RunReport, kind: Kind): RunReport['endpoints'] {
-  return kind === 'api' ? report.endpoints : report.steps;
-}
-
-/** A key of the report with its description (09-REQ-57). */
-interface KeyRow {
-  kind: Kind;
-  key: string;
-  aggregate: Aggregate;
-  failed: Check[];
-  text: KeyDescription;
-  /** 2: a blocking check, 1: a failed check that does not block, 0: passed. */
-  rank: number;
-}
-
-function keyRow(report: RunReport, kind: Kind, key: string, aggregate: Aggregate): KeyRow {
-  const failed = aggregate.evaluation.checks.filter((c) => !c.passed);
-  const rank = failed.some((c) => c.blocking) ? 2 : failed.length > 0 ? 1 : 0;
-  return { kind, key, aggregate, failed, text: describeKey(kind, aggregate, report), rank };
-}
-
-function byKindAndKey(a: KeyRow, b: KeyRow): number {
-  return KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || compareText(a.key, b.key);
-}
-
-/** Keys with a failed check: blocking first, then by the largest exceedance (09-REQ-20). */
-function failedKeys(report: RunReport): KeyRow[] {
-  const over = (row: KeyRow): number => Math.max(...row.failed.map(exceedance));
-  return KINDS.flatMap((kind) =>
-    Object.entries(aggregatesOf(report, kind))
-      .filter(([, a]) => a.evaluation.checks.some((c) => !c.passed))
-      .map(([key, a]) => keyRow(report, kind, key, a)),
-  ).sort((a, b) => {
-    const [x, y] = [over(a), over(b)];
-    return b.rank - a.rank || (x === y ? 0 : y > x ? 1 : -1) || byKindAndKey(a, b);
-  });
-}
-
 const ROW_STYLE: readonly (ColorStyle | undefined)[] = [undefined, 'yellow', 'red'];
 
 /** Status mark and style of a row (09-REQ-27): the whole row in the color of its status. */
@@ -90,36 +58,8 @@ function styled(row: KeyRow, m: Marks, cells: string[]): TableRow {
   return { cells: [mark, ...cells], ...(style === undefined ? {} : { style }) };
 }
 
-/** Header of the key column: "endpoint", "step" or "endpoint / step" (09-REQ-19). */
-function keyHeader(rows: readonly KeyRow[]): string {
-  const kinds = new Set(rows.map((r) => r.kind));
-  return kinds.size > 1 ? 'endpoint / step' : kinds.has('step') ? 'step' : 'endpoint';
-}
-
 function header(report: RunReport, paint: Paint): string {
-  const t = report.tests;
-  const executions = t.expected + t.unexpected + t.flaky;
-  const details = [`${t.expected} passed`, `${t.unexpected} failed`];
-  if (t.flaky > 0) details.push(`${t.flaky} flaky`);
-  if (t.skipped > 0) details.push(`${t.skipped} skipped`);
-  const parts = [report.tool.name, `mode: ${report.mode}`];
-  // 17-REQ-19: a merged report names its shards.
-  const shards = report.shards;
-  if (shards !== null) {
-    parts.push(
-      shards.missing.length === 0
-        ? `merged from ${plural(shards.total, 'shard')}`
-        : `merged from ${String(shards.list.length)} of ${plural(shards.total, 'shard')}`,
-    );
-  }
-  if (report.env !== null) parts.push(`env: ${report.env}`);
-  parts.push(`${plural(executions, 'test')} (${details.join(', ')})`);
-  const ci = report.ci;
-  if (ci !== null && (ci.branch !== null || ci.commit !== null)) {
-    const commit = ci.commit === null ? '' : `@${ci.commit.slice(0, 7)}`;
-    parts.push(`${ci.branch ?? ''}${commit}`);
-  }
-  return paint(parts.join(' · '), 'bold');
+  return paint([report.tool.name, ...headerParts(report)].join(' · '), 'bold');
 }
 
 /** Layout shared by the summary and the check output. */
@@ -138,15 +78,7 @@ function labelled(label: string, text: string, opts: FrameOptions): string[] {
 }
 
 function mutedLines(report: RunReport, opts: FrameOptions): string[] {
-  const items = KINDS.flatMap((kind) =>
-    Object.entries(aggregatesOf(report, kind))
-      .sort((a, b) => compareText(a[0], b[0]))
-      .flatMap(([key, a]) => {
-        const muted = a.evaluation.muted;
-        if (muted === null || muted.expired) return [];
-        return [`${key} until ${muted.until} — "${muted.note}"`];
-      }),
-  );
+  const items = mutedKeys(report).map(({ key, text }) => `${key} ${text}`);
   const pad = ' '.repeat('Muted: '.length);
   return items.flatMap((text, i) =>
     i === 0
@@ -155,45 +87,16 @@ function mutedLines(report: RunReport, opts: FrameOptions): string[] {
   );
 }
 
-/**
- * Keys checked with the default limit although the file of their kind has entries, as for
- * THRESHOLDS_KEYS_ON_DEFAULTS (09-REQ-36), taken from the report alone (09-REQ-37): test mode,
- * a loaded file with entries (a key from the file or unseen entries), keys with successful
- * samples only. Sorted for the table.
- */
-function keysOnDefaults(report: RunReport): KeyRow[] {
-  if (report.mode !== 'test') return [];
-  const list: KeyRow[] = [];
-  for (const kind of KINDS) {
-    const file = report.thresholdFiles.find((f) => f.kind === kind);
-    if (file?.status !== 'loaded') continue;
-    const aggregates = Object.entries(aggregatesOf(report, kind));
-    const hasEntries =
-      file.unseenKeys.length > 0 ||
-      aggregates.some(([, a]) => a.evaluation.thresholdSource === 'file');
-    if (!hasEntries) continue;
-    for (const [key, aggregate] of aggregates) {
-      const e = aggregate.evaluation;
-      if (e.thresholdSource !== 'default' || e.result === 'not-evaluated') continue;
-      // Without successful samples a thresholds run gives no entry (09-REQ-36, 10-REQ-02).
-      if (aggregate.successCount === 0) continue;
-      list.push(keyRow(report, kind, key, aggregate));
-    }
-  }
-  return list.sort((a, b) => b.rank - a.rank || byKindAndKey(a, b));
-}
-
 /** Table of the new keys on the default limit (09-REQ-37), under the summary lines. */
 function defaultKeyLines(report: RunReport, opts: FrameOptions, m: Marks, paint: Paint): string[] {
-  const list = keysOnDefaults(report);
+  const list = newKeyRows(report);
   if (list.length === 0) return [];
   const ms = (value: number | null | undefined): string =>
     value === undefined || value === null ? '—' : formatMs(value);
   const shown = list.slice(0, MAX_DEFAULT_ROWS);
   const header = keyHeader(list);
-  const nouns = { endpoint: 'endpoints', step: 'steps' }[header] ?? 'endpoints and steps';
   const lines = [
-    paint(`New ${nouns} (no entry in the thresholds file, default limit):`, 'bold'),
+    paint(`${newKeysHeading(list)} (no entry in the thresholds file, default limit):`, 'bold'),
     ...table(
       [
         { header: '' },
@@ -433,7 +336,7 @@ export function formatSummary(report: RunReport, opts: SummaryOptions): string {
   if (summary.length > 0) lines.push(...summary, '');
   lines.push(...defaultKeyLines(report, frame, m, paint));
   // A thresholds run has the comparison line instead of the table (09-REQ-62).
-  const list = report.mode === 'test' ? failedKeys(report) : [];
+  const list = report.mode === 'test' ? failedRows(report) : [];
   if (list.length > 0) lines.push(...tableLines(list, frame, m, paint), ...slowestLines(list), '');
   lines.push(...shardLines(report, frame));
   const [mark, color, badge] = VERDICT[run.verdict];

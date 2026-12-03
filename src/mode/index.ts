@@ -11,6 +11,8 @@ export interface PerfModeState {
   passes?: number;
   /** PW_PERF_CONFIRM=0|1: overrides run.confirm (03-REQ-31). */
   confirm?: boolean;
+  /** PW_PERF_JOB_SUMMARY=0|1: overrides report.jobSummary, outside the report (19-REQ-12). */
+  jobSummary?: boolean;
   /** PW_PERF_PASS=k/N: set by the first pass for passes 2…N (04-REQ-64). */
   pass?: { index: number; total: number };
   env?: string;
@@ -32,6 +34,7 @@ const MODE = 'PW_PERF_MODE';
 const PASSES = 'PW_PERF_PASSES';
 const PASS = 'PW_PERF_PASS';
 const CONFIRM = 'PW_PERF_CONFIRM';
+const JOB_SUMMARY = 'PW_PERF_JOB_SUMMARY';
 /** Replaced by PW_PERF_PASSES (D-39); a set value is an error with a hint. */
 const REPEAT = 'PW_PERF_REPEAT';
 const ENV = 'PW_PERF_ENV';
@@ -135,6 +138,27 @@ function invalid(name: string, expected: string, value: string, hint: string): M
 }
 
 /**
+ * PW_PERF_JOB_SUMMARY=0|1, or null when it is unset (19-REQ-12). Separate from readModeState for
+ * the shard merge, which takes the other settings from the shard files (17-REQ-31).
+ */
+export function readJobSummary(env: ModeEnv): Result<boolean | null, ModeIssue> {
+  const value = read(env, JOB_SUMMARY);
+  if (value === undefined) return { ok: true, value: null };
+  if (value === '0' || value === '1') return { ok: true, value: value === '1' };
+  return {
+    ok: false,
+    issues: [
+      invalid(
+        JOB_SUMMARY,
+        '"0" or "1"',
+        value,
+        `Set ${JOB_SUMMARY}=0 to leave the GitHub Actions job summary alone or ${JOB_SUMMARY}=1 to append the summary of the run to it, or unset it to use report.jobSummary from the config.`,
+      ),
+    ],
+  };
+}
+
+/**
  * Perf mode state from the environment, or null when perf mode is off (no PW_PERF_MODE).
  * Invalid values are errors, never a silent "off" (01-REQ-27); all of them are reported.
  */
@@ -213,6 +237,10 @@ export function readModeState(env: ModeEnv): Result<PerfModeState | null, ModeIs
       );
     }
   }
+
+  const jobSummary = readJobSummary(env);
+  if (!jobSummary.ok) issues.push(...jobSummary.issues);
+  else if (jobSummary.value !== null) state.jobSummary = jobSummary.value;
 
   const pass = read(env, PASS);
   if (pass !== undefined) {
@@ -305,6 +333,7 @@ export function writeModeState(state: PerfModeState): Record<string, string> {
   const env: Record<string, string> = { [MODE]: state.mode };
   if (state.passes !== undefined) env[PASSES] = String(state.passes);
   if (state.confirm !== undefined) env[CONFIRM] = state.confirm ? '1' : '0';
+  if (state.jobSummary !== undefined) env[JOB_SUMMARY] = state.jobSummary ? '1' : '0';
   if (state.pass !== undefined)
     env[PASS] = `${String(state.pass.index)}/${String(state.pass.total)}`;
   if (state.env !== undefined) env[ENV] = state.env;

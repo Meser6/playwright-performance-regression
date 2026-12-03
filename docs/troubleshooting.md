@@ -549,8 +549,16 @@ directory is writable and the disk is not full.
 
 ### REPORT_SUMMARY_WRITE_FAILED
 
-**Warning — requires action.** `summary.md` could not be written to `report.dir`; the other files and
-the result of the run are not affected. Check that the directory is writable, then run again.
+**Warning — requires action.** The [Markdown summary](ci.md#markdown-summary) could not be written.
+The other files, the result and the exit code of the run are not affected. The message says which
+place failed:
+
+- `summary.md` in `report.dir`: check that the directory is writable.
+- The GitHub Actions job summary: the file of `GITHUB_STEP_SUMMARY` does not exist (e.g. the run is in
+  a container that does not see it) or would grow above 1 MiB, the limit of GitHub for one step. Run
+  the measurement in its own workflow step, or set `PW_PERF_JOB_SUMMARY=0` if the workflow writes its
+  own summary.
+- `summary.md could not be built` is a bug in the package; please report it with the message.
 
 ### REPORT_JUNIT_WRITE_FAILED
 

@@ -105,6 +105,7 @@ async function runShard(
     failed?: number;
     /** Copy the thresholds files of this directory into the shard's checkout. */
     thresholdsFrom?: string;
+    env?: Record<string, string>;
     /** Durations by pass (default: the `ms` of the tests in every pass). */
     passMs?: (i: number, path: string, pass: number) => number;
     /** Failed tests in a confirmation pass. */
@@ -142,6 +143,7 @@ async function runShard(
   // Confirmation passes repeat the command of the shard with the same --shard (17-REQ-28, D-39).
   const captured = fakeHost(dir, {
     start: options.start ?? Date.UTC(2026, 10, 27, 10, 0, 0),
+    env: options.env ?? {},
     runPass: confirmationPasses(dir, play, {
       input: config,
       config: { shard, maxFailures: options.maxFailures ?? 0 },
@@ -460,6 +462,10 @@ describe('the shard merge (17, chapter 7)', () => {
     const junit = readFileSync(join(merged.dir, REPORTS, 'junit.xml'), 'utf8');
     expect(junit).toContain('<property name="pw-perf.shards" value="2"/>');
     expect(junit).toContain('<failure');
+    const summary = readFileSync(join(merged.dir, REPORTS, 'summary.md'), 'utf8');
+    expect(summary).toContain('## ❌ Performance: FAILED');
+    expect(summary).toContain('mode: test · merged from 2 shards');
+    expect(summary).toContain('[this run](https://ci/9)');
     const out = merged.captured.stdout.join('');
     expect(out).toContain('mode: test · merged from 2 shards');
     // Different machines: the table of shards before the verdict (17-REQ-19).
@@ -471,6 +477,28 @@ describe('the shard merge (17, chapter 7)', () => {
       'derive thresholds again: PW_PERF_MODE=thresholds in the shard jobs, then PW_PERF_MODE=merge npx pw-perf',
     );
     expect(out).not.toContain('npx playwright test');
+  });
+
+  test('17-AC-16 19-AC-10 only the merge writes summary.md and the job summary', async () => {
+    const job = join(root, 'step-summary.md');
+    writeFileSync(job, 'existing\n');
+    const env = { GITHUB_STEP_SUMMARY: job };
+    const s1 = await runShard('s1', { current: 1, total: 2 }, [A], { env });
+    const s2 = await runShard('s2', { current: 2, total: 2 }, [B], { env });
+    expect(existsSync(join(s1.dir, REPORTS, 'summary.md'))).toBe(false);
+    expect(readFileSync(job, 'utf8')).toBe('existing\n');
+    const invalid = await merge([s1, s2], { env: { ...env, PW_PERF_JOB_SUMMARY: 'yes' } });
+    expect(invalid.code).toBe(3);
+    expect(invalid.captured.stdout.join('') + invalid.captured.stderr.join('')).toContain(
+      'MODE_INVALID_VALUE',
+    );
+    const off = await merge([s1, s2], { env: { ...env, PW_PERF_JOB_SUMMARY: '0' } });
+    expect(off.code).toBe(0);
+    expect(readFileSync(job, 'utf8')).toBe('existing\n');
+    const merged = await merge([s1, s2], { env });
+    const text = readFileSync(join(merged.dir, REPORTS, 'summary.md'), 'utf8');
+    expect(text).toContain(' · merged from 2 shards · ');
+    expect(readFileSync(job, 'utf8')).toBe(`existing\n\n${text}`);
   });
 
   test('17-AC-05 a merged thresholds run writes the keys of both shards; a missing shard writes none', async () => {

@@ -1,6 +1,12 @@
 // Console output of the thresholds diff (10, chapter 9.1). Pure: the caller passes the display
 // paths, the terminal width and the color decision, and prints the text.
-import { diffChange, diffFileText, diffSentence, sortedChanges } from '../core/describe/index.ts';
+import {
+  diffChange,
+  diffFileText,
+  diffSentence,
+  mutedSuffix,
+  sortedChanges,
+} from '../core/describe/index.ts';
 import {
   diffMarker,
   migrationText,
@@ -8,7 +14,7 @@ import {
   skippedReasonText,
   workersChangeText,
 } from '../core/types/index.ts';
-import type { KeyDiff, ThresholdsDiff } from '../core/types/index.ts';
+import type { ThresholdsDiff } from '../core/types/index.ts';
 import { table, wrapLine } from './box.ts';
 import { painter } from './color.ts';
 import type { ColorStyle } from './color.ts';
@@ -158,10 +164,6 @@ function fileLines(
     );
   }
   return lines;
-}
-
-function mutedSuffix(k: KeyDiff): string {
-  return k.muted !== undefined && !k.muted.expired ? ` (muted until ${k.muted.until})` : '';
 }
 
 /**

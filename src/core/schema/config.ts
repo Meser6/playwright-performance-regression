@@ -223,7 +223,13 @@ export const packageConfig = obj({
     loosenWarnRelative: num({ minimum: 0, maximum: 100 }),
     workloadShift: obj({ factor: nullable(num({ exclusiveMinimum: 1, maximum: 100 })) }),
   }),
-  report: obj({ dir: str({ minLength: 1 }), html: bool, junit: bool, rawUrls: bool }),
+  report: obj({
+    dir: str({ minLength: 1 }),
+    html: bool,
+    junit: bool,
+    jobSummary: bool,
+    rawUrls: bool,
+  }),
   advanced: obj({
     maxSamplesPerKey: int({ minimum: 100, maximum: 100000 }),
     seed: int({ minimum: 0, maximum: 4294967295 }),

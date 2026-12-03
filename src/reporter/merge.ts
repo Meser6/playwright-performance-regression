@@ -11,7 +11,7 @@ import { asciiTerminal } from '../console/box.ts';
 import { colorEnabled } from '../console/color.ts';
 import { mergeOutcomeLine } from '../console/shard-summary.ts';
 import { errorSection, outcomeWriteFailed, stderrIssue } from '../console/issues.ts';
-import { generateRunId, mergeIgnoredEnv } from '../mode/index.ts';
+import { generateRunId, mergeIgnoredEnv, readJobSummary } from '../mode/index.ts';
 import type { ModeEnv } from '../mode/index.ts';
 import { MERGE_DIR, RunSession } from './session.ts';
 import type { MergeInput, RunSettings } from './session.ts';
@@ -230,7 +230,11 @@ function internalError(error: unknown): Issue {
 }
 
 /** Settings of the merge: the config snapshot and mode of the shard files (17-D-05). */
-function mergeSettings(first: ShardFile, packageVersion: string): RunSettings {
+function mergeSettings(
+  first: ShardFile,
+  packageVersion: string,
+  jobSummary: boolean | null,
+): RunSettings {
   const resolved = resolveConfig(first.config as never, { source: 'snapshot' });
   if (!resolved.ok) {
     throw new Error(
@@ -245,6 +249,8 @@ function mergeSettings(first: ShardFile, packageVersion: string): RunSettings {
       mode: first.mode,
       ...(first.env === null ? {} : { env: first.env }),
       ...(first.prune ? { prune: true } : {}),
+      // The job summary belongs to the merge job (17-REQ-31).
+      ...(jobSummary === null ? {} : { jobSummary }),
     },
     packageVersion,
     measuredProjects: first.projects.measured,
@@ -278,6 +284,8 @@ export async function runMerge(host: ReporterHost, packageVersion: string): Prom
     } catch {
       // Overwritten below, or there is none.
     }
+    const jobSummary = readJobSummary(host.env);
+    if (!jobSummary.ok) return await fail(jobSummary.issues);
     const files = await Promise.all(
       io
         .listDirSync(dir)
@@ -318,7 +326,7 @@ export async function runMerge(host: ReporterHost, packageVersion: string): Prom
       warnings: set.warnings,
       toolErrors: set.toolErrors,
     };
-    const session = new RunSession(host, mergeSettings(first, packageVersion));
+    const session = new RunSession(host, mergeSettings(first, packageVersion, jobSummary.value));
     return await session.merge(input);
   } catch (error) {
     return await fail([internalError(error)]);

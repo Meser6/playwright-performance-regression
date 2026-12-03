@@ -14,8 +14,13 @@ const CHANGED: ReadonlySet<KeyDiff['category']> = new Set(['loosened', 'tightene
 
 /** `Thresholds file <path> (updated)` without the label, e.g. "pw-perf-thresholds.json (new)". */
 export function diffFileText(diff: ThresholdsDiff, path: string): string {
+  return `${path} (${diffFileStatus(diff)})`;
+}
+
+/** "new", "updated", "unchanged" or "not written". */
+export function diffFileStatus(diff: Pick<ThresholdsDiff, 'fileStatus'>): string {
   const status = { created: 'new', 'not-written': 'not written' } as Record<string, string>;
-  return `${path} (${status[diff.fileStatus] ?? diff.fileStatus})`;
+  return status[diff.fileStatus] ?? diff.fileStatus;
 }
 
 /** `2 endpoints slower, 2 faster, 3 new — review the diff before you commit.` (10-REQ-35). */
@@ -50,6 +55,11 @@ export function diffSentence(diff: ThresholdsDiff, temporary: boolean): string {
         ? 'review the diff before you commit'
         : 'nothing to commit';
   return `${shown.length === 0 ? 'no entries' : shown.join(', ')} — ${end}.`;
+}
+
+/** " (muted until 2026-12-31)" after the text of a change; "" when not muted. */
+export function mutedSuffix(k: Pick<KeyDiff, 'muted'>): string {
+  return k.muted !== undefined && !k.muted.expired ? ` (muted until ${k.muted.until})` : '';
 }
 
 /** Listed changes, the most important first: large ones, by the change of the center, then by key. */
