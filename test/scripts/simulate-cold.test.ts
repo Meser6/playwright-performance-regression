@@ -15,11 +15,11 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** A report dir of the cold scenario: report.json and one pass file per pass. */
+/** A report dir of the cold scenario: report.json and one pass file for each of 5 passes. */
 function runDir(name: string): string {
   const out = join(dir, name);
   const report = goldenReportCase('cold').input;
-  const results = scenarioResults('cold');
+  const results = [1, 2, 3, 4, 5].flatMap((pass) => scenarioResults('cold', pass));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'report.json'), stringifyStable(report));
   results.forEach((result, i) => {

@@ -217,8 +217,8 @@
       "version": "1.57.0"
     },
     "passes": {
-      "planned": 5,
-      "completed": 5,
+      "planned": 1,
+      "completed": 3,
       "failed": []
     },
     "shards": null,
@@ -237,7 +237,7 @@
     },
     "tests": {
       "status": "passed",
-      "expected": 10,
+      "expected": 2,
       "unexpected": 0,
       "flaky": 0,
       "skipped": 0
@@ -283,7 +283,7 @@
           "shard": null,
           "kind": "api",
           "keys": 2,
-          "medianLogRatio": 0.3347,
+          "medianLogRatio": 0.3437,
           "logFactor": 0,
           "factor": 1,
           "applied": false,
@@ -298,7 +298,7 @@
           "shard": null,
           "kind": "api",
           "keys": 2,
-          "medianLogRatio": 0.3437,
+          "medianLogRatio": 0.3373,
           "logFactor": 0,
           "factor": 1,
           "applied": false,
@@ -313,7 +313,7 @@
           "shard": null,
           "kind": "api",
           "keys": 2,
-          "medianLogRatio": 0.3373,
+          "medianLogRatio": 0.344,
           "logFactor": 0,
           "factor": 1,
           "applied": false,
@@ -336,14 +336,14 @@
             "keys": 2,
             "exceeded": 2,
             "tests": {
-              "expected": 1,
+              "expected": 2,
               "unexpected": 0,
               "flaky": 0,
               "skipped": 0
             },
             "failedOnlyHere": 0,
-            "startedAt": "2026-11-18T10:05:00.000Z",
-            "finishedAt": "2026-11-18T10:10:00.000Z"
+            "startedAt": "2026-11-26T10:01:00.000Z",
+            "finishedAt": "2026-11-26T10:01:30.000Z"
           },
           {
             "pass": 3,
@@ -353,14 +353,14 @@
             "keys": 2,
             "exceeded": 2,
             "tests": {
-              "expected": 1,
+              "expected": 2,
               "unexpected": 0,
               "flaky": 0,
               "skipped": 0
             },
             "failedOnlyHere": 0,
-            "startedAt": "2026-11-18T10:05:00.000Z",
-            "finishedAt": "2026-11-18T10:10:00.000Z"
+            "startedAt": "2026-11-26T10:02:00.000Z",
+            "finishedAt": "2026-11-26T10:02:30.000Z"
           }
         ],
         "exceededInMainPass": 2,
@@ -433,7 +433,7 @@
     "warnings": [
       {
         "code": "THRESHOLDS_WORKLOAD_SHIFT",
-        "message": "1 endpoint key gets a different share of the traffic than in the thresholds run: GET /api/search 4.0 → 1.2 samples per pass (×0.30).",
+        "message": "1 endpoint key gets a different share of the traffic than in the thresholds run: GET /api/search 4.0 → 1.0 samples per pass (×0.25).",
         "hint": "A change of the tests or fixtures changes the number of samples and the percentiles; after an intended change, derive thresholds again with `PW_PERF_MODE=thresholds <your test command>`."
       }
     ],
@@ -442,71 +442,49 @@
       {
         "origin": "https://app.example",
         "label": "",
-        "requestCount": 19
+        "requestCount": 4
       }
     ],
     "endpoints": {
       "GET /api/search": {
-        "count": 6,
-        "successCount": 6,
+        "count": 1,
+        "successCount": 1,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 6
+          "200": 1
         },
         "timeSources": {
-          "browser": 6,
+          "browser": 1,
           "node": 0
         },
         "stats": {
-          "min": 415,
-          "avg": 420.5,
-          "max": 425,
+          "min": 422,
+          "avg": 422,
+          "max": 422,
           "percentiles": {
-            "p50": 421.5,
-            "p90": 423.5,
-            "p95": 424.3,
-            "p99": 424.9
+            "p50": 422,
+            "p90": 422,
+            "p95": 422,
+            "p99": 422
           }
         },
         "ttfb": {
-          "p50": 252.9,
-          "p95": 254.6,
-          "otherP50": 168.6
+          "p50": 253.2,
+          "p95": 253.2,
+          "otherP50": 168.8
         },
         "slowest": [
           {
-            "duration": 425,
-            "startedAt": "2026-11-26T10:03:00.000Z",
-            "test": {
-              "title": "search › finds a ticket",
-              "project": "chromium",
-              "file": "tests/search.spec.ts",
-              "line": 20,
-              "repeatEachIndex": 3
-            }
-          },
-          {
             "duration": 422,
-            "startedAt": "2026-11-26T10:00:01.000Z",
+            "startedAt": "2026-11-26T10:00:10.000Z",
             "test": {
               "title": "search › finds a ticket",
               "project": "chromium",
               "file": "tests/search.spec.ts",
               "line": 20,
               "repeatEachIndex": 0
-            }
-          },
-          {
-            "duration": 422,
-            "startedAt": "2026-11-26T10:01:00.000Z",
-            "test": {
-              "title": "search › finds a ticket",
-              "project": "chromium",
-              "file": "tests/search.spec.ts",
-              "line": 20,
-              "repeatEachIndex": 1
             }
           }
         ],
@@ -516,45 +494,34 @@
             "project": "chromium",
             "file": "tests/search.spec.ts",
             "line": 20,
-            "sampleCount": 6
+            "sampleCount": 1
           }
         ],
         "samples": {
           "durations": [
-            415,
-            418,
-            421,
-            422,
-            422,
-            425
+            422
           ],
           "sampled": false
         },
         "histogram": {
           "edges": [
-            401.9,
             421.7,
             442.4
           ],
           "counts": [
-            3,
-            3
+            1
           ]
         },
         "cold": {
-          "count": 5,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            415,
-            422,
-            418,
-            425,
-            421
+            422
           ],
-          "max": 425,
+          "max": 422,
           "warmP50": 422,
-          "ratio": 1.01,
+          "ratio": 1,
           "test": {
             "title": "search › finds a ticket",
             "project": "chromium",
@@ -568,28 +535,18 @@
         "perPass": [
           {
             "pass": 1,
-            "n": 2,
-            "median": 418.5
-          },
-          {
-            "pass": 2,
             "n": 1,
             "median": 422
           },
           {
-            "pass": 3,
+            "pass": 2,
             "n": 1,
             "median": 418
           },
           {
-            "pass": 4,
+            "pass": 3,
             "n": 1,
             "median": 425
-          },
-          {
-            "pass": 5,
-            "n": 1,
-            "median": 421
           }
         ],
         "evaluation": {
@@ -619,8 +576,8 @@
             {
               "rule": "median",
               "pass": 1,
-              "n": 2,
-              "actual": 418.5,
+              "n": 1,
+              "actual": 422,
               "observed": null,
               "limit": 350,
               "passed": false,
@@ -632,14 +589,6 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 418.5,
-                    "limit": 350,
-                    "factor": 1,
-                    "n": 2,
-                    "exceeded": true
-                  },
-                  {
-                    "pass": 2,
                     "actual": 422,
                     "limit": 350,
                     "factor": 1,
@@ -647,8 +596,16 @@
                     "exceeded": true
                   },
                   {
-                    "pass": 3,
+                    "pass": 2,
                     "actual": 418,
+                    "limit": 350,
+                    "factor": 1,
+                    "n": 1,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 3,
+                    "actual": 425,
                     "limit": 350,
                     "factor": 1,
                     "n": 1,
@@ -660,33 +617,13 @@
               "tolerance": {
                 "exceeded": true,
                 "factor": 1,
-                "normalized": 418.5,
-                "ratio": 1.4,
-                "normalizedRatio": 1.4,
-                "logRatio": 0.3329,
-                "deltaMs": 118.5
+                "normalized": 422,
+                "ratio": 1.41,
+                "normalizedRatio": 1.41,
+                "logRatio": 0.3412,
+                "deltaMs": 122
               },
-              "usage": 1.1957
-            },
-            {
-              "rule": "errors",
-              "n": 6,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
-            },
-            {
-              "rule": "nonSuccess",
-              "n": 6,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
+              "usage": 1.2057
             }
           ],
           "muted": null,
@@ -699,79 +636,79 @@
               "share": 0.5
             },
             "now": {
-              "count": 6,
-              "successCount": 6,
-              "passes": 5,
+              "count": 1,
+              "successCount": 1,
+              "passes": 1,
               "workers": 1,
-              "share": 0.3158
+              "share": 0.25
             },
-            "perPassRatio": 0.3,
+            "perPassRatio": 0.25,
             "shifted": true
           }
         },
         "hints": []
       },
       "GET /api/tickets": {
-        "count": 13,
-        "successCount": 13,
+        "count": 3,
+        "successCount": 3,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 13
+          "200": 3
         },
         "timeSources": {
-          "browser": 13,
+          "browser": 3,
           "node": 0
         },
         "stats": {
-          "min": 305,
-          "avg": 310,
+          "min": 307,
+          "avg": 311,
           "max": 315,
           "percentiles": {
-            "p50": 310,
-            "p90": 313.8,
-            "p95": 314.4,
+            "p50": 311,
+            "p90": 314.2,
+            "p95": 314.6,
             "p99": 314.9
           }
         },
         "ttfb": {
-          "p50": 186,
-          "p95": 188.6,
-          "otherP50": 124
+          "p50": 186.6,
+          "p95": 188.8,
+          "otherP50": 124.4
         },
         "slowest": [
           {
             "duration": 315,
-            "startedAt": "2026-11-26T10:01:00.000Z",
+            "startedAt": "2026-11-26T10:00:00.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
-              "repeatEachIndex": 1
+              "repeatEachIndex": 0
             }
           },
           {
-            "duration": 314,
-            "startedAt": "2026-11-26T10:02:00.000Z",
+            "duration": 311,
+            "startedAt": "2026-11-26T10:00:01.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
-              "repeatEachIndex": 2
+              "repeatEachIndex": 0
             }
           },
           {
-            "duration": 313,
-            "startedAt": "2026-11-26T10:03:00.000Z",
+            "duration": 307,
+            "startedAt": "2026-11-26T10:00:02.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
-              "repeatEachIndex": 3
+              "repeatEachIndex": 0
             }
           }
         ],
@@ -781,23 +718,13 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 13
+            "sampleCount": 3
           }
         ],
         "samples": {
           "durations": [
-            305,
-            306,
             307,
-            308,
-            308,
-            309,
-            310,
             311,
-            312,
-            312,
-            313,
-            314,
             315
           ],
           "sampled": false
@@ -808,22 +735,18 @@
             316.2
           ],
           "counts": [
-            13
+            3
           ]
         },
         "cold": {
-          "count": 5,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            305,
-            315,
-            314,
-            313,
-            312
+            315
           ],
           "max": 315,
-          "warmP50": 308.5,
+          "warmP50": 309,
           "ratio": 1.02,
           "test": {
             "title": "tickets › opens the list",
@@ -839,27 +762,17 @@
           {
             "pass": 1,
             "n": 3,
-            "median": 308
+            "median": 311
           },
           {
             "pass": 2,
             "n": 3,
-            "median": 311
+            "median": 310
           },
           {
             "pass": 3,
             "n": 3,
-            "median": 310
-          },
-          {
-            "pass": 4,
-            "n": 2,
-            "median": 311
-          },
-          {
-            "pass": 5,
-            "n": 2,
-            "median": 310
+            "median": 309
           }
         ],
         "evaluation": {
@@ -890,7 +803,7 @@
               "rule": "median",
               "pass": 1,
               "n": 3,
-              "actual": 308,
+              "actual": 311,
               "observed": null,
               "limit": 270,
               "passed": false,
@@ -902,14 +815,6 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 308,
-                    "limit": 270,
-                    "factor": 1,
-                    "n": 3,
-                    "exceeded": true
-                  },
-                  {
-                    "pass": 2,
                     "actual": 311,
                     "limit": 270,
                     "factor": 1,
@@ -917,8 +822,16 @@
                     "exceeded": true
                   },
                   {
-                    "pass": 3,
+                    "pass": 2,
                     "actual": 310,
+                    "limit": 270,
+                    "factor": 1,
+                    "n": 3,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 3,
+                    "actual": 309,
                     "limit": 270,
                     "factor": 1,
                     "n": 3,
@@ -930,33 +843,13 @@
               "tolerance": {
                 "exceeded": true,
                 "factor": 1,
-                "normalized": 308,
-                "ratio": 1.4,
-                "normalizedRatio": 1.4,
-                "logRatio": 0.3365,
-                "deltaMs": 88
+                "normalized": 311,
+                "ratio": 1.41,
+                "normalizedRatio": 1.41,
+                "logRatio": 0.3462,
+                "deltaMs": 91
               },
-              "usage": 1.1407
-            },
-            {
-              "rule": "errors",
-              "n": 13,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
-            },
-            {
-              "rule": "nonSuccess",
-              "n": 13,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
+              "usage": 1.1519
             }
           ],
           "muted": null,
@@ -969,13 +862,13 @@
               "share": 0.5
             },
             "now": {
-              "count": 13,
-              "successCount": 13,
-              "passes": 5,
+              "count": 3,
+              "successCount": 3,
+              "passes": 1,
               "workers": 1,
-              "share": 0.6842
+              "share": 0.75
             },
-            "perPassRatio": 0.65,
+            "perPassRatio": 0.75,
             "shifted": false
           }
         },
@@ -990,17 +883,17 @@
           "project": "chromium",
           "file": "tests/app.spec.ts",
           "line": 12,
-          "executions": 5,
-          "requestCount": 13,
+          "executions": 1,
+          "requestCount": 3,
           "errorCount": 0,
-          "totalMs": 4030,
+          "totalMs": 933,
           "maxRequestMs": 315,
           "keyCount": 1,
           "topKeys": [
             {
               "key": "GET /api/tickets",
-              "count": 13,
-              "totalMs": 4030
+              "count": 3,
+              "totalMs": 933
             }
           ],
           "violatedKeys": [
@@ -1013,17 +906,17 @@
           "project": "chromium",
           "file": "tests/search.spec.ts",
           "line": 20,
-          "executions": 5,
-          "requestCount": 6,
+          "executions": 1,
+          "requestCount": 1,
           "errorCount": 0,
-          "totalMs": 2523,
-          "maxRequestMs": 425,
+          "totalMs": 422,
+          "maxRequestMs": 422,
           "keyCount": 1,
           "topKeys": [
             {
               "key": "GET /api/search",
-              "count": 6,
-              "totalMs": 2523
+              "count": 1,
+              "totalMs": 422
             }
           ],
           "violatedKeys": [
@@ -1040,7 +933,7 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "repeatEachIndex": 1
+            "repeatEachIndex": 0
           },
           "totalMs": 933,
           "requestCount": 3,
@@ -1075,18 +968,12 @@
             "line": 20,
             "repeatEachIndex": 0
           },
-          "totalMs": 837,
-          "requestCount": 2,
-          "spanMs": 1422,
+          "totalMs": 422,
+          "requestCount": 1,
+          "spanMs": 422,
           "requests": [
             {
               "offset": 0,
-              "duration": 415,
-              "key": "GET /api/search",
-              "status": "200"
-            },
-            {
-              "offset": 1000,
               "duration": 422,
               "key": "GET /api/search",
               "status": "200"

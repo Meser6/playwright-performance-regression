@@ -287,7 +287,7 @@ describe('console summary golden files', () => {
   test('09-AC-41 a shifted key says how often it was called per pass (golden workload-shift)', () => {
     const text = formatSummary(report('workload-shift'), ONE_LINE);
     const row = rows(text, 'what changed').find((r) => r.includes('/api/search')) ?? '';
-    expect(row).toMatch(/; called 2 times per pass instead of 4\|/u);
+    expect(row).toMatch(/; called 1 time per pass instead of 4\|/u);
     expect(text).not.toContain('Workload:');
     expect(text).not.toMatch(/│ +\d+\/\d+ │/u);
   });

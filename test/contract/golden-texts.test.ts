@@ -79,6 +79,38 @@ describe('12-AC-08 golden data has only texts of the current code', () => {
     }
   });
 
+  test('12-AC-08 a golden report of a test run has the shape of 2.0: one main pass and its confirmation passes', () => {
+    /** Reports in a golden file: the file itself, its input or the inputs of its cases. */
+    const reportsOf = (value: unknown): Record<string, unknown>[] =>
+      (Array.isArray(value) ? value : [value]).flatMap((c: unknown) => {
+        if (typeof c !== 'object' || c === null) return [];
+        const r = 'input' in c ? (c as { input: unknown }).input : c;
+        return typeof r === 'object' && r !== null && 'mode' in r && 'passes' in r
+          ? [r as Record<string, unknown>]
+          : [];
+      });
+    const reports = checked
+      .filter(({ path }) => path.endsWith('.json') && !path.startsWith('run-report/invalid/'))
+      .flatMap(({ path, text }) => reportsOf(JSON.parse(text)).map((report) => ({ path, report })))
+      .filter(({ report }) => report['mode'] === 'test');
+    expect(reports.length).toBeGreaterThan(20);
+    const found = reports.flatMap(({ path, report }) => {
+      const passes = report['passes'] as RunReport['passes'];
+      const evaluation = report['evaluation'] as Partial<RunReport['evaluation']> | undefined;
+      const max = evaluation?.confirmation?.maxPasses ?? 0;
+      const keys = ['endpoints', 'steps'].flatMap((field) =>
+        Object.values((report[field] ?? {}) as Record<string, { perPass?: { pass: number }[] }>),
+      );
+      const last = Math.max(1, ...keys.flatMap((k) => (k.perPass ?? []).map((p) => p.pass)));
+      return passes.planned === 1 && passes.completed <= 1 + max && last <= 1 + max
+        ? []
+        : [
+            `${path}: passes ${JSON.stringify(passes)}, pass ${String(last)}, ${String(max)} confirmation passes at most`,
+          ];
+    });
+    expect(found).toEqual([]);
+  });
+
   test('12-AC-08 the warnings of console/failed-run.json equal the output of the current code', () => {
     const report = (
       JSON.parse(readFileSync(join(GOLDEN_DIR, 'console', 'failed-run.json'), 'utf8')) as {

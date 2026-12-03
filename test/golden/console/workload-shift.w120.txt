@@ -1,5 +1,5 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-playwright-performance-regression · mode: test · 10 tests (10 passed, 0 failed) · main@abc123
+playwright-performance-regression · mode: test · 2 tests (2 passed, 0 failed) · main@abc123
 
 ℹ Information (1): THRESHOLDS_WORKLOAD_SHIFT — details in the report (Warnings).
 
@@ -10,11 +10,11 @@ Environment: not measured (fewer than 5 endpoints with a usual time).
 ┌────┬──────────────────┬──────────────────────────────────────────────────────────────────────────────┬───────────────┐
 │    │ endpoint         │ what changed                                                                 │ result        │
 ├────┼──────────────────┼──────────────────────────────────────────────────────────────────────────────┼───────────────┤
-│ ❌ │ GET /api/search  │ median: usually 300 ms, limit 350 ms → 419 ms (×1.4; 3 of 3 passes); called  │ fails the run │
-│    │                  │ 2 times per pass instead of 4                                                │               │
-│ ❌ │ GET /api/tickets │ median: usually 220 ms, limit 270 ms → 308 ms (×1.4; 3 of 3 passes)          │ fails the run │
+│ ❌ │ GET /api/search  │ median: usually 300 ms, limit 350 ms → 422 ms (×1.41; 3 of 3 passes); called │ fails the run │
+│    │                  │ 1 time per pass instead of 4                                                 │               │
+│ ❌ │ GET /api/tickets │ median: usually 220 ms, limit 270 ms → 311 ms (×1.41; 3 of 3 passes)         │ fails the run │
 └────┴──────────────────┴──────────────────────────────────────────────────────────────────────────────┴───────────────┘
-  slowest: GET /api/search — 425 ms in "search › finds a ticket" (tests/search.spec.ts:20)
+  slowest: GET /api/search — 422 ms in "search › finds a ticket" (tests/search.spec.ts:20)
   slowest: GET /api/tickets — 315 ms in "tickets › opens the list" (tests/app.spec.ts:12)
 Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/performance-testing-101.md#glossary
 

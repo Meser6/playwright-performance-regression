@@ -195,30 +195,77 @@
     "endpoints": {
       "GET /api/shard1": {
         "cold": {
-          "count": 3,
+          "count": 1,
           "durations": [
-            105,
-            112,
-            108
+            102
           ],
-          "excluded": false,
-          "max": 112,
-          "ratio": 1.04,
-          "reason": "too-few-samples",
+          "excluded": true,
+          "max": 102,
+          "ratio": 1.01,
+          "reason": null,
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 18,
+            "line": 5,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › filters the list"
+            "title": "tickets › opens the list"
           },
-          "warmP50": 108
+          "warmP50": 101
         },
         "count": 6,
         "errorCount": 0,
         "evaluation": {
-          "baseline": null,
+          "baseline": {
+            "approximate": false,
+            "center": 100,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
+            {
+              "actual": 101,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 101,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 150,
+                    "n": 5,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 150,
+              "n": 5,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 1,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": 0.01,
+                "normalized": 101,
+                "normalizedRatio": 1.01,
+                "ratio": 1.01
+              },
+              "usage": 0.6733
+            },
             {
               "actual": 0,
               "blocking": false,
@@ -228,105 +275,124 @@
               "passed": true,
               "rule": "errors",
               "usage": 0
+            },
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 0,
+              "passed": true,
+              "rule": "nonSuccess",
+              "usage": 0
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxMedian": 2000,
-            "maxNonSuccessRate": null
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
           "result": "pass",
-          "thresholdSource": "default",
-          "workload": null
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 60,
+              "passes": 10,
+              "share": 0.25,
+              "successCount": 60,
+              "workers": 1
+            },
+            "now": {
+              "count": 6,
+              "passes": 1,
+              "share": 0.25,
+              "successCount": 5,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            4,
+            2,
+            1,
             2
           ],
           "edges": [
+            95.32,
+            100,
             104.9,
-            110.1,
-            115.5
+            110.1
           ]
         },
         "nonSuccessCount": 0,
         "perPass": [
           {
-            "median": 105,
-            "n": 2,
-            "pass": 2
-          },
-          {
-            "median": 112,
-            "n": 2,
-            "pass": 3
-          },
-          {
-            "median": 108,
-            "n": 2,
-            "pass": 4
+            "median": 101,
+            "n": 5,
+            "pass": 1
           }
         ],
         "samples": {
-          "retained": 6,
+          "retained": 5,
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 112,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 105,
+            "startedAt": "2026-11-26T10:00:05.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
               "line": 5,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "tickets › opens the list"
             }
           },
           {
-            "duration": 112,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 105,
+            "startedAt": "2026-11-26T10:00:14.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
               "line": 18,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "tickets › filters the list"
             }
           },
           {
-            "duration": 108,
-            "startedAt": "2026-11-26T10:02:01.000Z",
+            "duration": 101,
+            "startedAt": "2026-11-26T10:00:15.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
-              "line": 5,
+              "line": 18,
               "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "tickets › opens the list"
+              "repeatEachIndex": 0,
+              "title": "tickets › filters the list"
             }
           }
         ],
         "stats": {
-          "avg": 108.3,
-          "max": 112,
-          "min": 105,
+          "avg": 101.4,
+          "max": 105,
+          "min": 98,
           "percentiles": {
-            "p50": 108,
-            "p90": 112,
-            "p95": 112,
-            "p99": 112
+            "p50": 101,
+            "p90": 105,
+            "p95": 105,
+            "p99": 105
           }
         },
         "statuses": {
           "200": 6
         },
-        "successCount": 6,
+        "successCount": 5,
         "testCount": 2,
         "timeSources": {
           "browser": 6,
@@ -349,37 +415,92 @@
           }
         ],
         "ttfb": {
-          "otherP50": 43.2,
-          "p50": 64.8,
-          "p95": 67.2
+          "otherP50": 40.4,
+          "p50": 60.6,
+          "p95": 63
         }
       },
       "GET /api/shard2": {
         "cold": {
-          "count": 3,
+          "count": 1,
           "durations": [
-            125,
-            132,
-            128
+            192
           ],
-          "excluded": false,
-          "max": 132,
-          "ratio": 1.03,
-          "reason": "too-few-samples",
+          "excluded": true,
+          "max": 192,
+          "ratio": 1.01,
+          "reason": null,
           "test": {
             "file": "tests/admin.spec.ts",
-            "line": 21,
+            "line": 7,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "admin › exports the tickets"
+            "title": "admin › opens the tickets"
           },
-          "warmP50": 128
+          "warmP50": 191
         },
         "count": 6,
         "errorCount": 0,
         "evaluation": {
-          "baseline": null,
+          "baseline": {
+            "approximate": false,
+            "center": 100,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
+            {
+              "actual": 191,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 1,
+                "passes": [
+                  {
+                    "actual": 191,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 150,
+                    "n": 5,
+                    "pass": 1
+                  },
+                  {
+                    "actual": 101,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 150,
+                    "n": 5,
+                    "pass": 2
+                  }
+                ],
+                "required": 3,
+                "shard": 2,
+                "status": "not-confirmed"
+              },
+              "limit": 150,
+              "n": 5,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 91,
+                "exceeded": true,
+                "factor": 1,
+                "logRatio": 0.6471,
+                "normalized": 191,
+                "normalizedRatio": 1.91,
+                "ratio": 1.91
+              },
+              "usage": 1.2733
+            },
             {
               "actual": 0,
               "blocking": false,
@@ -389,105 +510,125 @@
               "passed": true,
               "rule": "errors",
               "usage": 0
+            },
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 0,
+              "passed": true,
+              "rule": "nonSuccess",
+              "usage": 0
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxMedian": 2000,
-            "maxNonSuccessRate": null
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
           "result": "pass",
-          "thresholdSource": "default",
-          "workload": null
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 60,
+              "passes": 10,
+              "share": 0.25,
+              "successCount": 60,
+              "workers": 1
+            },
+            "now": {
+              "count": 6,
+              "passes": 1,
+              "share": 0.25,
+              "successCount": 5,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            2,
-            4
+            5
           ],
           "edges": [
-            121.2,
-            127.1,
-            133.4
+            186.6,
+            195.7
           ]
         },
         "nonSuccessCount": 0,
         "perPass": [
           {
-            "median": 125,
-            "n": 2,
-            "pass": 5
+            "median": 191,
+            "n": 5,
+            "pass": 1
           },
           {
-            "median": 132,
-            "n": 2,
-            "pass": 6
-          },
-          {
-            "median": 128,
-            "n": 2,
-            "pass": 7
+            "median": 101,
+            "n": 5,
+            "pass": 2
           }
         ],
         "samples": {
-          "retained": 6,
+          "retained": 5,
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 132,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 195,
+            "startedAt": "2026-11-26T10:00:06.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
               "line": 7,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "admin › opens the tickets"
             }
           },
           {
-            "duration": 132,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 195,
+            "startedAt": "2026-11-26T10:00:15.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
               "line": 21,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "admin › exports the tickets"
             }
           },
           {
-            "duration": 128,
-            "startedAt": "2026-11-26T10:02:01.000Z",
+            "duration": 191,
+            "startedAt": "2026-11-26T10:00:16.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
-              "line": 7,
+              "line": 21,
               "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "admin › opens the tickets"
+              "repeatEachIndex": 0,
+              "title": "admin › exports the tickets"
             }
           }
         ],
         "stats": {
-          "avg": 128.3,
-          "max": 132,
-          "min": 125,
+          "avg": 191.4,
+          "max": 195,
+          "min": 188,
           "percentiles": {
-            "p50": 128,
-            "p90": 132,
-            "p95": 132,
-            "p99": 132
+            "p50": 191,
+            "p90": 195,
+            "p95": 195,
+            "p99": 195
           }
         },
         "statuses": {
           "200": 6
         },
-        "successCount": 6,
+        "successCount": 5,
         "testCount": 2,
         "timeSources": {
           "browser": 6,
@@ -510,39 +651,85 @@
           }
         ],
         "ttfb": {
-          "otherP50": 51.2,
-          "p50": 76.8,
-          "p95": 79.2
+          "otherP50": 76.4,
+          "p50": 114.6,
+          "p95": 117
         }
       },
       "GET /api/tickets": {
         "cold": {
-          "count": 6,
+          "count": 2,
           "durations": [
             1300,
-            118,
-            125,
-            1400,
-            125
+            1400
           ],
-          "excluded": false,
+          "excluded": true,
           "max": 1400,
-          "ratio": 11.2,
-          "reason": "too-few-samples",
+          "ratio": 11.86,
+          "reason": null,
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 18,
+            "line": 5,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › filters the list"
+            "title": "tickets › opens the list"
           },
-          "warmP50": 125
+          "warmP50": 118
         },
         "count": 12,
         "errorCount": 0,
         "evaluation": {
-          "baseline": null,
+          "baseline": {
+            "approximate": false,
+            "center": 120,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
+            {
+              "actual": 118,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 118,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 170,
+                    "n": 10,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 170,
+              "n": 10,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": -2,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": -0.0168,
+                "normalized": 118,
+                "normalizedRatio": 0.98,
+                "ratio": 0.98
+              },
+              "usage": 0.6941
+            },
             {
               "actual": 0,
               "blocking": false,
@@ -552,124 +739,79 @@
               "passed": true,
               "rule": "errors",
               "usage": 0
+            },
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 12,
+              "observed": 0,
+              "passed": true,
+              "rule": "nonSuccess",
+              "usage": 0
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxMedian": 2000,
-            "maxNonSuccessRate": null
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
           "result": "pass",
-          "thresholdSource": "default",
-          "workload": null
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 120,
+              "passes": 10,
+              "share": 0.5,
+              "successCount": 120,
+              "workers": 1
+            },
+            "now": {
+              "count": 12,
+              "passes": 1,
+              "share": 0.5,
+              "successCount": 10,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            8,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            2,
-            2
+            10
           ],
           "edges": [
             115.5,
-            127.1,
-            139.9,
-            154,
-            169.5,
-            186.6,
-            205.4,
-            226,
-            248.8,
-            273.8,
-            301.4,
-            331.8,
-            365.2,
-            401.9,
-            442.4,
-            487,
-            536,
-            590,
-            649.4,
-            714.8,
-            786.7,
-            866,
-            953.2,
-            1049,
-            1155,
-            1271,
-            1399,
-            1540
+            121.2
           ]
         },
         "nonSuccessCount": 0,
         "perPass": [
           {
-            "median": 1300,
-            "n": 2,
-            "pass": 2
-          },
-          {
             "median": 118,
-            "n": 2,
-            "pass": 3
+            "n": 10,
+            "pass": 1
           },
           {
-            "median": 125,
-            "n": 2,
-            "pass": 4
-          },
-          {
-            "median": 1400,
-            "n": 2,
-            "pass": 5
-          },
-          {
-            "median": 125,
-            "n": 2,
-            "pass": 6
-          },
-          {
-            "median": 121,
-            "n": 2,
-            "pass": 7
+            "median": 123,
+            "n": 5,
+            "pass": 2
           }
         ],
         "samples": {
-          "retained": 12,
+          "retained": 10,
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 1400,
-            "startedAt": "2026-11-26T10:00:00.000Z",
+            "duration": 121,
+            "startedAt": "2026-11-26T10:00:02.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
               "line": 7,
@@ -679,19 +821,8 @@
             }
           },
           {
-            "duration": 1400,
-            "startedAt": "2026-11-26T10:00:00.000Z",
-            "test": {
-              "file": "tests/admin.spec.ts",
-              "line": 21,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "admin › exports the tickets"
-            }
-          },
-          {
-            "duration": 1300,
-            "startedAt": "2026-11-26T10:00:00.000Z",
+            "duration": 121,
+            "startedAt": "2026-11-26T10:00:01.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
               "line": 5,
@@ -699,23 +830,34 @@
               "repeatEachIndex": 0,
               "title": "tickets › opens the list"
             }
+          },
+          {
+            "duration": 120,
+            "startedAt": "2026-11-26T10:00:03.000Z",
+            "test": {
+              "file": "tests/admin.spec.ts",
+              "line": 7,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "admin › opens the tickets"
+            }
           }
         ],
         "stats": {
-          "avg": 531.5,
-          "max": 1400,
-          "min": 118,
+          "avg": 118.4,
+          "max": 121,
+          "min": 116,
           "percentiles": {
-            "p50": 125,
-            "p90": 1390,
-            "p95": 1400,
-            "p99": 1400
+            "p50": 118,
+            "p90": 121,
+            "p95": 121,
+            "p99": 121
           }
         },
         "statuses": {
           "200": 12
         },
-        "successCount": 12,
+        "successCount": 10,
         "testCount": 4,
         "timeSources": {
           "browser": 12,
@@ -752,9 +894,9 @@
           }
         ],
         "ttfb": {
-          "otherP50": 50,
-          "p50": 75,
-          "p95": 840
+          "otherP50": 47.2,
+          "p50": 70.8,
+          "p95": 72.6
         }
       }
     },
@@ -762,11 +904,29 @@
     "evaluation": {
       "confirmation": {
         "confirmed": 0,
-        "exceededInMainPass": 0,
+        "exceededInMainPass": 1,
         "maxPasses": 2,
         "mode": "extra-passes",
-        "notConfirmed": 0,
-        "passes": [],
+        "notConfirmed": 1,
+        "passes": [
+          {
+            "exceeded": 0,
+            "extra": true,
+            "failedOnlyHere": 0,
+            "finishedAt": "2026-11-26T10:01:31.000Z",
+            "keys": 1,
+            "pass": 2,
+            "shard": 2,
+            "startedAt": "2026-11-26T10:01:01.000Z",
+            "status": "completed",
+            "tests": {
+              "expected": 2,
+              "flaky": 0,
+              "skipped": 0,
+              "unexpected": 0
+            }
+          }
+        ],
         "singlePass": 0,
         "unresolved": 0
       },
@@ -775,8 +935,8 @@
           "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
-          "fromDefaults": 3,
-          "fromFile": 0,
+          "fromDefaults": 0,
+          "fromFile": 3,
           "keys": 3,
           "lowSensitivity": 0,
           "muted": 0,
@@ -784,7 +944,7 @@
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
-          "withBaseline": 0
+          "withBaseline": 3
         },
         "step": {
           "approximate": 0,
@@ -802,7 +962,68 @@
           "withBaseline": 0
         }
       },
-      "environment": [],
+      "environment": [
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 3,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.01,
+          "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": -0.0034,
+          "pass": 1,
+          "shard": 1,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.3151,
+          "pass": 1,
+          "shard": 2,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.0173,
+          "pass": 2,
+          "shard": 2,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        }
+      ],
       "gateEnabled": true,
       "status": "passed"
     },
@@ -825,9 +1046,9 @@
       }
     ],
     "passes": {
-      "completed": 3,
+      "completed": 1,
       "failed": [],
-      "planned": 3
+      "planned": 1
     },
     "playwright": {
       "version": "1.57.0"
@@ -862,16 +1083,16 @@
           },
           "index": 1,
           "passes": {
-            "completed": 3,
+            "completed": 1,
             "failed": [],
-            "planned": 3
+            "planned": 1
           },
           "runId": "2026-11-27T10-00-00-00a1",
           "samples": 12,
           "startedAt": "2026-11-18T10:00:00.000Z",
           "status": "passed",
           "tests": {
-            "expected": 6,
+            "expected": 2,
             "flaky": 0,
             "skipped": 0,
             "status": "passed",
@@ -891,16 +1112,16 @@
           },
           "index": 2,
           "passes": {
-            "completed": 3,
+            "completed": 2,
             "failed": [],
-            "planned": 3
+            "planned": 1
           },
           "runId": "2026-11-27T10-00-01-00a2",
-          "samples": 12,
+          "samples": 24,
           "startedAt": "2026-11-18T10:00:01.000Z",
           "status": "passed",
           "tests": {
-            "expected": 6,
+            "expected": 2,
             "flaky": 0,
             "skipped": 0,
             "status": "passed",
@@ -919,7 +1140,7 @@
       "tests": [
         {
           "errorCount": 0,
-          "executions": 3,
+          "executions": 1,
           "file": "tests/admin.spec.ts",
           "keyCount": 2,
           "line": 7,
@@ -931,47 +1152,21 @@
             {
               "count": 3,
               "key": "GET /api/tickets",
-              "totalMs": 1646
+              "totalMs": 1641
             },
             {
               "count": 3,
               "key": "GET /api/shard2",
-              "totalMs": 385
+              "totalMs": 575
             }
           ],
-          "totalMs": 2031,
+          "totalMs": 2216,
           "violatedKeyCount": 0,
           "violatedKeys": []
         },
         {
           "errorCount": 0,
-          "executions": 3,
-          "file": "tests/admin.spec.ts",
-          "keyCount": 2,
-          "line": 21,
-          "maxRequestMs": 1400,
-          "project": "chromium",
-          "requestCount": 6,
-          "title": "admin › exports the tickets",
-          "topKeys": [
-            {
-              "count": 3,
-              "key": "GET /api/tickets",
-              "totalMs": 1646
-            },
-            {
-              "count": 3,
-              "key": "GET /api/shard2",
-              "totalMs": 385
-            }
-          ],
-          "totalMs": 2031,
-          "violatedKeyCount": 0,
-          "violatedKeys": []
-        },
-        {
-          "errorCount": 0,
-          "executions": 3,
+          "executions": 1,
           "file": "tests/tickets.spec.ts",
           "keyCount": 2,
           "line": 5,
@@ -983,25 +1178,51 @@
             {
               "count": 3,
               "key": "GET /api/tickets",
-              "totalMs": 1543
+              "totalMs": 1541
             },
             {
               "count": 3,
               "key": "GET /api/shard1",
-              "totalMs": 325
+              "totalMs": 305
             }
           ],
-          "totalMs": 1868,
+          "totalMs": 1846,
           "violatedKeyCount": 0,
           "violatedKeys": []
         },
         {
           "errorCount": 0,
-          "executions": 3,
+          "executions": 1,
+          "file": "tests/admin.spec.ts",
+          "keyCount": 2,
+          "line": 21,
+          "maxRequestMs": 195,
+          "project": "chromium",
+          "requestCount": 6,
+          "title": "admin › exports the tickets",
+          "topKeys": [
+            {
+              "count": 3,
+              "key": "GET /api/shard2",
+              "totalMs": 574
+            },
+            {
+              "count": 3,
+              "key": "GET /api/tickets",
+              "totalMs": 351
+            }
+          ],
+          "totalMs": 925,
+          "violatedKeyCount": 0,
+          "violatedKeys": []
+        },
+        {
+          "errorCount": 0,
+          "executions": 1,
           "file": "tests/tickets.spec.ts",
           "keyCount": 2,
           "line": 18,
-          "maxRequestMs": 1300,
+          "maxRequestMs": 118,
           "project": "chromium",
           "requestCount": 6,
           "title": "tickets › filters the list",
@@ -1009,15 +1230,15 @@
             {
               "count": 3,
               "key": "GET /api/tickets",
-              "totalMs": 1543
+              "totalMs": 351
             },
             {
               "count": 3,
               "key": "GET /api/shard1",
-              "totalMs": 325
+              "totalMs": 304
             }
           ],
-          "totalMs": 1868,
+          "totalMs": 655,
           "violatedKeyCount": 0,
           "violatedKeys": []
         }
@@ -1025,7 +1246,7 @@
       "waterfalls": [
         {
           "omitted": 0,
-          "requestCount": 2,
+          "requestCount": 6,
           "requests": [
             {
               "duration": 1400,
@@ -1034,13 +1255,37 @@
               "status": "200"
             },
             {
-              "duration": 125,
-              "key": "GET /api/shard2",
+              "duration": 121,
+              "key": "GET /api/tickets",
               "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 120,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 192,
+              "key": "GET /api/shard2",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 188,
+              "key": "GET /api/shard2",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
+              "duration": 195,
+              "key": "GET /api/shard2",
+              "offset": 5000,
               "status": "200"
             }
           ],
-          "spanMs": 1400,
+          "spanMs": 5195,
           "test": {
             "file": "tests/admin.spec.ts",
             "line": 7,
@@ -1048,38 +1293,11 @@
             "repeatEachIndex": 0,
             "title": "admin › opens the tickets"
           },
-          "totalMs": 1525
+          "totalMs": 2216
         },
         {
           "omitted": 0,
-          "requestCount": 2,
-          "requests": [
-            {
-              "duration": 1400,
-              "key": "GET /api/tickets",
-              "offset": 0,
-              "status": "200"
-            },
-            {
-              "duration": 125,
-              "key": "GET /api/shard2",
-              "offset": 1000,
-              "status": "200"
-            }
-          ],
-          "spanMs": 1400,
-          "test": {
-            "file": "tests/admin.spec.ts",
-            "line": 21,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "admin › exports the tickets"
-          },
-          "totalMs": 1525
-        },
-        {
-          "omitted": 0,
-          "requestCount": 2,
+          "requestCount": 6,
           "requests": [
             {
               "duration": 1300,
@@ -1088,13 +1306,37 @@
               "status": "200"
             },
             {
+              "duration": 121,
+              "key": "GET /api/tickets",
+              "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 120,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 102,
+              "key": "GET /api/shard1",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 98,
+              "key": "GET /api/shard1",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
               "duration": 105,
               "key": "GET /api/shard1",
-              "offset": 1000,
+              "offset": 5000,
               "status": "200"
             }
           ],
-          "spanMs": 1300,
+          "spanMs": 5105,
           "test": {
             "file": "tests/tickets.spec.ts",
             "line": 5,
@@ -1102,26 +1344,101 @@
             "repeatEachIndex": 0,
             "title": "tickets › opens the list"
           },
-          "totalMs": 1405
+          "totalMs": 1846
         },
         {
           "omitted": 0,
-          "requestCount": 2,
+          "requestCount": 6,
           "requests": [
             {
-              "duration": 1300,
+              "duration": 118,
               "key": "GET /api/tickets",
               "offset": 0,
               "status": "200"
             },
             {
-              "duration": 105,
-              "key": "GET /api/shard1",
+              "duration": 117,
+              "key": "GET /api/tickets",
               "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 116,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 188,
+              "key": "GET /api/shard2",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 195,
+              "key": "GET /api/shard2",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
+              "duration": 191,
+              "key": "GET /api/shard2",
+              "offset": 5000,
               "status": "200"
             }
           ],
-          "spanMs": 1300,
+          "spanMs": 5191,
+          "test": {
+            "file": "tests/admin.spec.ts",
+            "line": 21,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "admin › exports the tickets"
+          },
+          "totalMs": 925
+        },
+        {
+          "omitted": 0,
+          "requestCount": 6,
+          "requests": [
+            {
+              "duration": 118,
+              "key": "GET /api/tickets",
+              "offset": 0,
+              "status": "200"
+            },
+            {
+              "duration": 117,
+              "key": "GET /api/tickets",
+              "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 116,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 98,
+              "key": "GET /api/shard1",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 105,
+              "key": "GET /api/shard1",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
+              "duration": 101,
+              "key": "GET /api/shard1",
+              "offset": 5000,
+              "status": "200"
+            }
+          ],
+          "spanMs": 5101,
           "test": {
             "file": "tests/tickets.spec.ts",
             "line": 18,
@@ -1129,12 +1446,12 @@
             "repeatEachIndex": 0,
             "title": "tickets › filters the list"
           },
-          "totalMs": 1405
+          "totalMs": 655
         }
       ]
     },
     "tests": {
-      "expected": 12,
+      "expected": 4,
       "flaky": 0,
       "skipped": 0,
       "status": "passed",
@@ -1142,11 +1459,53 @@
     },
     "thresholdFiles": [
       {
-        "generated": null,
+        "generated": {
+          "browsers": [
+            "chromium"
+          ],
+          "coldSamples": 1,
+          "derivation": {
+            "fallbackSpread": 0.2,
+            "frequentMinSamplesPerPass": 3,
+            "margins": {
+              "errors": {
+                "add": 0.02,
+                "factor": 1.5,
+                "min": 0.05
+              },
+              "nonSuccess": {
+                "add": 0.02,
+                "factor": 1.5,
+                "min": 0.05
+              }
+            },
+            "preset": "normal"
+          },
+          "env": null,
+          "host": {
+            "arch": "x64",
+            "ci": true,
+            "cpuCount": 4,
+            "cpuModel": "AMD EPYC 7763 64-Core Processor",
+            "platform": "linux"
+          },
+          "normalization": "0123456789abcd",
+          "playwrightVersion": "1.57.0",
+          "shards": 1,
+          "sourcePasses": 10,
+          "sourceRunId": "run-0",
+          "sourceRunStartedAt": "2026-11-17T10:00:00.000Z",
+          "sourceSampleCount": 240,
+          "tool": {
+            "name": "playwright-performance-regression",
+            "version": "0.1.0"
+          },
+          "workers": 1
+        },
         "kind": "api",
         "legacy": null,
         "path": "pw-perf-thresholds.json",
-        "status": "missing",
+        "status": "loaded",
         "unseenKeys": []
       },
       {
@@ -1167,12 +1526,12 @@
       {
         "code": "STATS_COLD_SLOW",
         "hint": "The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.",
-        "message": "1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 125 ms (×11.2)."
+        "message": "1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 118 ms (×11.9)."
       },
       {
-        "code": "THRESHOLDS_FILE_MISSING",
-        "hint": "Derive thresholds with `PW_PERF_MODE=thresholds <your test command>`.",
-        "message": "Thresholds file pw-perf-thresholds.json not found; endpoints are checked with the default limit."
+        "code": "EVAL_NOT_CONFIRMED",
+        "hint": "Nothing to do: a real slowdown repeats in every pass. If the same endpoint shows up again in the next runs, look at it in the report.",
+        "message": "1 endpoint was slower than usual in the main pass but not in the confirmation passes (not confirmed, probably chance): GET /api/shard2."
       }
     ]
   },
@@ -1372,30 +1731,77 @@
     "endpoints": {
       "GET /api/shard1": {
         "cold": {
-          "count": 3,
+          "count": 1,
           "durations": [
-            105,
-            112,
-            108
+            102
           ],
-          "excluded": false,
-          "max": 112,
-          "ratio": 1.04,
-          "reason": "too-few-samples",
+          "excluded": true,
+          "max": 102,
+          "ratio": 1.01,
+          "reason": null,
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 18,
+            "line": 5,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › filters the list"
+            "title": "tickets › opens the list"
           },
-          "warmP50": 108
+          "warmP50": 101
         },
         "count": 6,
         "errorCount": 0,
         "evaluation": {
-          "baseline": null,
+          "baseline": {
+            "approximate": false,
+            "center": 100,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
+            {
+              "actual": 101,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 101,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 150,
+                    "n": 5,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 150,
+              "n": 5,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 1,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": 0.01,
+                "normalized": 101,
+                "normalizedRatio": 1.01,
+                "ratio": 1.01
+              },
+              "usage": 0.6733
+            },
             {
               "actual": 0,
               "blocking": false,
@@ -1405,112 +1811,130 @@
               "passed": true,
               "rule": "errors",
               "usage": 0
+            },
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 0,
+              "passed": true,
+              "rule": "nonSuccess",
+              "usage": 0
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxMedian": 2000,
-            "maxNonSuccessRate": null
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
           "result": "pass",
-          "thresholdSource": "default",
-          "workload": null
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 60,
+              "passes": 10,
+              "share": 0.25,
+              "successCount": 60,
+              "workers": 1
+            },
+            "now": {
+              "count": 6,
+              "passes": 1,
+              "share": 0.25,
+              "successCount": 5,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            4,
+            2,
+            1,
             2
           ],
           "edges": [
+            95.32,
+            100,
             104.9,
-            110.1,
-            115.5
+            110.1
           ]
         },
         "nonSuccessCount": 0,
         "perPass": [
           {
-            "median": 105,
-            "n": 2,
-            "pass": 2
-          },
-          {
-            "median": 112,
-            "n": 2,
-            "pass": 3
-          },
-          {
-            "median": 108,
-            "n": 2,
-            "pass": 4
+            "median": 101,
+            "n": 5,
+            "pass": 1
           }
         ],
         "samples": {
           "durations": [
+            98,
+            98,
+            101,
             105,
-            105,
-            108,
-            108,
-            112,
-            112
+            105
           ],
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 112,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 105,
+            "startedAt": "2026-11-26T10:00:05.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
               "line": 5,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "tickets › opens the list"
             }
           },
           {
-            "duration": 112,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 105,
+            "startedAt": "2026-11-26T10:00:14.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
               "line": 18,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "tickets › filters the list"
             }
           },
           {
-            "duration": 108,
-            "startedAt": "2026-11-26T10:02:01.000Z",
+            "duration": 101,
+            "startedAt": "2026-11-26T10:00:15.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
-              "line": 5,
+              "line": 18,
               "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "tickets › opens the list"
+              "repeatEachIndex": 0,
+              "title": "tickets › filters the list"
             }
           }
         ],
         "stats": {
-          "avg": 108.3,
-          "max": 112,
-          "min": 105,
+          "avg": 101.4,
+          "max": 105,
+          "min": 98,
           "percentiles": {
-            "p50": 108,
-            "p90": 112,
-            "p95": 112,
-            "p99": 112
+            "p50": 101,
+            "p90": 105,
+            "p95": 105,
+            "p99": 105
           }
         },
         "statuses": {
           "200": 6
         },
-        "successCount": 6,
+        "successCount": 5,
         "testCount": 2,
         "timeSources": {
           "browser": 6,
@@ -1533,37 +1957,92 @@
           }
         ],
         "ttfb": {
-          "otherP50": 43.2,
-          "p50": 64.8,
-          "p95": 67.2
+          "otherP50": 40.4,
+          "p50": 60.6,
+          "p95": 63
         }
       },
       "GET /api/shard2": {
         "cold": {
-          "count": 3,
+          "count": 1,
           "durations": [
-            125,
-            132,
-            128
+            192
           ],
-          "excluded": false,
-          "max": 132,
-          "ratio": 1.03,
-          "reason": "too-few-samples",
+          "excluded": true,
+          "max": 192,
+          "ratio": 1.01,
+          "reason": null,
           "test": {
             "file": "tests/admin.spec.ts",
-            "line": 21,
+            "line": 7,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "admin › exports the tickets"
+            "title": "admin › opens the tickets"
           },
-          "warmP50": 128
+          "warmP50": 191
         },
         "count": 6,
         "errorCount": 0,
         "evaluation": {
-          "baseline": null,
+          "baseline": {
+            "approximate": false,
+            "center": 100,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
+            {
+              "actual": 191,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 1,
+                "passes": [
+                  {
+                    "actual": 191,
+                    "exceeded": true,
+                    "factor": 1,
+                    "limit": 150,
+                    "n": 5,
+                    "pass": 1
+                  },
+                  {
+                    "actual": 101,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 150,
+                    "n": 5,
+                    "pass": 2
+                  }
+                ],
+                "required": 3,
+                "shard": 2,
+                "status": "not-confirmed"
+              },
+              "limit": 150,
+              "n": 5,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 91,
+                "exceeded": true,
+                "factor": 1,
+                "logRatio": 0.6471,
+                "normalized": 191,
+                "normalizedRatio": 1.91,
+                "ratio": 1.91
+              },
+              "usage": 1.2733
+            },
             {
               "actual": 0,
               "blocking": false,
@@ -1573,112 +2052,131 @@
               "passed": true,
               "rule": "errors",
               "usage": 0
+            },
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 0,
+              "passed": true,
+              "rule": "nonSuccess",
+              "usage": 0
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxMedian": 2000,
-            "maxNonSuccessRate": null
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
           "result": "pass",
-          "thresholdSource": "default",
-          "workload": null
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 60,
+              "passes": 10,
+              "share": 0.25,
+              "successCount": 60,
+              "workers": 1
+            },
+            "now": {
+              "count": 6,
+              "passes": 1,
+              "share": 0.25,
+              "successCount": 5,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            2,
-            4
+            5
           ],
           "edges": [
-            121.2,
-            127.1,
-            133.4
+            186.6,
+            195.7
           ]
         },
         "nonSuccessCount": 0,
         "perPass": [
           {
-            "median": 125,
-            "n": 2,
-            "pass": 5
+            "median": 191,
+            "n": 5,
+            "pass": 1
           },
           {
-            "median": 132,
-            "n": 2,
-            "pass": 6
-          },
-          {
-            "median": 128,
-            "n": 2,
-            "pass": 7
+            "median": 101,
+            "n": 5,
+            "pass": 2
           }
         ],
         "samples": {
           "durations": [
-            125,
-            125,
-            128,
-            128,
-            132,
-            132
+            188,
+            188,
+            191,
+            195,
+            195
           ],
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 132,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 195,
+            "startedAt": "2026-11-26T10:00:06.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
               "line": 7,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "admin › opens the tickets"
             }
           },
           {
-            "duration": 132,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 195,
+            "startedAt": "2026-11-26T10:00:15.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
               "line": 21,
               "project": "chromium",
-              "repeatEachIndex": 1,
+              "repeatEachIndex": 0,
               "title": "admin › exports the tickets"
             }
           },
           {
-            "duration": 128,
-            "startedAt": "2026-11-26T10:02:01.000Z",
+            "duration": 191,
+            "startedAt": "2026-11-26T10:00:16.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
-              "line": 7,
+              "line": 21,
               "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "admin › opens the tickets"
+              "repeatEachIndex": 0,
+              "title": "admin › exports the tickets"
             }
           }
         ],
         "stats": {
-          "avg": 128.3,
-          "max": 132,
-          "min": 125,
+          "avg": 191.4,
+          "max": 195,
+          "min": 188,
           "percentiles": {
-            "p50": 128,
-            "p90": 132,
-            "p95": 132,
-            "p99": 132
+            "p50": 191,
+            "p90": 195,
+            "p95": 195,
+            "p99": 195
           }
         },
         "statuses": {
           "200": 6
         },
-        "successCount": 6,
+        "successCount": 5,
         "testCount": 2,
         "timeSources": {
           "browser": 6,
@@ -1701,39 +2199,85 @@
           }
         ],
         "ttfb": {
-          "otherP50": 51.2,
-          "p50": 76.8,
-          "p95": 79.2
+          "otherP50": 76.4,
+          "p50": 114.6,
+          "p95": 117
         }
       },
       "GET /api/tickets": {
         "cold": {
-          "count": 6,
+          "count": 2,
           "durations": [
             1300,
-            118,
-            125,
-            1400,
-            125
+            1400
           ],
-          "excluded": false,
+          "excluded": true,
           "max": 1400,
-          "ratio": 11.2,
-          "reason": "too-few-samples",
+          "ratio": 11.86,
+          "reason": null,
           "test": {
             "file": "tests/tickets.spec.ts",
-            "line": 18,
+            "line": 5,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "tickets › filters the list"
+            "title": "tickets › opens the list"
           },
-          "warmP50": 125
+          "warmP50": 118
         },
         "count": 12,
         "errorCount": 0,
         "evaluation": {
-          "baseline": null,
+          "baseline": {
+            "approximate": false,
+            "center": 120,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
+            {
+              "actual": 118,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 118,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 170,
+                    "n": 10,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 170,
+              "n": 10,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": -2,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": -0.0168,
+                "normalized": 118,
+                "normalizedRatio": 0.98,
+                "ratio": 0.98
+              },
+              "usage": 0.6941
+            },
             {
               "actual": 0,
               "blocking": false,
@@ -1743,137 +2287,90 @@
               "passed": true,
               "rule": "errors",
               "usage": 0
+            },
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 12,
+              "observed": 0,
+              "passed": true,
+              "rule": "nonSuccess",
+              "usage": 0
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxMedian": 2000,
-            "maxNonSuccessRate": null
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
           "result": "pass",
-          "thresholdSource": "default",
-          "workload": null
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 120,
+              "passes": 10,
+              "share": 0.5,
+              "successCount": 120,
+              "workers": 1
+            },
+            "now": {
+              "count": 12,
+              "passes": 1,
+              "share": 0.5,
+              "successCount": 10,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            8,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            2,
-            2
+            10
           ],
           "edges": [
             115.5,
-            127.1,
-            139.9,
-            154,
-            169.5,
-            186.6,
-            205.4,
-            226,
-            248.8,
-            273.8,
-            301.4,
-            331.8,
-            365.2,
-            401.9,
-            442.4,
-            487,
-            536,
-            590,
-            649.4,
-            714.8,
-            786.7,
-            866,
-            953.2,
-            1049,
-            1155,
-            1271,
-            1399,
-            1540
+            121.2
           ]
         },
         "nonSuccessCount": 0,
         "perPass": [
           {
-            "median": 1300,
-            "n": 2,
-            "pass": 2
-          },
-          {
             "median": 118,
-            "n": 2,
-            "pass": 3
+            "n": 10,
+            "pass": 1
           },
           {
-            "median": 125,
-            "n": 2,
-            "pass": 4
-          },
-          {
-            "median": 1400,
-            "n": 2,
-            "pass": 5
-          },
-          {
-            "median": 125,
-            "n": 2,
-            "pass": 6
-          },
-          {
-            "median": 121,
-            "n": 2,
-            "pass": 7
+            "median": 123,
+            "n": 5,
+            "pass": 2
           }
         ],
         "samples": {
           "durations": [
+            116,
+            116,
+            117,
+            117,
             118,
             118,
+            120,
+            120,
             121,
-            121,
-            125,
-            125,
-            125,
-            125,
-            1300,
-            1300,
-            1400,
-            1400
+            121
           ],
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 1400,
-            "startedAt": "2026-11-26T10:00:00.000Z",
+            "duration": 121,
+            "startedAt": "2026-11-26T10:00:02.000Z",
             "test": {
               "file": "tests/admin.spec.ts",
               "line": 7,
@@ -1883,19 +2380,8 @@
             }
           },
           {
-            "duration": 1400,
-            "startedAt": "2026-11-26T10:00:00.000Z",
-            "test": {
-              "file": "tests/admin.spec.ts",
-              "line": 21,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "admin › exports the tickets"
-            }
-          },
-          {
-            "duration": 1300,
-            "startedAt": "2026-11-26T10:00:00.000Z",
+            "duration": 121,
+            "startedAt": "2026-11-26T10:00:01.000Z",
             "test": {
               "file": "tests/tickets.spec.ts",
               "line": 5,
@@ -1903,23 +2389,34 @@
               "repeatEachIndex": 0,
               "title": "tickets › opens the list"
             }
+          },
+          {
+            "duration": 120,
+            "startedAt": "2026-11-26T10:00:03.000Z",
+            "test": {
+              "file": "tests/admin.spec.ts",
+              "line": 7,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "admin › opens the tickets"
+            }
           }
         ],
         "stats": {
-          "avg": 531.5,
-          "max": 1400,
-          "min": 118,
+          "avg": 118.4,
+          "max": 121,
+          "min": 116,
           "percentiles": {
-            "p50": 125,
-            "p90": 1390,
-            "p95": 1400,
-            "p99": 1400
+            "p50": 118,
+            "p90": 121,
+            "p95": 121,
+            "p99": 121
           }
         },
         "statuses": {
           "200": 12
         },
-        "successCount": 12,
+        "successCount": 10,
         "testCount": 4,
         "timeSources": {
           "browser": 12,
@@ -1956,9 +2453,9 @@
           }
         ],
         "ttfb": {
-          "otherP50": 50,
-          "p50": 75,
-          "p95": 840
+          "otherP50": 47.2,
+          "p50": 70.8,
+          "p95": 72.6
         }
       }
     },
@@ -1966,11 +2463,29 @@
     "evaluation": {
       "confirmation": {
         "confirmed": 0,
-        "exceededInMainPass": 0,
+        "exceededInMainPass": 1,
         "maxPasses": 2,
         "mode": "extra-passes",
-        "notConfirmed": 0,
-        "passes": [],
+        "notConfirmed": 1,
+        "passes": [
+          {
+            "exceeded": 0,
+            "extra": true,
+            "failedOnlyHere": 0,
+            "finishedAt": "2026-11-26T10:01:31.000Z",
+            "keys": 1,
+            "pass": 2,
+            "shard": 2,
+            "startedAt": "2026-11-26T10:01:01.000Z",
+            "status": "completed",
+            "tests": {
+              "expected": 2,
+              "flaky": 0,
+              "skipped": 0,
+              "unexpected": 0
+            }
+          }
+        ],
         "singlePass": 0,
         "unresolved": 0
       },
@@ -1979,8 +2494,8 @@
           "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
-          "fromDefaults": 3,
-          "fromFile": 0,
+          "fromDefaults": 0,
+          "fromFile": 3,
           "keys": 3,
           "lowSensitivity": 0,
           "muted": 0,
@@ -1988,7 +2503,7 @@
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
-          "withBaseline": 0
+          "withBaseline": 3
         },
         "step": {
           "approximate": 0,
@@ -2006,7 +2521,68 @@
           "withBaseline": 0
         }
       },
-      "environment": [],
+      "environment": [
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 3,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.01,
+          "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": -0.0034,
+          "pass": 1,
+          "shard": 1,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.3151,
+          "pass": 1,
+          "shard": 2,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": 0.0173,
+          "pass": 2,
+          "shard": 2,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        }
+      ],
       "gateEnabled": true,
       "status": "passed"
     },
@@ -2029,9 +2605,9 @@
       }
     ],
     "passes": {
-      "completed": 3,
+      "completed": 1,
       "failed": [],
-      "planned": 3
+      "planned": 1
     },
     "playwright": {
       "version": "1.57.0"
@@ -2066,16 +2642,16 @@
           },
           "index": 1,
           "passes": {
-            "completed": 3,
+            "completed": 1,
             "failed": [],
-            "planned": 3
+            "planned": 1
           },
           "runId": "2026-11-27T10-00-00-00a1",
           "samples": 12,
           "startedAt": "2026-11-18T10:00:00.000Z",
           "status": "passed",
           "tests": {
-            "expected": 6,
+            "expected": 2,
             "flaky": 0,
             "skipped": 0,
             "status": "passed",
@@ -2095,16 +2671,16 @@
           },
           "index": 2,
           "passes": {
-            "completed": 3,
+            "completed": 2,
             "failed": [],
-            "planned": 3
+            "planned": 1
           },
           "runId": "2026-11-27T10-00-01-00a2",
-          "samples": 12,
+          "samples": 24,
           "startedAt": "2026-11-18T10:00:01.000Z",
           "status": "passed",
           "tests": {
-            "expected": 6,
+            "expected": 2,
             "flaky": 0,
             "skipped": 0,
             "status": "passed",
@@ -2123,7 +2699,7 @@
       "tests": [
         {
           "errorCount": 0,
-          "executions": 3,
+          "executions": 1,
           "file": "tests/admin.spec.ts",
           "keyCount": 2,
           "line": 7,
@@ -2135,47 +2711,21 @@
             {
               "count": 3,
               "key": "GET /api/tickets",
-              "totalMs": 1646
+              "totalMs": 1641
             },
             {
               "count": 3,
               "key": "GET /api/shard2",
-              "totalMs": 385
+              "totalMs": 575
             }
           ],
-          "totalMs": 2031,
+          "totalMs": 2216,
           "violatedKeyCount": 0,
           "violatedKeys": []
         },
         {
           "errorCount": 0,
-          "executions": 3,
-          "file": "tests/admin.spec.ts",
-          "keyCount": 2,
-          "line": 21,
-          "maxRequestMs": 1400,
-          "project": "chromium",
-          "requestCount": 6,
-          "title": "admin › exports the tickets",
-          "topKeys": [
-            {
-              "count": 3,
-              "key": "GET /api/tickets",
-              "totalMs": 1646
-            },
-            {
-              "count": 3,
-              "key": "GET /api/shard2",
-              "totalMs": 385
-            }
-          ],
-          "totalMs": 2031,
-          "violatedKeyCount": 0,
-          "violatedKeys": []
-        },
-        {
-          "errorCount": 0,
-          "executions": 3,
+          "executions": 1,
           "file": "tests/tickets.spec.ts",
           "keyCount": 2,
           "line": 5,
@@ -2187,25 +2737,51 @@
             {
               "count": 3,
               "key": "GET /api/tickets",
-              "totalMs": 1543
+              "totalMs": 1541
             },
             {
               "count": 3,
               "key": "GET /api/shard1",
-              "totalMs": 325
+              "totalMs": 305
             }
           ],
-          "totalMs": 1868,
+          "totalMs": 1846,
           "violatedKeyCount": 0,
           "violatedKeys": []
         },
         {
           "errorCount": 0,
-          "executions": 3,
+          "executions": 1,
+          "file": "tests/admin.spec.ts",
+          "keyCount": 2,
+          "line": 21,
+          "maxRequestMs": 195,
+          "project": "chromium",
+          "requestCount": 6,
+          "title": "admin › exports the tickets",
+          "topKeys": [
+            {
+              "count": 3,
+              "key": "GET /api/shard2",
+              "totalMs": 574
+            },
+            {
+              "count": 3,
+              "key": "GET /api/tickets",
+              "totalMs": 351
+            }
+          ],
+          "totalMs": 925,
+          "violatedKeyCount": 0,
+          "violatedKeys": []
+        },
+        {
+          "errorCount": 0,
+          "executions": 1,
           "file": "tests/tickets.spec.ts",
           "keyCount": 2,
           "line": 18,
-          "maxRequestMs": 1300,
+          "maxRequestMs": 118,
           "project": "chromium",
           "requestCount": 6,
           "title": "tickets › filters the list",
@@ -2213,15 +2789,15 @@
             {
               "count": 3,
               "key": "GET /api/tickets",
-              "totalMs": 1543
+              "totalMs": 351
             },
             {
               "count": 3,
               "key": "GET /api/shard1",
-              "totalMs": 325
+              "totalMs": 304
             }
           ],
-          "totalMs": 1868,
+          "totalMs": 655,
           "violatedKeyCount": 0,
           "violatedKeys": []
         }
@@ -2229,7 +2805,7 @@
       "waterfalls": [
         {
           "omitted": 0,
-          "requestCount": 2,
+          "requestCount": 6,
           "requests": [
             {
               "duration": 1400,
@@ -2238,13 +2814,37 @@
               "status": "200"
             },
             {
-              "duration": 125,
-              "key": "GET /api/shard2",
+              "duration": 121,
+              "key": "GET /api/tickets",
               "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 120,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 192,
+              "key": "GET /api/shard2",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 188,
+              "key": "GET /api/shard2",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
+              "duration": 195,
+              "key": "GET /api/shard2",
+              "offset": 5000,
               "status": "200"
             }
           ],
-          "spanMs": 1400,
+          "spanMs": 5195,
           "test": {
             "file": "tests/admin.spec.ts",
             "line": 7,
@@ -2252,38 +2852,11 @@
             "repeatEachIndex": 0,
             "title": "admin › opens the tickets"
           },
-          "totalMs": 1525
+          "totalMs": 2216
         },
         {
           "omitted": 0,
-          "requestCount": 2,
-          "requests": [
-            {
-              "duration": 1400,
-              "key": "GET /api/tickets",
-              "offset": 0,
-              "status": "200"
-            },
-            {
-              "duration": 125,
-              "key": "GET /api/shard2",
-              "offset": 1000,
-              "status": "200"
-            }
-          ],
-          "spanMs": 1400,
-          "test": {
-            "file": "tests/admin.spec.ts",
-            "line": 21,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "admin › exports the tickets"
-          },
-          "totalMs": 1525
-        },
-        {
-          "omitted": 0,
-          "requestCount": 2,
+          "requestCount": 6,
           "requests": [
             {
               "duration": 1300,
@@ -2292,13 +2865,37 @@
               "status": "200"
             },
             {
+              "duration": 121,
+              "key": "GET /api/tickets",
+              "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 120,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 102,
+              "key": "GET /api/shard1",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 98,
+              "key": "GET /api/shard1",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
               "duration": 105,
               "key": "GET /api/shard1",
-              "offset": 1000,
+              "offset": 5000,
               "status": "200"
             }
           ],
-          "spanMs": 1300,
+          "spanMs": 5105,
           "test": {
             "file": "tests/tickets.spec.ts",
             "line": 5,
@@ -2306,26 +2903,101 @@
             "repeatEachIndex": 0,
             "title": "tickets › opens the list"
           },
-          "totalMs": 1405
+          "totalMs": 1846
         },
         {
           "omitted": 0,
-          "requestCount": 2,
+          "requestCount": 6,
           "requests": [
             {
-              "duration": 1300,
+              "duration": 118,
               "key": "GET /api/tickets",
               "offset": 0,
               "status": "200"
             },
             {
-              "duration": 105,
-              "key": "GET /api/shard1",
+              "duration": 117,
+              "key": "GET /api/tickets",
               "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 116,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 188,
+              "key": "GET /api/shard2",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 195,
+              "key": "GET /api/shard2",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
+              "duration": 191,
+              "key": "GET /api/shard2",
+              "offset": 5000,
               "status": "200"
             }
           ],
-          "spanMs": 1300,
+          "spanMs": 5191,
+          "test": {
+            "file": "tests/admin.spec.ts",
+            "line": 21,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "admin › exports the tickets"
+          },
+          "totalMs": 925
+        },
+        {
+          "omitted": 0,
+          "requestCount": 6,
+          "requests": [
+            {
+              "duration": 118,
+              "key": "GET /api/tickets",
+              "offset": 0,
+              "status": "200"
+            },
+            {
+              "duration": 117,
+              "key": "GET /api/tickets",
+              "offset": 1000,
+              "status": "200"
+            },
+            {
+              "duration": 116,
+              "key": "GET /api/tickets",
+              "offset": 2000,
+              "status": "200"
+            },
+            {
+              "duration": 98,
+              "key": "GET /api/shard1",
+              "offset": 3000,
+              "status": "200"
+            },
+            {
+              "duration": 105,
+              "key": "GET /api/shard1",
+              "offset": 4000,
+              "status": "200"
+            },
+            {
+              "duration": 101,
+              "key": "GET /api/shard1",
+              "offset": 5000,
+              "status": "200"
+            }
+          ],
+          "spanMs": 5101,
           "test": {
             "file": "tests/tickets.spec.ts",
             "line": 18,
@@ -2333,12 +3005,12 @@
             "repeatEachIndex": 0,
             "title": "tickets › filters the list"
           },
-          "totalMs": 1405
+          "totalMs": 655
         }
       ]
     },
     "tests": {
-      "expected": 12,
+      "expected": 4,
       "flaky": 0,
       "skipped": 0,
       "status": "passed",
@@ -2346,11 +3018,53 @@
     },
     "thresholdFiles": [
       {
-        "generated": null,
+        "generated": {
+          "browsers": [
+            "chromium"
+          ],
+          "coldSamples": 1,
+          "derivation": {
+            "fallbackSpread": 0.2,
+            "frequentMinSamplesPerPass": 3,
+            "margins": {
+              "errors": {
+                "add": 0.02,
+                "factor": 1.5,
+                "min": 0.05
+              },
+              "nonSuccess": {
+                "add": 0.02,
+                "factor": 1.5,
+                "min": 0.05
+              }
+            },
+            "preset": "normal"
+          },
+          "env": null,
+          "host": {
+            "arch": "x64",
+            "ci": true,
+            "cpuCount": 4,
+            "cpuModel": "AMD EPYC 7763 64-Core Processor",
+            "platform": "linux"
+          },
+          "normalization": "0123456789abcd",
+          "playwrightVersion": "1.57.0",
+          "shards": 1,
+          "sourcePasses": 10,
+          "sourceRunId": "run-0",
+          "sourceRunStartedAt": "2026-11-17T10:00:00.000Z",
+          "sourceSampleCount": 240,
+          "tool": {
+            "name": "playwright-performance-regression",
+            "version": "0.1.0"
+          },
+          "workers": 1
+        },
         "kind": "api",
         "legacy": null,
         "path": "pw-perf-thresholds.json",
-        "status": "missing",
+        "status": "loaded",
         "unseenKeys": []
       },
       {
@@ -2371,15 +3085,15 @@
       {
         "code": "STATS_COLD_SLOW",
         "hint": "The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.",
-        "message": "1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 125 ms (×11.2)."
+        "message": "1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 118 ms (×11.9)."
       },
       {
-        "code": "THRESHOLDS_FILE_MISSING",
-        "hint": "Derive thresholds with `PW_PERF_MODE=thresholds <your test command>`.",
-        "message": "Thresholds file pw-perf-thresholds.json not found; endpoints are checked with the default limit."
+        "code": "EVAL_NOT_CONFIRMED",
+        "hint": "Nothing to do: a real slowdown repeats in every pass. If the same endpoint shows up again in the next runs, look at it in the report.",
+        "message": "1 endpoint was slower than usual in the main pass but not in the confirmation passes (not confirmed, probably chance): GET /api/shard2."
       }
     ]
   },
-  "name": "merged: two shards of 3 passes, a key called in both with one cold sample per shard (17-REQ-15…17)"
+  "name": "merged: two shards with one main pass each; a key slower in the main pass of shard 2 only, not confirmed in its confirmation pass; a cold first call per shard (17-REQ-15…17, 17-REQ-28)"
 }
 
