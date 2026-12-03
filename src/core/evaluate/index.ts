@@ -16,3 +16,24 @@ export type {
   LoadedThresholdsFile,
   RunSource,
 } from './types.ts';
+export {
+  baselineEvaluation,
+  environmentSlowWarning,
+  evaluateKindTime,
+  lowSensitivityWarning,
+  maxMedianLimit,
+} from './tolerance.ts';
+export type {
+  ApproximateBaseline,
+  BaselineEvaluation,
+  EntryBaseline,
+  EnvironmentFactor,
+  KeyTimeEvaluation,
+  KindTimeEvaluation,
+  KindTimeInput,
+  TimeCheck,
+  TimeEntry,
+  TimeKeyInput,
+  ToleranceDetail,
+  TypicalSpreads,
+} from './tolerance.ts';
