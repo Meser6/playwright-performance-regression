@@ -54,11 +54,9 @@ describe('simulate-cold.mjs (08-REQ-45)', () => {
     };
     expect(result.slowKey).toBe('GET /api/tickets');
     expect(result.results.map((r) => r.coldSamples)).toEqual([0, 1, 2]);
-    // The same data in both runs: no false alarm when the cold samples are treated alike in the
-    // aggregate and in the pass data. With coldSamples 1 the key called twice per pass still has
-    // its cold samples excluded from the aggregate for the whole run (08-REQ-42 before v6 item 6)
-    // but kept in its pass medians (08-REQ-48), so its center and its pass medians differ.
+    // The same data in both runs: no false alarm, because the aggregate and the pass data decide
+    // on the cold samples per pass alike (08-REQ-42, 08-D-28).
     for (const r of result.results) expect(r.evaluatedKeys).toEqual([3]);
-    expect(result.results.map((r) => r.falseAlarms)).toEqual([[0], [1], [0]]);
+    expect(result.results.map((r) => r.falseAlarms)).toEqual([[0], [0], [0]]);
   });
 });

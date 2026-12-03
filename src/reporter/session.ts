@@ -860,6 +860,8 @@ export class RunSession {
       normalization: this.normalization,
       stepNormalization: this.steps.fingerprint(),
       coldSamples: this.settings.config.measure.coldSamples,
+      // 17-REQ-30: the shards of a merged run, compared with generated.shards.
+      shards: this.merging?.input.total ?? 1,
     };
   }
 
@@ -1450,7 +1452,8 @@ export class RunSession {
       fatalToolError: this.fatal,
       source: this.source(),
       startedAt: this.startedAt.toISOString(),
-      passes: this.completedPasses,
+      // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
+      passes: this.mode === 'test' ? 1 : this.completedPasses,
       workers: this.conditions.workers,
       toolVersion: this.settings.packageVersion,
       workersCause: {
@@ -1611,7 +1614,8 @@ export class RunSession {
       fatalToolError: this.fatal,
       source: this.source(),
       startedAt: this.startedAt.toISOString(),
-      passes: this.completedPasses,
+      // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
+      passes: this.mode === 'test' ? 1 : this.completedPasses,
       workers: this.conditions.workers,
       confirmation: { enabled: cfg.run.confirm, passes: [...this.confirmationPasses] },
     });
@@ -2272,6 +2276,7 @@ export class RunSession {
       env: cfg.run.env,
       prune: this.prune(warnings),
       toolVersion: this.settings.packageVersion,
+      failedInLaterPasses: this.aggregator.failedInLaterPasses(),
     });
     if (!derived.ok) {
       toolErrors.push(...derived.issues);

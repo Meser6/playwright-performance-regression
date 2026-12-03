@@ -71,11 +71,17 @@ export class BottomK {
     this.siftDown(0);
   }
 
-  /** Kept durations in tenths of a ms per pass, each list ascending (08-REQ-48). */
-  durationsByPass(): Map<number, number[]> {
+  /**
+   * Kept durations in tenths of a ms per pass, each list ascending (08-REQ-48); `skip` leaves out
+   * samples by pass, test result and ordinal.
+   */
+  durationsByPass(
+    skip?: (pass: number, resultIndex: number, ordinal: number) => boolean,
+  ): Map<number, number[]> {
     const out = new Map<number, number[]>();
     for (let i = 0; i < this.size; i++) {
       const pass = at(this.pass, i);
+      if (skip?.(pass, at(this.result, i), at(this.ordinal, i)) === true) continue;
       let list = out.get(pass);
       if (list === undefined) {
         list = [];

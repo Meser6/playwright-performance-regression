@@ -69,7 +69,8 @@ export function slowMoWarning(config: ConfigLike, measured: ReadonlySet<string>)
   );
   return {
     code: 'CONFIG_SLOW_MO',
-    message: `use.launchOptions.slowMo: is greater than 0 in ${places.join(', ')}; it slows down every browser action and distorts the measured times`,
+    // 03-REQ-27, 06-D-29: part of the usual run conditions; a note about step sensitivity.
+    message: `use.launchOptions.slowMo is greater than 0 in ${places.join(', ')}: slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected.`,
     hint: 'Remove slowMo from the Playwright config for the measurement run, or set run.overrideSlowMo: true in the package config.',
   };
 }

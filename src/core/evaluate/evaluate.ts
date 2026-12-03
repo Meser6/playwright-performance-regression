@@ -584,6 +584,7 @@ export function evaluate(
       thresholds,
       workers,
       opts.workersCause ?? { flag: false, cores: null },
+      opts.source.shards ?? 1,
     );
     if (differ !== null) warnings.push(differ);
     if (mode === 'off') warnings.push(CONFIRMATION_OFF_WARNING);

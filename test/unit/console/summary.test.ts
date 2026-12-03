@@ -5,6 +5,7 @@ import {
   exceedance,
   formatSummary,
   overText,
+  samplesPerPass,
   truncateMiddle,
 } from '../../../src/console/summary.ts';
 import { textWidth } from '../../../src/console/text.ts';
@@ -368,11 +369,18 @@ describe('console summary golden files', () => {
 });
 
 describe('workload in the violations table (09-REQ-42)', () => {
-  test('09-AC-41 the n column shows now/base and a Workload line follows the table (golden workload-shift)', () => {
+  test('09-AC-62 the base side of now/base is per pass of the thresholds run, at least 1', () => {
+    expect(samplesPerPass(70, 5)).toBe(14);
+    expect(samplesPerPass(2, 5)).toBe(1);
+    expect(samplesPerPass(0, 5)).toBe(0);
+  });
+
+  test('09-AC-41 09-AC-62 the n column shows now/base per pass and a Workload line follows the table (golden workload-shift)', () => {
     const text = formatSummary(report('workload-shift'), { width: 120, color: false });
-    expect(text).toMatch(/│ GET \/api\/tickets +│ median .*│ 3\/40 │ file/u);
+    // 09-AC-62: samples per pass on both sides; a test run counts its main pass only.
+    expect(text).toMatch(/│ GET \/api\/tickets +│ median .*│ 3\/4 │ file/u);
     expect(text).toContain(
-      '  Workload: 5 passes · 1 worker · 14 samples (thresholds run: 10 passes · 1 worker · 80 samples)',
+      '  Workload: 1 pass · 1 worker · 19 samples (thresholds run: 10 passes · 1 worker · 80 samples)',
     );
     expect(text).toBe(readFileSync(join(DIR, 'workload-shift.w120.txt'), 'utf8'));
     // Without a source block the column shows n alone and there is no Workload line.

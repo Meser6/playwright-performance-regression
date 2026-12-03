@@ -55,6 +55,8 @@ export interface RunSource {
   stepNormalization: string | null;
   /** measure.coldSamples of the run (08-REQ-41); undefined: not compared. */
   coldSamples?: number;
+  /** Shards of the run: 1 without shards, shards.total after a merge (17-REQ-30); default 1. */
+  shards?: number;
 }
 
 /** The source as seen by the thresholds file of one kind: its own fingerprint (09-REQ-31). */

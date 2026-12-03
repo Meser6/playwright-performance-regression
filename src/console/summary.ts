@@ -397,19 +397,24 @@ const ALL_SAMPLE_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
 ]);
 
 /**
- * Column `n`: the samples of the check, with the samples of the thresholds run when the entry has
- * a source block: `12/40` (09-REQ-42).
+ * Column `n`: the samples of the check, with the samples per pass of the thresholds run when the
+ * entry has a source block: `12/14` (09-REQ-42, 09-D-36).
  */
 function samplesCell(check: Check, evaluation: KeyEvaluation): string {
   const base = evaluation.workload?.base;
   if (base === undefined) return String(check.n);
   const n = ALL_SAMPLE_RULES.has(check.rule) ? base.count : base.successCount;
-  return `${String(check.n)}/${String(n)}`;
+  return `${String(check.n)}/${String(samplesPerPass(n, base.passes))}`;
 }
 
-/** "5 passes · 1 worker · 1,240 samples" (09-REQ-42). */
-function workloadText(passes: number, workers: number, samples: number): string {
-  return `${plural(passes, 'pass', 'passes')} · ${plural(workers, 'worker')} · ${plural(samples, 'sample')}`.replace(
+/** Samples per pass of the thresholds run, at least 1 when there were any (09-REQ-42). */
+export function samplesPerPass(samples: number, passes: number): number {
+  return samples > 0 ? Math.max(1, Math.round(samples / Math.max(1, passes))) : 0;
+}
+
+/** "5 passes · 3 workers · 1,240 samples", with "· 4 shards" after a merge (09-REQ-42). */
+function workloadText(passes: number, workers: number, samples: number, shards = 1): string {
+  return `${plural(passes, 'pass', 'passes')} · ${plural(workers, 'worker')} · ${plural(samples, 'sample')}${shards > 1 ? ` · ${String(shards)} shards` : ''}`.replace(
     /(\d{4,}) sample/u,
     (_, n: string) => `${Number(n).toLocaleString('en-US')} sample`,
   );
@@ -432,8 +437,20 @@ function workloadLines(report: RunReport, paint: Paint): string[] {
       (sum, a) => sum + a.successCount,
       0,
     );
-    const now = workloadText(report.passes.completed, report.runConditions.workers, samples);
-    const base = workloadText(generated.sourcePasses, 1, generated.sourceSampleCount);
+    // A test run's aggregate covers its main pass only (09-REQ-40, 09-REQ-54).
+    const passes = report.mode === 'test' ? 1 : report.passes.completed;
+    const now = workloadText(
+      passes,
+      report.runConditions.workers,
+      samples,
+      report.shards?.total ?? 1,
+    );
+    const base = workloadText(
+      generated.sourcePasses,
+      generated.workers ?? 1,
+      generated.sourceSampleCount,
+      generated.shards ?? 1,
+    );
     return [paint(`  Workload: ${now} (thresholds run: ${base})`, 'dim')];
   }
   return [];

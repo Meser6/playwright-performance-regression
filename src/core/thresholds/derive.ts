@@ -2,7 +2,7 @@
 import type { ResolvedConfig } from '../config/index.ts';
 import { HYSTERESIS_SPREAD, methodSettings } from '../config/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
-import { sourceForKind } from '../evaluate/index.ts';
+import { listPhrase, RETRY_HINT, sourceForKind } from '../evaluate/index.ts';
 import type { LoadedThresholds, LoadedThresholdsFile, RunSource } from '../evaluate/index.ts';
 import {
   COLD_SAMPLES_HINT,
@@ -489,11 +489,23 @@ export function deriveThresholds(
       hint: 'Check PW_PERF_ENV and run.env: the files are written for the current environment label.',
     });
   }
-  if (report.tests.unexpected > 0) {
+  const later = opts.failedInLaterPasses ?? [];
+  if (report.tests.unexpected > 0 || later.length > 0) {
+    // 08-D-30: tests that failed only in passes 2…N are named apart; their samples of those
+    // passes are not in the baseline (10-REQ-15).
+    const files = [...new Set(later.map((t) => t.file))].sort(compareText);
+    const n = later.length;
+    const laterText =
+      n === 0
+        ? ''
+        : ` ${String(n)} ${n === 1 ? 'test' : 'tests'} passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the baseline: ${listPhrase(files)}.`;
     warnings.push({
       code: 'THRESHOLDS_SOURCE_TESTS_FAILED',
-      message: `The source report has ${plural(report.tests.unexpected, 'failed test execution')}; samples of failed tests may raise the thresholds.`,
-      hint: 'Review the diff before committing, or fix the tests and derive again.',
+      message: `The source report has ${plural(report.tests.unexpected, 'failed test execution')}; samples of failed tests may raise the thresholds.${laterText}`,
+      hint:
+        n === 0
+          ? 'Review the diff before committing, or fix the tests and derive again.'
+          : RETRY_HINT,
     });
   }
   if (report.mode === 'test') {

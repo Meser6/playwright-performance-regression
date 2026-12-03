@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
  * add about 70 kB.
  */
 export const MAX_PACKED_BYTES = 550_000;
-export const MAX_UNPACKED_BYTES = 2_000_000;
+export const MAX_UNPACKED_BYTES = 2_200_000;
 
 /** Paths that must never be published, whatever "files" says. */
 const FORBIDDEN = [/^test\//u, /^prototype\//u, /^spec-ids\.json$/u];

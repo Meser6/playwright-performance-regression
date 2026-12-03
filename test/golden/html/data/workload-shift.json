@@ -513,10 +513,10 @@
             313,
             312
           ],
-          "excluded": true,
+          "excluded": false,
           "max": 315,
           "ratio": 1.02,
-          "reason": null,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
@@ -638,7 +638,7 @@
               "count": 13,
               "passes": 5,
               "share": 0.6842,
-              "successCount": 8,
+              "successCount": 13,
               "workers": 1
             },
             "perPassRatio": 0.65,
@@ -657,7 +657,7 @@
         ],
         "histogram": {
           "counts": [
-            8
+            13
           ],
           "edges": [
             301.4,
@@ -693,24 +693,13 @@
           }
         ],
         "samples": {
-          "retained": 8,
+          "retained": 13,
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 312,
-            "startedAt": "2026-11-26T10:00:01.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "tickets › opens the list"
-            }
-          },
-          {
-            "duration": 311,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 315,
+            "startedAt": "2026-11-26T10:01:00.000Z",
             "test": {
               "file": "tests/app.spec.ts",
               "line": 12,
@@ -720,8 +709,8 @@
             }
           },
           {
-            "duration": 310,
-            "startedAt": "2026-11-26T10:02:01.000Z",
+            "duration": 314,
+            "startedAt": "2026-11-26T10:02:00.000Z",
             "test": {
               "file": "tests/app.spec.ts",
               "line": 12,
@@ -729,23 +718,34 @@
               "repeatEachIndex": 2,
               "title": "tickets › opens the list"
             }
+          },
+          {
+            "duration": 313,
+            "startedAt": "2026-11-26T10:03:00.000Z",
+            "test": {
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "project": "chromium",
+              "repeatEachIndex": 3,
+              "title": "tickets › opens the list"
+            }
           }
         ],
         "stats": {
-          "avg": 308.9,
-          "max": 312,
-          "min": 306,
+          "avg": 310,
+          "max": 315,
+          "min": 305,
           "percentiles": {
-            "p50": 308.5,
-            "p90": 311.3,
-            "p95": 311.7,
-            "p99": 311.9
+            "p50": 310,
+            "p90": 313.8,
+            "p95": 314.4,
+            "p99": 314.9
           }
         },
         "statuses": {
           "200": 13
         },
-        "successCount": 8,
+        "successCount": 13,
         "testCount": 1,
         "timeSources": {
           "browser": 13,
@@ -761,9 +761,9 @@
           }
         ],
         "ttfb": {
-          "otherP50": 123.4,
-          "p50": 185.1,
-          "p95": 187
+          "otherP50": 124,
+          "p50": 186,
+          "p95": 188.6
         }
       }
     },
@@ -1655,10 +1655,10 @@
             313,
             312
           ],
-          "excluded": true,
+          "excluded": false,
           "max": 315,
           "ratio": 1.02,
-          "reason": null,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
@@ -1780,7 +1780,7 @@
               "count": 13,
               "passes": 5,
               "share": 0.6842,
-              "successCount": 8,
+              "successCount": 13,
               "workers": 1
             },
             "perPassRatio": 0.65,
@@ -1799,7 +1799,7 @@
         ],
         "histogram": {
           "counts": [
-            8
+            13
           ],
           "edges": [
             301.4,
@@ -1836,6 +1836,7 @@
         ],
         "samples": {
           "durations": [
+            305,
             306,
             307,
             308,
@@ -1843,25 +1844,18 @@
             309,
             310,
             311,
-            312
+            312,
+            312,
+            313,
+            314,
+            315
           ],
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 312,
-            "startedAt": "2026-11-26T10:00:01.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "tickets › opens the list"
-            }
-          },
-          {
-            "duration": 311,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "duration": 315,
+            "startedAt": "2026-11-26T10:01:00.000Z",
             "test": {
               "file": "tests/app.spec.ts",
               "line": 12,
@@ -1871,8 +1865,8 @@
             }
           },
           {
-            "duration": 310,
-            "startedAt": "2026-11-26T10:02:01.000Z",
+            "duration": 314,
+            "startedAt": "2026-11-26T10:02:00.000Z",
             "test": {
               "file": "tests/app.spec.ts",
               "line": 12,
@@ -1880,23 +1874,34 @@
               "repeatEachIndex": 2,
               "title": "tickets › opens the list"
             }
+          },
+          {
+            "duration": 313,
+            "startedAt": "2026-11-26T10:03:00.000Z",
+            "test": {
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "project": "chromium",
+              "repeatEachIndex": 3,
+              "title": "tickets › opens the list"
+            }
           }
         ],
         "stats": {
-          "avg": 308.9,
-          "max": 312,
-          "min": 306,
+          "avg": 310,
+          "max": 315,
+          "min": 305,
           "percentiles": {
-            "p50": 308.5,
-            "p90": 311.3,
-            "p95": 311.7,
-            "p99": 311.9
+            "p50": 310,
+            "p90": 313.8,
+            "p95": 314.4,
+            "p99": 314.9
           }
         },
         "statuses": {
           "200": 13
         },
-        "successCount": 8,
+        "successCount": 13,
         "testCount": 1,
         "timeSources": {
           "browser": 13,
@@ -1912,9 +1917,9 @@
           }
         ],
         "ttfb": {
-          "otherP50": 123.4,
-          "p50": 185.1,
-          "p95": 187
+          "otherP50": 124,
+          "p50": 186,
+          "p95": 188.6
         }
       }
     },

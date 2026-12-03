@@ -233,10 +233,11 @@ for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines read the exact exit c
 - The projects your test command selects are measured (all without `--project`), except setup and
   teardown projects. Chromium is supported; Firefox and WebKit are best effort, so select one engine
   with `--project`.
-- The perf runs are separate from your normal run and run your test command several times
-  (passes), so they are slow: measure a subset (`run: { grep: '@perf' }`, `--project`),
-  or split it across machines with `--shard` and merge the shards in one job
-  ([Sharded runs](docs/ci.md#sharded-runs)).
+- The perf runs are separate from your normal run and repeat your test command: a measurement
+  runs it once on your usual workers plus up to 2 confirmation passes (usually 2–3 passes in
+  all), a thresholds run 5 times, so they take several times longer than a normal run. Measure a
+  subset (`run: { grep: '@perf' }`, `--project`); split it across machines with `--shard` only
+  when that is not enough ([Sharded runs](docs/ci.md#sharded-runs)).
 - The test command, with its setup steps, runs once per pass; tests that create data without such
   a step can collide in the next pass; make the data unique.
 - A `--reporter` flag in the test command replaces the package reporter, so nothing is reported

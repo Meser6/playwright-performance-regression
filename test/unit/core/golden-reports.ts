@@ -190,15 +190,19 @@ const MERGED: Scenario = {
 
 const SCENARIOS: Record<GoldenReportName, Scenario> = {
   merged: MERGED,
-  // 08-REQ-41…44: a slow first call in every pass excluded (2 calls per pass), the cold samples of a
-  // key called once per pass kept for too few warm samples.
+  // 08-REQ-41…44: a slow first call in every pass excluded (7 calls per pass, decided in each
+  // pass), the cold samples of a key called once per pass kept for too few warm samples.
   cold: {
     name: 'cold samples: a slow first call in each pass left out of the statistics, one kept with too few warm samples (08-REQ-41…44)',
     config: {},
     passes: 5,
     results: passesOf(5, 'tickets › opens the list', (pass) => [
       ['GET /api/tickets', 200, 1840 - pass * 60],
-      ['GET /api/tickets', 200, around(120, pass + 5)],
+      ...Array.from({ length: 6 }, (_, i): Call => [
+        'GET /api/tickets',
+        200,
+        around(120, pass + 5 + i),
+      ]),
       ['GET /api/users', 200, pass === 0 ? 900 : around(100, pass)],
       ['POST /api/orders', 200, around(130, pass)],
       ['POST /api/orders', 200, around(125, pass + 3)],

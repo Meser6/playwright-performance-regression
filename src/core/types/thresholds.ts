@@ -38,6 +38,11 @@ export interface DeriveOptions {
   prune: boolean;
   /** Version of this package, written to generated.tool. */
   toolVersion: string;
+  /**
+   * Tests that passed in pass 1 and failed in a later pass of the thresholds run, whose samples of
+   * those passes are not in the baseline (08-REQ-48, 10-REQ-15); default none.
+   */
+  failedInLaterPasses?: readonly { file: string }[];
 }
 
 export interface DerivedFile {
@@ -202,7 +207,12 @@ export interface ThresholdsDiff {
    * generated.workers before and after (10-REQ-30, D-61); null on a side without one (new file,
    * manual file, file of 1.x, nothing written).
    */
-  workers?: { before: number | null; after: number | null };
+  workers?: {
+    before: number | null;
+    after: number | null;
+    /** generated.shards before and after (17-REQ-30); null on a side without one. */
+    shards?: { before: number | null; after: number | null };
+  };
   /** 10-REQ-33: the existing file was 1.x or had approximate entries; null otherwise. */
   migration?: ThresholdsMigration | null;
 }
@@ -344,14 +354,25 @@ export function typicalSpreadText(diff: ThresholdsDiff): string | null {
 }
 
 /**
- * Workers line of the diff (10-REQ-30): `Workers: 3 → 6 (measurement runs will use 6 workers)`;
- * null when the number is the same or one side has none.
+ * Workers line of the diff (10-REQ-30): `Workers: 3 → 6 (measurement runs will use 6 workers)`,
+ * with shards `Workers: 3 → 3 × 4 shards (measure with --shard=i/4 and 3 workers per shard)`
+ * (17-REQ-30); null when nothing changed or one side has no workers.
  */
 export function workersChangeText(diff: ThresholdsDiff): string | null {
   const w = diff.workers;
-  if (w === undefined || w.before === null || w.after === null || w.before === w.after) return null;
+  if (w === undefined || w.before === null || w.after === null) return null;
+  // A side without shards counts as 1 (17-REQ-30); 1 shard has no suffix.
+  const shardsBefore = w.shards?.before ?? 1;
+  const shardsAfter = w.shards?.after ?? 1;
+  if (w.before === w.after && shardsBefore === shardsAfter) return null;
+  const side = (workers: number, shards: number): string =>
+    shards > 1 ? `${String(workers)} × ${String(shards)} shards` : String(workers);
   const n = String(w.after);
-  return `Workers: ${String(w.before)} → ${n} (measurement runs will use ${n} ${w.after === 1 ? 'worker' : 'workers'})`;
+  const tail =
+    shardsAfter > 1
+      ? `measure with --shard=i/${String(shardsAfter)} and ${n} ${w.after === 1 ? 'worker' : 'workers'} per shard`
+      : `measurement runs will use ${n} ${w.after === 1 ? 'worker' : 'workers'}`;
+  return `Workers: ${side(w.before, shardsBefore)} → ${side(w.after, shardsAfter)} (${tail})`;
 }
 
 /**
