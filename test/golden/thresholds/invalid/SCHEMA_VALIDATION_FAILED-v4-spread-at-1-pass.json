@@ -1,0 +1,32 @@
+{
+  "name": "spread 0.1 with seenInPasses 1 (02-REQ-45, 02-AC-25)",
+  "expectedKind": "api",
+  "input": {
+    "schemaVersion": 4,
+    "kind": "api",
+    "generated": null,
+    "typicalSpread": null,
+    "entries": {
+      "POST /api/export": {
+        "baseline": {
+          "center": 1500,
+          "passMedians": [
+            1500
+          ],
+          "seenInPasses": 1,
+          "samples": 1,
+          "class": "rare",
+          "spread": 0.1
+        },
+        "maxErrorRate": 0.05
+      }
+    }
+  },
+  "expected": {
+    "code": "SCHEMA_VALIDATION_FAILED",
+    "pointers": [
+      "/entries/POST ~1api~1export/baseline/spread"
+    ]
+  },
+  "schemaVerdict": "valid"
+}

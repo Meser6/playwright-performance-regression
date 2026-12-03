@@ -111,7 +111,7 @@ describe('09-AC-26 nextHint', () => {
     endpoints: { 'GET /a': { evaluation: { checks: [] } } as never },
     steps: {},
     ci: null,
-    evaluation: { status: 'passed', gateEnabled: true, counts: {} as never },
+    evaluation: { status: 'passed', gateEnabled: true, counts: {} as never, environment: [] },
     ...r,
   });
   const hint = (r: Partial<NextHintInput['report']>, written: NextHintInput['written'] = []) =>
@@ -156,14 +156,23 @@ describe('09-AC-26 nextHint', () => {
       'nothing was measured: check use.baseURL and the projects of the test command, then run PW_PERF_MODE=check npm run e2e:qa',
     );
     expect(hint({ toolErrors: [{ code: 'X', message: '', hint: '' }] })).toBeNull();
-    expect(hint({ evaluation: { status: 'failed', gateEnabled: true, counts: {} as never } })).toBe(
+    expect(
+      hint({
+        evaluation: { status: 'failed', gateEnabled: true, counts: {} as never, environment: [] },
+      }),
+    ).toBe(
       'open the report; if the slowdown is intended, derive thresholds again: PW_PERF_MODE=thresholds npm run e2e:qa',
     );
     expect(hint({})).toBeNull();
   });
 
   test('09-AC-42 a run failed only by nonSuccess or errors checks talks about response statuses', () => {
-    const failed = { status: 'failed', gateEnabled: true, counts: {} as never } as const;
+    const failed = {
+      status: 'failed',
+      gateEnabled: true,
+      counts: {} as never,
+      environment: [] as never[],
+    } as const;
     const key = (...rules: string[]) =>
       ({
         evaluation: { checks: rules.map((rule) => ({ rule, blocking: true })) },

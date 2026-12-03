@@ -19,6 +19,22 @@ Work towards 2.0.0 (new comparison method); not released yet.
   new warnings `EVAL_ENVIRONMENT_SLOW` and `THRESHOLDS_LOW_SENSITIVITY`. Logarithms and
   exponentials use the package's own implementation, so results are byte-identical on every
   platform. The evaluation switches to this method together with the new thresholds file format.
+- **Baseline in the thresholds file (format 4).** A thresholds run writes per key a `baseline`
+  (center, pass medians, passes seen, samples, class, spread) and per file the `typicalSpread` of
+  frequent and rare keys; an entry without a baseline may set an absolute `maxMedian`. A test run
+  compares the median of its main pass with the baseline (the `median` check with its tolerance)
+  and reports the baseline of each key, the environment factor and the number of keys with a
+  baseline and with low sensitivity (run report format 6). The diff of a thresholds run shows the
+  usual time and range of each key. Files are kept unchanged when the new baseline lies within
+  the hysteresis of the old one.
+
+### Changed
+
+- **BREAKING:** the thresholds file format is 4: `median`, `percentile`, `p99`, `t`, `minApdex`
+  and `maxWilson` of an entry are gone. The run report format is 6: the checks `percentile`,
+  `p99`, `apdex` and `wilson`, the hard limit and its hint are gone; an older report is read and
+  marked as legacy. Files of format 3 are read for now with their `median` as `maxMedian`.
+- `maxMedian` checks a key from one evaluated sample.
 
 ## [1.1.1] - 2026-11-28
 

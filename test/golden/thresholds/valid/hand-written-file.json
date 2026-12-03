@@ -1,19 +1,18 @@
 {
-  "name": "hand-written file (generated: null) with partial entries (02-REQ-21, 02-REQ-25)",
+  "name": "hand-written file (generated: null) with maxMedian and error limits (02-REQ-21, 02-REQ-25)",
   "expectedKind": "api",
   "input": {
+    "schemaVersion": 4,
+    "kind": "api",
+    "generated": null,
     "entries": {
       "GET /api/a": {
-        "percentile": 900,
-        "t": 400
+        "maxMedian": 900
       },
       "GET /api/b": {
-        "percentile": 900
+        "maxErrorRate": 0.1
       }
-    },
-    "generated": null,
-    "kind": "api",
-    "schemaVersion": 3
+    }
   },
   "expected": {
     "ok": true

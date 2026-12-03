@@ -87,7 +87,7 @@ function fileLines(
         shown.map((k) => {
           const marker = diffMarker(k);
           return {
-            cells: [marker, k.key, diffChangeText(k, diff.level, '  ') + mutedSuffix(k)],
+            cells: [marker, k.key, diffChangeText(k, '  ') + mutedSuffix(k)],
             cellStyles: [markerStyle(marker)],
           };
         }),

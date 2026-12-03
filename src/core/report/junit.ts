@@ -17,6 +17,7 @@ export const JUNIT_MAX_WARNINGS = 50;
 
 const RULE_ORDER: readonly Check['rule'][] = [
   'median',
+  'maxMedian',
   'percentile',
   'p99',
   'apdex',
@@ -174,7 +175,7 @@ function checkLine(
       ? nonSuccessStatuses(aggregate, ctx)
       : '';
   let line = `${rule} ${formatActual(check)} ${sign} limit ${formatLimit(check)} (${overText(check)}), ${String(check.n)} samples${statuses}, ${source}`;
-  if (check.hardLimitExceeded) line += ', HARD limit';
+  if ('hardLimitExceeded' in check && check.hardLimitExceeded) line += ', HARD limit';
   if (evaluation.muted?.expired === true) line += `, muting expired on ${evaluation.muted.until}`;
   return line;
 }
@@ -200,15 +201,17 @@ function violationBody(key: string, aggregate: Aggregate, checks: Check[], ctx: 
     (c) =>
       `${checkLine(c, evaluation, ctx, aggregate)} (${c.blocking ? 'blocking' : 'not blocking'})`,
   );
+  // The texts of 16-REQ-09 from 2.0.0 (describeKey, D-64) replace these lines in a later step.
   const l = evaluation.limits;
-  let limits = `Limits: median ${formatMs(l.median)}, ${ctx.level} ${formatMs(l.percentile)}, p99 ${formatMs(l.p99)}, errors <= ${share(l.maxErrorRate)}`;
-  if (l.t !== null) {
-    limits += `, T ${formatMs(l.t)}`;
-    if (l.minApdex !== null) limits += `, apdex >= ${share(l.minApdex)}`;
-    if (l.maxWilson !== null) limits += `, wilson <= ${share(l.maxWilson)}`;
+  const b = evaluation.baseline;
+  const parts: string[] = [];
+  if (b !== null) {
+    parts.push(`usually ${formatMs(b.center)} (±${String(b.usualRangePct)}% between passes)`);
   }
-  if (l.maxNonSuccessRate !== null) limits += `, nonSuccess <= ${share(l.maxNonSuccessRate)}`;
-  lines.push(limits);
+  if (l.maxMedian !== null) parts.push(`median <= ${formatMs(l.maxMedian)}`);
+  parts.push(`errors <= ${share(l.maxErrorRate)}`);
+  if (l.maxNonSuccessRate !== null) parts.push(`nonSuccess <= ${share(l.maxNonSuccessRate)}`);
+  lines.push(`Limits: ${parts.join(', ')}`);
   lines.push(`Samples: ${String(aggregate.count)}, errors ${String(aggregate.errorCount)}`);
   const slowest = aggregate.slowest[0];
   if (slowest !== undefined) {

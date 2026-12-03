@@ -1,6 +1,7 @@
 // Types of the evaluation (09, chapter 10).
 import type { SchemaIssue } from '../schema/index.ts';
 import type {
+  EnvironmentFactor,
   EvaluationCounts,
   HostFingerprint,
   Issue,
@@ -72,6 +73,8 @@ export interface Evaluation {
   status: EvaluationStatus;
   gateEnabled: boolean;
   counts: Record<Kind, EvaluationCounts>;
+  /** Environment factor of the main pass per kind with a baseline (09-REQ-45). */
+  environment: EnvironmentFactor[];
   perKey: Record<Kind, Record<string, EvaluatedKey>>;
   thresholdFiles: ThresholdFileInfo[];
   warnings: Issue[];

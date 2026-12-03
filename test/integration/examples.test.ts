@@ -183,14 +183,14 @@ describe.each([
       try {
         derived.entries = {
           ...derived.entries,
-          'request GET /api/products': { locked: true, median: 1 },
+          'request GET /api/products': { locked: true, maxMedian: 1 },
         };
         writeFileSync(file, JSON.stringify(derived, null, 2));
         const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '5' } });
         expectStatus(run, 1);
         expect(run.outcome?.exitCode).toBe(2);
         expect(run.report?.evaluation.status).toBe('failed');
-        expect(run.output).toMatch(/│ ❌ │ api +│ request GET \/api\/products +│ median/u);
+        expect(run.output).toMatch(/│ ❌ │ api +│ request GET \/api\/products +│ maxMedian/u);
         const endpoints = run.report?.endpoints ?? {};
         expect(endpoints['request GET /api/products']?.evaluation.result).toBe('fail');
         expect(endpoints['GET /api/products']?.evaluation.result).toBe('pass');
@@ -204,16 +204,16 @@ describe.each([
   test.runIf(name === 'with-setup')(
     '09-AC-25 a slower step fails the run like an endpoint, without step config',
     async () => {
-      // The derived step file of the first test, with the step's median locked far below its time.
+      // The derived step file of the first test, with the step's maxMedian locked far below its time.
       const file = join(dir, 'pw-perf-thresholds.steps.json');
       const derived = JSON.parse(readFileSync(file, 'utf8')) as { entries: object };
-      derived.entries = { ...derived.entries, 'open shop': { locked: true, median: 1 } };
+      derived.entries = { ...derived.entries, 'open shop': { locked: true, maxMedian: 1 } };
       writeFileSync(file, JSON.stringify(derived, null, 2));
 
       const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '3' } });
       expectStatus(run, 1);
       expect(run.report?.evaluation.status).toBe('failed');
-      expect(run.output).toMatch(/│ ❌ │ step +│ open shop +│ median/u);
+      expect(run.output).toMatch(/│ ❌ │ step +│ open shop +│ maxMedian/u);
     },
     RUN_TIMEOUT,
   );

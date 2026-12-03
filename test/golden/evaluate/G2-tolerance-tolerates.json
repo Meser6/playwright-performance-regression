@@ -1,6 +1,6 @@
 {
   "name": "G2-tolerance-tolerates",
-  "description": "G2: tolerance 2; two keys from the file, both below 2x the limit: V = 2 <= 2, nothing blocks; warned.",
+  "description": "G2: tolerance 2; two keys with a baseline over their L_eff (1100 ms): V = 2 <= 2, nothing blocks; warned.",
   "input": {
     "config": {"gate":{"tolerance":2}},
     "options": {},
@@ -10,12 +10,19 @@
         "kind": "api",
         "path": "pw-perf-thresholds.api.json",
         "file": {
-          "schemaVersion": 2,
+          "schemaVersion": 4,
           "kind": "api",
           "generated": null,
+          "typicalSpread": {"frequent":{"value":0.02,"keys":3},"rare":{"value":0.2,"keys":0}},
           "entries": {
-            "GET /api/tickets": {"median":2000,"percentile":1400,"p99":4000,"maxErrorRate":0.05},
-            "POST /api/orders": {"median":2000,"percentile":1400,"p99":4000,"maxErrorRate":0.05}
+            "GET /api/tickets": {
+              "baseline": {"center":1000,"passMedians":[1000,1000,1000,1000,1000],"seenInPasses":5,"samples":100,"class":"frequent","spread":0.02},
+              "maxErrorRate": 0.05
+            },
+            "POST /api/orders": {
+              "baseline": {"center":1000,"passMedians":[1000,1000,1000,1000,1000],"seenInPasses":5,"samples":100,"class":"frequent","spread":0.02},
+              "maxErrorRate": 0.05
+            }
           }
         }
       }
@@ -76,7 +83,8 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 2,
+        "lowSensitivity": 0,
         "unseenThresholdEntries": 0,
         "violations": 2,
         "blockingViolations": 0,
@@ -89,7 +97,8 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,
@@ -97,8 +106,8 @@
       }
     },
     "violations": [
-      {"kind":"api","key":"GET /api/tickets","rule":"percentile","actual":1500,"limit":1400,"hardLimitExceeded":false,"blocking":false},
-      {"kind":"api","key":"POST /api/orders","rule":"percentile","actual":1600,"limit":1400,"hardLimitExceeded":false,"blocking":false}
+      {"kind":"api","key":"GET /api/tickets","rule":"median","actual":1500,"limit":1100,"blocking":false},
+      {"kind":"api","key":"POST /api/orders","rule":"median","actual":1600,"limit":1100,"blocking":false}
     ],
     "notEvaluated": [],
     "warnings": ["THRESHOLDS_KEYS_ON_DEFAULTS"],

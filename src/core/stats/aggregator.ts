@@ -73,7 +73,8 @@ export interface Aggregates {
   testBreakdown: TestBreakdownStats;
   /**
    * Per-pass data of every key with timed samples (08-REQ-48) and its pooled evaluated samples
-   * for the baseline (08-REQ-50). Not part of the run report yet (report v6, 02-REQ-44).
+   * for the baseline (08-REQ-50). The run report has the per-pass data as `perPass` of each
+   * aggregate (02-REQ-44).
    */
   passes: Record<Kind, Record<string, KeyPasses>>;
 }
@@ -621,9 +622,8 @@ export class Aggregator {
   }
 
   private aggregate(state: KeyState, key: string): AggregateStats {
-    if (state.timed > 0) {
-      this.passes[state.kind === 'step' ? 'step' : 'api'][key] = this.keyPasses(state);
-    }
+    const passes = state.timed > 0 ? this.keyPasses(state) : null;
+    if (passes !== null) this.passes[state.kind === 'step' ? 'step' : 'api'][key] = passes;
     const cold = this.settleCold(state, key);
     const durations = state.sample.durations().map((t) => t / 10);
     const ttfbs = state.sample.ttfbs().map((t) => t / 10);
@@ -681,6 +681,8 @@ export class Aggregator {
       cold,
       nonSuccessCount: state.kind === 'step' ? null : state.nonSuccessCount,
       failedTimings: this.failedTimings(state),
+      // Per-pass data (08-REQ-48): passes with an evaluated sample, ascending.
+      perPass: passes === null ? [] : passes.perPass.map((p) => ({ ...p })),
     } as AggregateStats;
   }
 

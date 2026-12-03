@@ -1,29 +1,46 @@
 // Diff of the old and the new thresholds file of one kind (10, chapter 9).
 import type { ResolvedConfig } from '../config/index.ts';
+import { methodSettings } from '../config/index.ts';
 import type { LoadedThresholdsFile } from '../evaluate/index.ts';
 import { compareText } from '../evaluate/files.ts';
 import { dayOf, keyMuting } from '../evaluate/muting.ts';
+import { stringifyStable } from '../format/index.ts';
+import type { MethodSettings } from '../stats/index.ts';
 import type { AggregateStats, RunReport, ThresholdsEntry } from '../types/index.ts';
-import { aggregatesOf } from './derive.ts';
-import { changeDirection, grewMuch, isComplete, limitsOf } from './entries.ts';
-import { deriveEntry, isDerivable, minDeriveSamples } from './formulas.ts';
+import { aggregatesOf, fileSensitivity, kindDerivation } from './derive.ts';
+import { changeDirection, grewMuch, hasBaseline, limitsOf } from './entries.ts';
+import { fileBaseline, isDerivable } from './formulas.ts';
 import { DIFF_CATEGORIES, DIFF_LIMIT_NAMES } from './types.ts';
-import type { DerivedFile, DiffCategory, KeyDiff, LimitChange, ThresholdsDiff } from './types.ts';
+import type {
+  DerivedFile,
+  DiffCategory,
+  KeyDiff,
+  LimitChange,
+  ThresholdsDiff,
+  TypicalSpreads,
+} from './types.ts';
 
 type DiffConfig = Pick<ResolvedConfig, 'checks' | 'thresholds'>;
+
+/** One side of the diff: the entries' values are read with that file version's typical spread. */
+interface Side {
+  typical: TypicalSpreads | null;
+  method: MethodSettings;
+}
 
 function limitChanges(
   before: ThresholdsEntry,
   after: ThresholdsEntry,
+  sides: { before: Side; after: Side },
   loosenWarnRelative: number,
 ): LimitChange[] {
-  const a = limitsOf(before);
-  const b = limitsOf(after);
+  const a = limitsOf(before, sides.before.typical, sides.before.method);
+  const b = limitsOf(after, sides.after.typical, sides.after.method);
   const changes: LimitChange[] = [];
   for (const limit of DIFF_LIMIT_NAMES) {
     // maxNonSuccessRate added to an entry of 1.0.x is a new field, not a change (10-REQ-27).
     if (limit === 'maxNonSuccessRate' && (a[limit] === null || b[limit] === null)) continue;
-    const direction = changeDirection(limit, a[limit], b[limit]);
+    const direction = changeDirection(a[limit], b[limit]);
     if (direction === null) continue;
     const change: LimitChange = { limit, before: a[limit], after: b[limit], direction };
     if (grewMuch(limit, a[limit], b[limit], loosenWarnRelative)) change.large = true;
@@ -33,7 +50,7 @@ function limitChanges(
 }
 
 /** A skipped key with why no entry was derived (10, chapter 9.1, 10-D-21). */
-function skipped(key: string, stats: AggregateStats | undefined, cfg: DiffConfig): KeyDiff {
+function skipped(key: string, stats: AggregateStats | undefined): KeyDiff {
   if (stats === undefined) return { key, category: 'skipped', changes: [] };
   return {
     key,
@@ -42,7 +59,6 @@ function skipped(key: string, stats: AggregateStats | undefined, cfg: DiffConfig
     samples: {
       success: stats.successCount,
       count: stats.count,
-      needed: minDeriveSamples(cfg.checks),
       statuses: { ...stats.statuses },
     },
   };
@@ -54,21 +70,22 @@ function keptKey(
   before: ThresholdsEntry,
   after: ThresholdsEntry,
   stats: AggregateStats | undefined,
-  kind: ThresholdsDiff['kind'],
+  fresh: ThresholdsEntry | null,
+  sides: { before: Side; after: Side },
   cfg: DiffConfig,
 ): KeyDiff {
   if (stats === undefined) return { key, category: 'unseen', changes: [] };
-  if (before.locked === true || !isComplete(before)) {
+  if (before.locked === true || !hasBaseline(before)) {
     return {
       key,
       category: 'locked',
       changes: [],
-      ...(isComplete(before) ? {} : { incomplete: true as const }),
+      ...(hasBaseline(before) ? {} : { incomplete: true as const }),
     };
   }
-  if (!isDerivable(stats, cfg.checks)) return skipped(key, stats, cfg);
-  const changes = limitChanges(before, after, cfg.thresholds.loosenWarnRelative);
-  // A kept entry that got the fields of 1.1.0 from this run (10-REQ-27).
+  if (!isDerivable(stats)) return skipped(key, stats);
+  const changes = limitChanges(before, after, sides, cfg.thresholds.loosenWarnRelative);
+  // A kept entry that got fields it lacked from this run (10-REQ-27).
   const newFields =
     (before.maxNonSuccessRate === undefined && after.maxNonSuccessRate !== undefined) ||
     (before.source === undefined && after.source !== undefined);
@@ -79,10 +96,10 @@ function keptKey(
     return { key, category, changes };
   }
   // Unchanged although a fresh derivation differs: kept by hysteresis (10-REQ-18).
-  const fresh = cfg.thresholds.update === 'all' ? deriveEntry(stats, kind, cfg) : null;
-  const old = limitsOf(after);
   const kept =
-    fresh !== null && DIFF_LIMIT_NAMES.some((name) => (fresh[name] ?? null) !== old[name]);
+    cfg.thresholds.update === 'all' &&
+    fresh !== null &&
+    stringifyStable(fresh.baseline) !== stringifyStable(after.baseline);
   return {
     key,
     category: 'unchanged',
@@ -93,10 +110,10 @@ function keptKey(
 }
 
 /**
- * Diff of one thresholds file (10-REQ-16, 10-REQ-17, 10-REQ-20, 10-REQ-21): every key of both
- * versions of the file, and every key of the run with too few samples, in exactly one category.
- * The report tells unseen and skipped keys from unchanged ones; `cfg` is the config of the
- * derivation (minimum samples, update mode, hysteresis and loosenWarnRelative).
+ * Diff of one thresholds file (10-REQ-16, 10-REQ-17, 10-REQ-20, 10-REQ-21, 10-REQ-28,
+ * 10-REQ-29): every key of both versions of the file, and every key of the run without an
+ * evaluated sample, in exactly one category. The report tells unseen and skipped keys from
+ * unchanged ones; `cfg` is the config of the derivation (preset, update mode, loosenWarnRelative).
  */
 export function diffThresholds(
   before: LoadedThresholdsFile,
@@ -105,13 +122,23 @@ export function diffThresholds(
   cfg: DiffConfig,
 ): ThresholdsDiff {
   const kind = after.kind;
-  const old = before.status === 'loaded' ? before.file.entries : {};
+  const method = methodSettings(cfg.thresholds.preset);
+  const loaded = before.status === 'loaded' ? before.file : null;
+  const old = loaded?.entries ?? {};
   const now = after.content === null ? old : after.content.entries;
+  const typicalBefore = loaded?.typicalSpread ?? null;
+  const typicalAfter =
+    after.content === null ? typicalBefore : (after.content.typicalSpread ?? null);
+  const sides = {
+    before: { typical: typicalBefore, method },
+    after: { typical: typicalAfter, method },
+  };
   const aggregates = aggregatesOf(report, kind);
+  const fresh = kindDerivation(report, kind, method).baselines;
   const runDay = dayOf(report.startedAt);
   const keys = new Set([...Object.keys(old), ...Object.keys(now)]);
   for (const [key, stats] of Object.entries(aggregates)) {
-    if (!isDerivable(stats, cfg.checks)) keys.add(key);
+    if (!isDerivable(stats)) keys.add(key);
   }
 
   const diffs: KeyDiff[] = [];
@@ -121,13 +148,15 @@ export function diffThresholds(
     const stats = Object.hasOwn(aggregates, key) ? aggregates[key] : undefined;
     let diff: KeyDiff;
     if (b !== undefined && a !== undefined) {
-      diff = keptKey(key, b, a, stats, kind, cfg);
+      const baseline = fresh[key];
+      const freshEntry = baseline === undefined ? null : { baseline: fileBaseline(baseline) };
+      diff = keptKey(key, b, a, stats, freshEntry, sides, cfg);
     } else if (a !== undefined) {
-      diff = { key, category: 'added', changes: [], limits: limitsOf(a) };
+      diff = { key, category: 'added', changes: [], limits: limitsOf(a, typicalAfter, method) };
     } else if (b !== undefined) {
-      diff = { key, category: 'removed', changes: [], limits: limitsOf(b) };
+      diff = { key, category: 'removed', changes: [], limits: limitsOf(b, typicalBefore, method) };
     } else {
-      diff = skipped(key, stats, cfg);
+      diff = skipped(key, stats);
     }
     const entry = a ?? b;
     const muting = entry === undefined ? null : keyMuting(entry, runDay);
@@ -150,8 +179,12 @@ export function diffThresholds(
           : before.status === 'loaded'
             ? 'updated'
             : 'created',
-    level: cfg.checks.time.percentile.level,
     keys: diffs,
     counts,
+    typicalSpread: { before: typicalBefore, after: after.content === null ? null : typicalAfter },
+    sensitivity:
+      after.content === null
+        ? null
+        : fileSensitivity(after.content.entries, aggregates, typicalAfter, method),
   };
 }

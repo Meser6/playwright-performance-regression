@@ -36,6 +36,8 @@ export interface RunReportEvaluation {
   status: RunReport['evaluation']['status'];
   gateEnabled: boolean;
   counts: RunReport['evaluation']['counts'];
+  /** Environment factor of the main pass per kind (09-REQ-45). */
+  environment: RunReport['evaluation']['environment'];
   perKey: Record<Kind, Record<string, EvaluatedKey>>;
   thresholdFiles: ThresholdFileInfo[];
 }
@@ -165,6 +167,8 @@ function buildAggregate(
             counts: [...stats.histogram.counts] as typeof stats.histogram.counts,
           },
     hints: keyHints({ ...stats, evaluation }, hintOptions) as RunReportAggregate['hints'],
+    // Per-pass data (08-REQ-48, 02-REQ-44).
+    perPass: stats.perPass.map((p) => ({ ...p })),
   };
 }
 
@@ -250,10 +254,6 @@ export function buildRunReport(input: RunReportInput): RunReport {
   // The snapshot is complete in a real run; a sparse one falls back to the defaults (03).
   const hintOptions: HintOptions = {
     errorStatuses: input.config.checks?.errors?.statuses ?? perfDefaults.checks.errors.statuses,
-    hardLimitFactor:
-      input.config.gate?.hardLimitFactor === undefined
-        ? perfDefaults.gate.hardLimitFactor
-        : input.config.gate.hardLimitFactor,
   };
   const endpoints = buildAggregates(
     'api',
@@ -290,6 +290,7 @@ export function buildRunReport(input: RunReportInput): RunReport {
       status: evaluation.status,
       gateEnabled: evaluation.gateEnabled,
       counts: structuredClone(evaluation.counts),
+      environment: structuredClone(evaluation.environment),
     },
     thresholdFiles: evaluation.thresholdFiles
       .map((file) => ({

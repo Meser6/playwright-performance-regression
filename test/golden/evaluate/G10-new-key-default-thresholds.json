@@ -1,6 +1,6 @@
 {
   "name": "G10-new-key-default-thresholds",
-  "description": "G10: key without an entry, 20 samples, p50 800 ms, p95 1100 ms, no errors: default thresholds run no apdex or wilson, median 800 <= 2000, percentile 1100 <= 2000; passed.",
+  "description": "G10: key without an entry, 20 samples, p50 800 ms, p95 1100 ms, no errors: maxMedian 800 <= 2000; the percentile is informational; passed.",
   "input": {
     "config": {},
     "options": {},
@@ -9,7 +9,7 @@
         "status": "loaded",
         "kind": "api",
         "path": "pw-perf-thresholds.api.json",
-        "file": {"schemaVersion":2,"kind":"api","generated":null,"entries":{}}
+        "file": {"schemaVersion":4,"kind":"api","generated":null,"typicalSpread":null,"entries":{}}
       }
     },
     "aggregates": {
@@ -68,7 +68,8 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,
@@ -81,7 +82,8 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,

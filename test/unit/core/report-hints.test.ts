@@ -21,10 +21,18 @@ interface HintCase {
 const CASES = JSON.parse(
   readFileSync(join(GOLDEN_DIR, 'report', 'hints', 'cases.json'), 'utf8'),
 ) as HintCase[];
-const DEFAULT_OPTIONS: HintOptions = {
-  errorStatuses: ['5xx', 'FAILED', 'PENDING'],
-  hardLimitFactor: 2,
-};
+const DEFAULT_OPTIONS: HintOptions = { errorStatuses: ['5xx', 'FAILED', 'PENDING'] };
+
+/** Codes of hints only a migrated report of version 5 has (02-REQ-44): rules removed in 2.0.0. */
+const LEGACY_HINT_CODES = [
+  'HINT_HARD_LIMIT',
+  'HINT_TAIL',
+  'HINT_SHIFT',
+  'HINT_OUTLIERS',
+  'HINT_APDEX',
+  'HINT_SLOW_SHARE',
+  'HINT_MEDIAN_ONLY',
+];
 
 function hintsOf(c: HintCase): Hint[] {
   const { options, ...facts } = c.input;
@@ -68,25 +76,17 @@ describe('hints (11-REQ-34)', () => {
     expect(hintsOf(c)).toEqual(c.expected);
   });
 
-  test('11-AC-22 every hint code has a golden case and at most 3 hints are given', () => {
+  test('11-AC-22 every hint code of 2.0.0 has a golden case and at most 3 hints are given', () => {
     const codes = new Set(CASES.flatMap((c) => c.expected.map((h) => h.code)));
-    expect([...codes].sort()).toEqual([...HINT_CODES].sort());
+    expect([...codes].sort()).toEqual(
+      HINT_CODES.filter((code) => !LEGACY_HINT_CODES.includes(code)).sort(),
+    );
     for (const c of CASES) expect(c.expected.length, c.name).toBeLessThanOrEqual(3);
-    const five = CASES.find((c) => c.name.startsWith('a key matching five rules'));
-    expect(five?.expected.map((h) => h.code)).toEqual([
-      'HINT_HARD_LIMIT',
+    const four = CASES.find((c) => c.name.startsWith('a key matching four rules'));
+    expect(four?.expected.map((h) => h.code)).toEqual([
       'HINT_SLOWDOWN',
       'HINT_ERRORS_DOMINANT',
+      'HINT_FAILED_TESTS',
     ]);
-  });
-
-  test('hard limits disabled (gate.hardLimitFactor null) give no HINT_HARD_LIMIT', () => {
-    const c = CASES[0] as HintCase;
-    const { options: _options, ...facts } = c.input;
-    const hints = keyHints(
-      { ...facts, evaluation: { ...facts.evaluation, checks: withUsage(facts.evaluation.checks) } },
-      { ...DEFAULT_OPTIONS, hardLimitFactor: null },
-    );
-    expect(hints.map((h) => h.code)).toEqual(['HINT_SLOWDOWN']);
   });
 });

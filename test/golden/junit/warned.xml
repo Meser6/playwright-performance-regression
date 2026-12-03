@@ -62,15 +62,15 @@ THRESHOLDS_KEYS_ON_DEFAULTS: 38 endpoint keys have no entry in pw-perf-threshold
     <testcase classname="pw-perf.endpoints" name="GET /api/filler-37" time="0.300"/>
     <testcase classname="pw-perf.endpoints" name="GET /api/filler-38" time="0.300"/>
     <testcase classname="pw-perf.endpoints" name="GET /api/tickets" time="1.500">
-      <system-out>p95 1500 ms &gt; limit 1400 ms (+7%), 20 samples, thresholds file (not blocking)
-Limits: median 2000 ms, p95 1400 ms, p99 4000 ms, errors &lt;= 0.050
+      <system-out>median 1500 ms &gt; limit 1100 ms (+36%), 20 samples, thresholds file (not blocking)
+Limits: usually 1000 ms (±2% between passes), errors &lt;= 0.050
 Samples: 20, errors 0
 Details: report.html (key &quot;GET /api/tickets&quot;)
 not blocking: within gate.tolerance (2)</system-out>
     </testcase>
     <testcase classname="pw-perf.endpoints" name="POST /api/orders" time="1.600">
-      <system-out>p95 1600 ms &gt; limit 1400 ms (+14%), 20 samples, thresholds file (not blocking)
-Limits: median 2000 ms, p95 1400 ms, p99 4000 ms, errors &lt;= 0.050
+      <system-out>median 1600 ms &gt; limit 1100 ms (+45%), 20 samples, thresholds file (not blocking)
+Limits: usually 1000 ms (±2% between passes), errors &lt;= 0.050
 Samples: 20, errors 0
 Details: report.html (key &quot;POST /api/orders&quot;)
 not blocking: within gate.tolerance (2)</system-out>

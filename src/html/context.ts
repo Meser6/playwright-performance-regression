@@ -46,13 +46,17 @@ export function rowGroup(evaluation: KeyEvaluation): 0 | 1 | 2 | 3 {
   return evaluation.result === 'pass' ? 2 : 3;
 }
 
-/** Evaluated percentile divided by its limit; -Infinity without a value (11-REQ-09). */
-export function limitRatio(agg: KeyFacts, level: string): number {
-  const value = agg.stats?.percentiles[level];
-  if (value === undefined) return -Infinity;
-  const limit = agg.evaluation.limits.percentile;
-  if (limit === 0) return value === 0 ? 0 : Infinity;
-  return value / limit;
+/**
+ * Median of the main pass divided by the limit of its time rule (L_eff of the median rule, else
+ * maxMedian); -Infinity without a time check (11-REQ-09). `level` is kept for the callers.
+ */
+export function limitRatio(agg: KeyFacts, _level: string): number {
+  const checks = agg.evaluation.checks;
+  const check =
+    checks.find((c) => c.rule === 'median') ?? checks.find((c) => c.rule === 'maxMedian');
+  if (check === undefined) return -Infinity;
+  if (check.limit === 0) return check.actual === 0 ? 0 : Infinity;
+  return check.actual / check.limit;
 }
 
 /** Keys in the default order (11-REQ-09): group, then the ratio descending, then the key. */
@@ -87,6 +91,7 @@ export function topCheck(checks: readonly Check[]): Check | undefined {
 
 const RULE_ORDER: readonly Check['rule'][] = [
   'median',
+  'maxMedian',
   'percentile',
   'p99',
   'apdex',
@@ -105,7 +110,7 @@ export function decidingCheck(checks: readonly Check[]): Check | undefined {
     .filter((c) => !c.passed)
     .sort((a, b) => RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule));
   return (
-    failed.find((c) => c.blocking && c.hardLimitExceeded) ??
+    failed.find((c) => c.blocking && 'hardLimitExceeded' in c && c.hardLimitExceeded) ??
     topCheck(failed.filter((c) => c.blocking)) ??
     topCheck(failed)
   );

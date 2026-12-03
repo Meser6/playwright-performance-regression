@@ -4,6 +4,8 @@ import {
   anyObject,
   arr,
   bool,
+  child,
+  isRecord,
   constant,
   enumOf,
   int,
@@ -166,13 +168,13 @@ export const sampleBatch = obj(
   { required: ['schemaVersion', 'collector', 'requests', 'apiRequests', 'diagnostics'] },
 );
 
-// ---- thresholds.schema.json -----------------------------------------------------------------
+// ---- thresholds-v3.schema.json: files of 1.x, read only (02-REQ-47) -------------------------
 
 const LIMIT_FIELDS = ['t', 'median', 'percentile', 'p99', 'minApdex', 'maxWilson', 'maxErrorRate'];
 /** Limit fields of an entry, with the optional maxNonSuccessRate of 1.1.0 (10-REQ-25). */
 const ENTRY_LIMIT_FIELDS = [...LIMIT_FIELDS, 'maxNonSuccessRate'];
 
-const thresholdsEntry = obj(
+const thresholdsEntryV3 = obj(
   {
     t: nullable(msLimit),
     median: msLimit,
@@ -210,7 +212,7 @@ const thresholdsEntry = obj(
   },
 );
 
-const thresholdsGenerated = obj(
+const thresholdsGeneratedV3 = obj(
   {
     tool,
     env: envLabelOrNull,
@@ -243,11 +245,144 @@ const thresholdsGenerated = obj(
   },
 );
 
-export const thresholdsFile = obj(
+export const thresholdsFileV3 = obj(
   {
     schemaVersion: constant(3),
     kind,
+    generated: oneOf(thresholdsGeneratedV3, nul),
+    entries: record(key, thresholdsEntryV3),
+  },
+  { required: ['schemaVersion', 'kind', 'generated', 'entries'] },
+);
+
+// ---- thresholds.schema.json (version 4, 02-REQ-45) ------------------------------------------
+
+/** Fields of which a version 4 entry must have at least one (anyOf of the schema). */
+const ENTRY_FIELDS_V4 = ['baseline', 'maxMedian', 'maxErrorRate', 'maxNonSuccessRate', 'gate'];
+
+/** gate requires note and until; until requires gate (dependentRequired, 02-REQ-29). */
+function checkMuting(value: Record<string, unknown>, pointer: string, sink: Sink): void {
+  if (Object.hasOwn(value, 'gate')) {
+    for (const name of ['note', 'until']) {
+      if (!Object.hasOwn(value, name)) {
+        sink.add(pointer, `must have property '${name}' when property 'gate' is present`);
+      }
+    }
+  }
+  if (Object.hasOwn(value, 'until') && !Object.hasOwn(value, 'gate')) {
+    sink.add(pointer, "must have property 'gate' when property 'until' is present");
+  }
+}
+
+const baseline = obj(
+  {
+    center: ms,
+    passMedians: arr(ms, { minItems: 1, maxItems: 20 }),
+    seenInPasses: int({ minimum: 1 }),
+    samples: int({ minimum: 1 }),
+    class: enumOf(['frequent', 'rare']),
+    spread: oneOf(num({ minimum: 0 }), nul),
+  },
+  { required: ['center', 'passMedians', 'seenInPasses', 'samples', 'class', 'spread'] },
+);
+
+const thresholdsEntry = obj(
+  {
+    baseline,
+    maxMedian: num({ exclusiveMinimum: 0 }),
+    maxErrorRate: ratio,
+    maxNonSuccessRate: ratio,
+    source: obj(
+      {
+        count,
+        successCount: count,
+        passes: int({ minimum: 1 }),
+        share: ratio,
+        workers: int({ minimum: 1 }),
+      },
+      { required: ['count', 'successCount', 'passes', 'share'] },
+    ),
+    locked: constant(true),
+    note: str({ minLength: 1, maxLength: 500 }),
+    gate: constant('warn'),
+    until: isoDate,
+  },
+  {
+    refine(value, pointer, sink) {
+      if (!ENTRY_FIELDS_V4.some((name) => Object.hasOwn(value, name))) {
+        sink.add(pointer, 'must have at least one of baseline, a limit or gate');
+      }
+      checkMuting(value, pointer, sink);
+    },
+  },
+);
+
+const rateMargin = obj(
+  {
+    factor: num({ minimum: 0, maximum: 10 }),
+    add: num({ minimum: 0, maximum: 1 }),
+    min: num({ minimum: 0, maximum: 1 }),
+  },
+  { required: ['factor', 'add', 'min'] },
+);
+
+const thresholdsGenerated = obj(
+  {
+    tool,
+    env: envLabelOrNull,
+    sourceRunId: runId,
+    sourceRunStartedAt: timestamp,
+    sourceSampleCount: count,
+    derivation: obj(
+      {
+        preset: enumOf(['strict', 'normal', 'loose']),
+        frequentMinSamplesPerPass: int({ minimum: 1 }),
+        fallbackSpread: num({ minimum: 0 }),
+        margins: obj({ errors: rateMargin, nonSuccess: rateMargin }, { required: ['errors'] }),
+      },
+      { required: ['preset', 'frequentMinSamplesPerPass', 'fallbackSpread', 'margins'] },
+    ),
+    browsers: arr(nonEmpty, { uniqueItems: true }),
+    playwrightVersion: nonEmpty,
+    host: hostFingerprint,
+    normalization: fingerprint,
+    coldSamples: int({ minimum: 0, maximum: 5 }),
+    sourcePasses: int({ minimum: 1 }),
+    workers: int({ minimum: 1 }),
+    shards: int({ minimum: 1 }),
+  },
+  {
+    required: [
+      'tool',
+      'env',
+      'sourceRunId',
+      'sourceRunStartedAt',
+      'sourceSampleCount',
+      'derivation',
+      'browsers',
+      'playwrightVersion',
+      'host',
+      'normalization',
+      'workers',
+      'shards',
+    ],
+  },
+);
+
+const classSpread = obj(
+  { value: num({ minimum: 0 }), keys: count },
+  { required: ['value', 'keys'] },
+);
+
+export const thresholdsFile = obj(
+  {
+    schemaVersion: constant(4),
+    kind,
     generated: oneOf(thresholdsGenerated, nul),
+    typicalSpread: oneOf(
+      obj({ frequent: classSpread, rare: classSpread }, { required: ['frequent', 'rare'] }),
+      nul,
+    ),
     entries: record(key, thresholdsEntry),
   },
   { required: ['schemaVersion', 'kind', 'generated', 'entries'] },
@@ -264,7 +399,8 @@ const evaluationCounts = obj(
       'notEvaluated',
       'tooFewSamples',
       'fileEntriesNotEvaluated',
-      'medianOnly',
+      'withBaseline',
+      'lowSensitivity',
       'unseenThresholdEntries',
       'violations',
       'blockingViolations',
@@ -279,7 +415,8 @@ const evaluationCounts = obj(
       'notEvaluated',
       'tooFewSamples',
       'fileEntriesNotEvaluated',
-      'medianOnly',
+      'withBaseline',
+      'lowSensitivity',
       'unseenThresholdEntries',
       'violations',
       'blockingViolations',
@@ -325,31 +462,169 @@ const stats = obj(
   { required: ['min', 'avg', 'max', 'percentiles'] },
 );
 
-const check = obj(
+const checkProps = {
+  n: int({ minimum: 1 }),
+  actual: num({ minimum: 0 }),
+  observed: oneOf(num({ minimum: 0, maximum: 1 }), nul),
+  limit: num({ minimum: 0 }),
+  passed: bool,
+  blocking: bool,
+  usage: nullable(num({ minimum: 0 })),
+};
+const checkRequired = ['rule', 'n', 'actual', 'observed', 'limit', 'passed', 'blocking', 'usage'];
+
+/** 09-REQ-48: values of the median rule in the main pass. */
+const tolerance = obj(
   {
-    rule: enumOf(['median', 'percentile', 'p99', 'apdex', 'wilson', 'errors', 'nonSuccess']),
-    n: int({ minimum: 1 }),
-    actual: num({ minimum: 0 }),
-    observed: oneOf(num({ minimum: 0, maximum: 1 }), nul),
-    limit: num({ minimum: 0 }),
-    passed: bool,
-    hardLimitExceeded: bool,
-    blocking: bool,
-    usage: nullable(num({ minimum: 0 })),
+    exceeded: bool,
+    factor: num({ minimum: 1 }),
+    normalized: ms,
+    ratio: num({ minimum: 0 }),
+    normalizedRatio: num({ minimum: 0 }),
+    logRatio: num(),
+    deltaMs: num(),
   },
   {
     required: [
-      'rule',
-      'n',
-      'actual',
-      'observed',
-      'limit',
-      'passed',
-      'hardLimitExceeded',
-      'blocking',
-      'usage',
+      'exceeded',
+      'factor',
+      'normalized',
+      'ratio',
+      'normalizedRatio',
+      'logRatio',
+      'deltaMs',
     ],
   },
+);
+
+/** Rules of a check (09, 5.2) with their form; legacy rules only from a migrated report (02-REQ-44). */
+const CHECK_FORMS: Readonly<Record<string, Schema>> = (() => {
+  const median = obj(
+    { rule: constant('median'), ...checkProps, pass: int({ minimum: 1 }), tolerance },
+    { required: [...checkRequired, 'pass', 'tolerance'] },
+  );
+  const maxMedian = obj(
+    { rule: constant('maxMedian'), ...checkProps, pass: int({ minimum: 1 }) },
+    { required: [...checkRequired, 'pass'] },
+  );
+  const rate = obj(
+    { rule: enumOf(['errors', 'nonSuccess']), ...checkProps },
+    { required: checkRequired },
+  );
+  const legacy = obj(
+    {
+      rule: enumOf(['percentile', 'p99', 'apdex', 'wilson']),
+      ...checkProps,
+      hardLimitExceeded: bool,
+      legacy: constant(true),
+    },
+    { required: [...checkRequired, 'hardLimitExceeded', 'legacy'] },
+  );
+  return {
+    median,
+    maxMedian,
+    errors: rate,
+    nonSuccess: rate,
+    percentile: legacy,
+    p99: legacy,
+    apdex: legacy,
+    wilson: legacy,
+  };
+})();
+
+/**
+ * A check: one form per rule (oneOf of the schema). The forms have disjoint `rule` values, so
+ * choosing the form by `rule` gives the verdict of oneOf with clearer problems.
+ */
+const check: Schema = {
+  expected: 'object',
+  accepts: isRecord,
+  check(value, pointer, sink) {
+    if (!isRecord(value)) return sink.add(pointer, 'must be object', 'type');
+    const rule = value.rule;
+    const form =
+      typeof rule === 'string' && Object.hasOwn(CHECK_FORMS, rule) ? CHECK_FORMS[rule] : undefined;
+    if (form !== undefined) return form.check(value, pointer, sink);
+    if (!Object.hasOwn(value, 'rule'))
+      return sink.add(pointer, "must have required property 'rule'");
+    sink.add(
+      child(pointer, 'rule'),
+      `must be one of ${Object.keys(CHECK_FORMS)
+        .map((r) => `"${r}"`)
+        .join(', ')}`,
+    );
+  },
+};
+
+/** 09-REQ-48. */
+const baselineEvaluation = obj(
+  {
+    center: ms,
+    seenInPasses: int({ minimum: 1 }),
+    class: enumOf(['frequent', 'rare']),
+    spread: oneOf(num({ minimum: 0 }), nul),
+    typicalSpread: num({ minimum: 0 }),
+    fromTypicalSpread: bool,
+    shrunkSpread: num({ minimum: 0 }),
+    usualRangePct: int({ minimum: 0 }),
+    threshold: num({ minimum: 0 }),
+    minDetectableChange: num({ minimum: 1 }),
+    approximate: constant(false),
+  },
+  {
+    required: [
+      'center',
+      'seenInPasses',
+      'class',
+      'spread',
+      'typicalSpread',
+      'fromTypicalSpread',
+      'shrunkSpread',
+      'usualRangePct',
+      'threshold',
+      'minDetectableChange',
+      'approximate',
+    ],
+  },
+);
+
+/** 09-REQ-45, 09-REQ-48. */
+const environmentFactor = obj(
+  {
+    pass: int({ minimum: 1 }),
+    shard: oneOf(int({ minimum: 1 }), nul),
+    kind,
+    keys: int({ minimum: 1 }),
+    medianLogRatio: oneOf(num(), nul),
+    logFactor: num({ minimum: 0 }),
+    factor: num({ minimum: 1 }),
+    applied: bool,
+    slow: bool,
+    workers: obj(
+      { baseline: oneOf(int({ minimum: 1 }), nul), run: int({ minimum: 1 }) },
+      { required: ['baseline', 'run'] },
+    ),
+  },
+  {
+    required: [
+      'pass',
+      'shard',
+      'kind',
+      'keys',
+      'medianLogRatio',
+      'logFactor',
+      'factor',
+      'applied',
+      'slow',
+      'workers',
+    ],
+  },
+);
+
+/** 08-REQ-48. */
+const passData = obj(
+  { pass: int({ minimum: 1 }), n: int({ minimum: 1 }), median: ms },
+  { required: ['pass', 'n', 'median'] },
 );
 
 const workloadSide = obj(
@@ -357,7 +632,7 @@ const workloadSide = obj(
     count,
     successCount: count,
     passes: int({ minimum: 1 }),
-    workers: int({ minimum: 1 }),
+    workers: oneOf(int({ minimum: 1 }), nul),
     share: ratio,
   },
   { required: ['count', 'successCount', 'passes', 'workers', 'share'] },
@@ -381,17 +656,13 @@ const keyEvaluation = obj(
     thresholdSource: enumOf(['file', 'default']),
     limits: obj(
       {
-        t: nullable(msLimit),
-        median: msLimit,
-        percentile: msLimit,
-        p99: msLimit,
-        minApdex: nullable(ratio),
-        maxWilson: nullable(ratio),
+        maxMedian: oneOf(num({ exclusiveMinimum: 0 }), nul),
         maxErrorRate: ratio,
         maxNonSuccessRate: nullable(ratio),
       },
-      { required: ENTRY_LIMIT_FIELDS },
+      { required: ['maxMedian', 'maxErrorRate', 'maxNonSuccessRate'] },
     ),
+    baseline: oneOf(baselineEvaluation, nul),
     checks: arr(check),
     muted: oneOf(
       obj(
@@ -402,7 +673,18 @@ const keyEvaluation = obj(
     ),
     workload: oneOf(workload, nul),
   },
-  { required: ['result', 'reason', 'thresholdSource', 'limits', 'checks', 'muted', 'workload'] },
+  {
+    required: [
+      'result',
+      'reason',
+      'thresholdSource',
+      'limits',
+      'baseline',
+      'checks',
+      'muted',
+      'workload',
+    ],
+  },
 );
 
 /** Hint codes of 11-REQ-34, in rule priority order. */
@@ -594,6 +876,7 @@ const aggregateProps = {
   cold: oneOf(cold, nul),
   nonSuccessCount: oneOf(count, nul),
   failedTimings: arr(failedTiming, { maxItems: 5 }),
+  perPass: arr(passData),
 };
 const aggregateRequired = [
   'count',
@@ -614,6 +897,7 @@ const aggregateRequired = [
   'cold',
   'nonSuccessCount',
   'failedTimings',
+  'perPass',
 ];
 
 const aggregate = obj(aggregateProps, { required: aggregateRequired });
@@ -665,7 +949,7 @@ const testsInfo = obj(
 
 export const runReport = obj(
   {
-    schemaVersion: constant(5),
+    schemaVersion: constant(6),
     tool,
     runId,
     mode,
@@ -766,8 +1050,9 @@ export const runReport = obj(
           { api: evaluationCounts, step: evaluationCounts },
           { required: ['api', 'step'] },
         ),
+        environment: arr(environmentFactor),
       },
-      { required: ['status', 'gateEnabled', 'counts'] },
+      { required: ['status', 'gateEnabled', 'counts', 'environment'] },
     ),
     thresholdFiles: arr(thresholdFileInfo),
     warnings: arr(issue),

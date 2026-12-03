@@ -38,6 +38,7 @@ export const DEFAULT_ERROR_STATUSES = ['5xx', 'FAILED', 'PENDING'];
 
 const TIME_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
   'median',
+  'maxMedian',
   'percentile',
   'p99',
 ]);
@@ -168,38 +169,17 @@ function part(title: string, note: HtmlValue, ...content: HtmlValue[]): SafeHtml
 
 function checkPill(c: Check): SafeHtml {
   if (c.passed) return pill('p', 'pass');
-  if (c.hardLimitExceeded) return pill('fb', 'hard limit');
+  if ('hardLimitExceeded' in c && c.hardLimitExceeded) return pill('fb', 'hard limit');
   return c.blocking ? pill('fb', 'blocking') : pill('f', 'fail');
 }
 
-/** The lowest T of derived thresholds of a kind (10, `derivation.t.min`), or null. */
-function lowestT(report: RunReport, kind: LinkKind): number | null {
-  // `generated` is free-form in the run report schema: read it field by field.
-  let value: unknown = report.thresholdFiles.find((f) => f.kind === kind)?.generated;
-  for (const name of ['derivation', 't', 'min']) {
-    value =
-      typeof value === 'object' && value !== null
-        ? (value as Record<string, unknown>)[name]
-        : undefined;
-  }
-  return typeof value === 'number' ? value : null;
-}
-
-/** Legend under the checks table: what Raw and Bound are, and T (11, chapter 6.5). */
+/** Legend under the checks table: what Raw and Bound are (11, chapter 6.5). */
 function checksLegend(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml | null {
   const checks = agg.evaluation.checks;
   const lines: string[] = [];
   if (checks.some((c) => SHARE_RULES.has(c.rule))) {
     lines.push(
       'Raw is measured in this run; time rules compare it with the limit. Share rules compare Bound, the 95% confidence bound (upper for Apdex, lower otherwise), so chance alone does not fail them.',
-    );
-  }
-  const t = agg.evaluation.limits.t;
-  if (t !== null && checks.some((c) => c.rule === 'apdex' || c.rule === 'wilson')) {
-    lines.push(
-      lowestT(ctx.report, kind) === t
-        ? `T = ${formatMs(t)}, the lowest allowed for ${kind === 'step' ? 'steps' : 'endpoints'}: faster samples count as satisfied, so Apdex and slow share can pass while the percentiles fail.`
-        : `T = ${formatMs(t)}: slower samples count as slow.`,
     );
   }
   return lines.length === 0 ? null : html`<p class="legend">${lines.join(' ')}</p>`;
@@ -286,12 +266,19 @@ const NOT_TIMED_LABELS = 3;
  * for its minSamples, rule off or key not evaluated, 09-REQ-07): the page shows "not evaluated"
  * or "/ —" instead of a limit that decided nothing (11, chapters 6.4 and 6.5).
  */
-function evaluatedLimit(
-  agg: HtmlAggregate,
-  rule: Check['rule'],
-  limit: number | null,
-): number | null {
-  return agg.evaluation.checks.some((c) => c.rule === rule) ? limit : null;
+function evaluatedLimit(agg: HtmlAggregate, rule: Check['rule']): number | null {
+  // From 2.0.0 the percentiles have no limit; a migrated 1.x report keeps them as legacy checks.
+  return agg.evaluation.checks.find((c) => c.rule === rule)?.limit ?? null;
+}
+
+/** Limit of the time rule that ran: L_eff of the median rule, else the absolute maxMedian. */
+function timeLimit(agg: HtmlAggregate): number | null {
+  const checks = agg.evaluation.checks;
+  return (
+    checks.find((c) => c.rule === 'median')?.limit ??
+    checks.find((c) => c.rule === 'maxMedian')?.limit ??
+    null
+  );
 }
 
 /** p50, the evaluated percentile and p99 with their limits, and max (11-REQ-60). */
@@ -301,7 +288,6 @@ function statsGrid(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
     const note = notTimedNote(ctx, kind, agg);
     return html`<div class="ds"><p>No successful timed samples${note === null ? '' : `: ${note}`}.</p></div>`;
   }
-  const limits = agg.evaluation.limits;
   const cell = (
     label: string,
     value: number | undefined,
@@ -318,12 +304,8 @@ function statsGrid(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
   };
   return html`<div class="ds"><dl class="stats">${[
     cell('p50', stats.percentiles['p50'], undefined),
-    cell(
-      ctx.level,
-      stats.percentiles[ctx.level],
-      evaluatedLimit(agg, 'percentile', limits.percentile),
-    ),
-    cell('p99', stats.percentiles['p99'], evaluatedLimit(agg, 'p99', limits.p99)),
+    cell(ctx.level, stats.percentiles[ctx.level], evaluatedLimit(agg, 'percentile')),
+    cell('p99', stats.percentiles['p99'], evaluatedLimit(agg, 'p99')),
     cell('max', stats.max, undefined),
   ]}</dl></div>`;
 }
@@ -333,7 +315,7 @@ function distribution(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
   const stats = agg.stats;
   if (stats === null) return null;
   if (agg.histogram === null) {
-    const bar = percentileBar(stats, agg.evaluation.limits, ctx.level);
+    const bar = percentileBar(stats, agg.evaluation.limits, ctx.level, agg.evaluation.checks);
     return bar === null ? null : part('Percentiles', null, bar);
   }
   const markers: Mark[] = [];
@@ -343,7 +325,7 @@ function distribution(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
       markers.push({ label: name, value });
     }
   }
-  const limit = agg.evaluation.limits.percentile;
+  const limit = timeLimit(agg);
   return part(
     'Distribution',
     agg.samples.sampled
@@ -353,11 +335,11 @@ function distribution(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
       edges: agg.histogram.edges,
       counts: agg.histogram.counts,
       markers,
-      limit: { label: 'limit', value: limit, limit: true },
+      limit: limit === null ? null : { label: 'limit', value: limit, limit: true },
       retained: agg.samples.retained,
       sampled: agg.samples.sampled,
     }),
-    html`<p class="legend"><span><i class="s-neu"></i>within limit</span><span><i class="s-bad"></i>above limit</span><span><i class="lg-lim"></i>${ctx.level} limit</span></p>`,
+    html`<p class="legend"><span><i class="s-neu"></i>within limit</span><span><i class="s-bad"></i>above limit</span><span><i class="lg-lim"></i>median limit</span></p>`,
   );
 }
 
@@ -687,13 +669,8 @@ function keyRow(
     timeCell(s?.percentiles['p50']),
     s === null
       ? timeCell(undefined)
-      : limitCell(
-          s.percentiles[ctx.level],
-          evaluatedLimit(agg, 'percentile', ev.limits.percentile),
-        ),
-    s === null
-      ? timeCell(undefined)
-      : limitCell(s.percentiles['p99'], evaluatedLimit(agg, 'p99', ev.limits.p99)),
+      : limitCell(s.percentiles[ctx.level], evaluatedLimit(agg, 'percentile')),
+    s === null ? timeCell(undefined) : limitCell(s.percentiles['p99'], evaluatedLimit(agg, 'p99')),
     timeCell(s?.max),
     ttfb ? timeCell(agg.ttfb?.p50) : null,
     kind === 'step' ? html`<td class="loc">${locationText(agg)}</td>` : null,

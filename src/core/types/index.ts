@@ -35,8 +35,10 @@ export type AggregateStats = Omit<Aggregate, 'evaluation' | 'hints'>;
 /** Step aggregate without 'evaluation' and 'hints', like AggregateStats (06-REQ-28). */
 export type StepAggregateStats = Omit<StepAggregate, 'evaluation' | 'hints'>;
 export type RunReportStepAggregate = StepAggregate;
+/** Omit that keeps a union a union (each member loses the keys). */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /** A check as the evaluation produces it; buildRunReport adds `usage` (11-REQ-30). */
-export type EvaluatedCheck = Omit<Check, 'usage'>;
+export type EvaluatedCheck = DistributiveOmit<Check, 'usage'>;
 /** Evaluation of one key as the evaluation produces it (09), checks without `usage`. */
 export type EvaluatedKey = Omit<KeyEvaluation, 'checks'> & { checks: EvaluatedCheck[] };
 export type ThresholdsEntry = Entry;
@@ -47,7 +49,6 @@ export type Kind = 'api' | 'step';
 export const KINDS: readonly Kind[] = ['api', 'step'];
 export {
   DIFF_CATEGORIES,
-  LIMIT_NAMES,
   DIFF_LIMIT_NAMES,
   LISTED_CATEGORIES,
   diffChangeText,
@@ -56,20 +57,24 @@ export {
   diffValuesText,
   limitLabel,
   limitValueText,
+  sensitivityText,
   skippedReasonText,
+  typicalSpreadText,
 } from './thresholds.ts';
 export type {
-  CompleteEntry,
   DeriveOptions,
   DerivedFile,
   DerivedThresholds,
   DiffCategory,
   EntryLimits,
+  FileSensitivity,
+  GeneratedEntry,
   KeyDiff,
   LimitChange,
   LimitName,
   SkippedSamples,
   ThresholdsDiff,
+  TypicalSpreads,
 } from './thresholds.ts';
 export {
   ABORT_FAILURE_TEXTS,

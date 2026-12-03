@@ -1,0 +1,40 @@
+{
+  "name": "v4 entry with the 1.x field median (02-AC-25)",
+  "expectedKind": "api",
+  "input": {
+    "schemaVersion": 4,
+    "kind": "api",
+    "generated": null,
+    "entries": {
+      "GET /api/ping": {
+        "baseline": {
+          "center": 30,
+          "passMedians": [
+            30,
+            31,
+            29.5,
+            30.5,
+            29.5
+          ],
+          "seenInPasses": 5,
+          "samples": 30,
+          "class": "frequent",
+          "spread": 0.0216
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 30,
+          "successCount": 30,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        },
+        "median": 120
+      }
+    }
+  },
+  "expected": {
+    "code": "SCHEMA_VALIDATION_FAILED"
+  }
+}

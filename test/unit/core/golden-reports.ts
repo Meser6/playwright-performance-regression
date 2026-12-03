@@ -139,6 +139,18 @@ function passesOf(
   }));
 }
 
+/** Baseline of a key derived from 10 passes of the thresholds run (02-REQ-45). */
+function baseline(center: number, samples = 40): NonNullable<ThresholdsEntry['baseline']> {
+  return {
+    center,
+    passMedians: [center, center, center, center, center, center, center, center, center, center],
+    seenInPasses: 10,
+    samples,
+    class: 'frequent',
+    spread: 0.02,
+  };
+}
+
 function generatedFor(source: RunSource): ReturnType<typeof generated> {
   return generated({
     browsers: source.browsers,
@@ -208,28 +220,19 @@ const SCENARIOS: Record<GoldenReportName, Scenario> = {
     ]),
     thresholds: (source) => {
       const entry = (limits: ThresholdsEntry, count: number, success: number): ThresholdsEntry => ({
-        t: 500,
-        median: 220,
-        percentile: 364,
-        p99: 492,
-        minApdex: 0.9,
-        maxWilson: 0.1,
+        baseline: baseline(120, success),
         maxErrorRate: 0.05,
         ...limits,
-        source: { count, successCount: success, passes: 10, share: 0.3333 },
+        source: { count, successCount: success, passes: 10, share: 0.3333, workers: 1 },
       });
       return files(
         loaded(
           'api',
           {
-            'GET /api/me': entry(
-              { median: 160, percentile: 240, p99: 300, maxNonSuccessRate: 0.05 },
-              20,
-              20,
-            ),
+            'GET /api/me': entry({ maxNonSuccessRate: 0.05 }, 20, 20),
             'GET /api/cart': entry({ maxNonSuccessRate: 0.395 }, 20, 15),
             'POST /api/orders': entry(
-              { median: 340, percentile: 476, p99: 600, maxNonSuccessRate: 0.05 },
+              { baseline: baseline(240, 20), maxNonSuccessRate: 0.05 },
               20,
               20,
             ),
@@ -273,26 +276,16 @@ const SCENARIOS: Record<GoldenReportName, Scenario> = {
           'api',
           {
             'GET /api/tickets': {
-              t: 500,
-              median: 220,
-              percentile: 364,
-              p99: 492,
-              minApdex: 0.9,
-              maxWilson: 0.1,
+              baseline: baseline(220),
               maxErrorRate: 0.05,
               maxNonSuccessRate: 0.05,
-              source: { count: 40, successCount: 40, passes: 10, share: 0.5 },
+              source: { count: 40, successCount: 40, passes: 10, share: 0.5, workers: 1 },
             },
             'GET /api/search': {
-              t: 500,
-              median: 300,
-              percentile: 420,
-              p99: 520,
-              minApdex: 0.9,
-              maxWilson: 0.1,
+              baseline: baseline(300),
               maxErrorRate: 0.05,
               maxNonSuccessRate: 0.05,
-              source: { count: 40, successCount: 40, passes: 10, share: 0.5 },
+              source: { count: 40, successCount: 40, passes: 10, share: 0.5, workers: 1 },
             },
           },
           { ...generatedFor(source), sourcePasses: 10, sourceSampleCount: 80 },
@@ -334,15 +327,7 @@ const SCENARIOS: Record<GoldenReportName, Scenario> = {
         loaded(
           'api',
           {
-            'POST /graphql': {
-              t: 500,
-              median: 240,
-              percentile: 1400,
-              p99: 2800,
-              minApdex: 0.7,
-              maxWilson: 0.3,
-              maxErrorRate: 0.05,
-            },
+            'POST /graphql': { baseline: baseline(240), maxErrorRate: 0.05 },
           },
           { ...generatedFor(source), normalization: '1be5f2f3d77e9e' },
         ),

@@ -1,0 +1,66 @@
+{
+  "name": "v4 generated block with evaluatedPercentile (02-AC-25)",
+  "expectedKind": "api",
+  "input": {
+    "schemaVersion": 4,
+    "kind": "api",
+    "generated": {
+      "tool": {
+        "name": "playwright-performance-regression",
+        "version": "2.0.0"
+      },
+      "env": null,
+      "sourceRunId": "2026-11-30T10-00-00-a1b2",
+      "sourceRunStartedAt": "2026-11-30T10:00:00.000Z",
+      "sourceSampleCount": 113,
+      "derivation": {
+        "preset": "normal",
+        "frequentMinSamplesPerPass": 3,
+        "fallbackSpread": 0.2,
+        "margins": {
+          "errors": {
+            "factor": 1.5,
+            "add": 0.02,
+            "min": 0.05
+          },
+          "nonSuccess": {
+            "factor": 1.5,
+            "add": 0.02,
+            "min": 0.05
+          }
+        }
+      },
+      "browsers": [
+        "chromium"
+      ],
+      "playwrightVersion": "1.57.0",
+      "host": {
+        "platform": "linux",
+        "arch": "x64",
+        "ci": true,
+        "cpuCount": 4,
+        "cpuModel": "AMD EPYC 7763 64-Core Processor"
+      },
+      "normalization": "0a3f9c21d47b6e",
+      "coldSamples": 0,
+      "sourcePasses": 5,
+      "workers": 3,
+      "shards": 1,
+      "evaluatedPercentile": "p95"
+    },
+    "typicalSpread": {
+      "frequent": {
+        "value": 0.0257,
+        "keys": 3
+      },
+      "rare": {
+        "value": 0.0813,
+        "keys": 3
+      }
+    },
+    "entries": {}
+  },
+  "expected": {
+    "code": "SCHEMA_VALIDATION_FAILED"
+  }
+}

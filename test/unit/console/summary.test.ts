@@ -74,10 +74,10 @@ describe('09-AC-36 table of the keys on default thresholds (09-REQ-37)', () => {
     });
     expect(text).toContain('On default thresholds (no entry in the thresholds file):');
     expect(rowsOf(text)).toEqual([
-      '❌|api|GET /api/new-01|8|90 ms|90 ms|2000 / 2000 ms|fail',
-      '⚠|api|GET /api/new-00|8|90 ms|90 ms|2000 / 2000 ms|fail',
-      '✅|api|GET /api/new-02|8|90 ms|90 ms|2000 / 2000 ms|pass',
-      '✅|api|GET /api/users/:id|8|90 ms|90 ms|2000 / 2000 ms|pass',
+      '❌|api|GET /api/new-01|8|90 ms|90 ms|2000 ms|fail',
+      '⚠|api|GET /api/new-00|8|90 ms|90 ms|2000 ms|fail',
+      '✅|api|GET /api/new-02|8|90 ms|90 ms|2000 ms|pass',
+      '✅|api|GET /api/users/:id|8|90 ms|90 ms|2000 ms|pass',
     ]);
     const header = text.split('\n').find((l) => l.includes('│ median │'));
     expect(header?.replace(/\s*│\s*/gu, '|')).toBe('||kind|key|n|median|p95|limit|result|');
@@ -98,8 +98,8 @@ describe('09-AC-36 table of the keys on default thresholds (09-REQ-37)', () => {
     missing.successCount = 0;
     missing.nonSuccessCount = missing.count;
     expect(rowsOf(formatSummary(r, { width: 120, color: false }))).toEqual([
-      '✅|api|GET /api/new-00|8|90 ms|90 ms|2000 / 2000 ms|pass',
-      '✅|api|GET /api/users/:id|8|90 ms|90 ms|2000 / 2000 ms|pass',
+      '✅|api|GET /api/new-00|8|90 ms|90 ms|2000 ms|pass',
+      '✅|api|GET /api/users/:id|8|90 ms|90 ms|2000 ms|pass',
     ]);
   });
 
@@ -155,8 +155,8 @@ describe('console summary golden files', () => {
       const over = Math.round((apdex.limit - apdex.actual) * 100);
       expect(row('GET /api/search', 'apdex')).toContain(`+${over} pp`);
     }
-    // median 50 ms at limit 1 ms: +4900% is shown as >999%.
-    expect(row('GET /api/health', 'median')).toContain('>999%');
+    // maxMedian 50 ms at limit 1 ms: +4900% is shown as >999%.
+    expect(row('GET /api/health', 'maxMedian')).toContain('>999%');
     expect(row('GET /api/tickets/:id?search', 'p95')).toMatch(/1712 ms[\s│]+1400 ms[\s│]+\+22%/u);
   });
 
@@ -323,14 +323,12 @@ describe('console summary golden files', () => {
     expect(rows(formatSummary(report('passed'), { width: 120, color: false }))).toEqual([
       'keys|2',
       'from file|2',
-      'checked by median only (few samples)|1',
     ]);
     expect(rows(formatSummary(report('failed-run'), { width: 120, color: false }))).toEqual([
       'keys|9',
       'from file|7',
       'on default thresholds|1',
       'skipped (too few samples)|1',
-      'checked by median only (few samples)|1',
       'file entries not seen|3',
     ]);
     expect(rows(formatSummary(report('tool-error'), { width: 120, color: false }))).toEqual([
@@ -340,12 +338,6 @@ describe('console summary golden files', () => {
     const passed = formatSummary(report('passed'), { width: 120, color: false });
     expect(passed).toContain('│ Endpoints │');
     expect(passed).not.toContain('Steps');
-    const off = report('passed');
-    const time = off.config.checks?.time;
-    if (time?.percentile !== undefined) time.percentile.enabled = false;
-    expect(formatSummary(off, { width: 120, color: false })).toContain(
-      '│ checked by median only (percentile rule off) │',
-    );
   });
 
   test('09-AC-24 one Report line with the absolute path of report.html, else report.json', () => {
@@ -378,7 +370,7 @@ describe('console summary golden files', () => {
 describe('workload in the violations table (09-REQ-42)', () => {
   test('09-AC-41 the n column shows now/base and a Workload line follows the table (golden workload-shift)', () => {
     const text = formatSummary(report('workload-shift'), { width: 120, color: false });
-    expect(text).toMatch(/│ GET \/api\/tickets +│ median .*│ 8\/40 │ file/u);
+    expect(text).toMatch(/│ GET \/api\/tickets +│ median .*│ 3\/40 │ file/u);
     expect(text).toContain(
       '  Workload: 5 passes · 1 worker · 14 samples (thresholds run: 10 passes · 1 worker · 80 samples)',
     );

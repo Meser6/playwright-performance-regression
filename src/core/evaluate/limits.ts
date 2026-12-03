@@ -13,27 +13,22 @@ function defaultNonSuccess(checks: ResolvedConfig['checks'], kind: Kind): number
 }
 
 /**
- * Default thresholds: time and error limits from checks.*.limit; apdex and wilson off (09-D-12);
- * nonSuccess only with checks.nonSuccess.limit.api set (09-REQ-38).
+ * Default thresholds (09-REQ-06): the absolute limit checks.time.median.limit.<kind> (09-REQ-44),
+ * the error limit and, with checks.nonSuccess.limit.api set, the nonSuccess limit (09-REQ-38).
  */
 export function defaultLimits(checks: ResolvedConfig['checks'], kind: Kind): Limits {
   return {
-    t: null,
-    median: checks.time.median.limit[kind],
-    percentile: checks.time.percentile.limit[kind],
-    p99: checks.time.p99.limit[kind],
-    minApdex: null,
-    maxWilson: null,
+    maxMedian: checks.time.median.limit[kind],
     maxErrorRate: checks.errors.limit[kind],
     maxNonSuccessRate: defaultNonSuccess(checks, kind),
   };
 }
 
 /**
- * Limits of a thresholds file entry, completed from the config (02-REQ-21): missing time and
- * error limits from checks.*.limit; without t the apdex and wilson limits are null; with t a
- * missing minApdex or maxWilson comes from checks.slowShare.*.limit. An explicit null is kept.
- * A missing maxNonSuccessRate comes from checks.nonSuccess.limit.api (endpoint keys only).
+ * Limits of a thresholds file entry (09-REQ-06, 09-REQ-44): maxMedian of the entry, else the
+ * default limit for an entry without a baseline, else null (the baseline protects the key);
+ * missing error limits from the config. A missing maxNonSuccessRate comes from
+ * checks.nonSuccess.limit.api (endpoint keys only).
  */
 export function entryLimits(
   entry: ThresholdsEntry,
@@ -41,26 +36,10 @@ export function entryLimits(
   kind: Kind,
 ): Limits {
   const defaults = defaultLimits(checks, kind);
-  const t = entry.t ?? null;
   return {
-    t,
-    median: entry.median ?? defaults.median,
-    percentile: entry.percentile ?? defaults.percentile,
-    p99: entry.p99 ?? defaults.p99,
-    minApdex:
-      t === null
-        ? null
-        : entry.minApdex === undefined
-          ? checks.slowShare.apdex.limit[kind]
-          : entry.minApdex,
-    maxWilson:
-      t === null
-        ? null
-        : entry.maxWilson === undefined
-          ? checks.slowShare.wilson.limit[kind]
-          : entry.maxWilson,
+    maxMedian: entry.maxMedian ?? (entry.baseline === undefined ? defaults.maxMedian : null),
     maxErrorRate: entry.maxErrorRate ?? defaults.maxErrorRate,
-    // An entry of a migrated version 2 file has no maxNonSuccessRate (09-REQ-38).
+    // An entry converted from a version 2 file has no maxNonSuccessRate (09-REQ-38).
     maxNonSuccessRate:
       kind === 'api' ? (entry.maxNonSuccessRate ?? defaults.maxNonSuccessRate) : null,
   };

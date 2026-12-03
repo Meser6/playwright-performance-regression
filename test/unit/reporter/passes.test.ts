@@ -197,7 +197,19 @@ describe('passes of the first pass (04-REQ-64)', () => {
     for (const pass of [1, 2, 3]) runPass(single, pass, pass - 1);
     await single.end({ status: 'passed' });
     const one = readReport();
-    expect(merged.endpoints).toEqual(one.endpoints);
+    // From report v6 the per-pass data and the time checks of the main pass differ: one process
+    // has a single pass (08-REQ-48). Everything else is the same.
+    const withoutPasses = (r: typeof merged): unknown =>
+      Object.fromEntries(
+        Object.entries(r.endpoints).map(([k, { perPass: _p, evaluation: _e, ...rest }]) => [
+          k,
+          rest,
+        ]),
+      );
+    expect(withoutPasses(merged)).toEqual(withoutPasses(one));
+    for (const agg of Object.values(merged.endpoints)) {
+      expect(agg.perPass.map((p) => p.pass)).toEqual([1, 2, 3]);
+    }
     expect(merged.testBreakdown).toEqual(one.testBreakdown);
     expect(merged.origins).toEqual(one.origins);
   });

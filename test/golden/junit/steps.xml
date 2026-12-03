@@ -28,7 +28,7 @@ THRESHOLDS_MUTED: 1 key is muted.</system-out>
     </testcase>
     <testcase classname="pw-perf.endpoints" name="POST /api/orders" time="0">
       <failure type="errors" message="errors 0.600 (1.000) &gt; limit 0.010 (+59 pp), 5 samples, default thresholds">errors 0.600 (1.000) &gt; limit 0.010 (+59 pp), 5 samples, default thresholds (blocking)
-Limits: median 900 ms, p95 1400 ms, p99 2100 ms, errors &lt;= 0.050
+Limits: median &lt;= 900 ms, errors &lt;= 0.050
 Samples: 5, errors 5
 Details: report.html (key &quot;POST /api/orders&quot;)</failure>
     </testcase>
@@ -36,7 +36,7 @@ Details: report.html (key &quot;POST /api/orders&quot;)</failure>
   <testsuite name="pw-perf steps" tests="2" failures="1" errors="0" skipped="0" time="0.180" timestamp="2026-11-18T10:00:00.000Z">
     <testcase classname="pw-perf.steps" name="&lt;img src=x onerror=alert(1)&gt;" time="0">
       <failure type="errors" message="errors 0.600 (1.000) &gt; limit 0.010 (+59 pp), 5 samples, default thresholds">errors 0.600 (1.000) &gt; limit 0.010 (+59 pp), 5 samples, default thresholds (blocking)
-Limits: median 900 ms, p95 1400 ms, p99 2100 ms, errors &lt;= 0.050
+Limits: median &lt;= 900 ms, errors &lt;= 0.050
 Samples: 5, errors 5
 Details: report.html (key &quot;&lt;img src=x onerror=alert(1)&gt;&quot;)</failure>
     </testcase>

@@ -267,18 +267,17 @@
             {
               "actual": 76.2,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 187,
               "n": 10,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.4075
+              "rule": "maxMedian",
+              "usage": 0.4075,
+              "pass": 1
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 10,
               "observed": 0,
@@ -288,14 +287,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 187,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.03,
-            "median": 187,
-            "minApdex": 0.95,
-            "p99": 255,
-            "percentile": 205,
-            "t": 500
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
@@ -318,7 +312,8 @@
             },
             "perPassRatio": 0.33,
             "shifted": true
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -442,7 +437,8 @@
           "otherP50": 0.5,
           "p50": 75.6,
           "p95": 112.3
-        }
+        },
+        "perPass": []
       },
       "GET /api/cart/items": {
         "cold": {
@@ -474,18 +470,17 @@
             {
               "actual": 87.1,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 193,
               "n": 10,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.4513
+              "rule": "maxMedian",
+              "usage": 0.4513,
+              "pass": 1
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 10,
               "observed": 0,
@@ -495,14 +490,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 193,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 193,
-            "minApdex": 0.9,
-            "p99": 257,
-            "percentile": 207,
-            "t": 500
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
@@ -525,7 +515,8 @@
             },
             "perPassRatio": 1,
             "shifted": false
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -639,7 +630,8 @@
           "otherP50": 0.5,
           "p50": 86.6,
           "p95": 95.2
-        }
+        },
+        "perPass": []
       },
       "GET /api/products": {
         "cold": null,
@@ -650,7 +642,6 @@
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 20,
               "observed": 0,
@@ -660,14 +651,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 247,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 247,
-            "minApdex": 0.9,
-            "p99": 335,
-            "percentile": 285,
-            "t": 500
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
@@ -690,7 +676,8 @@
             },
             "perPassRatio": 1,
             "shifted": false
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [
           {
@@ -735,7 +722,8 @@
             "title": "prices come from the API"
           }
         ],
-        "ttfb": null
+        "ttfb": null,
+        "perPass": []
       },
       "GET /api/users/:id": {
         "cold": {
@@ -767,18 +755,17 @@
             {
               "actual": 2.1,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 103,
               "n": 10,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.0204
+              "rule": "maxMedian",
+              "usage": 0.0204,
+              "pass": 1
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 20,
               "observed": 0,
@@ -788,14 +775,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 103,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 103,
-            "minApdex": 0.9,
-            "p99": 153,
-            "percentile": 103,
-            "t": 500
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
@@ -818,7 +800,8 @@
             },
             "perPassRatio": 1,
             "shifted": false
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -945,7 +928,8 @@
           "otherP50": 0.5,
           "p50": 1.6,
           "p95": 1.6
-        }
+        },
+        "perPass": []
       },
       "GET /app": {
         "cold": {
@@ -977,18 +961,17 @@
             {
               "actual": 0.8,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 101,
               "n": 10,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.0079
+              "rule": "maxMedian",
+              "usage": 0.0079,
+              "pass": 1
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 20,
               "observed": 0,
@@ -998,14 +981,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 101,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 101,
-            "minApdex": 0.9,
-            "p99": 151,
-            "percentile": 101,
-            "t": 500
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
@@ -1028,7 +1006,8 @@
             },
             "perPassRatio": 1,
             "shifted": false
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -1171,7 +1150,8 @@
           "otherP50": 0.6,
           "p50": 0.2,
           "p95": 0.3
-        }
+        },
+        "perPass": []
       },
       "GET /page": {
         "cold": {
@@ -1203,18 +1183,17 @@
             {
               "actual": 0.9,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 101,
               "n": 10,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.0089
+              "rule": "maxMedian",
+              "usage": 0.0089,
+              "pass": 1
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 10,
               "observed": 0,
@@ -1224,14 +1203,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 101,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 101,
-            "minApdex": 0.9,
-            "p99": 151,
-            "percentile": 101,
-            "t": 500
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
@@ -1254,7 +1228,8 @@
             },
             "perPassRatio": 1,
             "shifted": false
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -1352,7 +1327,8 @@
           "otherP50": 0.6,
           "p50": 0.2,
           "p95": 0.2
-        }
+        },
+        "perPass": []
       },
       "GET api/api/prices": {
         "cold": {
@@ -1384,18 +1360,17 @@
             {
               "actual": 65,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 163,
               "n": 10,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.3988
+              "rule": "maxMedian",
+              "usage": 0.3988,
+              "pass": 1
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 10,
               "observed": 0,
@@ -1405,14 +1380,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 163,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 163,
-            "minApdex": 0.9,
-            "p99": 581,
-            "percentile": 528,
-            "t": 500
+            "maxNonSuccessRate": 0.05
           },
           "muted": null,
           "reason": null,
@@ -1435,7 +1405,8 @@
             },
             "perPassRatio": 1,
             "shifted": false
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -1577,7 +1548,8 @@
           "otherP50": 0.6,
           "p50": 64.4,
           "p95": 280.4
-        }
+        },
+        "perPass": []
       }
     },
     "env": null,
@@ -1589,12 +1561,13 @@
           "fromDefaults": 0,
           "fromFile": 7,
           "keys": 7,
-          "medianOnly": 6,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -1602,16 +1575,18 @@
           "fromDefaults": 0,
           "fromFile": 1,
           "keys": 1,
-          "medianOnly": 1,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0
         }
       },
       "gateEnabled": true,
-      "status": "passed"
+      "status": "passed",
+      "environment": []
     },
     "finishedAt": "2026-11-27T12:48:35.010Z",
     "host": {
@@ -1674,7 +1649,7 @@
       "workers": 1
     },
     "runId": "2026-11-27T12-48-15-8019",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": null,
     "startedAt": "2026-11-27T12:48:15.758Z",
     "stepNormalization": "1ce40951042b97",
@@ -1709,18 +1684,17 @@
             {
               "actual": 16.5,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 347,
               "n": 10,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.0476
+              "rule": "maxMedian",
+              "usage": 0.0476,
+              "pass": 1
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 20,
               "observed": 0,
@@ -1730,14 +1704,9 @@
             }
           ],
           "limits": {
+            "maxMedian": 347,
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": null,
-            "maxWilson": 0.1,
-            "median": 347,
-            "minApdex": 0.9,
-            "p99": 399,
-            "percentile": 349,
-            "t": 1000
+            "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
@@ -1760,7 +1729,8 @@
             },
             "perPassRatio": 1,
             "shifted": false
-          }
+          },
+          "baseline": null
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -1914,7 +1884,8 @@
             "title": "prices come from the API"
           }
         ],
-        "ttfb": null
+        "ttfb": null,
+        "perPass": []
       }
     },
     "suite": {

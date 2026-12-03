@@ -269,7 +269,7 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
     const key = 'GET /api/tickets/:id';
     const aggregate = report.endpoints[key] as Aggregate;
     const checks: Check[] = aggregate.evaluation.checks.map((c) =>
-      c.rule === 'median' ? { ...c, passed: false, blocking: false, actual: c.limit * 1.5 } : c,
+      c.rule === 'maxMedian' ? { ...c, passed: false, blocking: false, actual: c.limit * 1.5 } : c,
     );
     const changed: RunReport = {
       ...report,
@@ -307,7 +307,7 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
       muted: { until: '2026-12-31', note: 'Known slow', expired: false },
     });
     expect(body).toMatch(
-      /^\s*<skipped message="muted until 2026-12-31: Known slow; median \d+ ms &gt; limit \d+ ms \(\+50%\), \d+ samples, (thresholds file|default thresholds)">/u,
+      /^\s*<skipped message="muted until 2026-12-31: Known slow; maxMedian \d+ ms &gt; limit \d+ ms \(\+50%\), \d+ samples, (thresholds file|default thresholds)">/u,
     );
     expect(body).not.toContain('<failure');
   });
@@ -317,7 +317,7 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
     const key = 'GET /api/tickets/:id';
     const aggregate = report.endpoints[key] as Aggregate;
     const checks = aggregate.evaluation.checks.map((c) =>
-      c.rule === 'median' ? { ...c, passed: false, blocking: true, actual: c.limit * 1.5 } : c,
+      c.rule === 'maxMedian' ? { ...c, passed: false, blocking: true, actual: c.limit * 1.5 } : c,
     );
     report.endpoints = {
       [key]: {
@@ -331,7 +331,9 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
       },
     };
     const body = testCases(buildJunitXml(report)).find((c) => c.name === key)?.body ?? '';
-    expect(body).toMatch(/<failure type="median" message="[^"]*, muting expired on 2026-01-31"/u);
+    expect(body).toMatch(
+      /<failure type="maxMedian" message="[^"]*, muting expired on 2026-01-31"/u,
+    );
   });
 
   test('16-REQ-06 a passing muted key has a system-out with the mute; a passing key has no children', () => {
@@ -390,7 +392,7 @@ describe('junit.xml texts (16-REQ-08, 16-REQ-09)', () => {
     expect(text.split('\n')).toEqual([
       'wilson 0.309 (0.400) > limit 0.100 (+21 pp), 100 samples, thresholds file (blocking)',
       'apdex 0.781 (0.700) < limit 0.900 (+12 pp), 100 samples, thresholds file (blocking)',
-      'Limits: median 500 ms, p95 2000 ms, p99 4000 ms, errors <= 0.050, T 300 ms, apdex >= 0.900, wilson <= 0.100',
+      'Limits: median <= 500 ms, errors <= 0.050',
       'Samples: 100, errors 0',
       'Slowest: 1500 ms in "search › full text" (tests/search.spec.ts:8)',
       'Details: report.html (key "GET /api/search")',
@@ -409,8 +411,13 @@ describe('junit.xml texts (16-REQ-08, 16-REQ-09)', () => {
     const c = testCases(buildJunitXml(inputOf('console', 'failed-run.json'))).find(
       (t) => t.name === 'GET /api/health',
     );
-    expect(unescape(c?.body ?? '')).toContain(
-      'message="median 50 ms > limit 1 ms (>999%), 20 samples, thresholds file, HARD limit"',
+    const body = unescape(c?.body ?? '');
+    expect(body).toContain(
+      'message="maxMedian 50 ms > limit 1 ms (>999%), 20 samples, thresholds file"',
+    );
+    // A legacy check of a migrated 1.x report keeps its HARD flag (02-REQ-44).
+    expect(body).toContain(
+      'p95 50 ms > limit 1 ms (>999%), 20 samples, thresholds file, HARD limit',
     );
   });
 
@@ -546,9 +553,7 @@ describe('1.1.0 in junit.xml (16-REQ-21)', () => {
     expect(xml).toContain(
       '<failure type="nonSuccess" message="nonSuccess 0.839 (1.000) &gt; limit 0.050 (+79 pp), 20 samples: 20 × 401, thresholds file">',
     );
-    expect(xml).toContain(
-      'errors &lt;= 0.050, T 500 ms, apdex &gt;= 0.900, wilson &lt;= 0.100, nonSuccess &lt;= 0.050',
-    );
+    expect(xml).toContain('errors &lt;= 0.050, nonSuccess &lt;= 0.050');
   });
 
   test('16-REQ-21 system-out has the workload of a key with a source block and the cold start of a key', () => {

@@ -64,6 +64,7 @@ function aggregatesOf(report: RunReport, kind: Kind): RunReport['endpoints'] {
 }
 const RULE_ORDER: readonly Check['rule'][] = [
   'median',
+  'maxMedian',
   'percentile',
   'p99',
   'apdex',
@@ -198,15 +199,12 @@ function counterLines(report: RunReport, opts: FrameOptions): string[] {
     (kind) =>
       ALWAYS_SHOWN.has(kind) || counts[kind].keys > 0 || counts[kind].unseenThresholdEntries > 0,
   );
-  const percentileOff = report.config.checks?.time?.percentile?.enabled === false;
-  const medianOnly = `checked by median only (${percentileOff ? 'percentile rule off' : 'few samples'})`;
   const counters: { text: string; value: (kind: Kind) => number }[] = [
     { text: 'keys', value: (k) => counts[k].keys },
     { text: 'from file', value: (k) => counts[k].fromFile },
     { text: 'on default thresholds', value: (k) => counts[k].fromDefaults },
     { text: 'skipped (too few samples)', value: (k) => counts[k].tooFewSamples },
     { text: 'not evaluated', value: (k) => counts[k].notEvaluated - counts[k].tooFewSamples },
-    { text: medianOnly, value: (k) => counts[k].medianOnly },
     { text: 'file entries not seen', value: (k) => counts[k].unseenThresholdEntries },
   ];
   const rows: TableRow[] = counters
@@ -304,7 +302,7 @@ function defaultKeyLines(report: RunReport, opts: FrameOptions, m: Marks, paint:
         String(aggregate.successCount),
         ms(percentiles?.['p50']),
         ms(percentiles?.[level]),
-        `${Math.round(limits.median)} / ${formatMs(limits.percentile)}`,
+        limits.maxMedian === null ? '—' : formatMs(limits.maxMedian),
         rank === 0 ? 'pass' : 'fail',
       ],
       ...(rank === 2 ? { style: 'red' } : rank === 1 ? { style: 'yellow' } : {}),
@@ -358,7 +356,10 @@ function tableLines(
       overText(v.check),
       samplesCell(v.check, v.evaluation),
       v.evaluation.thresholdSource,
-      [v.check.hardLimitExceeded ? 'HARD' : '', isMuted(v.evaluation) ? 'MUTED' : '']
+      [
+        'hardLimitExceeded' in v.check && v.check.hardLimitExceeded ? 'HARD' : '',
+        isMuted(v.evaluation) ? 'MUTED' : '',
+      ]
         .filter((f) => f !== '')
         .join(' '),
     ],
