@@ -15,6 +15,9 @@ export { ConfigError } from './common.ts';
 
 import type {
   Aggregate,
+  ApproximateBaselineEvaluation,
+  MeasuredBaseline,
+  MeasuredBaselineEvaluation,
   StepAggregate,
   Check,
   Entry,
@@ -42,6 +45,10 @@ export type EvaluatedCheck = DistributiveOmit<Check, 'usage'>;
 /** Evaluation of one key as the evaluation produces it (09), checks without `usage`. */
 export type EvaluatedKey = Omit<KeyEvaluation, 'checks'> & { checks: EvaluatedCheck[] };
 export type ThresholdsEntry = Entry;
+/** A measured baseline of a thresholds file entry (02-REQ-45). */
+export type Baseline = MeasuredBaseline;
+/** Baseline values of a key in the report (09-REQ-48): measured or approximate (D-62). */
+export type BaselineEvaluation = MeasuredBaselineEvaluation | ApproximateBaselineEvaluation;
 export type RawRequestSample = RequestSample;
 export type RawApiRequestSample = ApiRequestSample;
 /** Kinds of keys, in the order of every list and file (06-REQ-15). */
@@ -61,6 +68,7 @@ export {
   skippedReasonText,
   typicalSpreadText,
   workersChangeText,
+  migrationText,
 } from './thresholds.ts';
 export type {
   DeriveOptions,
@@ -75,6 +83,7 @@ export type {
   LimitName,
   SkippedSamples,
   ThresholdsDiff,
+  ThresholdsMigration,
   TypicalSpreads,
 } from './thresholds.ts';
 export {
@@ -87,6 +96,7 @@ export {
   PACKAGE_NAME,
   PRUNE_COMMAND,
   REPOSITORY_URL,
+  upgradingUrl,
   REQUEST_KEY_PREFIX,
   SAMPLES_ATTACHMENT_NAME,
   THRESHOLDS_COMMAND,

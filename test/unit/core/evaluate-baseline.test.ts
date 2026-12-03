@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { evaluate } from './evaluate-helpers.ts';
 import type { Evaluation } from '../../../src/core/evaluate/index.ts';
-import type { ThresholdsEntry, ThresholdsFile } from '../../../src/core/types/index.ts';
+import type { Baseline, ThresholdsEntry, ThresholdsFile } from '../../../src/core/types/index.ts';
 import { aggregates, config, files, loaded, options } from './evaluate-helpers.ts';
 import type { AggregateSpec } from './evaluate-helpers.ts';
 import { GOLDEN_SET, generated } from './thresholds-helpers.ts';
@@ -25,7 +25,7 @@ function goldenEntries(keys = Object.keys(GOLDEN_SET.baselines)): Record<string,
       const entry: ThresholdsEntry = {
         baseline: {
           center: b.center,
-          passMedians: b.passMedians as NonNullable<ThresholdsEntry['baseline']>['passMedians'],
+          passMedians: b.passMedians as Baseline['passMedians'],
           seenInPasses: b.seenInPasses,
           samples: b.samples,
           class: b.class,

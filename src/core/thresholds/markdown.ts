@@ -5,6 +5,7 @@ import {
   diffCountsText,
   diffMarker,
   diffValuesText,
+  migrationText,
   sensitivityText,
   skippedReasonText,
   typicalSpreadText,
@@ -38,10 +39,14 @@ export function formatThresholdsDiffMarkdown(diffs: ThresholdsDiff[], paths: str
       diffCountsText(diff),
     );
     // Typical spread and sensitivity of the file (10-REQ-28, 10-REQ-29).
-    const extra = [workersChangeText(diff), typicalSpreadText(diff), sensitivityText(diff)].filter(
-      (line): line is string => line !== null,
-    );
+    const extra = [
+      migrationText(diff),
+      workersChangeText(diff),
+      typicalSpreadText(diff),
+      sensitivityText(diff),
+    ].filter((line): line is string => line !== null);
     if (extra.length > 0) lines.push('', ...extra);
+    lines.push(...migratedDetails(diff));
     const listed = diff.keys.filter((k) => LISTED_CATEGORIES.has(k.category));
     if (listed.length > 0) {
       lines.push('', '| | Key | Before | After |', '|---|---|---|---|');
@@ -76,4 +81,36 @@ export function formatThresholdsDiffMarkdown(diffs: ThresholdsDiff[], paths: str
     }
   });
   return `${lines.join('\n')}\n`;
+}
+
+function msText(value: number | null): string {
+  return value === null ? '—' : `${String(value)} ms`;
+}
+
+/**
+ * Every migrated entry in a collapsed section (10-REQ-33): the 1.x median limit, the approximate
+ * center and the new usual time and limit with the usual range, to compare old and new values.
+ */
+function migratedDetails(diff: ThresholdsDiff): string[] {
+  const migrated = diff.keys.filter((k) => k.category === 'migrated');
+  if (migrated.length === 0) return [];
+  const lines = [
+    '',
+    '<details>',
+    `<summary>${String(migrated.length)} migrated from 1.x</summary>`,
+    '',
+    '| Key | 1.x median limit | Approximate usual time | Now | Usual range |',
+    '|---|---|---|---|---|',
+  ];
+  for (const k of migrated) {
+    const after = k.legacy?.after;
+    const now =
+      after === undefined ? '' : `usually ${msText(after.center)}, limit ${msText(after.limit)}`;
+    const range = after === undefined ? '' : `±${String(after.range)}%`;
+    lines.push(
+      `| ${code(k.key)} | ${msText(k.legacy?.median ?? null)} | ${msText(k.legacy?.approximateCenter ?? null)} | ${now} | ${range} |`,
+    );
+  }
+  lines.push('', '</details>');
+  return lines;
 }

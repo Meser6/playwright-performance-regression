@@ -30,6 +30,12 @@ import type {
   ThresholdsEntry,
   ThresholdsFile,
 } from '../../../src/core/types/index.ts';
+
+/** The measured baseline of an entry (an approximate one fails the test). */
+function measured(baseline: ThresholdsEntry['baseline']): Baseline {
+  if (baseline === undefined || 'approximate' in baseline) throw new Error('no measured baseline');
+  return baseline;
+}
 import { GOLDEN_DIR } from '../../contract/golden.ts';
 import { options } from './evaluate-helpers.ts';
 import {
@@ -213,7 +219,7 @@ describe('the baseline of the thresholds file (10, chapter 5)', () => {
     const api = content(derive({ endpoints, passes: 25 }));
     for (const [key, entry] of Object.entries(api.entries)) {
       const b = entry.baseline;
-      if (b === undefined) throw new Error(key);
+      if (b === undefined || 'approximate' in b) throw new Error(key);
       expect(b.seenInPasses, key).toBeGreaterThanOrEqual(1);
       expect(b.samples, key).toBeGreaterThanOrEqual(b.seenInPasses);
       expect(b.passMedians.length, key).toBe(Math.min(b.seenInPasses, 20));
@@ -221,7 +227,7 @@ describe('the baseline of the thresholds file (10, chapter 5)', () => {
       expect(entry.maxErrorRate ?? 0, key).toBeLessThanOrEqual(1);
       expect(entry.maxNonSuccessRate ?? 0, key).toBeLessThanOrEqual(1);
     }
-    expect(api.entries['GET /api/long']?.baseline?.seenInPasses).toBe(25);
+    expect(measured(api.entries['GET /api/long']?.baseline).seenInPasses).toBe(25);
     expect(api.entries['GET /api/only-errors']?.maxErrorRate).toBe(1);
   });
 });
@@ -232,7 +238,7 @@ describe('self-consistency (10-REQ-05)', () => {
     let checked = 0;
     for (const [key, passes] of Object.entries(GOLDEN_SET.thresholdsRun)) {
       const baseline = api.entries[key]?.baseline;
-      if (baseline === undefined) throw new Error(key);
+      if (baseline === undefined || 'approximate' in baseline) throw new Error(key);
       const limit = effectiveLimit(baseline, api.typicalSpread ?? null);
       for (const median of GOLDEN_SET.baselines[key]?.passMedians ?? []) {
         expect(median, `${key} (${String(passes.length)} passes)`).toBeLessThanOrEqual(limit);
@@ -719,7 +725,7 @@ describe('typical spread, spread hysteresis and sensitivity (10-REQ-18, 10-REQ-2
   test('10-AC-28 a change of class (samples 15 → 14 at 5 passes) replaces the entry', () => {
     const frequent = passesSpec([500, 505, 495, 502, 498], 3);
     const previous = derive({ endpoints: { ...ANCHORS, [KEY]: frequent } });
-    expect(entryOf(previous).baseline?.class).toBe('frequent');
+    expect(measured(entryOf(previous).baseline).class).toBe('frequent');
     const rare: ReportAggregateSpec = {
       ...frequent,
       durations: [[14, 500]],
@@ -735,8 +741,8 @@ describe('typical spread, spread hysteresis and sensitivity (10-REQ-18, 10-REQ-2
       { endpoints: { ...ANCHORS, [KEY]: rare } },
       existing(loadedFile(content(previous))),
     );
-    expect(entryOf(d).baseline?.class).toBe('rare');
-    expect(entryOf(d).baseline?.samples).toBe(14);
+    expect(measured(entryOf(d).baseline).class).toBe('rare');
+    expect(measured(entryOf(d).baseline).samples).toBe(14);
   });
 
   test('10-AC-28 a typical spread 20% off stays old, 30% off is new; update: new-only keeps it', () => {

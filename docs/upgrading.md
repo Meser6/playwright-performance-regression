@@ -25,6 +25,97 @@ changes and are always listed with migration steps:
 After upgrading, run the thresholds job in CI (`PW_PERF_MODE=thresholds` with your test command)
 and review the diff before committing anything.
 
+### From 1.x to 2.0
+
+#### What changed
+
+Version 2.0 learns the usual range of every endpoint and step from the thresholds run and
+confirms a slowdown in 3 passes of your test command before it fails a run, instead of adding a
+fixed +40 % margin to each limit. This removes most false alarms (in the campaign before the
+release, 2–9 % of identical runs had an alarm, against 32–75 % with 1.x). Only the median of each
+pass fails a run; p95, p99, Apdex and the share of slow responses are shown in the report but no
+longer checked. Measurement runs use the workers of your Playwright config, have 1 pass and up to
+2 confirmation passes when something is slower than usual; a thresholds run has 5 passes.
+
+#### What to do
+
+1. Update the package in every CI job and on every machine at once (see
+   [the team updates together](#the-team-updates-together)).
+2. Run one thresholds run in CI with the same command as before:
+   `PW_PERF_MODE=thresholds <your test command>`. It takes longer than a measurement run, but it
+   uses the usual workers.
+3. Review `thresholds-diff.md`: instead of a list of changes it has one line,
+   `Migration from 1.x: …`, and a collapsed table with the old median limit and the new usual
+   time of every endpoint.
+4. Commit the thresholds files it wrote.
+
+#### Until you derive the thresholds again
+
+A measurement run with thresholds files from 1.x does not fail because of the format. It warns
+with `THRESHOLDS_METHOD_OUTDATED` in every run, at the top of the warnings and in the verdict, until
+the files are derived again:
+
+- each endpoint or step of a complete 1.x entry is compared with an **approximate usual time**:
+  its center is reconstructed from the old median limit (the +40 % margin taken back), with a
+  wide tolerance (a slowdown of about ×1.5 or more is detected with the `normal` preset);
+- locked and hand-written entries keep their old median limit as `maxMedian` (the raw median,
+  confirmed in 3 of 3 passes); limits of `percentile`, `p99`, Apdex and the share of slow
+  responses stop working;
+- the run uses 1 worker, as in 1.x: slower than after the migration, but not slower than 1.x,
+  because it has 1–3 passes instead of 5.
+
+**Known limitation.** The reconstructed usual time is rather too high than too low: 1.x kept older,
+higher limits while new ones stayed within ±10 %, limits were rounded up, and files of 1.0.x do
+not say how many samples a key had. Until you derive the thresholds again there are fewer false
+alarms but a slightly lower sensitivity. Fast endpoints that are called rarely may get an alarm
+limit below their old limit. With thresholds from 1.1.x, endpoints called 2–5 times per pass (in
+the whole suite) with a slow first call (warning `STATS_COLD_SLOW`) may exceed their limit in
+every run until you derive the thresholds again, because 2.0 counts their first call in the
+median.
+
+#### The team updates together
+
+After the first thresholds run of 2.0 the files have format version 4. Versions 1.x refuse them
+with `SCHEMA_VERSION_TOO_NEW` (exit code 3), so every CI job and every machine that runs the tests
+must use 2.0. A branch that still has 1.x files resolves the conflict by taking the version 4
+file from `main`, and derives the thresholds again if the branch changes the performance.
+
+#### Locked and hand-written entries
+
+`locked` and `note` are kept. An old `median` limit stays as `maxMedian`, a manual limit of the
+raw median. An entry with only a `percentile` limit (or other limits 2.0 no longer checks) loses
+its limit: the key is evaluated with the default limit. If that limit was an SLA, add `maxMedian`
+to the entry:
+
+```json
+"POST /api/payments": { "locked": true, "maxMedian": 800, "note": "SLA from the payment provider" }
+```
+
+#### Removed options (2.0)
+
+These options of 1.x are removed. A config that still sets one fails with
+`CONFIG_UNKNOWN_OPTION` and the hint in the table:
+
+| Option (1.x)                                                                                                                                                                         | Instead                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checks.time.median.margin`, `checks.time.percentile.margin`, `checks.time.p99.margin`, `checks.slowShare.apdex.margin`, `checks.slowShare.wilson.margin`, `thresholds.smallSampleN` | Thresholds no longer add a fixed margin; the package learns the usual range of each key from the thresholds run. For fewer false alarms set `thresholds.preset: 'loose'`, for smaller slowdowns `'strict'`.                       |
+| `checks.time.percentile.enabled`, `checks.time.percentile.minSamples`, `checks.time.percentile.limit`, `checks.time.p99`, `checks.slowShare.apdex`, `checks.slowShare.wilson`        | p95, p99, Apdex and the share of slow responses are shown in the report but no longer fail the run; only the median does (`checks.time.median`). `checks.time.percentile.level` still selects the percentile shown in the report. |
+| `checks.time.median.minSamples`, `checks.errors.minSamples`, `checks.nonSuccess.minSamples`                                                                                          | The median of every pass is checked from 1 sample and a slowdown must repeat in 3 passes; the minimum number of samples for errors is set by `thresholds.preset`.                                                                 |
+| `gate.hardLimitFactor`                                                                                                                                                               | A slowdown fails the run only when it repeats in 3 passes, without a hard limit. For an absolute limit of one key (e.g. an SLA) add `maxMedian` to its entry in the thresholds file.                                              |
+| `run.passes.test`                                                                                                                                                                    | The measurement run has 1 pass and up to 2 confirmation passes; set `run.confirm: false` to turn the confirmation passes off.                                                                                                     |
+
+Some options of 1.x stay but are now internal details of the method: the margins
+`checks.errors.margin` and `checks.nonSuccess.margin`, `thresholds.hysteresis`,
+`thresholds.loosenWarnRelative`, `thresholds.workloadShift`, `checks.slowShare.t` and
+`advanced.*`. They work as before but give the warning `CONFIG_INTERNAL_OPTION`; set
+`thresholds.preset` instead. There is no table from 1.x values to 2.0 values: the method cannot be
+converted one to one.
+
+#### Reports
+
+A `report.json` of 1.x is still read (migrated in memory). Tools that read `report.json` should
+look at the new fields `baseline` and `confirmation` of each key's evaluation.
+
 ### From 1.0.x to 1.1.0
 
 `1.1.0` adds features and changes no option you already set, but it changes the file formats and

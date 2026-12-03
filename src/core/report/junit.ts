@@ -206,7 +206,11 @@ function violationBody(key: string, aggregate: Aggregate, checks: Check[], ctx: 
   const b = evaluation.baseline;
   const parts: string[] = [];
   if (b !== null) {
-    parts.push(`usually ${formatMs(b.center)} (±${String(b.usualRangePct)}% between passes)`);
+    parts.push(
+      b.approximate
+        ? `usually ≈${formatMs(b.center)} (approximate, from the 1.x median limit ${formatMs(b.legacy.median)})`
+        : `usually ${formatMs(b.center)} (±${String(b.usualRangePct)}% between passes)`,
+    );
   }
   if (l.maxMedian !== null) parts.push(`median <= ${formatMs(l.maxMedian)}`);
   parts.push(`errors <= ${share(l.maxErrorRate)}`);
@@ -416,9 +420,16 @@ function runCase(report: RunReport, exitCode: number): TestCase {
     lines.push('Warnings: none');
   } else {
     lines.push(`Warnings: ${String(warnings.length)}`);
-    for (const w of warnings.slice(0, JUNIT_MAX_WARNINGS)) lines.push(`${w.code}: ${w.message}`);
-    if (warnings.length > JUNIT_MAX_WARNINGS) {
-      const more = warnings.length - JUNIT_MAX_WARNINGS;
+    // THRESHOLDS_METHOD_OUTDATED first, with its hint, outside the limit (16-REQ-22).
+    const outdated = warnings.filter((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED');
+    const others = warnings.filter((w) => w.code !== 'THRESHOLDS_METHOD_OUTDATED');
+    for (const w of outdated) {
+      lines.push(`${w.code}: ${w.message}`);
+      if (w.hint !== undefined) lines.push(`hint: ${w.hint}`);
+    }
+    for (const w of others.slice(0, JUNIT_MAX_WARNINGS)) lines.push(`${w.code}: ${w.message}`);
+    if (others.length > JUNIT_MAX_WARNINGS) {
+      const more = others.length - JUNIT_MAX_WARNINGS;
       lines.push(`… and ${String(more)} more warning${more === 1 ? '' : 's'} (see report.json)`);
     }
   }

@@ -69,13 +69,14 @@
         {"key":"GET /api/reports/:id/export","category":"unchanged","changes":[],"withinHysteresis":true},
         {"key":"GET /api/tickets","category":"unchanged","changes":[],"withinHysteresis":true}
       ],
-      "counts": {"added":0,"removed":0,"loosened":0,"tightened":0,"mixed":0,"unchanged":2,"locked":0,"unseen":0,"skipped":0},
+      "counts": {"migrated":0,"added":0,"removed":0,"loosened":0,"tightened":0,"mixed":0,"unchanged":2,"locked":0,"unseen":0,"skipped":0},
       "typicalSpread": {
         "before": {"frequent":{"value":0.0158,"keys":1},"rare":{"value":0.0136,"keys":1}},
         "after": {"frequent":{"value":0.0158,"keys":1},"rare":{"value":0.0136,"keys":1}}
       },
       "workers": {"before":1,"after":1},
-      "sensitivity": {"withBaseline":2,"lowSensitivity":0,"seenOnce":0,"factor":2}
+      "sensitivity": {"withBaseline":2,"lowSensitivity":0,"seenOnce":0,"factor":2},
+      "migration": null
     }
   ]
 }

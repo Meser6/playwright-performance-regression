@@ -216,6 +216,21 @@ function verdictResults(report: RunReport): SafeHtml {
   ]}</dl>`;
 }
 
+/**
+ * Block of the verdict card while thresholds of 1.x are used (11-REQ-64): the second line of the
+ * verdict, the message and the hint of THRESHOLDS_METHOD_OUTDATED with the docs link.
+ */
+function legacyBlock(report: RunReport): SafeHtml | null {
+  const warning = report.warnings.find((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED');
+  if (warning === undefined) return null;
+  const legacy = report.thresholdFiles.some((f) => f.legacy !== null);
+  const hint = warning.hint ?? '';
+  const at = hint.indexOf('What changed: ');
+  const url = at === -1 ? null : hint.slice(at + 'What changed: '.length);
+  const text = at === -1 ? hint : hint.slice(0, at).trimEnd();
+  return html`<div class="note warn" role="note">${icon('warn')}<div><p><span class="sr">Requires action: </span><b>${legacy ? 'Thresholds from 1.x:' : 'Approximate usual times from 1.x:'}</b> ${legacy ? 'compared with an approximate usual time until you derive them again.' : 'some entries were not derived again yet.'}</p><p>${warning.message}</p><p>${text}${url === null ? null : html` <a href="${url}" rel="noopener noreferrer">What changed (docs/upgrading.md)</a>`}</p></div></div>`;
+}
+
 /** The verdict card (11-REQ-27) with the detailed verdict (11-REQ-08). */
 export function verdictCard(ctx: Ctx): SafeHtml {
   const v = banner(ctx.report);
@@ -232,6 +247,7 @@ export function verdictCard(ctx: Ctx): SafeHtml {
     ctx.migrated
       ? html`<p class="sub">Report format v1 (${tool.name} v${tool.version}): per-test data, histograms, headroom and hints are not available.</p>`
       : null,
+    legacyBlock(ctx.report),
     v.defaultsOnly && v.status === 'PASSED'
       ? html`<p class="note">${icon('info')}<span>Evaluated with default thresholds only; run your test command with <code>PW_PERF_MODE=thresholds</code> to create thresholds files.</span></p>`
       : null,

@@ -258,7 +258,15 @@ export const thresholdsFileV3 = obj(
 // ---- thresholds.schema.json (version 4, 02-REQ-45) ------------------------------------------
 
 /** Fields of which a version 4 entry must have at least one (anyOf of the schema). */
-const ENTRY_FIELDS_V4 = ['baseline', 'maxMedian', 'maxErrorRate', 'maxNonSuccessRate', 'gate'];
+// locked: an entry of 1.x with only limits 2.0.0 no longer checks (10-REQ-31, 02-REQ-45).
+const ENTRY_FIELDS_V4 = [
+  'baseline',
+  'maxMedian',
+  'maxErrorRate',
+  'maxNonSuccessRate',
+  'gate',
+  'locked',
+];
 
 /** gate requires note and until; until requires gate (dependentRequired, 02-REQ-29). */
 function checkMuting(value: Record<string, unknown>, pointer: string, sink: Sink): void {
@@ -274,7 +282,7 @@ function checkMuting(value: Record<string, unknown>, pointer: string, sink: Sink
   }
 }
 
-const baseline = obj(
+const measuredBaseline = obj(
   {
     center: ms,
     passMedians: arr(ms, { minItems: 1, maxItems: 20 }),
@@ -285,6 +293,18 @@ const baseline = obj(
   },
   { required: ['center', 'passMedians', 'seenInPasses', 'samples', 'class', 'spread'] },
 );
+
+/** Approximate baseline from a 1.x median limit (02-REQ-45, D-62). */
+const approximateBaseline = obj(
+  {
+    approximate: constant(true),
+    center: ms,
+    legacyMedian: num({ exclusiveMinimum: 0 }),
+  },
+  { required: ['approximate', 'center', 'legacyMedian'] },
+);
+
+const baseline = oneOf(measuredBaseline, approximateBaseline);
 
 const thresholdsEntry = obj(
   {
@@ -310,7 +330,7 @@ const thresholdsEntry = obj(
   {
     refine(value, pointer, sink) {
       if (!ENTRY_FIELDS_V4.some((name) => Object.hasOwn(value, name))) {
-        sink.add(pointer, 'must have at least one of baseline, a limit or gate');
+        sink.add(pointer, 'must have at least one of baseline, a limit, gate or locked');
       }
       checkMuting(value, pointer, sink);
     },
@@ -401,6 +421,7 @@ const evaluationCounts = obj(
       'fileEntriesNotEvaluated',
       'withBaseline',
       'lowSensitivity',
+      'approximate',
       'unseenThresholdEntries',
       'violations',
       'blockingViolations',
@@ -417,12 +438,25 @@ const evaluationCounts = obj(
       'fileEntriesNotEvaluated',
       'withBaseline',
       'lowSensitivity',
+      'approximate',
       'unseenThresholdEntries',
       'violations',
       'blockingViolations',
       'muted',
     ],
   },
+);
+
+/** 02-REQ-49: summary of a 1.x thresholds file converted in memory. */
+const legacyThresholds = obj(
+  {
+    schemaVersion: int({ minimum: 1, maximum: 3 }),
+    entries: count,
+    approximate: count,
+    absolute: count,
+    noMedianLimit: count,
+  },
+  { required: ['schemaVersion', 'entries', 'approximate', 'absolute', 'noMedianLimit'] },
 );
 
 const thresholdFileInfo = obj(
@@ -432,8 +466,9 @@ const thresholdFileInfo = obj(
     status: enumOf(['loaded', 'missing', 'invalid']),
     generated: oneOf(anyObject, nul),
     unseenKeys: arr(key),
+    legacy: oneOf(legacyThresholds, nul),
   },
-  { required: ['kind', 'path', 'status', 'generated', 'unseenKeys'] },
+  { required: ['kind', 'path', 'status', 'generated', 'unseenKeys', 'legacy'] },
 );
 
 const testRef = obj(
@@ -592,8 +627,23 @@ const check: Schema = {
   },
 };
 
-/** 09-REQ-48. */
-const baselineEvaluation = obj(
+const BASELINE_EVALUATION_FIELDS = [
+  'center',
+  'seenInPasses',
+  'class',
+  'spread',
+  'typicalSpread',
+  'fromTypicalSpread',
+  'shrunkSpread',
+  'usualRangePct',
+  'threshold',
+  'minDetectableChange',
+  'approximate',
+  'legacy',
+];
+
+/** 09-REQ-48: a measured baseline. */
+const measuredBaselineEvaluation = obj(
   {
     center: ms,
     seenInPasses: int({ minimum: 1 }),
@@ -606,23 +656,34 @@ const baselineEvaluation = obj(
     threshold: num({ minimum: 0 }),
     minDetectableChange: num({ minimum: 1 }),
     approximate: constant(false),
+    legacy: nul,
   },
-  {
-    required: [
-      'center',
-      'seenInPasses',
-      'class',
-      'spread',
-      'typicalSpread',
-      'fromTypicalSpread',
-      'shrunkSpread',
-      'usualRangePct',
-      'threshold',
-      'minDetectableChange',
-      'approximate',
-    ],
-  },
+  { required: BASELINE_EVALUATION_FIELDS },
 );
+
+/** 09-REQ-48, 08-REQ-59: an approximate baseline from a 1.x median limit (D-62). */
+const approximateBaselineEvaluation = obj(
+  {
+    center: ms,
+    seenInPasses: nul,
+    class: nul,
+    spread: nul,
+    typicalSpread: nul,
+    fromTypicalSpread: constant(false),
+    shrunkSpread: num({ minimum: 0 }),
+    usualRangePct: nul,
+    threshold: num({ minimum: 0 }),
+    minDetectableChange: num({ minimum: 1 }),
+    approximate: constant(true),
+    legacy: obj(
+      { median: num({ exclusiveMinimum: 0 }), smallSample: oneOf(bool, nul) },
+      { required: ['median', 'smallSample'] },
+    ),
+  },
+  { required: BASELINE_EVALUATION_FIELDS },
+);
+
+const baselineEvaluation = oneOf(measuredBaselineEvaluation, approximateBaselineEvaluation);
 
 /** 09-REQ-45, 09-REQ-48. */
 const environmentFactor = obj(

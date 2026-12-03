@@ -405,6 +405,7 @@ function planThresholdsFiles(info: ProjectInfo, plan: InitPlan): void {
       schemaVersion: SCHEMA_VERSIONS.thresholds,
       kind,
       generated: null,
+      typicalSpread: null,
       entries: {},
     });
     plan.changes.push({ path, kind: 'create', before: null, after });

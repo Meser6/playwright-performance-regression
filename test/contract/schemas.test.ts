@@ -79,6 +79,7 @@ const counts = {
   fileEntriesNotEvaluated: 0,
   withBaseline: 0,
   lowSensitivity: 0,
+  approximate: 0,
   unseenThresholdEntries: 0,
   violations: 0,
   blockingViolations: 0,

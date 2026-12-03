@@ -162,7 +162,8 @@ export interface NextHintInput {
   report: Pick<
     RunReport,
     'mode' | 'toolErrors' | 'warnings' | 'endpoints' | 'steps' | 'ci' | 'evaluation'
-  >;
+  > &
+    Partial<Pick<RunReport, 'thresholdFiles'>>;
   commands: Record<PerfMode, string>;
   /** Thresholds files written in this run (thresholds mode). */
   written: readonly WrittenFile[];
@@ -183,6 +184,18 @@ function onlyStatusRulesBlock(report: NextHintInput['report']): boolean {
     }
   }
   return blocking > 0;
+}
+
+/**
+ * The thresholds command with PW_PERF_PRUNE=1 (10-REQ-10): after the mode variable of a command
+ * of perfCommand, else in front of a script that sets the mode itself.
+ */
+export function pruneCommand(thresholds: string): string {
+  const mode = 'PW_PERF_MODE=thresholds';
+  const at = thresholds.indexOf(mode);
+  return at === -1
+    ? `PW_PERF_PRUNE=1 ${thresholds}`
+    : `${thresholds.slice(0, at + mode.length)} PW_PERF_PRUNE=1${thresholds.slice(at + mode.length)}`;
 }
 
 /** Text after `Next: `, or null when there is no hint (09-REQ-32, rows 1–8). */
@@ -208,6 +221,12 @@ export function nextHint(input: NextHintInput): string | null {
     )
   ) {
     return `derive thresholds: ${commands.thresholds}`;
+  }
+  // Row 6a (D-62): thresholds of 1.x, also with a FAILED verdict.
+  if (report.warnings.some((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED')) {
+    return (report.thresholdFiles ?? []).some((f) => f.legacy !== null)
+      ? `derive the thresholds again with the 2.0 method: ${commands.thresholds}`
+      : `derive thresholds with the tests that call the approximate keys, or remove them: ${pruneCommand(commands.thresholds)}`;
   }
   if (report.evaluation.status === 'failed') {
     // Only nonSuccess or errors checks block: the responses changed, not the timings.

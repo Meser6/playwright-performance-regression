@@ -5,6 +5,7 @@ import {
   diffChangeText,
   diffCountsText,
   diffMarker,
+  migrationText,
   skippedReasonText,
   workersChangeText,
 } from '../core/types/index.ts';
@@ -75,6 +76,9 @@ function fileLines(
   // A change of the workers is information, not a warning (10-REQ-30).
   const workers = workersChangeText(diff);
   if (workers !== null) lines.push(`  ${workers}`);
+  // One line instead of a change per migrated entry (10-REQ-33).
+  const migration = migrationText(diff);
+  if (migration !== null) lines.push(`  ${migration}`);
   const tableOpts = { width: opts.width, color: opts.color, ascii: opts.ascii === true };
 
   // Changes in a table (09-REQ-27, 09-D-24): marker, key, values before and after.

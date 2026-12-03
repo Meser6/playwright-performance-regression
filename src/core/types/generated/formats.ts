@@ -101,7 +101,10 @@ export type Check = MedianCheck | MaxMedianCheck | RateCheck | LegacyCheck;
 export type Entry = {
   [k: string]: unknown;
 } & {
-  baseline?: Baseline;
+  /**
+   * Baseline of a key: measured in a thresholds run, or approximate (reconstructed from a 1.x median limit, 02-REQ-45, D-62).
+   */
+  baseline?: MeasuredBaseline | ApproximateBaseline;
   /**
    * Manual absolute limit of the median in ms (for example an SLA), compared with the raw median (09-REQ-44).
    */
@@ -1324,6 +1327,10 @@ export interface EvaluationCounts {
   /**
    * Non-negative integer counter.
    */
+  approximate: number;
+  /**
+   * Non-negative integer counter.
+   */
   unseenThresholdEntries: number;
   /**
    * Non-negative integer counter.
@@ -1475,6 +1482,35 @@ export interface ThresholdFileInfo {
    * Items: Aggregate key: normalized endpoint key (07) or step key (06). The package limits keys to 2000 UTF-16 code units (07-REQ-18); maxLength here counts code points, so every key the package writes satisfies it.
    */
   unseenKeys: string[];
+  /**
+   * A thresholds file of 1.x (schemaVersion 1-3) converted in memory (02-REQ-47, 02-REQ-49); null for a version 4 file, missing or invalid.
+   */
+  legacy: LegacyThresholds | null;
+}
+/**
+ * Summary of the conversion of a 1.x thresholds file (10-REQ-31).
+ */
+export interface LegacyThresholds {
+  /**
+   * Version of the file on disk.
+   */
+  schemaVersion: number;
+  /**
+   * Non-negative integer counter.
+   */
+  entries: number;
+  /**
+   * Non-negative integer counter.
+   */
+  approximate: number;
+  /**
+   * Non-negative integer counter.
+   */
+  absolute: number;
+  /**
+   * Non-negative integer counter.
+   */
+  noMedianLimit: number;
 }
 /**
  * Statistics of all samples of one key (08).
@@ -1859,7 +1895,7 @@ export interface KeyEvaluation {
   /**
    * Baseline values of the key from its thresholds file entry and the current preset (09-REQ-48); null without an entry with a baseline.
    */
-  baseline: BaselineEvaluation | null;
+  baseline: (MeasuredBaselineEvaluation | ApproximateBaselineEvaluation) | null;
   /**
    * Checks that were run (which ones depends on the sample count, 09). Empty when not evaluated.
    */
@@ -1880,7 +1916,7 @@ export interface KeyEvaluation {
    */
   workload: Workload | null;
 }
-export interface BaselineEvaluation {
+export interface MeasuredBaselineEvaluation {
   /**
    * Duration in milliseconds, rounded to 0.1 ms (02-REQ-07).
    */
@@ -1922,6 +1958,48 @@ export interface BaselineEvaluation {
    * Center reconstructed from a 1.x limit (D-62).
    */
   approximate: false;
+  /**
+   * Only for an approximate baseline.
+   */
+  legacy: null;
+}
+/**
+ * Approximate baseline: center reconstructed from the median limit of a 1.x thresholds file (10-REQ-32), tolerance from thresholds.method.approximateSpread (08-REQ-59).
+ */
+export interface ApproximateBaselineEvaluation {
+  /**
+   * Duration in milliseconds, rounded to 0.1 ms (02-REQ-07).
+   */
+  center: number;
+  seenInPasses: null;
+  class: null;
+  spread: null;
+  typicalSpread: null;
+  fromTypicalSpread: false;
+  /**
+   * thresholds.method.approximateSpread (08-REQ-59).
+   */
+  shrunkSpread: number;
+  usualRangePct: null;
+  /**
+   * t_a (08-REQ-59), 4 decimal places.
+   */
+  threshold: number;
+  /**
+   * exp(t_a), 2 decimal places.
+   */
+  minDetectableChange: number;
+  approximate: true;
+  legacy: {
+    /**
+     * The 1.x median limit the center was reconstructed from.
+     */
+    median: number;
+    /**
+     * Branch of the reconstruction (10-REQ-32); null: 1.0.x file without source (higher center).
+     */
+    smallSample: boolean | null;
+  };
 }
 /**
  * Rule median: the pass median against L_eff of the key's tolerance (09-REQ-43).
@@ -2924,7 +3002,7 @@ export interface ClassSpread {
 /**
  * How the key behaved in the thresholds run (08-REQ-50, 08-REQ-51). The checks the schema cannot express (passMedians length, spread null only at seenInPasses 1, samples ≥ seenInPasses) are done by the parser (02-REQ-45).
  */
-export interface Baseline {
+export interface MeasuredBaseline {
   /**
    * Duration in milliseconds, rounded to 0.1 ms (02-REQ-07).
    */
@@ -3127,6 +3205,20 @@ export interface Baseline {
    * Sample standard deviation of the log pass medians, 4 decimal places; null when seenInPasses is 1.
    */
   spread: number | null;
+}
+/**
+ * Center reconstructed from the median limit of a 1.x file (10-REQ-32); written only by the migration of a 1.x file for keys not seen in that thresholds run (10-REQ-33, 10-REQ-34).
+ */
+export interface ApproximateBaseline {
+  approximate: true;
+  /**
+   * Duration in milliseconds, rounded to 0.1 ms (02-REQ-07).
+   */
+  center: number;
+  /**
+   * The 1.x median limit the center was reconstructed from.
+   */
+  legacyMedian: number;
 }
 /**
  * Small file the reporter writes at the end of onEnd to <report.dir>/outcome.json in test and thresholds modes (04-REQ-62); a CI job reads it. Removed at the start of a run.

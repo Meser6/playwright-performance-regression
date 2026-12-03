@@ -1,5 +1,5 @@
 // The check mode with real Playwright (04, chapter 4.11).
-import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -68,6 +68,28 @@ describe('check', () => {
       for (const name of Object.values(names)) rmSync(join(dir, name));
       expect(run.status, run.output).toBe(0);
       expect(run.output).toContain('api 0 entries (pw-perf-thresholds.json)');
+      expect(run.output).toMatch(
+        /Next: derive thresholds on the CI machines: (?:npx cross-env )?PW_PERF_MODE=thresholds /u,
+      );
+    },
+    RUN_TIMEOUT,
+  );
+
+  test(
+    '04-AC-76 a 1.x thresholds file with entries: N entries (from 1.x: derive them again) and the derive hint',
+    async () => {
+      const dir = shared;
+      const name = join(dir, 'pw-perf-thresholds.json');
+      copyFileSync(
+        join(import.meta.dirname, '../golden/thresholds/v3/legacy-golden-1.1.x.json'),
+        name,
+      );
+      const run = await harness.run(dir, {
+        env: { PW_PERF_MODE: 'check', PW_PERF_MAX_TESTS: '2' },
+      });
+      rmSync(name);
+      expect(run.status, run.output).toBe(0);
+      expect(run.output).toContain('6 entries (from 1.x: derive them again)');
       expect(run.output).toMatch(
         /Next: derive thresholds on the CI machines: (?:npx cross-env )?PW_PERF_MODE=thresholds /u,
       );

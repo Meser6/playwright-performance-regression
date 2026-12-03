@@ -5,11 +5,16 @@ import { shrunkSpread, tolerance } from '../stats/index.ts';
 import type { Baseline, ThresholdsEntry } from '../types/index.ts';
 import type { EntryLimits, LimitName, TypicalSpreads } from './types.ts';
 
-/** An entry with a baseline: written by the generator (10-REQ-08, 10-REQ-27). */
+/** An entry with a measured baseline: written by the generator (10-REQ-08, 10-REQ-27). */
 export function hasBaseline(entry: ThresholdsEntry): entry is ThresholdsEntry & {
   baseline: Baseline;
 } {
-  return entry.baseline !== undefined;
+  return entry.baseline !== undefined && !('approximate' in entry.baseline);
+}
+
+/** An entry with an approximate baseline from a 1.x file (02-REQ-45, 10-REQ-34). */
+export function hasApproximateBaseline(entry: ThresholdsEntry): boolean {
+  return entry.baseline !== undefined && 'approximate' in entry.baseline;
 }
 
 /** Typical spread s0 of a baseline's class in a file version; the fallback without one. */
@@ -57,8 +62,10 @@ export function limitsOf(
   const baseline = entry.baseline;
   return {
     center: baseline?.center ?? null,
-    range:
-      baseline === undefined ? null : baselineTolerance(baseline, typical, method).usualRangePct,
+    // An approximate baseline has no usual range (08-REQ-59).
+    range: hasBaseline(entry)
+      ? baselineTolerance(entry.baseline, typical, method).usualRangePct
+      : null,
     maxErrorRate: entry.maxErrorRate ?? null,
     maxNonSuccessRate: entry.maxNonSuccessRate ?? null,
   };

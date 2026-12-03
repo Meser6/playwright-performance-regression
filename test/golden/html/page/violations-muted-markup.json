@@ -2030,7 +2030,8 @@
           "unseenThresholdEntries": 3,
           "violations": 7,
           "withBaseline": 0,
-          "lowSensitivity": 0
+          "lowSensitivity": 0,
+          "approximate": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -2044,7 +2045,8 @@
           "unseenThresholdEntries": 0,
           "violations": 0,
           "withBaseline": 0,
-          "lowSensitivity": 0
+          "lowSensitivity": 0,
+          "approximate": 0
         }
       },
       "gateEnabled": true,
@@ -2153,7 +2155,8 @@
           "DELETE /api/old",
           "GET /api/legacy",
           "GET /api/legacy/:id"
-        ]
+        ],
+        "legacy": null
       }
     ],
     "tool": {

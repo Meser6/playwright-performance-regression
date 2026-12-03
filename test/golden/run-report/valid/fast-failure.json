@@ -300,6 +300,7 @@
           "fileEntriesNotEvaluated": 0,
           "withBaseline": 2,
           "lowSensitivity": 0,
+          "approximate": 0,
           "unseenThresholdEntries": 0,
           "violations": 1,
           "blockingViolations": 1,
@@ -314,6 +315,7 @@
           "fileEntriesNotEvaluated": 0,
           "withBaseline": 0,
           "lowSensitivity": 0,
+          "approximate": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
           "blockingViolations": 0,
@@ -396,14 +398,16 @@
           "workers": 1,
           "shards": 1
         },
-        "unseenKeys": []
+        "unseenKeys": [],
+        "legacy": null
       },
       {
         "kind": "step",
         "path": "pw-perf-thresholds.steps.json",
         "status": "missing",
         "generated": null,
-        "unseenKeys": []
+        "unseenKeys": [],
+        "legacy": null
       }
     ],
     "warnings": [
@@ -624,7 +628,8 @@
             "usualRangePct": 2,
             "threshold": 0.0953,
             "minDetectableChange": 1.1,
-            "approximate": false
+            "approximate": false,
+            "legacy": null
           },
           "checks": [
             {
@@ -767,7 +772,8 @@
             "usualRangePct": 2,
             "threshold": 0.0953,
             "minDetectableChange": 1.1,
-            "approximate": false
+            "approximate": false,
+            "legacy": null
           },
           "checks": [
             {
@@ -1015,7 +1021,8 @@
             "usualRangePct": 2,
             "threshold": 0.0953,
             "minDetectableChange": 1.1,
-            "approximate": false
+            "approximate": false,
+            "legacy": null
           },
           "checks": [
             {

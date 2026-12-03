@@ -1,7 +1,7 @@
 // Types of the thresholds derivation and the diff report (10, chapter 10), with the display
 // names of the limits shared by the console and the Markdown diff (10, chapter 9.1).
 import type {
-  Baseline,
+  MeasuredBaseline as Baseline,
   ClassSpread,
   Entry as ThresholdsEntry,
   Issue,
@@ -55,6 +55,7 @@ export interface DerivedThresholds {
 }
 
 export type DiffCategory =
+  | 'migrated'
   | 'added'
   | 'removed'
   | 'loosened'
@@ -67,6 +68,7 @@ export type DiffCategory =
 
 /** Category order of the counters and the change list (10, chapter 9.1). */
 export const DIFF_CATEGORIES: readonly DiffCategory[] = [
+  'migrated',
   'added',
   'removed',
   'loosened',
@@ -107,6 +109,34 @@ export interface KeyDiff {
   muted?: { until: string; expired: boolean };
   /** Skipped keys of the run: why no entry was derived (10, chapter 9.1, 10-D-21). */
   samples?: SkippedSamples;
+  /**
+   * 10-REQ-33: migrated — the 1.x median limit and the approximate center (null: not invertible)
+   * with the new values; unseen — the form a 1.x entry is kept in.
+   */
+  legacy?: {
+    median: number | null;
+    approximateCenter: number | null;
+    kept?: 'approximate' | 'maxMedian';
+    /** Migrated: the new center, its usual range ±p % and limit at factor 1 (10-REQ-33). */
+    after?: { center: number; range: number; limit: number };
+  };
+}
+
+/** Migration of a 1.x file, or of the approximate entries of a version 4 file (10-REQ-33). */
+export interface ThresholdsMigration {
+  /** null: a version 4 file with approximate entries (10-REQ-34). */
+  fromSchemaVersion: number | null;
+  migrated: number;
+  /** Row 1 of 10-REQ-31: locked or hand-written entries keep the 1.x median limit. */
+  absolute: number;
+  /** Row 2 of 10-REQ-31. */
+  noMedianLimit: number;
+  /** Row 4 entries (or approximate version 4 entries) of keys not seen in the run. */
+  keptApproximate: number;
+  /** Row 5 entries of keys not seen in the run. */
+  keptMaxMedian: number;
+  /** 1.x file only: measured on 1 worker. */
+  workers: { before: 1; after: number } | null;
 }
 
 export interface SkippedSamples {
@@ -173,6 +203,8 @@ export interface ThresholdsDiff {
    * manual file, file of 1.x, nothing written).
    */
   workers?: { before: number | null; after: number | null };
+  /** 10-REQ-33: the existing file was 1.x or had approximate entries; null otherwise. */
+  migration?: ThresholdsMigration | null;
 }
 
 /** Short name of a value in the diff output (10, chapter 9.1). */
@@ -198,6 +230,7 @@ export function limitValueText(limit: LimitName, value: number | null): string {
 }
 
 const MARKERS: Record<DiffCategory, string> = {
+  migrated: '~',
   added: '+',
   removed: '-',
   loosened: '↑',
@@ -338,4 +371,64 @@ export function sensitivityText(diff: ThresholdsDiff): string | null {
       ? ''
       : `; ${String(s.seenOnce)} ${s.seenOnce === 1 ? 'was' : 'were'} seen in one pass only`;
   return `Sensitivity: ${String(s.lowSensitivity)} of ${String(s.withBaseline)} ${noun ?? ''} ${verb} only a slowdown of ${factor} or more${once}.`;
+}
+
+const KIND_NOUNS: Record<Kind, [string, string]> = {
+  api: ['endpoint', 'endpoints'],
+  step: ['step', 'steps'],
+};
+
+/**
+ * Migration line of the diff (10-REQ-33): `Migration from 1.x: 41 endpoints now have a measured
+ * usual time; …. Measurement runs will use 6 workers (1.x: 1).`; parts with 0 are left out;
+ * null without a migration.
+ */
+export function migrationText(diff: ThresholdsDiff): string | null {
+  const m = diff.migration;
+  if (m === undefined || m === null) return null;
+  const [one, many] = KIND_NOUNS[diff.kind];
+  const n = (count: number, singular: string, plural: string): string =>
+    `${String(count)} ${count === 1 ? singular : plural}`;
+  const parts: string[] = [];
+  if (m.migrated > 0) {
+    parts.push(n(m.migrated, `${one} now has`, `${many} now have`) + ' a measured usual time');
+  }
+  if (m.absolute > 0) {
+    parts.push(
+      n(
+        m.absolute,
+        'locked or hand-written entry keeps its',
+        'locked or hand-written entries keep their',
+      ) + ' 1.x median limit',
+    );
+  }
+  if (m.noMedianLimit > 0) {
+    parts.push(
+      n(m.noMedianLimit, 'entry', 'entries') +
+        ' had only limits 2.0 no longer checks (default limit applies)',
+    );
+  }
+  if (m.keptApproximate > 0) {
+    parts.push(
+      n(
+        m.keptApproximate,
+        `${one} not seen in this run keeps`,
+        `${many} not seen in this run keep`,
+      ) + ' an approximate usual time',
+    );
+  }
+  if (m.keptMaxMedian > 0) {
+    parts.push(
+      n(
+        m.keptMaxMedian,
+        'entry not seen in this run keeps its',
+        'entries not seen in this run keep their',
+      ) + ' 1.x median limit',
+    );
+  }
+  const workers =
+    m.workers === null
+      ? ''
+      : ` Measurement runs will use ${n(m.workers.after, 'worker', 'workers')} (1.x: ${String(m.workers.before)}).`;
+  return `Migration from 1.x${parts.length === 0 ? '.' : `: ${parts.join('; ')}.`}${workers}`;
 }

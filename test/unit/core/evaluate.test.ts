@@ -438,6 +438,7 @@ describe('counters (09, chapter 7)', () => {
       fileEntriesNotEvaluated: 1,
       withBaseline: 1,
       lowSensitivity: 0,
+      approximate: 0,
       unseenThresholdEntries: 3,
       violations: 2,
       blockingViolations: 2,

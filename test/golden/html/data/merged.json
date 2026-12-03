@@ -817,6 +817,7 @@
       },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 3,
@@ -831,6 +832,7 @@
           "withBaseline": 0
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -1187,6 +1189,7 @@
       {
         "generated": null,
         "kind": "api",
+        "legacy": null,
         "path": "pw-perf-thresholds.json",
         "status": "missing",
         "unseenKeys": []
@@ -1194,6 +1197,7 @@
       {
         "generated": null,
         "kind": "step",
+        "legacy": null,
         "path": "pw-perf-thresholds.steps.json",
         "status": "missing",
         "unseenKeys": []
@@ -2056,6 +2060,7 @@
       },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 3,
@@ -2070,6 +2075,7 @@
           "withBaseline": 0
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
@@ -2426,6 +2432,7 @@
       {
         "generated": null,
         "kind": "api",
+        "legacy": null,
         "path": "pw-perf-thresholds.json",
         "status": "missing",
         "unseenKeys": []
@@ -2433,6 +2440,7 @@
       {
         "generated": null,
         "kind": "step",
+        "legacy": null,
         "path": "pw-perf-thresholds.steps.json",
         "status": "missing",
         "unseenKeys": []

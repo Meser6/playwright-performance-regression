@@ -8,7 +8,7 @@ import type {
   Evaluation,
   PassTable,
 } from '../../../src/core/evaluate/index.ts';
-import type { ThresholdsEntry } from '../../../src/core/types/index.ts';
+import type { Baseline, ThresholdsEntry } from '../../../src/core/types/index.ts';
 import {
   aggregates,
   config,
@@ -36,7 +36,7 @@ function goldenEntries(): Record<string, ThresholdsEntry> {
       {
         baseline: {
           center: b.center,
-          passMedians: b.passMedians as NonNullable<ThresholdsEntry['baseline']>['passMedians'],
+          passMedians: b.passMedians as Baseline['passMedians'],
           seenInPasses: b.seenInPasses,
           samples: b.samples,
           class: b.class,

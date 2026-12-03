@@ -1,6 +1,6 @@
 // Types of the evaluation (09, chapter 10).
 import type { WorkersCause } from './workers.ts';
-import type { SchemaIssue } from '../schema/index.ts';
+import type { LegacyEntryInfo, SchemaIssue } from '../schema/index.ts';
 import type { ConfirmationOptions, ShardTimeChecks } from './confirmation.ts';
 import type {
   ConfirmationSummary,
@@ -10,6 +10,7 @@ import type {
   Issue,
   EvaluatedKey,
   Kind,
+  LegacyThresholds,
   RunReport,
   ThresholdFileInfo,
   ThresholdsFile,
@@ -20,7 +21,17 @@ import type {
  * gets the result. `path` is relative to configDir, with forward slashes.
  */
 export type LoadedThresholdsFile =
-  | { status: 'loaded'; kind: Kind; path: string; file: ThresholdsFile; migratedFrom?: number }
+  | {
+      status: 'loaded';
+      kind: Kind;
+      path: string;
+      file: ThresholdsFile;
+      migratedFrom?: number;
+      /** A 1.x file converted in memory (02-REQ-47, 02-REQ-49). */
+      legacy?: LegacyThresholds;
+      /** Rows of 10-REQ-31 per key of a 1.x file (in memory only). */
+      rows?: Readonly<Record<string, LegacyEntryInfo>>;
+    }
   | {
       status: 'missing';
       kind: Kind;
@@ -76,6 +87,8 @@ export interface EvaluateOptions {
    * keys (checks of a rule in ≥ 2 shards) are evaluated again on the merged main pass.
    */
   shardTimeChecks?: ShardTimeChecks[];
+  /** Version of this package, for the docs link of THRESHOLDS_METHOD_OUTDATED (09-REQ-55). */
+  toolVersion?: string;
 }
 
 export type EvaluationStatus = RunReport['evaluation']['status'];

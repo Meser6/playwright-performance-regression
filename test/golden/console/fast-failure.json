@@ -1710,7 +1710,8 @@
           "unseenThresholdEntries": 0,
           "violations": 1,
           "withBaseline": 0,
-          "lowSensitivity": 0
+          "lowSensitivity": 0,
+          "approximate": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -1724,7 +1725,8 @@
           "unseenThresholdEntries": 0,
           "violations": 0,
           "withBaseline": 0,
-          "lowSensitivity": 0
+          "lowSensitivity": 0,
+          "approximate": 0
         }
       },
       "gateEnabled": true,
@@ -2347,7 +2349,8 @@
         "kind": "api",
         "path": "pw-perf-thresholds.json",
         "status": "loaded",
-        "unseenKeys": []
+        "unseenKeys": [],
+        "legacy": null
       },
       {
         "generated": {
@@ -2419,7 +2422,8 @@
         "kind": "step",
         "path": "pw-perf-thresholds.steps.json",
         "status": "loaded",
-        "unseenKeys": []
+        "unseenKeys": [],
+        "legacy": null
       }
     ],
     "tool": {

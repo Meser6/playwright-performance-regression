@@ -1,0 +1,47 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: test · env: qa · 3 tests (3 passed, 0 failed) · main@abc123
+
+╭─ ⚠ Warnings (5) ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ⚠ THRESHOLDS_METHOD_OUTDATED: Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns   │
+│   before it fails a run, which removes most false alarms. Your thresholds come from version 1.x                      │
+│   (pw-perf-thresholds.json): until you derive them again, 4 endpoints are compared with an approximate usual time    │
+│   and 1 with its old median limit; 1 had only limits that 2.0 no longer checks and uses the default limit.           │
+│   Hint: Derive the thresholds again: PW_PERF_MODE=thresholds <your test command> (on the CI machines, as before).    │
+│         What changed:                                                                                                │
+│         https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/upgrading.md#from-1x-to-20      │
+│ ⚠ RUN_EXAMPLE_FIRST: A warning raised before the evaluation.                                                         │
+│ ⚠ THRESHOLDS_SOURCE_MISMATCH: Thresholds in pw-perf-thresholds.json come from a run with other conditions            │
+│   (thresholds / this run): host.cpuModel "AMD EPYC 7763 64-Core Processor" / "AMD EPYC 7763".                        │
+│   Hint: Another machine, browser or Playwright version changes the timings: derive thresholds on the same            │
+│         infrastructure as the evaluation.                                                                            │
+│ ⚠ THRESHOLDS_WORKLOAD_SHIFT: 3 endpoint keys get a different share of the traffic than in the thresholds run: GET    │
+│   /api/invoices/:id 5.0 → 1.0 samples per pass (×0.20), GET /api/orders/:id 20.0 → 4.0 samples per pass (×0.20), GET │
+│   /api/orders?status 15.0 → 3.0 samples per pass (×0.20).                                                            │
+│   Hint: A change of the tests or fixtures changes the number of samples and the percentiles; after an intended       │
+│         change, derive thresholds again with `PW_PERF_MODE=thresholds <your test command>`.                          │
+│ ⚠ THRESHOLDS_MUTED: 1 key is muted; its violations do not block.                                                     │
+│   Hint: Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is   │
+│         fixed.                                                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+┌───────────┬───────────┐
+│           │ Endpoints │
+├───────────┼───────────┤
+│ keys      │         6 │
+│ from file │         6 │
+└───────────┴───────────┘
+Muted: GET /api/invoices/:id until 2026-12-31 — "Known slow, JIRA-7"
+
+┌────┬──────┬────────────────────────────────┬────────┬────────┬────────┬──────┬───────┬──────┬──────┐
+│    │ kind │ key                            │ rule   │ actual │  limit │ over │     n │ src  │ flag │
+├────┼──────┼────────────────────────────────┼────────┼────────┼────────┼──────┼───────┼──────┼──────┤
+│ ❌ │ api  │ GET /api/orders?status         │ median │ 760 ms │ 746 ms │  +2% │ 3/150 │ file │      │
+└────┴──────┴────────────────────────────────┴────────┴────────┴────────┴──────┴───────┴──────┴──────┘
+  Workload: 1 pass · 1 worker · 11 samples (thresholds run: 10 passes · 1 worker · 1,200 samples)
+
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ❌  FAILED  1 blocking violation in 1 key (tolerance: 0)                                    │
+│ ⚠ Thresholds from 1.x: compared with an approximate usual time until you derive them again: │
+│   PW_PERF_MODE=thresholds <your test command>                                               │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+Report: /home/user/project/reports/pw-perf/report.html

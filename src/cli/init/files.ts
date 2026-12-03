@@ -11,6 +11,7 @@ import {
   PLAYWRIGHT_CONFIG_NAMES,
   SOURCE_FILE,
   testDirsOf,
+  THRESHOLDS_FILE_PATTERN,
 } from './detect.ts';
 import {
   candidatePaths,
@@ -84,7 +85,9 @@ export async function readProjectFiles(host: CliHost, root: string): Promise<Map
   for (const entry of await host.listDir(root)) {
     if (entry.directory) continue;
     if (Object.hasOwn(LOCKFILES, entry.name)) files.set(entry.name, '');
-    else if (ROOT_FILES.has(entry.name)) await read(entry.name);
+    // Thresholds files of any environment label: 1.x files are named in the summary (04-REQ-78).
+    else if (ROOT_FILES.has(entry.name) || THRESHOLDS_FILE_PATTERN.test(entry.name))
+      await read(entry.name);
   }
 
   const playwright = host.resolvePlaywright(root);

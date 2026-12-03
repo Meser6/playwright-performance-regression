@@ -131,6 +131,7 @@ describe('diffThresholds (10, chapter 9)', () => {
     expect(keyDiff(api, 'k-added').limits).toEqual(FRESH_LIMITS);
     expect(Object.values(api?.counts ?? {}).reduce((a, b) => a + b, 0)).toBe(api?.keys.length);
     expect(api?.counts).toEqual({
+      migrated: 0,
       added: 1,
       removed: 0,
       loosened: 1,

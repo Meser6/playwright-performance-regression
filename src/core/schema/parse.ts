@@ -6,6 +6,7 @@ import type {
   OutcomeFile,
   Result,
   RunReport,
+  LegacyThresholds,
   SampleBatch,
   ThresholdsFile,
 } from '../types/index.ts';
@@ -23,6 +24,7 @@ import {
   thresholdsFileV3,
 } from './formats.ts';
 import { convertLegacyThresholds } from './legacy.ts';
+import type { LegacyEntryInfo } from './legacy.ts';
 
 export type SchemaIssueCode =
   | 'SCHEMA_INVALID_JSON'
@@ -77,11 +79,11 @@ export interface VersionedFormat {
   /** Checks the schema cannot express; run only on a document that passed `schema`. */
   extraChecks?: (document: JsonObject, sink: Sink) => void;
   /**
-   * Older versions read with their own format and converted, instead of migrated step by step
-   * (thresholds files of 1.x, 02-REQ-47): versions up to `format.current` are migrated and
-   * validated by `format`, then `convert` gives the document of the current version.
+   * Older versions read with their own format instead of migrated step by step (thresholds files
+   * of 1.x, 02-REQ-47): versions up to `format.current` are migrated and validated by `format`;
+   * the caller converts the result (`legacy: true`).
    */
-  legacy?: { format: VersionedFormat; convert: (document: JsonObject) => unknown };
+  legacy?: { format: VersionedFormat };
 }
 
 const HINTS: Record<SchemaIssueCode, string> = {
@@ -179,6 +181,8 @@ export interface ParsedDocument {
   document: JsonObject;
   /** Original schemaVersion when the document was migrated, otherwise null. */
   migratedFrom: number | null;
+  /** The document is in the legacy format (VersionedFormat.legacy), not converted yet. */
+  legacy?: true;
 }
 
 /**
@@ -245,10 +249,7 @@ export function parseVersioned(
         : document;
     const invalidOld = validate(old, source, legacy.format);
     if (invalidOld !== null) return failure(invalidOld);
-    return {
-      ok: true,
-      value: { document: legacy.convert(old) as JsonObject, migratedFrom: version },
-    };
+    return { ok: true, value: { document: old, migratedFrom: version, legacy: true } };
   }
   const current =
     version < format.current
@@ -687,7 +688,7 @@ function withV6AggregateFields(aggregate: unknown): unknown {
 function v6Counts(counts: unknown): unknown {
   if (!isRecord(counts)) return counts;
   const { medianOnly: _medianOnly, ...rest } = counts;
-  return { ...rest, withBaseline: 0, lowSensitivity: 0 };
+  return { ...rest, withBaseline: 0, lowSensitivity: 0, approximate: 0 };
 }
 
 /** The config snapshot without run.passes.test, removed in 2.0 (03-REQ-23, D-61; 02, ch. 7.2e). */
@@ -703,9 +704,9 @@ function withoutPassesTest(config: unknown): unknown {
  * limit (its limit had the headroom built in) and limits.median becomes limits.maxMedian; the
  * checks percentile, p99, apdex and wilson stay with legacy: true and their hardLimitExceeded,
  * so result, blocking, the counts and the status stay consistent with the keys (02-REQ-15); the
- * counts lose medianOnly and get withBaseline and lowSensitivity 0; evaluation.environment is [].
- * The maxMedian check gets a confirmation of one pass and evaluation.confirmation mode off
- * (02-REQ-48).
+ * counts lose medianOnly and get withBaseline, lowSensitivity and approximate 0;
+ * evaluation.environment is []. The maxMedian check gets a confirmation of one pass and
+ * evaluation.confirmation mode off (02-REQ-48); thresholdFiles get legacy null (02-REQ-49).
  */
 export function migrateRunReportV5(document: JsonObject): JsonObject {
   const evaluation = document.evaluation;
@@ -720,6 +721,11 @@ export function migrateRunReportV5(document: JsonObject): JsonObject {
           confirmation: structuredClone(V5_CONFIRMATION),
         }
       : evaluation,
+    thresholdFiles: Array.isArray(document.thresholdFiles)
+      ? document.thresholdFiles.map((file: unknown) =>
+          isRecord(file) ? { ...file, legacy: null } : file,
+        )
+      : document.thresholdFiles,
     endpoints: mapValues(document.endpoints, withV6AggregateFields),
     steps: mapValues(document.steps, withV6AggregateFields),
   };
@@ -761,7 +767,8 @@ function checkBaselines(document: JsonObject, sink: Sink): void {
     const baseline = entry.baseline as
       | { passMedians: unknown[]; seenInPasses: number; samples: number; spread: unknown }
       | undefined;
-    if (baseline === undefined) continue;
+    // An approximate baseline (D-62) has none of these fields.
+    if (baseline === undefined || 'approximate' in baseline) continue;
     const pointer = child(child('/entries', name), 'baseline');
     const k = baseline.seenInPasses;
     if (baseline.passMedians.length !== Math.min(k, MAX_PASS_MEDIANS)) {
@@ -797,7 +804,7 @@ export const THRESHOLDS_FORMAT: VersionedFormat = {
     checkUntil(document, sink);
     checkBaselines(document, sink);
   },
-  legacy: { format: THRESHOLDS_V3_FORMAT, convert: convertLegacyThresholds },
+  legacy: { format: THRESHOLDS_V3_FORMAT },
 };
 
 export const OUTCOME_FORMAT: VersionedFormat = {
@@ -820,18 +827,34 @@ export function parseRunReport(text: string, source: string): Result<RunReport, 
   return parsed.ok ? { ok: true, value: parsed.value.document as unknown as RunReport } : parsed;
 }
 
+/** A thresholds file as read (02, chapter 9.1). */
+export interface ParsedThresholds {
+  file: ThresholdsFile;
+  /** Original schemaVersion of a migrated file, otherwise null. */
+  migratedFrom: number | null;
+  /** 1.x file (schemaVersion 1–3) converted in memory by convertLegacyThresholds (D-62). */
+  legacy: LegacyThresholds | null;
+  /** Rows of 10-REQ-31 per key of a 1.x file (in memory only); null for version 4. */
+  rows: Record<string, LegacyEntryInfo> | null;
+}
+
 /**
- * 02-REQ-10, 02-REQ-12, 02-REQ-22, 02-REQ-29, 02-REQ-47. migratedFrom: original schemaVersion of
- * a 1.x file, converted to version 4 in memory (the caller warns THRESHOLDS_FILE_OUTDATED).
+ * 02-REQ-10, 02-REQ-12, 02-REQ-22, 02-REQ-29, 02-REQ-47: a 1.x file (versions 1–3) is migrated to
+ * version 3, validated by it and converted to version 4 in memory (10-REQ-31, 10-REQ-32).
  */
 export function parseThresholdsFile(
   text: string,
   source: string,
   expectedKind: Kind,
-): Result<{ file: ThresholdsFile; migratedFrom: number | null }, SchemaIssue> {
+): Result<ParsedThresholds, SchemaIssue> {
   const parsed = parseVersioned(text, source, THRESHOLDS_FORMAT);
   if (!parsed.ok) return parsed;
-  const file = parsed.value.document as unknown as ThresholdsFile;
+  const { document, migratedFrom } = parsed.value;
+  const converted =
+    parsed.value.legacy === true && migratedFrom !== null
+      ? convertLegacyThresholds(document, migratedFrom)
+      : null;
+  const file = converted?.file ?? (document as unknown as ThresholdsFile);
   if (file.kind !== expectedKind) {
     return failure(
       issueOf(
@@ -842,7 +865,15 @@ export function parseThresholdsFile(
       ),
     );
   }
-  return { ok: true, value: { file, migratedFrom: parsed.value.migratedFrom } };
+  return {
+    ok: true,
+    value: {
+      file,
+      migratedFrom,
+      legacy: converted?.legacy ?? null,
+      rows: converted?.rows ?? null,
+    },
+  };
 }
 
 /** Reader side of 02-REQ-26 (tests and CI tooling). */

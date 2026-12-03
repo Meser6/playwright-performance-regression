@@ -169,13 +169,14 @@
         },
         {"key":"GET /api/unseen-locked","category":"unseen","changes":[]}
       ],
-      "counts": {"added":1,"removed":1,"loosened":2,"tightened":3,"mixed":1,"unchanged":1,"locked":3,"unseen":1,"skipped":2},
+      "counts": {"migrated":0,"added":1,"removed":1,"loosened":2,"tightened":3,"mixed":1,"unchanged":1,"locked":3,"unseen":1,"skipped":2},
       "typicalSpread": {
         "before": {"frequent":{"value":0.02,"keys":3},"rare":{"value":0.2,"keys":0}},
         "after": {"frequent":{"value":0.02,"keys":3},"rare":{"value":0.2,"keys":0}}
       },
       "workers": {"before":1,"after":1},
-      "sensitivity": {"withBaseline":10,"lowSensitivity":0,"seenOnce":0,"factor":2}
+      "sensitivity": {"withBaseline":10,"lowSensitivity":0,"seenOnce":0,"factor":2},
+      "migration": null
     }
   ]
 }

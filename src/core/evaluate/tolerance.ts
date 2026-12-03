@@ -143,6 +143,8 @@ export interface KindTimeEvaluation {
   withBaseline: number;
   /** Of these, keys with an MDC ≥ lowSensitivityFactor (09-REQ-46). */
   lowSensitivity: number;
+  /** Of withBaseline, keys with an approximate baseline from a 1.x file (09-REQ-17, D-62). */
+  approximate: number;
 }
 
 /**
@@ -231,6 +233,7 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
   const perKey: Record<string, KeyTimeEvaluation> = {};
   let withBaseline = 0;
   let lowSensitivity = 0;
+  let approximate = 0;
   for (const key of keys) {
     const k = input.keys[key];
     if (k === undefined) continue;
@@ -269,6 +272,7 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
         },
       });
       withBaseline += 1;
+      if (baseline.approximate) approximate += 1;
       if (baseline.minDetectableChange >= method.lowSensitivityFactor) lowSensitivity += 1;
     }
     // Raw median, no environment factor (09-D-29); without confirmation minSamples is back.
@@ -291,7 +295,7 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
       applicable: input.enabled && (baseline !== null || maxMedian !== null),
     };
   }
-  return { perKey, environment, withBaseline, lowSensitivity };
+  return { perKey, environment, withBaseline, lowSensitivity, approximate };
 }
 
 const KIND_NOUNS: Record<Kind, [string, string]> = {

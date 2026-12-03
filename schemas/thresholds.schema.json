@@ -160,6 +160,21 @@
       }
     },
     "baseline": {
+      "description": "Baseline of a key: measured in a thresholds run, or approximate (reconstructed from a 1.x median limit, 02-REQ-45, D-62).",
+      "oneOf": [{"$ref": "#/$defs/measuredBaseline"}, {"$ref": "#/$defs/approximateBaseline"}]
+    },
+    "approximateBaseline": {
+      "description": "Center reconstructed from the median limit of a 1.x file (10-REQ-32); written only by the migration of a 1.x file for keys not seen in that thresholds run (10-REQ-33, 10-REQ-34).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approximate", "center", "legacyMedian"],
+      "properties": {
+        "approximate": {"const": true},
+        "center": {"description": "Reconstructed center, 0.1 ms.", "$ref": "common.schema.json#/$defs/ms"},
+        "legacyMedian": {"description": "The 1.x median limit the center was reconstructed from.", "type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "measuredBaseline": {
       "description": "How the key behaved in the thresholds run (08-REQ-50, 08-REQ-51). The checks the schema cannot express (passMedians length, spread null only at seenInPasses 1, samples ≥ seenInPasses) are done by the parser (02-REQ-45).",
       "type": "object",
       "additionalProperties": false,
@@ -249,7 +264,8 @@
         {"required": ["maxMedian"]},
         {"required": ["maxErrorRate"]},
         {"required": ["maxNonSuccessRate"]},
-        {"required": ["gate"]}
+        {"required": ["gate"]},
+        {"required": ["locked"]}
       ],
       "dependentRequired": {"gate": ["note", "until"], "until": ["gate"]}
     }

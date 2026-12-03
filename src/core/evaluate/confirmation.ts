@@ -11,6 +11,7 @@ import type {
   Issue,
   Kind,
   PassObservation,
+  ThresholdsEntry,
 } from '../types/index.ts';
 import { KINDS } from '../types/index.ts';
 import { compareText } from './files.ts';
@@ -20,6 +21,7 @@ import type {
   EnvironmentFactor,
   KindTimeEvaluation,
   TimeCheck,
+  TimeEntry,
   TimeKeyInput,
 } from './tolerance.ts';
 import type { LoadedThresholds, LoadedThresholdsFile } from './types.ts';
@@ -119,6 +121,23 @@ export interface KindTimeContext {
 }
 
 /**
+ * What the time rules read of an entry (02-REQ-45): an approximate baseline gets the branch of
+ * its reconstruction, known only while a 1.x file is converted in memory (09-REQ-48).
+ */
+function timeEntry(entry: ThresholdsEntry, smallSample: boolean | null): TimeEntry {
+  const baseline = entry.baseline;
+  return {
+    baseline:
+      baseline === undefined
+        ? null
+        : 'approximate' in baseline
+          ? { ...baseline, smallSample }
+          : baseline,
+    maxMedian: entry.maxMedian ?? null,
+  };
+}
+
+/**
  * Time rules of one kind in one pass (09-REQ-43…45) from its per-pass data: the factor of the
  * kind in that pass and the checks of the keys with data. `singlePass` is the main pass with
  * confirmation off (09-REQ-52). Null for an invalid thresholds file.
@@ -135,16 +154,14 @@ export function kindTimeInPass(
   if (file.status === 'invalid') return null;
   const loaded = file.status === 'loaded' ? file.file : null;
   const entries = loaded?.entries ?? {};
+  const rows = file.status === 'loaded' ? file.rows : undefined;
   const keys: Record<string, TimeKeyInput> = {};
   const names = [...new Set([...runKeys, ...Object.keys(data)])];
   for (const key of names) {
     const passData = Object.hasOwn(data, key) ? (data[key] ?? null) : null;
     const entry = Object.hasOwn(entries, key) ? entries[key] : undefined;
     keys[key] = {
-      entry:
-        entry === undefined
-          ? null
-          : { baseline: entry.baseline ?? null, maxMedian: entry.maxMedian ?? null },
+      entry: entry === undefined ? null : timeEntry(entry, rows?.[key]?.smallSample ?? null),
       pass: passData,
     };
   }

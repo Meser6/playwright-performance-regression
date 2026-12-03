@@ -622,7 +622,7 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
     const result = parseThresholdsFile(v1Text, 'pw-perf-thresholds.json', 'api');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     expect(result.value.migratedFrom).toBe(1);
-    expect(result.value.file).toEqual(convertLegacyThresholds({ ...v1, schemaVersion: 3 }));
+    expect(result.value.file).toEqual(convertLegacyThresholds({ ...v1, schemaVersion: 3 }, 1).file);
   });
 
   test('02-AC-18 a thresholds file of kind custom gives SCHEMA_VALIDATION_FAILED in v1 and v2', () => {
@@ -699,7 +699,7 @@ describe('formats of 1.1.0 (02-REQ-43)', () => {
       // No content change up to version 3 (the fields of 1.1.0 are optional), then the
       // conversion of a 1.x file to version 4 (02-REQ-47).
       expect(result.value.file, file).toEqual(
-        convertLegacyThresholds({ ...(JSON.parse(text) as Json), schemaVersion: 3 }),
+        convertLegacyThresholds({ ...(JSON.parse(text) as Json), schemaVersion: 3 }, 2).file,
       );
     }
   });

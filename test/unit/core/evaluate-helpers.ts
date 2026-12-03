@@ -16,6 +16,7 @@ import { roundMs } from '../../../src/core/format/index.ts';
 import { histogram, percentile, percentileNames } from '../../../src/core/stats/index.ts';
 import type {
   AggregateStats,
+  Baseline,
   Kind,
   ThresholdsEntry,
   ThresholdsFile,
@@ -207,12 +208,13 @@ export function baseline(
   seenInPasses = 5,
   spread: number | null = seenInPasses === 1 ? null : 0.02,
   cls: 'frequent' | 'rare' = 'frequent',
-): NonNullable<ThresholdsEntry['baseline']> {
+): Baseline {
   return {
     center,
-    passMedians: Array.from({ length: Math.min(seenInPasses, 20) }, () => center) as NonNullable<
-      ThresholdsEntry['baseline']
-    >['passMedians'],
+    passMedians: Array.from(
+      { length: Math.min(seenInPasses, 20) },
+      () => center,
+    ) as Baseline['passMedians'],
     seenInPasses,
     samples: cls === 'frequent' ? 20 * seenInPasses : seenInPasses,
     class: cls,
