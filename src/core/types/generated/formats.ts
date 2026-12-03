@@ -183,7 +183,7 @@ export interface PackageConfig {
    */
   run?: {
     /**
-     * Environment label (D-18). Overridden by PW_PERF_ENV. Null: no label, one set of thresholds files.
+     * Environment label, for separate thresholds files per environment such as staging and production (D-18). Overridden by PW_PERF_ENV. Null: no label, one set of thresholds files.
      */
     env?: string | null;
     /**

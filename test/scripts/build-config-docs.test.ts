@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   anchor,
+  firstSentence,
   generate,
   listOptions,
   markdown,
@@ -51,6 +52,85 @@ describe('build-config-docs', () => {
     }
     // Links in the list of options go to distinct headings.
     expect(new Set(schemaPaths.map(anchor)).size).toBe(schemaPaths.length);
+  });
+
+  test('13-AC-20 Basics, Advanced reference and Internals; Basics lists the 11 options of the table', () => {
+    const text = readFileSync(docsFile, 'utf8');
+    const at = (heading: string): number => text.search(new RegExp(`^${heading}$`, 'mu'));
+    const [basics, reference, internals] = [
+      at('## Basics'),
+      at('## Advanced reference'),
+      at('## Internals'),
+    ];
+    expect(basics).toBeGreaterThan(-1);
+    expect(reference).toBeGreaterThan(basics);
+    expect(internals).toBeGreaterThan(reference);
+
+    // The table of 13-REQ-35: groups in order, options in the order of the generator.
+    const table: [string, string, string[]][] = [
+      [
+        'measure',
+        'What to measure',
+        ['run.grep', 'measure.api', 'measure.steps', 'measure.exclude'],
+      ],
+      ['names', 'Environments and endpoint names', ['run.env', 'keys.origins', 'keys.operations']],
+      [
+        'sensitivity',
+        'Sensitivity and confirmation',
+        ['thresholds.preset', 'run.confirm', 'run.passes.thresholds'],
+      ],
+      ['ci', 'CI', ['report.jobSummary']],
+    ];
+    const basicsPart = text.slice(basics, reference);
+    const groups = basicsPart.split(/^### /mu).slice(1);
+    expect(groups.map((g) => g.slice(0, g.indexOf('\n')))).toEqual(table.map(([, title]) => title));
+    groups.forEach((group, i) => {
+      const paths = [...group.matchAll(/^\*\*`([^`]+)`\*\*/gmu)].map((m) => m[1]);
+      expect(paths).toEqual(table[i]?.[2]);
+    });
+    expect(basicsPart).toContain('PW_PERF_JOB_SUMMARY=0');
+    expect(basicsPart).toContain('(ci.md#markdown-summary)');
+
+    // In the schema exactly these options have "x-basics", in their group, and none is internal.
+    const options = listOptions(schema);
+    const marked = options
+      .filter((o) => o.node['x-basics'] !== undefined)
+      .map((o) => [o.path, o.node['x-basics'], o.internal]);
+    expect(marked.sort()).toEqual(
+      table.flatMap(([group, , paths]) => paths.map((path) => [path, group, false])).sort(),
+    );
+
+    // Advanced reference: a heading for every public option and for no other option.
+    const referencePart = text.slice(reference, internals);
+    const headings = [...referencePart.matchAll(/^### (.+)$/gmu)].map((m) => m[1] as string);
+    const publicPaths = options.filter((o) => !o.internal).map((o) => o.path);
+    expect(headings).toEqual([...publicPaths.map((p) => `\`${p}\``), 'URL patterns', 'Operations']);
+    for (const option of options.filter((o) => o.internal)) {
+      expect(referencePart, option.path).not.toContain(`### \`${option.path}\``);
+    }
+
+    // Every "Reference" link of Basics leads to a heading of this file.
+    const anchors = new Set(
+      [...text.matchAll(/^#{1,6} (.+)$/gmu)].map((m) =>
+        (m[1] as string)
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+          .replace(/\s/gu, '-'),
+      ),
+    );
+    const links = [...basicsPart.matchAll(/\[Reference\]\(#([^)]+)\)/gu)].map((m) => m[1]);
+    expect(links).toHaveLength(11);
+    for (const link of links) expect(anchors, link).toContain(link);
+  });
+
+  test('firstSentence stops at the first period that ends a sentence', () => {
+    expect(firstSentence("Only tests, e.g. '@perf'. Applied to all.")).toBe(
+      "Only tests, e.g. '@perf'.",
+    );
+    expect(firstSentence('Origin, e.g. {"https://api.example.com": "api"}. More.')).toBe(
+      'Origin, e.g. {"https://api.example.com": "api"}.',
+    );
+    expect(firstSentence('One sentence only')).toBe('One sentence only');
   });
 
   test('the docs contain no specification references or placeholders', () => {
