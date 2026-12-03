@@ -54,7 +54,7 @@ describe('09-AC-25 step keys', () => {
     );
     const missingFor = e.warnings.filter((w) => w.code === 'THRESHOLDS_FILE_MISSING');
     expect(missingFor.map((w) => w.message)).toEqual([
-      'Thresholds file pw-perf-thresholds.steps.json not found; step keys are evaluated with default thresholds.',
+      'Thresholds file pw-perf-thresholds.steps.json not found; steps are checked with the default limit.',
     ]);
     const login = e.perKey.step['login › submit'];
     expect(login?.thresholdSource).toBe('default');
@@ -195,13 +195,13 @@ describe('09-AC-35 empty thresholds files (04-REQ-75)', () => {
     expect(e.warnings[0]).toEqual({
       code: 'THRESHOLDS_FILE_EMPTY',
       message:
-        'Thresholds file pw-perf-thresholds.json has no entries; endpoint keys are evaluated with default thresholds.',
+        'Thresholds file pw-perf-thresholds.json has no entries; endpoints are checked with the default limit.',
       hint: 'Derive thresholds with `PW_PERF_MODE=thresholds <your test command>`.',
     });
     expect(e.perKey.api['GET /api/a']?.thresholdSource).toBe('default');
     // A kind without keys in the run needs no thresholds yet (09-D-17).
     expect(run('test', {}).warnings.map((w) => w.message)).toEqual([
-      'Thresholds file pw-perf-thresholds.json has no entries; endpoint keys are evaluated with default thresholds.',
+      'Thresholds file pw-perf-thresholds.json has no entries; endpoints are checked with the default limit.',
     ]);
     expect(run('thresholds').warnings.map((w) => w.code)).not.toContain('THRESHOLDS_FILE_EMPTY');
   });
@@ -258,8 +258,8 @@ describe('09-AC-36 keys without an entry on default thresholds (09-REQ-36)', () 
       {
         code: 'THRESHOLDS_KEYS_ON_DEFAULTS',
         message:
-          '5 endpoint keys have no entry in pw-perf-thresholds.json and are evaluated with default thresholds: GET /api/a, GET /api/b, GET /api/c and 2 other keys.',
-        hint: 'New endpoints or steps, or keys renamed by a code or normalization change, get the default thresholds. Add entries with `PW_PERF_MODE=thresholds <your test command>`; locked entries are kept.',
+          '5 endpoints have no entry in pw-perf-thresholds.json and are checked with the default limit: GET /api/a, GET /api/b, GET /api/c and 2 others.',
+        hint: 'New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries with `PW_PERF_MODE=thresholds <your test command>`; locked entries are kept.',
       },
     ]);
     // From 2.0.0 maxMedian needs one evaluated sample in the main pass (09-REQ-07, D-59): the
@@ -284,8 +284,8 @@ describe('09-AC-36 keys without an entry on default thresholds (09-REQ-36)', () 
       options(),
     );
     expect(onDefaults(one).map((w) => w.message)).toEqual([
-      '1 endpoint key has no entry in pw-perf-thresholds.json and is evaluated with default thresholds: GET /api/a.',
-      '1 step key has no entry in pw-perf-thresholds.steps.json and is evaluated with default thresholds: login › submit.',
+      '1 endpoint has no entry in pw-perf-thresholds.json and is checked with the default limit: GET /api/a.',
+      '1 step has no entry in pw-perf-thresholds.steps.json and is checked with the default limit: login › submit.',
     ]);
   });
 
@@ -306,7 +306,7 @@ describe('09-AC-36 keys without an entry on default thresholds (09-REQ-36)', () 
     expect(e.perKey.api['request GET /api/missing']?.thresholdSource).toBe('default');
     expect(e.perKey.api['request GET /api/missing']?.result).toBe('pass');
     expect(onDefaults(e).map((w) => w.message)).toEqual([
-      '1 endpoint key has no entry in pw-perf-thresholds.json and is evaluated with default thresholds: GET /api/a.',
+      '1 endpoint has no entry in pw-perf-thresholds.json and is checked with the default limit: GET /api/a.',
     ]);
   });
 

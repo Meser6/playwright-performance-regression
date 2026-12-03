@@ -1,39 +1,64 @@
 // Warnings tab (11-REQ-45) and Run & config tab (11-REQ-46), as cards (11-REQ-56, 11-REQ-57).
-import type { Issue, RunReport, ThresholdFileInfo } from '../core/types/index.ts';
+import { groupIssues, groupedWarnings, passCounts } from '../core/describe/index.ts';
+import type { IssueEntry, IssueGroup } from '../core/describe/index.ts';
+import type { RunReport, ThresholdFileInfo } from '../core/types/index.ts';
 import { DASH, join } from './context.ts';
 import { stableJson } from './data.ts';
 import { html } from './escape.ts';
 import type { HtmlValue, SafeHtml } from './escape.ts';
 import { formatDate, formatRunDuration, plural } from './format.ts';
 import { icon } from './icons.ts';
-import { pill } from './keys.ts';
+import type { IconName } from './icons.ts';
+import { docsLink, pill } from './keys.ts';
 import { emptyState } from './overview.ts';
 
-function issueCard(i: Issue, level: 'error' | 'warning'): SafeHtml {
-  const error = level === 'error';
+type Group = 'error' | IssueGroup;
+const GROUPS: Record<Group, readonly [title: string, icon: IconName, tone: string]> = {
+  error: ['Errors', 'bad', ' err'],
+  action: ['Requires action', 'warn', ''],
+  info: ['Information', 'info', ''],
+};
+
+/** One entry after grouping (09-REQ-60): the messages of a merged entry are a collapsed list. */
+function issueCard(e: IssueEntry, group: Group, report: RunReport): SafeHtml {
+  const [title, name, tone] = GROUPS[group];
+  const docs = docsLink(e.code, report);
   return join(
-    html`<article class="card wn${error ? ' err' : ''}"><span class="wi">${icon(error ? 'bad' : 'warn')}</span>`,
-    html`<code>${i.code}</code><span class="n ${error ? 'bad' : 'warn'}">×${i.count ?? 1}</span>`,
-    html`<p><span class="sr">${error ? 'Tool error' : 'Warning'}: </span>${i.message}</p>`,
-    i.hint === undefined ? null : html`<p class="hint">${icon('info')}<span>${i.hint}</span></p>`,
-    html`</article>`,
+    html`<article class="card wn${tone}"><span class="wi">${icon(name)}</span>`,
+    html`<code>${e.code}</code><span class="n ${group === 'error' ? 'bad' : group === 'action' ? 'warn' : ''}">×${e.count}</span>`,
+    html`<div><p><span class="sr">${title}: </span>${e.same ? null : 'e.g. '}${e.message}</p>`,
+    e.same
+      ? null
+      : html`<details><summary>All ${e.messages.length} messages</summary><ul>${e.messages.map((m) => html`<li>${m}</li>`)}</ul></details>`,
+    e.hint === undefined ? null : html`<p class="hint">${icon('info')}<span>${e.hint}</span></p>`,
+    docs === null ? null : html`<p class="sub">${docs}</p>`,
+    html`</div></article>`,
   );
 }
 
-/** Tool errors first, then warnings; tool errors highlighted on an error status (11-REQ-45). */
+/** Number on the Warnings tab (11-REQ-65): errors and entries that require action. */
+export function issueCount(report: RunReport): number {
+  return groupIssues(report.toolErrors).length + groupedWarnings(report).action.length;
+}
+
+/** Errors, "Requires action" and the collapsed "Information" (11-REQ-45, 11-REQ-65). */
 export function warningsTab(report: RunReport): SafeHtml {
   const { warnings, toolErrors } = report;
   if (warnings.length === 0 && toolErrors.length === 0) {
     return emptyState('No warnings', 'No warnings or tool errors.', null);
   }
   const highlight = report.evaluation.status === 'error' ? ' hl-err' : '';
+  const lists = { error: groupIssues(toolErrors), ...groupedWarnings(report) };
   return join(
-    toolErrors.length === 0
-      ? null
-      : html`<section class="wl${highlight}" aria-labelledby="errors-h"><h3 id="errors-h" class="sh">Tool errors (${toolErrors.length})</h3>${toolErrors.map((i) => issueCard(i, 'error'))}</section>`,
-    warnings.length === 0
-      ? null
-      : html`<section class="wl" aria-labelledby="warnings-h"><h3 id="warnings-h" class="sh">Warnings (${warnings.length})</h3>${warnings.map((i) => issueCard(i, 'warning'))}</section>`,
+    ...(['error', 'action', 'info'] as const).map((group) => {
+      const list = lists[group];
+      if (list.length === 0) return null;
+      const title = `${GROUPS[group][0]} (${String(list.length)})`;
+      const cards = list.map((e) => issueCard(e, group, report));
+      return group === 'info'
+        ? html`<details class="wl"><summary class="sh">${title}</summary>${cards}</details>`
+        : html`<section class="wl${group === 'error' ? highlight : ''}" aria-labelledby="${group}-h"><h3 id="${group}-h" class="sh">${title}</h3>${cards}</section>`;
+    }),
   );
 }
 
@@ -202,17 +227,19 @@ function thresholdsSection(report: RunReport): SafeHtml {
   );
 }
 
-/** Passes of the run (D-39, 02-REQ-37), e.g. "5 passes" or "4 of 5 passes (no data: pass 3)". */
+/** Passes of the run (02-REQ-37): "4 of 5 passes (no data: pass 3)", "1 pass + 2 confirmation". */
 function passesText(passes: RunReport['passes']): string {
+  const { planned, confirmation } = passCounts(passes);
   const done =
-    passes.completed === passes.planned
+    planned === passes.planned
       ? plural(passes.planned, 'pass', 'passes')
-      : `${String(passes.completed)} of ${plural(passes.planned, 'pass', 'passes')}`;
+      : `${String(planned)} of ${plural(passes.planned, 'pass', 'passes')}`;
   const failed =
     passes.failed.length === 0
       ? ''
       : ` (no data: ${passes.failed.length === 1 ? 'pass' : 'passes'} ${passes.failed.join(', ')})`;
-  return `${done}${failed}`;
+  const extra = confirmation === 0 ? '' : ` + ${String(confirmation)} confirmation`;
+  return `${done}${extra}${failed}`;
 }
 
 function conditionsSection(report: RunReport): SafeHtml {

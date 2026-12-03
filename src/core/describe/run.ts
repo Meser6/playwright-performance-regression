@@ -1,0 +1,396 @@
+// Description of a run in plain language (describeRun, 09-REQ-29, 09-REQ-58, 09-REQ-62, D-64):
+// the reason of the verdict, the summary lines Checked/Confirmation/Environment, the comparison
+// line of a thresholds run and the sentence of Next: (09-REQ-32 rows 7 and 7a).
+import { DEFAULT_CONFIG } from '../config/index.ts';
+import { worseConfirmation } from '../evaluate/confirmation.ts';
+import type { ConfirmationStatus } from '../evaluate/confirmation.ts';
+import { ENV_FACTOR_MIN_KEYS } from '../stats/baseline.ts';
+import { KINDS } from '../types/index.ts';
+import type { Check, Kind, RunReport } from '../types/index.ts';
+import { isRate } from './key.ts';
+import { countPhrase, envTimes, listPhrase, ms, noun, plural, times, total, was } from './text.ts';
+
+export type Verdict = 'PASSED' | 'PASSED WITH WARNINGS' | 'FAILED' | 'ERROR';
+
+export interface RunDescription {
+  verdict: Verdict;
+  /** Reason after the badge (09-REQ-29). */
+  reason: string;
+  /** Second line of the verdict while 1.x thresholds are used (09-REQ-55), without the command. */
+  legacy: { label: string; text: string } | null;
+  /** Summary lines of a test run (09-REQ-58), label without the colon. */
+  lines: { label: 'Checked' | 'Confirmation' | 'Environment'; text: string }[];
+  /** "Compared with the previous thresholds:" of a thresholds run (09-REQ-62), without the label. */
+  comparison: string | null;
+}
+
+type Counts = Partial<Record<Kind, number>>;
+type KeyRow = { kind: Kind; key: string; checks: readonly Check[] };
+
+function aggregatesOf(report: Pick<RunReport, 'endpoints' | 'steps'>, kind: Kind) {
+  return kind === 'api' ? report.endpoints : report.steps;
+}
+
+function keyRows(report: Pick<RunReport, 'endpoints' | 'steps'>): KeyRow[] {
+  return KINDS.flatMap((kind) =>
+    Object.entries(aggregatesOf(report, kind)).map(([key, a]) => ({
+      kind,
+      key,
+      checks: a.evaluation.checks,
+    })),
+  );
+}
+
+const isTime = (c: Check): c is Extract<Check, { rule: 'median' | 'maxMedian' }> =>
+  c.rule === 'median' || c.rule === 'maxMedian';
+
+/** Worst confirmation status of the time checks of a key (09-REQ-50); null without them. */
+function keyStatus(checks: readonly Check[]): ConfirmationStatus | null {
+  let status: ConfirmationStatus | null = null;
+  for (const c of checks) {
+    if (!isTime(c)) continue;
+    status =
+      status === null ? c.confirmation.status : worseConfirmation(status, c.confirmation.status);
+  }
+  return status;
+}
+
+function add(counts: Counts, kind: Kind): void {
+  counts[kind] = (counts[kind] ?? 0) + 1;
+}
+
+/** Keys counted by kind: too slow (time) and with failing responses (09-REQ-29). */
+function failingParts(rows: readonly KeyRow[], blocking: boolean): string[] {
+  const slow: Counts = {};
+  const failing: Counts = {};
+  for (const row of rows) {
+    const failed = row.checks.filter((c) => !c.passed && (!blocking || c.blocking));
+    if (failed.length === 0) continue;
+    add(failed.every(isRate) ? failing : slow, row.kind);
+  }
+  const parts: string[] = [];
+  if (total(slow) > 0) parts.push(`${countPhrase(slow)} too slow`);
+  for (const kind of KINDS) {
+    const n = failing[kind] ?? 0;
+    if (n > 0) {
+      parts.push(
+        `${countPhrase({ [kind]: n })} with ${kind === 'api' ? 'failing responses' : 'failed runs'}`,
+      );
+    }
+  }
+  return parts;
+}
+
+/** Causes of the ERROR verdict (09-REQ-29): run assessment errors by name, the rest counted. */
+function errorCauses(report: Pick<RunReport, 'tests' | 'toolErrors'>): string[] {
+  const t = report.tests;
+  const named: Record<string, string> = {
+    TESTS_FAILED_TOO_MANY: `too many failed tests (${String(t.unexpected)} of ${String(t.expected + t.unexpected + t.flaky)} executions)`,
+    RUN_INCOMPLETE: 'the run did not complete',
+    EVAL_CONFIRMATION_INCOMPLETE: 'slowdowns could not be confirmed',
+  };
+  const causes: string[] = [];
+  let other = 0;
+  for (const issue of report.toolErrors) {
+    const cause = named[issue.code];
+    if (cause === undefined) other += 1;
+    else if (!causes.includes(cause)) causes.push(cause);
+  }
+  if (other > 0) causes.push(plural(other, 'tool error'));
+  return causes;
+}
+
+function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string] {
+  const status = report.evaluation.status;
+  if (report.toolErrors.length > 0 || status === 'error') {
+    const causes = errorCauses(report);
+    return [
+      'ERROR',
+      `${causes.length === 0 ? '' : `${causes.join(', ')}; `}the performance result is not trustworthy`,
+    ];
+  }
+  const tolerance = report.config.gate?.tolerance ?? DEFAULT_CONFIG.gate.tolerance;
+  const policy = tolerance === 0 ? '' : ` (gate.tolerance: ${String(tolerance)})`;
+  if (report.mode === 'thresholds') {
+    const parts = failingParts(rows, false).map((p) => p.replace('too slow', 'slower than usual'));
+    const what = parts.length === 0 ? 'nothing slower than usual' : parts.join(', ');
+    return [
+      status === 'passed' ? 'PASSED' : 'PASSED WITH WARNINGS',
+      `${what} compared with the previous thresholds (informational)`,
+    ];
+  }
+  if (status === 'failed') return ['FAILED', `${failingParts(rows, true).join(', ')}${policy}`];
+  if (status === 'warned') {
+    return [
+      'PASSED WITH WARNINGS',
+      `${failingParts(rows, false).join(', ')}; none fails the run${policy}`,
+    ];
+  }
+  const checked: Counts = {};
+  for (const kind of KINDS) {
+    const c = report.evaluation.counts[kind];
+    checked[kind] = c.fromFile + c.fromDefaults;
+  }
+  return [
+    'PASSED',
+    total(checked) === 0
+      ? 'nothing was checked'
+      : `nothing too slow or failing (${countPhrase(checked)} checked)`,
+  ];
+}
+
+/** "Checked:" of one kind (09-REQ-58). */
+function checkedKind(report: RunReport, kind: Kind): string | null {
+  const c = report.evaluation.counts[kind];
+  if (c.keys === 0 && c.unseenThresholdEntries === 0) return null;
+  const method = report.config.thresholds?.method;
+  const parts: string[] = [];
+  if (c.withBaseline > 0) {
+    const inner: string[] = [];
+    if (c.lowSensitivity > 0) {
+      const factor =
+        method?.lowSensitivityFactor ?? DEFAULT_CONFIG.thresholds.method.lowSensitivityFactor;
+      inner.push(
+        `${String(c.lowSensitivity)} ${c.lowSensitivity === 1 ? 'detects' : 'detect'} only a slowdown of ${times(factor)} or more`,
+      );
+    }
+    if (c.approximate > 0) inner.push(`${String(c.approximate)} approximate, from 1.x thresholds`);
+    parts.push(
+      `${String(c.withBaseline)} compared with ${c.withBaseline === 1 ? 'its' : 'their'} usual time${inner.length === 0 ? '' : ` (${inner.join('; ')})`}`,
+    );
+  }
+  const limitsOnly = c.fromFile - c.withBaseline;
+  if (limitsOnly > 0) {
+    parts.push(
+      `${String(limitsOnly)} checked against ${limitsOnly === 1 ? 'its' : 'their'} limits only`,
+    );
+  }
+  if (c.fromDefaults > 0) {
+    const limit =
+      report.config.checks?.time?.median?.limit?.[kind] ??
+      DEFAULT_CONFIG.checks.time.median.limit[kind];
+    const warn =
+      (report.config.gate?.defaultThresholds ?? DEFAULT_CONFIG.gate.defaultThresholds) === 'warn';
+    parts.push(
+      `${String(c.fromDefaults)} new with the default limit ${ms(limit)}${warn ? ' (warning only)' : ''}`,
+    );
+  }
+  const unit = kind === 'step' ? 'runs' : 'responses';
+  if (c.tooFewSamples > 0) parts.push(`${String(c.tooFewSamples)} not checked (too few ${unit})`);
+  const other = c.notEvaluated - c.tooFewSamples;
+  if (other > 0) {
+    const invalid = Object.values(aggregatesOf(report, kind)).some(
+      (a) => a.evaluation.reason === 'thresholds-error',
+    );
+    parts.push(
+      `${String(other)} not checked (${invalid ? 'invalid thresholds file' : 'no rule is enabled'})`,
+    );
+  }
+  if (c.unseenThresholdEntries > 0) {
+    parts.push(
+      `${plural(c.unseenThresholdEntries, 'thresholds-file entry', 'thresholds-file entries')} not seen in this run`,
+    );
+  }
+  return `${plural(c.keys, noun(kind, 1), noun(kind, 2))}: ${parts.join(', ')}`;
+}
+
+/** The required passes of a confirmed check, else 1 + confirmation passes (09-REQ-49). */
+function requiredOf(report: RunReport, rows: readonly KeyRow[]): number {
+  for (const row of rows) {
+    for (const c of row.checks) {
+      if (isTime(c) && c.confirmation.status === 'confirmed') return c.confirmation.required;
+    }
+  }
+  return 1 + report.evaluation.confirmation.maxPasses;
+}
+
+/** Why checks could not be confirmed (09-REQ-51), from the confirmation passes. */
+function unresolvedCause(report: RunReport): string {
+  const max = report.evaluation.confirmation.maxPasses;
+  const pass = report.evaluation.confirmation.passes.find((p) => p.status !== 'completed');
+  if (pass === undefined) return 'no responses in a confirmation pass';
+  const label = `confirmation ${String(pass.pass - 1)} of ${String(max)}`;
+  const what: Record<string, string> = {
+    'no-data': 'produced no results',
+    interrupted: 'was interrupted',
+    'spawn-failed': 'could not be started',
+  };
+  return `${label} ${what[pass.status] ?? 'gave no data'}`;
+}
+
+/** "Confirmation:" (09-REQ-58); null when no key had a time rule. */
+function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | null {
+  const by: Partial<Record<ConfirmationStatus, Counts>> = {};
+  let timed = false;
+  for (const row of rows) {
+    const status = keyStatus(row.checks);
+    if (status === null) continue;
+    timed = true;
+    add((by[status] ??= {}), row.kind);
+  }
+  if (!timed) return null;
+  const exceeded: Counts = {};
+  for (const [status, counts] of Object.entries(by)) {
+    if (status === 'not-exceeded') continue;
+    for (const kind of KINDS) exceeded[kind] = (exceeded[kind] ?? 0) + (counts[kind] ?? 0);
+  }
+  const slower = `${countPhrase(exceeded)} ${was(exceeded)} slower than usual`;
+  if (report.evaluation.confirmation.mode === 'off') {
+    return total(exceeded) === 0
+      ? 'off (run.confirm: false).'
+      : `off (run.confirm: false): ${slower} in this single pass; this only warns.`;
+  }
+  if (total(exceeded) === 0) return 'not needed: nothing was slower than usual in the main pass.';
+  const n = (status: ConfirmationStatus): number => total(by[status] ?? {});
+  const required = requiredOf(report, rows);
+  const parts: string[] = [];
+  if (n('confirmed') > 0) {
+    parts.push(
+      `${String(n('confirmed'))} confirmed in this run (${String(required)} of ${String(required)} passes)`,
+    );
+  }
+  if (n('not-confirmed') > 0) {
+    parts.push(`${String(n('not-confirmed'))} not confirmed (probably chance)`);
+  }
+  if (n('unresolved') > 0) {
+    parts.push(`${String(n('unresolved'))} could not be confirmed (${unresolvedCause(report)})`);
+  }
+  if (n('single-pass') > 0) parts.push(`${String(n('single-pass'))} checked in the main pass only`);
+  return `${slower} in the main pass → ${parts.join(', ')}.`;
+}
+
+/** "Environment:" (09-REQ-58); null without keys with a usual time. */
+function environmentText(report: RunReport): string | null {
+  const merged = report.shards !== null;
+  const shown: { kind: Kind; factor: number; applied: boolean }[] = [];
+  for (const kind of KINDS) {
+    if (report.evaluation.counts[kind].withBaseline === 0) continue;
+    const list = report.evaluation.environment.filter(
+      (e) => e.kind === kind && e.pass === 1 && (e.shard !== null) === merged,
+    );
+    const applied = list.filter((e) => e.applied);
+    if (list.length === 0) continue;
+    shown.push({
+      kind,
+      factor: Math.max(...(applied.length === 0 ? [1] : applied.map((e) => e.factor))),
+      applied: applied.length > 0,
+    });
+  }
+  if (shown.length === 0) return null;
+  const slowest = merged ? ' (slowest shard)' : '';
+  if (shown.every((s) => !s.applied)) {
+    return `not measured (fewer than ${String(ENV_FACTOR_MIN_KEYS)} ${noun(shown[0]?.kind ?? 'api', 2)} with a usual time).`;
+  }
+  const [first] = shown;
+  if (shown.length === 1 && first !== undefined) {
+    if (first.factor === 1) return `as fast as in the thresholds run (${envTimes(1)})${slowest}.`;
+    return `other ${noun(first.kind, 2)} ${envTimes(first.factor)}${slowest} compared with the thresholds run (limits adjusted).`;
+  }
+  const items = shown.map((s) =>
+    s.applied ? `${noun(s.kind, 2)} ${envTimes(s.factor)}` : `${noun(s.kind, 2)} not measured`,
+  );
+  return `${items.join(', ')}${slowest} compared with the thresholds run.`;
+}
+
+/** The comparison line of a thresholds run (09-REQ-62); null without previous entries. */
+function comparisonText(report: RunReport, rows: readonly KeyRow[]): string | null {
+  const previous = rows.some(
+    (r) =>
+      (aggregatesOf(report, r.kind)[r.key]?.evaluation.thresholdSource ?? 'default') === 'file',
+  );
+  if (!previous) return null;
+  const confirmed = rows.filter((r) =>
+    r.checks.some((c) => isTime(c) && c.confirmation.status === 'confirmed'),
+  );
+  if (confirmed.length === 0) return 'nothing was slower than usual.';
+  const counts: Counts = {};
+  for (const row of confirmed) add(counts, row.kind);
+  const required = requiredOf(report, rows);
+  return `${countPhrase(counts)} ${was(counts)} slower than usual in ${String(required)} of ${String(required)} passes (${listPhrase(
+    confirmed.map((r) => r.key),
+    3,
+    ' (see report)',
+  )}); a measurement run would fail.`;
+}
+
+/** Plain-language description of the run (09-REQ-29, 09-REQ-58, 09-REQ-62). */
+export function describeRun(report: RunReport): RunDescription {
+  const rows = keyRows(report);
+  const [verdict, reason] = verdictOf(report, rows);
+  const legacy =
+    report.warnings.some((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED') &&
+    report.thresholdFiles.some((f) => f.legacy !== null)
+      ? {
+          label: 'Thresholds from 1.x',
+          text: 'compared with an approximate usual time until you derive them again:',
+        }
+      : null;
+  const lines: RunDescription['lines'] = [];
+  let comparison: string | null = null;
+  if (report.mode === 'thresholds') {
+    comparison = comparisonText(report, rows);
+  } else if (report.mode === 'test') {
+    const checked = KINDS.map((kind) => checkedKind(report, kind)).filter(
+      (t): t is string => t !== null,
+    );
+    if (rows.length === 0) lines.push({ label: 'Checked', text: 'nothing was measured.' });
+    else {
+      lines.push({ label: 'Checked', text: `${checked.join(' · ')}.` });
+      const confirmation = confirmationText(report, rows);
+      if (confirmation !== null) lines.push({ label: 'Confirmation', text: confirmation });
+      const environment = environmentText(report);
+      if (environment !== null) lines.push({ label: 'Environment', text: environment });
+    }
+  }
+  return { verdict, reason, legacy, lines, comparison };
+}
+
+/**
+ * The sentence of Next: for a failed test run (09-REQ-32 row 7) or slowdowns only in the main
+ * pass (row 7a); null otherwise.
+ */
+export function nextSentence(
+  report: Pick<RunReport, 'mode' | 'endpoints' | 'steps' | 'evaluation'>,
+  thresholds: string,
+): string | null {
+  if (report.mode !== 'test') return null;
+  const rows = keyRows(report);
+  const again = `derive thresholds again: ${thresholds}`;
+  const subject = (list: readonly KeyRow[]): [string, boolean] => {
+    if (list.length === 1 && list[0] !== undefined) return [list[0].key, false];
+    const counts: Counts = {};
+    for (const row of list) add(counts, row.kind);
+    return [countPhrase(counts), true];
+  };
+  if (report.evaluation.status === 'failed') {
+    const blocking = (row: KeyRow): Check[] => row.checks.filter((c) => c.blocking);
+    const timeRows = rows.filter((r) => blocking(r).some((c) => !isRate(c)));
+    const rateRows = rows.filter((r) => blocking(r).some(isRate) && !timeRows.includes(r));
+    const confirmedOnly = timeRows.every((r) =>
+      blocking(r).every((c) => isRate(c) || (isTime(c) && c.confirmation.status === 'confirmed')),
+    );
+    const [slow, slowMany] = subject(timeRows);
+    const [rate, rateMany] = subject(rateRows);
+    const required = timeRows.length === 0 ? 0 : requiredOf(report as RunReport, rows);
+    const slower = `${slow} ${slowMany ? 'were' : 'was'} slower than usual in all ${String(required)} passes`;
+    const failing = `${rate} returned failing responses`;
+    if (timeRows.length > 0 && rateRows.length > 0) {
+      return `${slower} and ${failing}: open the report; if this change is intended, ${again}`;
+    }
+    if (rateRows.length > 0) {
+      return `${failing}: check the login and the test data of the tests that call ${rateMany ? 'them' : 'it'}, or the endpoint itself; if the new responses are intended, ${again}`;
+    }
+    const them = slowMany ? 'them' : 'it';
+    if (confirmedOnly) {
+      return `${slower}, so the slowdown is probably real: look at what changed in ${them} (the report shows the slowest tests); if this change is intended, ${again}`;
+    }
+    return `${slow} ${slowMany ? 'are' : 'is'} over ${slowMany ? 'their' : 'its'} limit: look at what changed in ${them} (see the report); if this change is intended, ${again}`;
+  }
+  if (report.evaluation.confirmation.notConfirmed > 0) {
+    const open = rows.filter((r) => keyStatus(r.checks) === 'not-confirmed');
+    if (open.length === 0) return null;
+    const [who, many] = subject(open);
+    return `nothing to do: ${who} ${many ? 'were' : 'was'} slower than usual only in the main pass, not in the confirmation passes (probably chance)`;
+  }
+  return null;
+}

@@ -98,7 +98,7 @@
       },
       {
         "code": "THRESHOLDS_MANUAL_FILE",
-        "message": "pw-perf-thresholds.api.qa.json was written by hand (generated: null); its entries with a baseline that are not locked are recomputed."
+        "message": "pw-perf-thresholds.api.qa.json was written by hand (generated: null); its entries with a usual time that are not locked are recomputed."
       }
     ]
   }

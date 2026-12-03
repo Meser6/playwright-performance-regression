@@ -1,4 +1,6 @@
 // The Next: hint and the commands it names (09-REQ-32, 04-REQ-55).
+import { buildReport, smallRun, usual } from './console-reports.ts';
+import type { ReportSpec } from './console-reports.ts';
 import { describe, expect, test } from 'vitest';
 import { nextHint, perfCommand, suggestCommand } from '../../../src/core/report/index.ts';
 import type { CommandContext, NextHintInput } from '../../../src/core/report/index.ts';
@@ -168,54 +170,60 @@ describe('09-AC-26 nextHint', () => {
     ).toBeNull();
   });
 
-  test('nothing measured, tool errors, failed and passed runs', () => {
+  test('nothing measured, tool errors and passed runs', () => {
     expect(hint({ endpoints: {} })).toBe(
       'nothing was measured: check use.baseURL and the projects of the test command, then run PW_PERF_MODE=check npm run e2e:qa',
     );
     expect(hint({ toolErrors: [{ code: 'X', message: '', hint: '' }] })).toBeNull();
-    expect(
-      hint({
-        evaluation: {
-          status: 'failed',
-          gateEnabled: true,
-          counts: {} as never,
-          environment: [],
-          confirmation: CONFIRMATION_OFF,
-        },
-      }),
-    ).toBe(
-      'open the report; if the slowdown is intended, derive thresholds again: PW_PERF_MODE=thresholds npm run e2e:qa',
-    );
     expect(hint({})).toBeNull();
   });
 
-  test('09-AC-42 a run failed only by nonSuccess or errors checks talks about response statuses', () => {
-    const failed = {
-      status: 'failed',
-      gateEnabled: true,
-      counts: {} as never,
-      environment: [] as never[],
-      confirmation: CONFIRMATION_OFF,
-    } as const;
-    const key = (...rules: string[]) =>
-      ({
-        evaluation: { checks: rules.map((rule) => ({ rule, blocking: true })) },
-      }) as never;
-    expect(hint({ evaluation: failed, endpoints: { 'GET /a': key('nonSuccess') } })).toBe(
-      'open the report; if the new response statuses are intended, derive thresholds again: PW_PERF_MODE=thresholds npm run e2e:qa',
+  const AGAIN = 'derive thresholds again: PW_PERF_MODE=thresholds npm run e2e:qa';
+  const next = (spec: ReportSpec): string | null =>
+    nextHint({ report: buildReport(spec), commands, written: [] });
+  const slow = { durations: [[8, 900]] as [number, number][], later: [880, 910] };
+
+  test('09-AC-69 slowdowns: confirmed, several, without confirmation, only in the main pass', () => {
+    expect(next(smallRun(slow))).toBe(
+      `GET /api/orders/:id was slower than usual in all 3 passes, so the slowdown is probably real: look at what changed in it (the report shows the slowest tests); if this change is intended, ${AGAIN}`,
+    );
+    const two = smallRun(slow);
+    two.keys['GET /api/cart'] = { ...two.keys['GET /api/cart'], ...slow };
+    expect(next(two)).toMatch(
+      /^2 endpoints were slower than usual in all 3 passes, .* look at what changed in them /u,
     );
     expect(
-      hint({
-        evaluation: failed,
-        endpoints: { 'GET /a': key('errors'), 'GET /b': key('nonSuccess') },
+      next({
+        config: { run: { confirm: false } },
+        keys: { 'GET /a': { durations: [[8, 900]], entry: { maxMedian: 800 } } },
       }),
-    ).toContain('if the new response statuses are intended');
-    // A time rule next to nonSuccess: the slowdown text.
-    expect(
-      hint({
-        evaluation: failed,
-        endpoints: { 'GET /a': key('nonSuccess'), 'GET /b': key('median') },
-      }),
-    ).toContain('if the slowdown is intended');
+    ).toBe(
+      `GET /a is over its limit: look at what changed in it (see the report); if this change is intended, ${AGAIN}`,
+    );
+    const once = smallRun({ durations: [[8, 900]], later: [205] });
+    expect(next(once)).toBe(
+      'nothing to do: GET /api/orders/:id was slower than usual only in the main pass, not in the confirmation passes (probably chance)',
+    );
+    once.keys['GET /api/cart'] = {
+      ...once.keys['GET /api/cart'],
+      durations: [[8, 900]],
+      later: [122],
+    };
+    expect(next(once)).toMatch(/^nothing to do: 2 endpoints were slower/u);
+  });
+
+  test('09-AC-42 09-AC-69 failing responses: the login and the test data; both causes', () => {
+    const unauthorized = { other: 16, otherStatus: '401', entry: usual(240) };
+    expect(next({ keys: { 'POST /api/orders': unauthorized } })).toBe(
+      `POST /api/orders returned failing responses: check the login and the test data of the tests that call it, or the endpoint itself; if the new responses are intended, ${AGAIN}`,
+    );
+    expect(next({ keys: { 'GET /a': unauthorized, 'GET /b': unauthorized } })).toMatch(
+      /^2 endpoints returned failing responses: .* that call them,/u,
+    );
+    const both = smallRun(slow);
+    both.keys['POST /api/pay'] = unauthorized;
+    expect(next(both)).toBe(
+      `GET /api/orders/:id was slower than usual in all 3 passes and POST /api/pay returned failing responses: open the report; if this change is intended, ${AGAIN}`,
+    );
   });
 });

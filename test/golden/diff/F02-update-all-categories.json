@@ -125,11 +125,17 @@
         {"key":"GET /api/close","category":"unchanged","changes":[],"withinHysteresis":true,"newFields":true},
         {"key":"GET /api/incomplete","category":"locked","changes":[],"incomplete":true},
         {"key":"GET /api/locked","category":"locked","changes":[]},
-        {"key":"GET /api/loosened","category":"loosened","changes":[{"limit":"center","before":100,"after":120,"direction":"looser"}]},
+        {
+          "key": "GET /api/loosened",
+          "category": "loosened",
+          "changes": [{"limit":"center","before":100,"after":120,"direction":"looser"}],
+          "usual": {"before":{"center":100,"limit":150},"after":{"center":120,"limit":170}}
+        },
         {
           "key": "GET /api/loosened-much",
           "category": "loosened",
-          "changes": [{"limit":"center","before":70,"after":120,"direction":"looser","large":true}]
+          "changes": [{"limit":"center","before":70,"after":120,"direction":"looser","large":true}],
+          "usual": {"before":{"center":70,"limit":120},"after":{"center":120,"limit":170}}
         },
         {
           "key": "GET /api/mixed",
@@ -137,18 +143,21 @@
           "changes": [
             {"limit":"center","before":100,"after":120,"direction":"looser"},
             {"limit":"maxErrorRate","before":0.2,"after":0.05,"direction":"stricter"}
-          ]
+          ],
+          "usual": {"before":{"center":100,"limit":150},"after":{"center":120,"limit":170}}
         },
         {
           "key": "GET /api/muted-active",
           "category": "tightened",
           "changes": [{"limit":"center","before":200,"after":120,"direction":"stricter"}],
+          "usual": {"before":{"center":200,"limit":250},"after":{"center":120,"limit":170}},
           "muted": {"until":"2026-12-01","expired":false}
         },
         {
           "key": "GET /api/muted-expired",
           "category": "tightened",
           "changes": [{"limit":"center","before":200,"after":120,"direction":"stricter"}],
+          "usual": {"before":{"center":200,"limit":250},"after":{"center":120,"limit":170}},
           "muted": {"until":"2026-11-15","expired":true}
         },
         {"key":"GET /api/muted-only","category":"locked","changes":[],"incomplete":true,"muted":{"until":"2026-12-31","expired":false}},
@@ -156,11 +165,17 @@
           "key": "GET /api/new",
           "category": "added",
           "changes": [],
-          "limits": {"center":120,"range":2,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
+          "limits": {"center":120,"range":2,"maxErrorRate":0.05,"maxNonSuccessRate":0.05},
+          "usual": {"before":null,"after":{"center":120,"limit":170}}
         },
         {"key":"GET /api/new-small-n","category":"skipped","changes":[],"samples":{"success":0,"count":2,"statuses":{"404":2}}},
         {"key":"GET /api/small-n","category":"skipped","changes":[],"samples":{"success":0,"count":3,"statuses":{"500":3}}},
-        {"key":"GET /api/tightened","category":"tightened","changes":[{"limit":"center","before":200,"after":120,"direction":"stricter"}]},
+        {
+          "key": "GET /api/tightened",
+          "category": "tightened",
+          "changes": [{"limit":"center","before":200,"after":120,"direction":"stricter"}],
+          "usual": {"before":{"center":200,"limit":250},"after":{"center":120,"limit":170}}
+        },
         {"key":"GET /api/unseen","category":"unseen","changes":[]},
         {"key":"GET /api/unseen-locked","category":"unseen","changes":[]}
       ],

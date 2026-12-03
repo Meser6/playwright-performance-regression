@@ -250,8 +250,8 @@ describe('empty states and warnings (11-REQ-45, 11-REQ-58)', () => {
       ],
     );
     expect(cards).toEqual([
-      ['error', '|E_ONE|×1|Tool error: |error msg|error hint|'],
-      ['warning', '|W_ONE|×3|Warning: |warn msg|warn hint|'],
+      ['error', '|E_ONE|×1|Errors: |error msg|error hint|'],
+      ['warning', '|W_ONE|×3|Requires action: |warn msg|warn hint|'],
     ]);
     expect(panel).toContain('<p>1 tool error.</p>');
     const none = fullRun();

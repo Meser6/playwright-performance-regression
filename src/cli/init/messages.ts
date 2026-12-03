@@ -169,7 +169,7 @@ const en = {
   importantTitle: 'IMPORTANT',
   importantIntro: 'What to do next, in this order:',
   importantLegacy:
-    'Your thresholds files come from version 1.x ({files}). Version 2.0 compares with an approximate baseline until you derive them again (step 1 below); see docs/upgrading.md.',
+    'Your thresholds files come from version 1.x ({files}). Version 2.0 compares with an approximate usual time until you derive them again (step 1 below); see docs/upgrading.md.',
   importantFixFirst:
     'First add the perf fixture (red box above): until then no endpoint is measured.',
   importantThresholds:

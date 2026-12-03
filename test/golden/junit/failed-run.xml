@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="pw-perf" tests="10" failures="5" errors="0" time="300.000">
+<testsuites name="pw-perf" tests="11" failures="2" errors="0" time="300.000">
   <testsuite name="pw-perf run" tests="1" failures="0" errors="0" skipped="0" time="0" timestamp="2026-11-18T10:00:00.000Z">
     <properties>
-      <property name="pw-perf.runId" value="2026-11-18T10-00-00-a1b2"/>
+      <property name="pw-perf.runId" value="run-1"/>
       <property name="pw-perf.mode" value="test"/>
       <property name="pw-perf.env" value="qa"/>
-      <property name="pw-perf.toolVersion" value="0.1.0"/>
+      <property name="pw-perf.toolVersion" value="2.0.0"/>
       <property name="pw-perf.evaluation" value="failed"/>
       <property name="pw-perf.exitCode" value="2"/>
       <property name="pw-perf.passes" value="1/1"/>
+      <property name="pw-perf.confirmationPasses" value="2"/>
       <property name="pw-perf.shards" value="0"/>
       <property name="pw-perf.commit" value="3f2a91c0d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9"/>
       <property name="pw-perf.branch" value="main"/>
@@ -16,65 +17,52 @@
     </properties>
     <testcase classname="pw-perf.run" name="measurement run" time="0">
       <system-out>Mode: test (env qa)
-Tests: 127 passed, 1 failed, 0 flaky, 2 skipped; passes 1/1
-Evaluation: failed (exit code 2)
-Warnings: 5
-TESTS_FAILED: 1 of 128 test executions failed; their samples are counted and the performance result still decides.
-THRESHOLDS_UNSEEN_ENTRIES: 3 entries in pw-perf-thresholds.api.qa.json were not seen in this run.
-THRESHOLDS_KEYS_ON_DEFAULTS: 1 endpoint key has no entry in pw-perf-thresholds.api.qa.json and is evaluated with default thresholds: GET /api/users/:id.
-THRESHOLDS_ENTRIES_NOT_EVALUATED: 1 key with an entry in the thresholds file had too few samples and was not evaluated.
-THRESHOLDS_MUTED: 1 key is muted; its violations do not block.</system-out>
+Tests: 48 passed, 0 failed, 0 flaky, 0 skipped; passes 1/1, confirmation passes 2
+FAILED 1 endpoint too slow, 1 endpoint with failing responses
+Checked: 10 endpoints: 7 compared with their usual time (2 detect only a slowdown of ×2 or more), 1 checked against its limits only, 1 new with the default limit 2000 ms, 1 not checked (too few responses).
+Confirmation: 4 endpoints were slower than usual in the main pass → 2 confirmed in this run (3 of 3 passes), 2 not confirmed (probably chance).
+Environment: other endpoints ×1.07 compared with the thresholds run (limits adjusted).
+Exit code: 2
+Requires action:
+THRESHOLDS_KEYS_ON_DEFAULTS: 1 endpoint has no entry in pw-perf-thresholds.qa.json and is checked with the default limit: GET /api/users/:id.
+hint: New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries with `PW_PERF_MODE=thresholds &lt;your test command&gt;` (environment &quot;qa&quot;); locked entries are kept.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#thresholds_keys_on_defaults
+Information:
+COLLECTOR_REQUESTS_PENDING ×10, e.g.: 2 requests were still pending at the end of a test; most in: tests/live-1.spec.ts.
+hint: Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#collector_requests_pending
+EVAL_NOT_CONFIRMED: 2 endpoints were slower than usual in the main pass but not in the confirmation passes (not confirmed, probably chance): GET /api/reports/:id and GET /api/search?q.
+hint: Nothing to do: a real slowdown repeats in every pass. If the same endpoint shows up again in the next runs, look at it in the report.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#eval_not_confirmed
+THRESHOLDS_MUTED: 1 key is muted; its slowdowns do not fail the run.
+hint: Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#thresholds_muted</system-out>
     </testcase>
   </testsuite>
-  <testsuite name="pw-perf endpoints" tests="9" failures="5" errors="0" skipped="2" time="6.600" timestamp="2026-11-18T10:00:00.000Z">
-    <testcase classname="pw-perf.endpoints" name="GET /api/health" time="0.050">
-      <failure type="maxMedian" message="maxMedian 50 ms &gt; limit 1 ms (&gt;999%), 20 samples, thresholds file">maxMedian 50 ms &gt; limit 1 ms (&gt;999%), 20 samples, thresholds file (blocking)
-p95 50 ms &gt; limit 1 ms (&gt;999%), 20 samples, thresholds file, HARD limit (blocking)
-Limits: median &lt;= 1 ms, errors &lt;= 0.050
-Samples: 20, errors 0
-Slowest: 50 ms in &quot;health&quot; (tests/health.spec.ts:3)
-Details: report.html (key &quot;GET /api/health&quot;)</failure>
+  <testsuite name="pw-perf endpoints" tests="10" failures="2" errors="0" skipped="2" time="7.319" timestamp="2026-11-18T10:00:00.000Z">
+    <testcase classname="pw-perf.endpoints" name="GET /api/cart" time="0.128"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/orders/:id" time="1.040">
+      <failure type="median" message="median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes); other endpoints ×1.07">median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes) (fails the run)
+Usual: usually 200 ms (±4% between passes); detects a slowdown of ×1.18 or more
+Slowest: 1240 ms in &quot;orders › open order&quot; (tests/orders.spec.ts:42)
+Details: report.html (key &quot;GET /api/orders/:id&quot;)</failure>
     </testcase>
-    <testcase classname="pw-perf.endpoints" name="GET /api/organizations/:id/projects/:id/environments/:id/deployments?filter&amp;include&amp;page&amp;sort" time="2.600">
-      <failure type="maxMedian" message="maxMedian 2600 ms &gt; limit 2000 ms (+30%), 20 samples, thresholds file">maxMedian 2600 ms &gt; limit 2000 ms (+30%), 20 samples, thresholds file (blocking)
-p95 2600 ms &gt; limit 2500 ms (+4%), 20 samples, thresholds file (blocking)
-Limits: median &lt;= 2000 ms, errors &lt;= 0.050
-Samples: 20, errors 0
-Slowest: 2600 ms in &quot;deployments › list&quot; (tests/deployments.spec.ts:120)
-Details: report.html (key &quot;GET /api/organizations/:id/projects/:id/environments/:id/deployments?filter&amp;include&amp;page&amp;sort&quot;)</failure>
-    </testcase>
-    <testcase classname="pw-perf.endpoints" name="GET /api/rare" time="0.300">
-      <skipped message="not evaluated: too few samples (2, the median rule needs 5)"/>
-    </testcase>
-    <testcase classname="pw-perf.endpoints" name="GET /api/search" time="0.200">
-      <failure type="wilson" message="wilson 0.309 (0.400) &gt; limit 0.100 (+21 pp), 100 samples, thresholds file">wilson 0.309 (0.400) &gt; limit 0.100 (+21 pp), 100 samples, thresholds file (blocking)
-apdex 0.781 (0.700) &lt; limit 0.900 (+12 pp), 100 samples, thresholds file (blocking)
-Limits: median &lt;= 500 ms, errors &lt;= 0.050
-Samples: 100, errors 0
-Slowest: 1500 ms in &quot;search › full text&quot; (tests/search.spec.ts:8)
-Details: report.html (key &quot;GET /api/search&quot;)</failure>
-    </testcase>
-    <testcase classname="pw-perf.endpoints" name="GET /api/tickets/:id?search" time="0.890">
-      <failure type="maxMedian" message="maxMedian 890 ms &gt; limit 700 ms (+27%), 40 samples, thresholds file">maxMedian 890 ms &gt; limit 700 ms (+27%), 40 samples, thresholds file (blocking)
-p95 1712 ms &gt; limit 1400 ms (+22%), 40 samples, thresholds file (blocking)
-Limits: median &lt;= 700 ms, errors &lt;= 0.050
-Samples: 40, errors 0
-Slowest: 2431 ms in &quot;tickets › search by id&quot; (tests/tickets.spec.ts:42)
-Details: report.html (key &quot;GET /api/tickets/:id?search&quot;)</failure>
-    </testcase>
-    <testcase classname="pw-perf.endpoints" name="GET /api/users" time="0.120"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/reports/:id" time="2.400"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/search?q" time="0.900"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/teams" time="0.161"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/tickets" time="0.193"/>
     <testcase classname="pw-perf.endpoints" name="GET /api/users/:id" time="0.090"/>
-    <testcase classname="pw-perf.endpoints" name="POST /api/orders" time="0.200">
-      <failure type="errors" message="errors 0.118 (0.400) &gt; limit 0.050 (+7 pp), 5 samples, thresholds file">errors 0.118 (0.400) &gt; limit 0.050 (+7 pp), 5 samples, thresholds file (blocking)
-Limits: median &lt;= 2000 ms, errors &lt;= 0.050
-Samples: 5, errors 2
-Slowest: 212 ms in &quot;orders › place order&quot; (tests/orders.spec.ts:17)
+    <testcase classname="pw-perf.endpoints" name="GET /api/version" time="0">
+      <skipped message="not checked: only 0 responses, 5 needed"/>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="POST /api/orders" time="0.257">
+      <failure type="nonSuccess" message="80% of responses were 401 (16 of 20; was 0%, limit 5%)">80% of responses were 401 (16 of 20; was 0%, limit 5%) (fails the run)
+Usual: usually 240 ms (±2% between passes); detects a slowdown of ×1.1 or more
 Details: report.html (key &quot;POST /api/orders&quot;)</failure>
     </testcase>
     <testcase classname="pw-perf.endpoints" name="POST /api/reports/export" time="2.150">
-      <skipped message="muted until 2026-12-31: Depends on report service, tracked in backlog; p95 2150 ms &gt; limit 2000 ms (+7%), 20 samples, thresholds file">p95 2150 ms &gt; limit 2000 ms (+7%), 20 samples, thresholds file (not blocking)
-Limits: median &lt;= 2500 ms, errors &lt;= 0.050
-Samples: 20, errors 0
+      <skipped message="muted until 2026-12-31: &quot;Depends on report service, tracked in backlog&quot;; median: limit 2000 ms (manual) → 2150 ms (3 of 3 passes)">median: limit 2000 ms (manual) → 2150 ms (3 of 3 passes) (muted)
+Slowest: 2400 ms in &quot;reports › export&quot; (tests/reports.spec.ts:18)
 Details: report.html (key &quot;POST /api/reports/export&quot;)</skipped>
     </testcase>
   </testsuite>

@@ -543,8 +543,8 @@ describe('a thresholds run with a 1.x file (10-REQ-33, 10-REQ-34)', () => {
     });
     const line =
       'Migration from 1.x: 7 endpoints now have a measured usual time; 1 locked or hand-written entry keeps its 1.x median limit; 1 endpoint not seen in this run keeps an approximate usual time. Measurement runs will use 3 workers (1.x: 1).';
-    expect(console).toContain(line);
-    expect(console).toContain('7 migrated');
+    expect(console.replace(/\n +/gu, ' ')).toContain(line);
+    expect(console).toContain('(updated): 7 endpoints migrated from 1.x, ');
     expect(console).not.toContain('Workers:');
     expect(console).not.toMatch(/baseline|maxMedian/u);
     const markdown = formatThresholdsDiffMarkdown([diff], ['pw-perf-thresholds.json']);

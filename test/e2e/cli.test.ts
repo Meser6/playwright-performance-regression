@@ -176,7 +176,8 @@ describe('environment mode runs', () => {
       };
       content.entries['GET /api/cart'] = {
         ...content.entries['GET /api/cart'],
-        maxMedian: 1,
+        // Below every possible time: a local server can answer within 1 ms.
+        maxMedian: 0.01,
       };
       writeFileSync(file, JSON.stringify(content));
       const run = await runMode('test', [], { env: { THRESHOLDS_DIR: tight } });

@@ -226,11 +226,6 @@
         "changed": true
       }
     ],
-    "warnings": [
-      {
-        "code": "THRESHOLDS_LOOSENED_MUCH",
-        "message": "1 entry has a usual time (baseline center) that grew by more than 50% in this derivation."
-      }
-    ]
+    "warnings": [{"code":"THRESHOLDS_LOOSENED_MUCH","message":"1 entry has a usual time that grew by more than 50% in this derivation."}]
   }
 }

@@ -17,6 +17,8 @@ import {
   limitsOf,
 } from './entries.ts';
 import { fileBaseline, isDerivable } from './formulas.ts';
+import { LISTED_CATEGORIES } from '../types/index.ts';
+import type { UsualTime } from '../types/index.ts';
 import { DIFF_CATEGORIES, DIFF_LIMIT_NAMES } from './types.ts';
 import type {
   DerivedFile,
@@ -209,6 +211,12 @@ export function diffThresholds(
     }
     const entry = a ?? b;
     const muting = entry === undefined ? null : keyMuting(entry, runDay);
+    if (LISTED_CATEGORIES.has(diff.category)) {
+      diff.usual = {
+        before: usualTime(b, typicalBefore, method),
+        after: usualTime(a, typicalAfter, method),
+      };
+    }
     if (muting !== null) diff.muted = { until: muting.until, expired: muting.expired };
     diffs.push(diff);
   }
@@ -286,16 +294,25 @@ function migratedValues(
     median: legacyMedianOf(before),
     approximateCenter: approximateCenterOf(before),
   };
-  if (hasBaseline(after)) {
-    const b = after.baseline;
-    const t = tolerance(baselineShrunkSpread(b, typical, method), b.seenInPasses, method);
-    values.after = {
-      center: b.center,
-      range: t.usualRangePct,
-      limit: passExceedance(0, b.center, t.threshold, 0, method.minChangeMs).limit,
-    };
+  const usual = usualTime(after, typical, method);
+  if (usual !== null) {
+    const range = limitsOf(after, typical, method).range ?? 0;
+    values.after = { center: usual.center, range, limit: usual.limit };
   }
   return values;
+}
+
+/** Center and alarm limit of an entry at environment factor 1 (10-REQ-35, 08-REQ-56). */
+function usualTime(
+  entry: ThresholdsEntry | undefined,
+  typical: TypicalSpreads | null,
+  method: MethodSettings,
+): UsualTime | null {
+  if (entry === undefined || !hasBaseline(entry)) return null;
+  const b = entry.baseline;
+  const t = tolerance(baselineShrunkSpread(b, typical, method), b.seenInPasses, method);
+  const { limit } = passExceedance(0, b.center, t.threshold, 0, method.minChangeMs);
+  return { center: b.center, limit };
 }
 
 /** ThresholdsDiff.migration (10-REQ-33): a 1.x file, or a version 4 file with approximate entries. */

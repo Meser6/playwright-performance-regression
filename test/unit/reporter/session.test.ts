@@ -778,7 +778,7 @@ describe('reporter session in thresholds mode', () => {
     // No file of the removed custom kind is written (D-32).
     expect(existsSync(join(dir, 'pw-perf-thresholds.custom.json'))).toBe(false);
     expect(readFileSync(outcome.paths.thresholdsDiff ?? '', 'utf8')).toContain('# Thresholds diff');
-    expect(stdout.indexOf('Thresholds: pw-perf-thresholds.json (created)')).toBeGreaterThan(
+    expect(stdout.indexOf('Thresholds file pw-perf-thresholds.json (new): ')).toBeGreaterThan(
       stdout.indexOf('PASSED'),
     );
     expect(stdout).toContain(`Diff: ${join(dir, 'reports/pw-perf', 'thresholds-diff.md')}\n`);

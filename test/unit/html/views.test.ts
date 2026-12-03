@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { describeKey, describeRun } from '../../../src/core/describe/index.ts';
 import { buildOutcome } from '../../../src/core/evaluate/index.ts';
 import { formatFactor, overText } from '../../../src/core/format/violation.ts';
 import type { Check, Hint, RunReport } from '../../../src/core/types/index.ts';
@@ -48,6 +49,13 @@ function section(html: string, id: string): string {
   return html.slice(start, html.indexOf('</section>', start));
 }
 
+/** The fields of a median check that only time checks have. */
+const MEDIAN = {
+  rule: 'median',
+  tolerance: { ratio: 1.77, effective: 0.2 },
+  confirmation: { status: 'confirmed', required: 3, exceeded: 3, passes: [] },
+};
+
 function noThresholds(): RunReport {
   return readCase(join(HTML_PAGE, 'no-thresholds-files.json')).input;
 }
@@ -64,28 +72,25 @@ describe('verdict banner and KPI tiles (11-REQ-27, 11-REQ-28)', () => {
       'tool errors',
       error,
       'ERROR',
-      'The tool reported 2 errors: THRESHOLDS_FILE_INVALID — bad file',
+      '2 tool errors; the performance result is not trustworthy',
     ]);
-    cases.push(['blocking', fullRun(), 'FAILED', '1 blocking violation in 1 key: the run fails.']);
+    cases.push(['blocking', fullRun(), 'FAILED', '1 endpoint with failing responses']);
     const warned = fullRun();
     warned.evaluation.status = 'warned';
     cases.push([
       'non-blocking',
       warned,
       'PASSED WITH WARNINGS',
-      '1 violation in 1 key, none blocking.',
+      '1 endpoint with failing responses; none fails the run',
     ]);
     const warning = noThresholds();
     warning.warnings = [{ code: 'TESTS_NOT_INSTRUMENTED', message: 'm', hint: 'h' }];
-    cases.push(['warning', warning, 'PASSED WITH WARNINGS', 'No violations; 1 warning to review.']);
+    // Warnings alone do not change the verdict: the same word as the console (D-66).
+    const PASSED = 'nothing too slow or failing (2 endpoints checked)';
+    cases.push(['warning', warning, 'PASSED', PASSED]);
     const failedTests = noThresholds();
     failedTests.tests = { ...failedTests.tests, status: 'failed', unexpected: 2 };
-    cases.push([
-      'failed tests',
-      failedTests,
-      'PASSED WITH WARNINGS',
-      '2 test executions failed; results may be incomplete.',
-    ]);
+    cases.push(['failed tests', failedTests, 'PASSED', PASSED]);
     const thresholdsMode = fullRun();
     thresholdsMode.mode = 'thresholds';
     thresholdsMode.evaluation.gateEnabled = false;
@@ -93,14 +98,9 @@ describe('verdict banner and KPI tiles (11-REQ-27, 11-REQ-28)', () => {
       'thresholds mode',
       thresholdsMode,
       'PASSED WITH WARNINGS',
-      'Gate off (thresholds mode): 1 violation in 1 key would fail a test run.',
+      '1 endpoint with failing responses compared with the previous thresholds (informational)',
     ]);
-    cases.push([
-      'nothing',
-      noThresholds(),
-      'PASSED',
-      'All 2 evaluated keys are within their limits.',
-    ]);
+    cases.push(['nothing', noThresholds(), 'PASSED', PASSED]);
     const exitOf = { ERROR: 3, FAILED: 2, 'PASSED WITH WARNINGS': 0, PASSED: 0 } as const;
     for (const [name, report, status, sentence] of cases) {
       const b = banner(report);
@@ -122,9 +122,7 @@ describe('verdict banner and KPI tiles (11-REQ-27, 11-REQ-28)', () => {
     const none = noThresholds();
     for (const agg of Object.values(none.endpoints)) agg.evaluation.result = 'not-evaluated';
     none.evaluation.counts.api.fromDefaults = 0;
-    expect(banner(none).sentence).toBe(
-      'No key was evaluated (too few samples or no applicable rules).',
-    );
+    expect(banner(none).sentence).toBe('nothing was checked');
   });
 
   test('11-AC-13 KPI tiles equal the reference computation, with the passes of the run', () => {
@@ -294,7 +292,7 @@ describe('Overview: rankings and headroom (11-REQ-29 – 11-REQ-31)', () => {
     if (agg === undefined) throw new Error('no failed key');
     const failed = agg.evaluation.checks.find((c) => !c.passed && c.blocking);
     if (failed === undefined) throw new Error('no failed check');
-    agg.evaluation.checks = [...agg.evaluation.checks, { ...failed, rule: 'median' } as Check];
+    agg.evaluation.checks = [...agg.evaluation.checks, { ...failed, ...MEDIAN } as Check];
     const extra = Object.fromEntries(
       [1, 2, 3, 4, 5, 6].map((i) => [`${key}-${String(i)}`, structuredClone(agg)]),
     );
@@ -309,7 +307,7 @@ describe('Overview: rankings and headroom (11-REQ-29 – 11-REQ-31)', () => {
       a.evaluation.checks.filter((c) => !c.passed),
     ).length;
     expect(checks).toBe(14);
-    expect(banner(report).sentence).toBe('14 blocking violations in 7 keys: the run fails.');
+    expect(banner(report).sentence).toBe('7 endpoints too slow');
     expect(page(report)).toMatch(
       /<dt>Violations<\/dt><dd class="kv">14<\/dd>.*?<dd class="ks">in 7 keys · 14 blocking · 0 muted<\/dd>/u,
     );
@@ -319,11 +317,11 @@ describe('Overview: rankings and headroom (11-REQ-29 – 11-REQ-31)', () => {
     const html = page(fullRun());
     const list = section(html, 'viol-h');
     expect(list.replace(/<[^>]+>/gu, '|').replace(/\|+/gu, '|')).toContain(
-      '|fail · blocking|endpoint|default|POST| |/api/orders|error rate |60.0%| · limit 1.0%|+59 pp over|Error rate 100.0% is above the limit of 1.0%, mostly FAILED (5 of 5 errors).|',
+      '|fail · blocking|endpoint|default|POST| |/api/orders|100% of responses were errors (5 × network error; 5 of 5; limit 1%)|+59 pp over|fails the run|Error rate 100.0% is above the limit of 1.0%, mostly FAILED (5 of 5 errors).|',
     );
     expect(list).toContain('<article class="card vio">');
     expect(list).toContain(
-      '<a class="more" href="#tab-endpoints" data-show-violations="">All 1 violation in 1 key →</a>',
+      '<a class="more" href="#tab-endpoints" data-show-violations="">All 1 key over the limit →</a>',
     );
     expect(page(noThresholds())).not.toContain('id="viol-h"');
   });
@@ -717,7 +715,11 @@ describe('report details after F2 (11, chapters 6.3–6.14)', () => {
     expect(html).toMatch(
       /data-tab="endpoints">Endpoints <span class="n">3<\/span> <span class="n bad">2<span class="sr"> with violations<\/span><\/span><\/a>/u,
     );
-    expect(html).toMatch(/data-tab="warnings">Warnings <span class="n warn">/u);
+    // Only warnings that require action are counted on the tab (11-REQ-65).
+    expect(html).toMatch(/data-tab="warnings">Warnings <span class="n">0<\/span>/u);
+    const action = stepsRun();
+    action.warnings.push({ code: 'TESTS_NOT_INSTRUMENTED', message: 'm' });
+    expect(page(action)).toMatch(/data-tab="warnings">Warnings <span class="n warn">1/u);
     // The source of a thresholds file shortened, the full text in title.
     expect(html).toContain(
       '<td title="generated by playwright-performance-regression v0.1.0 from run 2026-11-18T10-00-00-a1b2 (2026-11-18 10:00:00 UTC), 1200 samples">generated v0.1.0 · 2026-11-18</td>',
@@ -780,6 +782,7 @@ describe('owner notes on the demo report (11-AC-43, v5 item 10b)', () => {
       blocking: false,
       hardLimitExceeded: false,
       usage: 0.5,
+      ...(rule === 'median' ? MEDIAN : {}),
       ...over,
     }) as Check;
   /** fullRun() with GET /api/tickets/:id evaluated by the given checks and limits. */
@@ -846,7 +849,9 @@ describe('owner notes on the demo report (11-AC-43, v5 item 10b)', () => {
     );
     const full = page(withChecks(checks));
     const html = section(full, 'viol-h');
-    expect(text(html)).toContain('p95 543 ms · limit 258 ms');
+    expect(text(html)).toContain(
+      'median: limit 229 ms → 406 ms (×1.8; 3 of 3 passes); percentile: limit 258 ms → 543 ms (1.x rule)',
+    );
     // The Limit used column of the key's table row shows the same check as the card.
     const body =
       full
@@ -933,5 +938,50 @@ describe('owner notes on the demo report (11-AC-43, v5 item 10b)', () => {
     (file.generated as { normalization: string }).normalization = '1ce40951042b97';
     steps.thresholdFiles.push(file);
     expect(page(steps)).toContain('<code>1ce40951042b97</code> matches this run');
+  });
+});
+
+describe('texts of core/describe in the report (11-REQ-65, D-64)', () => {
+  const failed = (): RunReport => readCase(join(GOLDEN_DIR, 'console', 'failed-run.json')).input;
+
+  test('11-AC-47 the Warnings tab: groups, merged entries with their messages, Docs on every entry', () => {
+    const report = failed();
+    report.toolErrors = [{ code: 'SCHEMA_INVALID_JSON', message: 'bad file' }];
+    const html = page(report);
+    const panel = html.slice(html.indexOf('id="tab-warnings"'));
+    const tab = panel.slice(0, panel.indexOf('<section class="panel"'));
+    const titles = [...tab.matchAll(/class="sh">([^<]+)</gu)].map((m) => m[1]);
+    expect(titles).toEqual(['Errors (1)', 'Requires action (1)', 'Information (3)']);
+    const pending =
+      /<article[^>]*><span[^>]*>.*?<\/span><code>COLLECTOR_REQUESTS_PENDING<\/code><span class="n ">×10<\/span>.*?<\/article>/su.exec(
+        tab,
+      )?.[0] ?? '';
+    expect(pending.match(/<li>/gu)).toHaveLength(10);
+    expect(pending).toContain('<summary>All 10 messages</summary>');
+    const cards = [...tab.matchAll(/<article.*?<\/article>/gsu)].map((m) => m[0]);
+    expect(cards).toHaveLength(5);
+    for (const card of cards) {
+      const code = /<code>([A-Z_]+)<\/code>/u.exec(card)?.[1] ?? '';
+      expect(card).toContain(`/docs/troubleshooting.md#${code.toLowerCase()}"`);
+      expect(card).toContain('>Docs</a>');
+    }
+  });
+
+  test('11-AC-47 09-AC-68 the description of every exceeded key and the reason are those of the console', () => {
+    const report = failed();
+    const html = page(report);
+    expect(html).toContain(`<p class="summary">${escapeHtml(describeRun(report).reason)}`);
+    let exceeded = 0;
+    for (const aggregate of Object.values(report.endpoints)) {
+      if (aggregate.evaluation.result !== 'fail') continue;
+      exceeded += 1;
+      expect(html).toContain(escapeHtml(describeKey('api', aggregate, report).description));
+    }
+    expect(exceeded).toBeGreaterThanOrEqual(3);
+    const visible = html.slice(
+      html.indexOf('<body>'),
+      html.indexOf('<script type="application/json"'),
+    );
+    expect(visible).not.toMatch(/HARD limit|violations in/u);
   });
 });

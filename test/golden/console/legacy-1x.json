@@ -472,7 +472,7 @@
       },
       {
         "code": "THRESHOLDS_MUTED",
-        "message": "1 key is muted; its violations do not block.",
+        "message": "1 key is muted; its slowdowns do not fail the run.",
         "hint": "Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed."
       }
     ],

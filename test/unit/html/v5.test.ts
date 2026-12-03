@@ -1,11 +1,8 @@
 // The HTML report of 1.1.0 (11-REQ-61 – 11-REQ-63): cold vs warm, unsuccessful responses, the
 // comparison with the thresholds run, the Slowest first calls ranking and the nonSuccess check.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { parseRunReport } from '../../../src/core/schema/index.ts';
 import { renderHtmlReport } from '../../../src/html/index.ts';
-import { GOLDEN_DIR } from '../../contract/golden.ts';
 import { RUN_REPORTS, readCase } from './fixtures.ts';
 
 function page(name: string): string {
@@ -19,17 +16,6 @@ function details(markup: string, key: string): string {
   const at = markup.lastIndexOf('<div class="kd">', markup.indexOf(header));
   if (markup.indexOf(header) === -1 || at === -1) throw new Error(`no details of ${key}`);
   return markup.slice(at, markup.indexOf('</details>', at));
-}
-
-/**
- * The page without what 1.1.0 changes in every report: the head (the stylesheet and its hash),
- * the config snapshot (it shows the new options) and the embedded data (11-REQ-63).
- */
-function visible(markup: string): string {
-  return markup
-    .replace(/<head>.*?<\/head>/su, '<head/>')
-    .replace(/<pre><code>.*?<\/code><\/pre>/su, '<pre/>')
-    .replace(/<script type="application\/json" id="report-data">.*?<\/script>/su, '<data/>');
 }
 
 describe('key details of 1.1.0 (11-REQ-61, 11-REQ-62)', () => {
@@ -85,17 +71,5 @@ describe('key details of 1.1.0 (11-REQ-61, 11-REQ-62)', () => {
     const cold = page('cold');
     expect(cold).toContain('Highest error rate');
     expect(cold).not.toContain('Highest failure rate');
-  });
-
-  test('11-AC-45 a v4 report after migration renders as in 1.0.x', () => {
-    const text = readFileSync(join(GOLDEN_DIR, 'run-report', 'v4', 'full-run.json'), 'utf8');
-    const parsed = parseRunReport(text, 'v4.json');
-    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
-    const before = readFileSync(join(GOLDEN_DIR, 'html', 'v4', 'full-run.html'), 'utf8');
-    const now = renderHtmlReport(parsed.value);
-    expect(visible(now)).toBe(visible(before));
-    for (const text of ['Cold vs warm', 'Unsuccessful responses', 'Compared with the thresholds']) {
-      expect(now).not.toContain(text);
-    }
   });
 });

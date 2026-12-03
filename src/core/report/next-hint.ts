@@ -1,5 +1,6 @@
 // The `Next:` hint after a run (09-REQ-32) and the commands it names (D-35, 04-REQ-55). Pure:
 // the reporter reads the environment and the files and passes them in.
+import { nextSentence } from '../describe/run.ts';
 import type { RunReport } from '../types/index.ts';
 
 export type PerfMode = 'test' | 'thresholds' | 'check';
@@ -171,21 +172,6 @@ export interface NextHintInput {
   temporary?: boolean;
 }
 
-/** Every blocking check of the run is a nonSuccess or errors check (09-REQ-32, row 7). */
-function onlyStatusRulesBlock(report: NextHintInput['report']): boolean {
-  let blocking = 0;
-  for (const aggregates of [report.endpoints, report.steps]) {
-    for (const aggregate of Object.values(aggregates)) {
-      for (const check of aggregate.evaluation.checks) {
-        if (!check.blocking) continue;
-        if (check.rule !== 'nonSuccess' && check.rule !== 'errors') return false;
-        blocking += 1;
-      }
-    }
-  }
-  return blocking > 0;
-}
-
 /**
  * The thresholds command with PW_PERF_PRUNE=1 (10-REQ-10): after the mode variable of a command
  * of perfCommand, else in front of a script that sets the mode itself.
@@ -228,10 +214,6 @@ export function nextHint(input: NextHintInput): string | null {
       ? `derive the thresholds again with the 2.0 method: ${commands.thresholds}`
       : `derive thresholds with the tests that call the approximate keys, or remove them: ${pruneCommand(commands.thresholds)}`;
   }
-  if (report.evaluation.status === 'failed') {
-    // Only nonSuccess or errors checks block: the responses changed, not the timings.
-    const what = onlyStatusRulesBlock(report) ? 'the new response statuses are' : 'the slowdown is';
-    return `open the report; if ${what} intended, derive thresholds again: ${commands.thresholds}`;
-  }
-  return null;
+  // Rows 7 and 7a: one sentence without statistics (D-64).
+  return nextSentence(report, commands.thresholds);
 }

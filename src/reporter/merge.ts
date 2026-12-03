@@ -6,12 +6,11 @@ import { resolveConfig } from '../core/config/index.ts';
 import { stringifyStable } from '../core/format/index.ts';
 import { collapseIssues } from '../core/report/index.ts';
 import { SCHEMA_VERSIONS } from '../core/schema/index.ts';
-import { PACKAGE_NAME } from '../core/types/index.ts';
 import type { Issue, Outcome } from '../core/types/index.ts';
 import { asciiTerminal } from '../console/box.ts';
 import { colorEnabled } from '../console/color.ts';
 import { mergeOutcomeLine } from '../console/shard-summary.ts';
-import { issueBox } from '../console/summary.ts';
+import { errorSection, outcomeWriteFailed, stderrIssue } from '../console/issues.ts';
 import { generateRunId, mergeIgnoredEnv } from '../mode/index.ts';
 import type { ModeEnv } from '../mode/index.ts';
 import { MERGE_DIR, RunSession } from './session.ts';
@@ -328,7 +327,9 @@ export async function runMerge(host: ReporterHost, packageVersion: string): Prom
   /** No evaluation: the errors, and outcome.json with exit code 3 when the mode is known. */
   async function fail(toolErrors: Issue[]): Promise<number> {
     const issues = collapseIssues(toolErrors);
-    host.stderr.write(`${issueBox('error', issues, Infinity, frame).join('\n')}\n`);
+    host.stderr.write(
+      `${errorSection(issues, { ...frame, toolVersion: packageVersion }).join('\n')}\n`,
+    );
     if (mode === null) {
       host.stdout.write(`Outcome: merge not started (code 3)\n`);
       return 3;
@@ -347,9 +348,7 @@ export async function runMerge(host: ReporterHost, packageVersion: string): Prom
       await io.writeJsonStable(outcomePath, outcome);
       host.stdout.write(mergeOutcomeLine(outcome, outcomePath));
     } catch (error) {
-      host.stderr.write(
-        `${PACKAGE_NAME}: OUTCOME_WRITE_FAILED: the outcome file could not be written to ${outcomePath}: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      host.stderr.write(stderrIssue(outcomeWriteFailed(outcomePath, error), packageVersion));
     }
     return 3;
   }

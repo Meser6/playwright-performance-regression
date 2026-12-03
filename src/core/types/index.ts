@@ -58,7 +58,6 @@ export {
   DIFF_CATEGORIES,
   DIFF_LIMIT_NAMES,
   LISTED_CATEGORIES,
-  diffChangeText,
   diffCountsText,
   diffMarker,
   diffValuesText,
@@ -84,6 +83,7 @@ export type {
   SkippedSamples,
   ThresholdsDiff,
   ThresholdsMigration,
+  UsualTime,
   TypicalSpreads,
 } from './thresholds.ts';
 export {

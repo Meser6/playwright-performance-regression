@@ -9,6 +9,7 @@
       <property name="pw-perf.evaluation" value="passed"/>
       <property name="pw-perf.exitCode" value="0"/>
       <property name="pw-perf.passes" value="3/3"/>
+      <property name="pw-perf.confirmationPasses" value="0"/>
       <property name="pw-perf.shards" value="2"/>
       <property name="pw-perf.commit" value="abc123"/>
       <property name="pw-perf.branch" value="main"/>
@@ -17,10 +18,17 @@
     <testcase classname="pw-perf.run" name="measurement run" time="0">
       <system-out>Mode: test
 Tests: 12 passed, 0 failed, 0 flaky, 0 skipped; passes 3/3
-Evaluation: passed (exit code 0)
-Warnings: 2
+PASSED nothing too slow or failing (3 endpoints checked)
+Checked: 3 endpoints: 3 new with the default limit 2000 ms.
+Exit code: 0
+Requires action:
+THRESHOLDS_FILE_MISSING: Thresholds file pw-perf-thresholds.json not found; endpoints are checked with the default limit.
+hint: Derive thresholds with `PW_PERF_MODE=thresholds &lt;your test command&gt;`.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#thresholds_file_missing
+Information:
 STATS_COLD_SLOW: 1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 125 ms (×11.2).
-THRESHOLDS_FILE_MISSING: Thresholds file pw-perf-thresholds.json not found; endpoint keys are evaluated with default thresholds.</system-out>
+hint: The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#stats_cold_slow</system-out>
     </testcase>
   </testsuite>
   <testsuite name="pw-perf endpoints" tests="3" failures="0" errors="0" skipped="0" time="0.361" timestamp="2026-11-18T10:00:00.000Z">

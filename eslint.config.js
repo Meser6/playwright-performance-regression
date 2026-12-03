@@ -166,14 +166,24 @@ export default tseslint.config(
   ),
   // io may use the pure core (stable JSON, format parsers) besides node:* (01-REQ-20).
   ...moduleBoundaries('src/io', ['./', 'node:', '../core/']),
-  // The texts of a failed check are shared with the console and junit.xml (11-D-27).
-  ...moduleBoundaries('src/html', ['./', '../core/types/', '../core/format/violation.ts']),
+  // Every text about a result comes from core/describe (09-REQ-56).
+  ...moduleBoundaries('src/html', [
+    './',
+    '../core/types/',
+    '../core/describe/',
+    '../core/format/violation.ts',
+  ]),
   // The page script runs in the browser and has no imports (11-REQ-25).
   {
     files: ['src/html/template/**/*.ts'],
     languageOptions: { globals: { ...globals.browser } },
   },
-  ...moduleBoundaries('src/console', ['./', '../core/types/', '../core/format/violation.ts']),
+  ...moduleBoundaries('src/console', [
+    './',
+    '../core/types/',
+    '../core/describe/',
+    '../core/format/violation.ts',
+  ]),
   ...moduleBoundaries('src/cli', [
     './',
     '../core/',

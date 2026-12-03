@@ -5,9 +5,7 @@ export type { WorkersCause } from './workers.ts';
 export {
   confirmationLabel,
   confirmationMode,
-  countPhrase,
   failedInConfirmationWarning,
-  listPhrase,
   RETRY_HINT,
   worseConfirmation,
 } from './confirmation.ts';

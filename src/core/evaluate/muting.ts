@@ -60,7 +60,7 @@ export function mutingWarnings(keys: readonly MutedKey[], runDay: string): Issue
   if (active.length > 0) {
     issues.push({
       code: 'THRESHOLDS_MUTED',
-      message: `${plural(active.length, 'key is', 'keys are')} muted; ${active.length === 1 ? 'its' : 'their'} violations do not block.`,
+      message: `${plural(active.length, 'key is', 'keys are')} muted; ${active.length === 1 ? 'its' : 'their'} slowdowns do not fail the run.`,
       hint: 'Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed.',
     });
   }

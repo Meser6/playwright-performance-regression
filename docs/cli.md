@@ -213,8 +213,10 @@ The run summary, the thresholds diff and the guided setup use the 16 ANSI colors
 is a terminal and `TERM` is not `dumb`. Green means success, red an error or a blocking result,
 yellow a warning, magenta a result that is not trustworthy, cyan step headers and commands, dim
 explanations, hints and default answers, bold headings. The run summary starts with a separator
-line and shows errors and warnings in framed boxes, the counters and the violations in tables,
-and ends with the verdict in a box (`✅ PASSED`, `⚠ PASSED WITH WARNINGS`, `❌ FAILED`,
+line, then shows the errors, the warnings that require action (each with a hint and a link to its
+documentation), one line of codes for the rest, what was checked (`Checked:`, `Confirmation:`,
+`Environment:`) and a table of what got slower, with what changed and whether it fails the run. It
+ends with the verdict in a box (`✅ PASSED`, `⚠ PASSED WITH WARNINGS`, `❌ FAILED`,
 `❌ ERROR`, with a badge on a green, yellow, red or magenta background), the reason and one
 `Report:` line with the absolute path of the HTML report. Every colored item also has an emoji or
 a word, and the text is the same without colors.

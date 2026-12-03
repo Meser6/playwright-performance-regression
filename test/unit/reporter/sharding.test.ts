@@ -467,7 +467,7 @@ describe('the shard merge (17, chapter 7)', () => {
     expect(out).toContain('Outcome: performance failed (code 2) in');
     expect(out).not.toContain('Playwright exit code');
     // The merge does not know the shard command: the thresholds run of the shard jobs (17-REQ-19).
-    expect(out).toContain(
+    expect(out.replace(/\n +/gu, ' ')).toContain(
       'derive thresholds again: PW_PERF_MODE=thresholds in the shard jobs, then PW_PERF_MODE=merge npx pw-perf',
     );
     expect(out).not.toContain('npx playwright test');

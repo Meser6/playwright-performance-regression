@@ -3,11 +3,12 @@
 import type { Issue, Outcome } from '../core/types/index.ts';
 import { table } from './box.ts';
 import { performanceText } from './outcome-line.ts';
-import { issueBox } from './summary.ts';
+import { errorSection } from './issues.ts';
 import { plural } from './text.ts';
 
 export interface ShardSummaryInput {
   packageName: string;
+  toolVersion: string;
   shard: { current: number; total: number };
   /** Measured tests of the shard in one pass. */
   tests: number;
@@ -24,7 +25,7 @@ function count(n: number): string {
   return n.toLocaleString('en-US');
 }
 
-/** The tool errors box (if any) and the shard box; every line ends with a newline. */
+/** The tool errors (if any) and the shard box; every line ends with a newline. */
 export function formatShardSummary(
   input: ShardSummaryInput,
   opts: { width: number; color: boolean; ascii: boolean },
@@ -47,7 +48,7 @@ export function formatShardSummary(
     rows.push(['Warnings', `${String(input.warnings)} (shown after the merge)`]);
   const icon = opts.ascii ? '' : '⏳ ';
   const lines = [
-    ...issueBox('error', input.toolErrors, Infinity, opts),
+    ...errorSection(input.toolErrors, { ...opts, toolVersion: input.toolVersion }),
     ...table(
       [
         { header: '', style: 'bold' },

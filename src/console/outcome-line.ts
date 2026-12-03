@@ -1,7 +1,7 @@
 // Texts of the result of a run, for the Outcome line (04-REQ-30) of the
 // reporter in the environment mode (04-REQ-62).
 import type { Outcome } from '../core/types/index.ts';
-import { painter } from './color.ts';
+import { wrapLine } from './box.ts';
 
 export const TESTS_TEXT: Record<Outcome['tests']['status'], string> = {
   passed: 'tests passed',
@@ -39,7 +39,8 @@ export function outcomeLine(outcome: Outcome, path: string): string {
   return `Outcome: Playwright exit code ${String(playwright)} · details: ${performanceText(outcome)} (code ${String(outcome.exitCode)}) in ${path}\n`;
 }
 
-/** `Next: <text>` with `Next:` in bold (09-REQ-32). */
-export function nextLine(text: string, color: boolean): string {
-  return `${painter(color)('Next:', 'bold')} ${text}\n`;
+/** `Next: <text>` with `Next:` in bold, wrapped to the terminal (09-REQ-32, 09 chapter 8.1). */
+export function nextLine(text: string, opts: { width: number; color: boolean }): string {
+  const spans = [{ text: 'Next:', style: 'bold' as const }, { text: ` ${text}` }];
+  return `${wrapLine({ spans, indent: 2 }, opts).join('\n')}\n`;
 }

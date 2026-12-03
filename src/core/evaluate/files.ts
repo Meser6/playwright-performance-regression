@@ -32,7 +32,7 @@ export function missingFileWarning(
       : '';
   return {
     code: 'THRESHOLDS_FILE_MISSING',
-    message: `Thresholds file ${file.path} not found; ${KIND_NOUN[file.kind]} keys are evaluated with default thresholds.`,
+    message: `Thresholds file ${file.path} not found; ${KIND_NOUN[file.kind]}s are checked with the default limit.`,
     hint: `${derive}${envless}`,
   };
 }
@@ -44,7 +44,7 @@ export function missingFileWarning(
 export function emptyFileWarning(path: string, kind: Kind, env: string | null): Issue {
   return {
     code: 'THRESHOLDS_FILE_EMPTY',
-    message: `Thresholds file ${path} has no entries; ${KIND_NOUN[kind]} keys are evaluated with default thresholds.`,
+    message: `Thresholds file ${path} has no entries; ${KIND_NOUN[kind]}s are checked with the default limit.`,
     hint: `Derive thresholds with \`${THRESHOLDS_COMMAND}\`${env === null ? '' : ` (environment "${env}")`}.`,
   };
 }
@@ -66,13 +66,13 @@ export function keysOnDefaultsWarning(
   const one = keys.length === 1;
   const named = keys.slice(0, MAX_KEYS_IN_MESSAGE).join(', ');
   const rest = keys.length - MAX_KEYS_IN_MESSAGE;
-  const list = rest > 0 ? `${named} and ${plural(rest, 'other key')}` : named;
+  const list = rest > 0 ? `${named} and ${plural(rest, 'other')}` : named;
   return {
     code: 'THRESHOLDS_KEYS_ON_DEFAULTS',
-    message: `${plural(keys.length, `${KIND_NOUN[kind]} key`)} ${one ? 'has' : 'have'} no entry in ${path} and ${one ? 'is' : 'are'} evaluated with default thresholds: ${list}.`,
+    message: `${plural(keys.length, KIND_NOUN[kind])} ${one ? 'has' : 'have'} no entry in ${path} and ${one ? 'is' : 'are'} checked with the default limit: ${list}.`,
     hint: operationKeys
       ? OPERATION_KEYS_HINT
-      : `New endpoints or steps, or keys renamed by a code or normalization change, get the default thresholds. Add entries with \`${THRESHOLDS_COMMAND}\`${env === null ? '' : ` (environment "${env}")`}; locked entries are kept.`,
+      : `New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries with \`${THRESHOLDS_COMMAND}\`${env === null ? '' : ` (environment "${env}")`}; locked entries are kept.`,
   };
 }
 

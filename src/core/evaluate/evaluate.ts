@@ -607,7 +607,7 @@ export function evaluate(
   if (KINDS.every((kind) => Object.keys(byKind[kind]).length === 0)) {
     warnings.push({
       code: 'EVAL_NO_SAMPLES',
-      message: 'The run recorded no samples, so nothing was evaluated.',
+      message: 'The run recorded no samples, so nothing was checked.',
       hint: 'Check the integration: tests must use the fixtures from withPerfFixtures, and the measure options (include, exclude, resourceTypes) must not filter out every request.',
     });
   }

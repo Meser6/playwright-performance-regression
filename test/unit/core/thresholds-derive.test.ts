@@ -673,7 +673,7 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     if (!r.ok) throw new Error('refused');
     const warning = r.value.warnings.find((w) => w.code === 'THRESHOLDS_SOURCE_TESTS_FAILED');
     expect(warning?.message).toBe(
-      'The source report has 2 failed test executions; samples of failed tests may raise the thresholds. 1 test passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the baseline: tests/orders.spec.ts.',
+      'The source report has 2 failed test executions; samples of failed tests may raise the thresholds. 1 test passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the usual time: tests/orders.spec.ts.',
     );
     expect(warning?.hint).toMatch(/prepares the test data/u);
   });
@@ -689,7 +689,7 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     const much = at(1.6);
     expect(codes(much)).toEqual(['THRESHOLDS_LOOSENED_MUCH']);
     expect(much.warnings[0]?.message).toMatch(
-      /^2 entries have a usual time \(baseline center\) that grew by more than 50%/u,
+      /^2 entries have a usual time that grew by more than 50%/u,
     );
     expect(codes(at(1.4))).toEqual([]);
   });

@@ -71,8 +71,8 @@ measurement did not work. See [exit codes](cli.md#exit-codes) for all codes.
 
 ## Reading the result
 
-- The job log contains the summary: verdict, counters, the violations table and the slowest
-  sample of the first blocking keys.
+- The job log contains the summary: what was checked, the table of what got slower or fails,
+  the slowest sample of the first endpoints that fail the run, and the verdict.
 - `reports/pw-perf/report.html` is a self-contained page: download the artifact and open it.
 - `reports/pw-perf/report.json` is the machine-readable report.
 - `reports/pw-perf/junit.xml` is the result in JUnit XML (see below).
@@ -104,9 +104,9 @@ How to read it:
 - There is one test per endpoint and step key, named exactly like its entry in the thresholds
   file, plus one test `measurement run` for the run as a whole.
 - **A failed test means what exit code 2 or 3 means.** A key fails only on a blocking violation;
-  `measurement run` has an error when the run had a tool error (exit code 3). The message shows
-  the rule, the measured value, the limit and how much it is over, e.g.
-  `p95 1500 ms > limit 1400 ms (+7%), 240 samples, thresholds file`.
+  `measurement run` has an error when the run had a tool error (exit code 3). The message is
+  the sentence of the console, e.g.
+  `median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes)`.
 - Violations that do not block (within `gate.tolerance`, default thresholds with
   `gate.defaultThresholds: 'warn'`) are passed tests with the violation in their output. Muted
   keys and keys with too few samples are skipped, with the reason.
@@ -114,6 +114,9 @@ How to read it:
 - The job status still comes from `outcome.json` only: the recipes publish the file without
   letting it fail or mark the job (Jenkins `skipMarkingBuildUnstable: true`, Azure
   `failTaskOnFailedTests: false`).
+- The property `pw-perf.passes` is the planned passes (`1/1` in a measurement run);
+  `pw-perf.confirmationPasses` is the number of passes that repeated the tests because something
+  was slower than usual.
 - Thresholds runs and checks write no `junit.xml`; Jenkins allows empty results for
   `MODE=thresholds`, and Azure publishes only in mode `test`.
 

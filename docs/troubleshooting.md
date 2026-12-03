@@ -7,12 +7,14 @@ it and how to fix it. Search the page for the code you see.
 ## Where codes appear
 
 - **Console summary** at the end of a perf-mode run (after a separator line): tool errors under
-  `Errors:` (marked `✖`, red), then up to 10 warnings under `Warnings:` (marked `!`, yellow), each
-  as `CODE: message` with an indented `Hint:` line. The verdict at the end names the cause of an
-  `ERROR`, e.g. `too many failed tests (30 of 101 executions)`.
+  `❌ Errors`, then warnings that need a decision under `⚠ Requires action` (at most 10), each as
+  `CODE: message` with a `Hint:` line and a `Docs:` link to its section on this page. Warnings that
+  need nothing from you are one line of codes, `ℹ Information`; the report has their full text. The
+  same warning repeated with other details is one entry, `CODE ×10, e.g.: message`.
 - **`reports/pw-perf/report.json`**: the arrays `toolErrors` and `warnings` hold every issue of the
   run with its code, message and hint.
-- **`reports/pw-perf/report.html`**: the same warnings and tool errors near the top of the page.
+- **`reports/pw-perf/report.html`**: the Warnings tab with the same groups, every message and a link
+  to its section.
 - **Setup output (stderr)**: errors of the guided setup (`INIT_*`) and of the `pw-perf` binary
   that starts it (`CLI_*`).
 - **Playwright output**: an invalid package config stops Playwright while it loads
@@ -81,7 +83,7 @@ names (`pw-perf-thresholds.steps.json`). The message names the option and the va
 
 ### CONFIG_BASEURL_EMPTY
 
-**Warning.** `use.baseURL` of a measured project is empty, or its host contains `undefined` or
+**Warning — requires action.** `use.baseURL` of a measured project is empty, or its host contains `undefined` or
 `null` (for example `https://undefined.example.com`, the result of an unset environment
 variable). The tests probably run against the wrong address. If `baseURL` comes from environment
 variables, run the tests through the script that sets them, e.g. `PW_PERF_MODE=test npm run
@@ -89,12 +91,17 @@ e2e:qa` (`yarn e2e:qa`, `pnpm run e2e:qa`: the hint uses the package manager of 
 
 ### CONFIG_FILE_NOT_PASSED
 
-**Warning.** A `pw-perf.config.*` file lies next to the Playwright config, but `withPerf()` was
+**Warning — requires action.** A `pw-perf.config.*` file lies next to the Playwright config, but `withPerf()` was
 called without a second argument, so the run uses the default settings. The package never loads
 the file by itself: import it in `playwright.config.ts` and pass it,
 `withPerf(defineConfig({ ... }), perfConfig)` (in a CommonJS config:
 `withPerf(config, require('./pw-perf.config').default)`). To use the defaults on purpose, delete
 the file or pass `{}`.
+
+### CONFIG_PERCENTILE_IS_P99
+
+**Removed in 2.0.0.** In 1.x: the evaluated percentile was set to 99 while the p99 rule was on, so
+both checked the same value. Since 2.0.0 only the median fails a run.
 
 ### CONFIG_INVALID_REGEX
 
@@ -104,7 +111,7 @@ reason from the regex engine. Fix the expression or use a plain substring instea
 
 ### CONFIG_INTERNAL_OPTION
 
-**Information.** The package config sets an internal option of the comparison method, such as
+**Warning — information, nothing to do.** The package config sets an internal option of the comparison method, such as
 `thresholds.method.z` or `checks.errors.margin`. The value applies; the message shows it next to
 the value of the preset (or the default). These options exist to calibrate the method: in everyday
 work use `thresholds.preset` (`'strict'` catches smaller slowdowns, `'loose'` gives fewer false
@@ -112,14 +119,14 @@ alarms) and remove the option. See [Internals](configuration.md#internals).
 
 ### CONFIG_DUPLICATE_ORIGIN_LABEL
 
-**Warning.** Two or more origins get the same label, so their requests end up in the same
+**Warning — requires action.** Two or more origins get the same label, so their requests end up in the same
 endpoint keys. It comes from `keys.origins` entries with the same label, or from the `baseURL` of
 several measured projects (each `baseURL` origin gets the empty label unless `keys.origins`
 labels it). Give each origin its own label, unless merging their keys is what you want.
 
 ### CONFIG_RESOURCE_TYPE_LONG_LIVED
 
-**Warning.** `measure.resourceTypes` includes `"eventsource"`. Server-sent event connections
+**Warning — requires action.** `measure.resourceTypes` includes `"eventsource"`. Server-sent event connections
 normally stay open for the whole test and are recorded as `PENDING` samples, which adds wait time
 at the end of each test. Remove `"eventsource"` unless those requests finish inside the test.
 
@@ -133,7 +140,7 @@ measured.
 
 ### CONFIG_SLOW_MO
 
-**Information.** `use.launchOptions.slowMo` is greater than 0 in a project measured in this run
+**Warning — information, nothing to do.** `use.launchOptions.slowMo` is greater than 0 in a project measured in this run
 (projects outside the run and setup projects do not count). `slowMo` adds a fixed delay to every
 browser action, so step timings are less sensitive to a slower application; endpoint timings are
 not affected. The same `slowMo` in the thresholds run and the measurement gives no false alarms;
@@ -144,14 +151,14 @@ changed.
 
 ### CONFIG_CHANGED_IN_PROCESS
 
-**Warning.** `withPerf()` was called more than once in the same process with a different package
+**Warning — requires action.** `withPerf()` was called more than once in the same process with a different package
 config; the last call wins. This happens when several config files wrap themselves or a shared
 base config is wrapped as well as the final one. Apply `withPerf()` once, to the config that is
 actually run.
 
 ### NOT_WRAPPED_WITH_PERF
 
-**Warning.** Perf mode is on, but `withPerf()` was not applied to the Playwright config, so the
+**Warning — requires action.** Perf mode is on, but `withPerf()` was not applied to the Playwright config, so the
 default package config is used and every project is treated as measured. Wrap the config:
 `export default withPerf(defineConfig({ ... }), perfConfig)` with `withPerf` from
 `playwright-performance-regression/config`, or run `npm init playwright-performance-regression`.
@@ -238,7 +245,7 @@ warnings in the report.
 
 ### COLLECTOR_CONTEXT_AUTO_TRACKED
 
-**Info.** The browser context of the `page` fixture was not created through the package's
+**Warning — information, nothing to do.** The browser context of the `page` fixture was not created through the package's
 `context` fixture (for example a custom `context` or `page` fixture built on
 `browser.newContext()`, or a `context` override applied after `withPerfFixtures()`), so the
 `page` override started tracking it. Measurement works. To track it directly, apply
@@ -247,18 +254,18 @@ warnings in the report.
 
 ### COLLECTOR_LISTENER_ERROR
 
-**Warning.** An internal handler of the collector failed (attaching to a context, handling a
+**Warning — information, nothing to do.** An internal handler of the collector failed (attaching to a context, handling a
 request event, or draining a context at test end); the event or context was skipped. This is a
 bug in the package; please report it with the message.
 
 ### COLLECTOR_TIMING_FAILED
 
-**Warning.** Reading the timing or response of a finished request failed, so its sample was
+**Warning — information, nothing to do.** Reading the timing or response of a finished request failed, so its sample was
 skipped. This is a bug in the package or in the browser protocol; please report it.
 
 ### COLLECTOR_SAMPLE_LIMIT_REACHED
 
-**Warning.** A single test made more than 20 000 measured requests; the samples above the limit
+**Warning — information, nothing to do.** A single test made more than 20 000 measured requests; the samples above the limit
 were dropped (the message gives the number). Split the test, or skip requests that do not need
 measuring with `measure.exclude`.
 
@@ -271,7 +278,7 @@ Report it if it repeats.
 
 ### COLLECTOR_REQUESTS_PENDING
 
-**Warning.** Requests were still in flight when a test ended, even after waiting up to
+**Warning — information, nothing to do.** Requests were still in flight when a test ended, even after waiting up to
 `measure.pendingTimeoutMs`; they are recorded as `PENDING` and the message lists the keys with
 the most of them. Typical sources are long polling, streaming responses and server-sent events.
 Exclude such URLs with `measure.exclude` (this also removes the wait at test end), or raise
@@ -279,13 +286,13 @@ Exclude such URLs with `measure.exclude` (this also removes the wait at test end
 
 ### COLLECTOR_REQUEST_CONTEXT_NOT_TRACKED
 
-**Warning.** `trackRequestContext()` got an object that is not an `APIRequestContext`, so nothing
+**Warning — requires action.** `trackRequestContext()` got an object that is not an `APIRequestContext`, so nothing
 was measured for it. Pass the object returned by `playwright.request.newContext()`. The test result
 is not affected.
 
 ### COLLECTOR_OPERATION_UNKNOWN
 
-**Warning.** A request matched an entry of [`keys.operations`](configuration.md#operations), but
+**Warning — requires action.** A request matched an entry of [`keys.operations`](configuration.md#operations), but
 no operation name could be read, so its sample keeps the key without an operation (for example
 `POST /graphql`); the message gives the method, the pattern of the entry and how often it
 happened. Typical causes: a GraphQL body that is not JSON, has neither `operationName` nor a named
@@ -298,36 +305,36 @@ narrow the `match` of the entry. The test result is not affected.
 
 ### NORMALIZE_KEY_BUILDER_THREW
 
-**Warning.** Your `keys.keyBuilder` function threw an exception for a request; the built-in
+**Warning — requires action.** Your `keys.keyBuilder` function threw an exception for a request; the built-in
 normalization was used for it. Fix the function so it never throws; return `undefined` to use the
 built-in rules.
 
 ### NORMALIZE_KEY_BUILDER_INVALID
 
-**Warning.** `keys.keyBuilder` returned something other than a non-empty string or `undefined`;
+**Warning — requires action.** `keys.keyBuilder` returned something other than a non-empty string or `undefined`;
 the built-in normalization was used. Return the whole key as a string, or `undefined`.
 
 ### NORMALIZE_UNSUPPORTED_URL
 
-**Warning.** A request URL could not be parsed or does not use `http`/`https`; the sample was
+**Warning — information, nothing to do.** A request URL could not be parsed or does not use `http`/`https`; the sample was
 skipped. Usually harmless.
 
 ### NORMALIZE_KEY_TRUNCATED
 
-**Warning.** An endpoint key was longer than 2000 characters, so it was shortened and ended with
+**Warning — information, nothing to do.** An endpoint key was longer than 2000 characters, so it was shortened and ended with
 a hash. Long keys usually contain ids or data that the built-in patterns do not recognize;
 replace them with `keys.extraIdPatterns` or a `keys.keyBuilder` function.
 
 ### NORMALIZE_HIGH_CARDINALITY
 
-**Warning.** Ten or more keys differ only in one path segment (for example `/users/alice`,
+**Warning — requires action.** Ten or more keys differ only in one path segment (for example `/users/alice`,
 `/users/bob`, ...), which usually means test data in the URL. Each such key gets few samples and
 cannot be evaluated well. Replace the segment with `keys.extraIdPatterns` or a `keys.keyBuilder`
 function. See also [faq.md](faq.md).
 
 ### NORMALIZE_TOO_MANY_KEYS
 
-**Warning.** The run has more than 1000 endpoint keys. Check the keys in the report for test data
+**Warning — requires action.** The run has more than 1000 endpoint keys. Check the keys in the report for test data
 and normalize it with `keys.extraIdPatterns`, `keys.dropQueryParams` or `keys.keyBuilder`.
 
 ## Step keys
@@ -342,7 +349,7 @@ your tests or page objects do use `test.step`, check that `measure.steps.include
 
 ### STEPS_HIGH_CARDINALITY
 
-**Warning.** Ten or more step keys differ only in one word, which usually means test data in the
+**Warning — requires action.** Ten or more step keys differ only in one word, which usually means test data in the
 step titles (for example `Open report alpha`, `Open report bravo`, ...). Keep the value out of
 the title, add a pattern to `keys.extraIdPatterns` or exclude the step with
 `measure.steps.exclude`. When the word is in quotes, `measure.steps.redactQuotedValues: true`
@@ -350,12 +357,12 @@ replaces quoted values with `:value`.
 
 ### STEPS_TOO_MANY_KEYS
 
-**Warning.** The run has more than 1000 step keys. Keep `measure.steps.categories` at
+**Warning — requires action.** The run has more than 1000 step keys. Keep `measure.steps.categories` at
 `["test.step"]` or lower `measure.steps.maxDepth`.
 
 ### STEPS_SECRET_REDACTED
 
-**Warning.** One or more step titles contained a URL or a secret (a JWT, an authentication scheme
+**Warning — requires action.** One or more step titles contained a URL or a secret (a JWT, an authentication scheme
 such as `Bearer`, or a pair like `password=...`). The keys show placeholders, and the warning lists
 the rules and up to five `file:line` locations, never the titles. The data still reaches
 Playwright's own reports and traces, so remove it from the step title.
@@ -364,13 +371,13 @@ Playwright's own reports and traces, so remove it from the step title.
 
 ### STATS_SAMPLES_WITHOUT_BROWSER_TIMING
 
-**Warning.** Some successful samples had no timing from the browser (time source `node`) and were
+**Warning — information, nothing to do.** Some successful samples had no timing from the browser (time source `node`) and were
 left out of the time statistics; they still count in the number of requests and the statuses.
 Usually only a few requests are affected and no action is needed.
 
 ### STATS_SAMPLES_OUTSIDE_MEASURED_PROJECTS
 
-**Warning.** Samples came from projects that are not measured (the message names them) and were
+**Warning — information, nothing to do.** Samples came from projects that are not measured (the message names them) and were
 not aggregated. Projects that are only dependencies or teardowns of other projects (a usual
 `setup` project with `storageState`) are left out without this warning; it is about other
 projects that are not measured. Move the calls you want to measure into tests of a measured
@@ -378,13 +385,13 @@ project.
 
 ### STATS_MULTIPLE_BROWSERS
 
-**Warning.** Request samples come from more than one browser, so timings of different engines are
+**Warning — requires action.** Request samples come from more than one browser, so timings of different engines are
 mixed in the same keys. Measure one browser engine per run: select its projects with `--project`
 in the measurement command, e.g. `--project chromium`.
 
 ### STATS_COLD_SLOW
 
-**Warning.** The first call of some keys in the run was much slower than their usual (warm)
+**Warning — information, nothing to do.** The first call of some keys in the run was much slower than their usual (warm)
 median: at least three times slower and at least 100 ms more, typically right after the
 application or its container started (JIT, connection pools, caches). The message names up to
 three keys with the slowest first call, the warm p50 and the ratio. The first `measure.coldSamples`
@@ -406,7 +413,7 @@ A wrong guess only costs this line.
 
 ### RUN_PROJECT_NO_REQUESTS
 
-**Warning.** A measured project ran tests with the pw-perf fixtures, but no request was recorded
+**Warning — requires action.** A measured project ran tests with the pw-perf fixtures, but no request was recorded
 in it, neither from the browser nor from `request` calls. Check `use.baseURL`, that the tests
 (also API tests) import the test object wrapped with `withPerfFixtures()`, and `measure.include` /
 `measure.exclude`. API clients made with `request.newContext()` (for example a logged-in client in a
@@ -426,12 +433,12 @@ pw-perf reporter: nothing would be measured, evaluated or written"). Remove
 
 ### RUN_UNSUPPORTED_FLAG
 
-**Warning.** The test command has `--ui`, `--ui-host`, `--ui-port` or `--debug`. Interactive runs
+**Warning — requires action.** The test command has `--ui`, `--ui-host`, `--ui-port` or `--debug`. Interactive runs
 are not measured reliably. Use a separate script without these options for the measurement.
 
 ### RUN_PRUNE_SKIPPED
 
-**Warning.** `PW_PERF_PRUNE=1` was set in a thresholds run that selects only some tests (`--grep`,
+**Warning — information, nothing to do.** `PW_PERF_PRUNE=1` was set in a thresholds run that selects only some tests (`--grep`,
 `--project`, file filters and similar). Removing the entries not seen in the run would delete the
 thresholds of the other tests, so the files were written without removing anything. Prune in a
 run of all tests.
@@ -452,7 +459,7 @@ Since 1.1.0 each shard writes a shard file and a separate merge job evaluates th
 
 ### RUN_CONDITIONS_CHANGED
 
-**Warning.** The run did not use the conditions perf mode sets: a `repeatEach` other than 1, or
+**Warning — requires action.** The run did not use the conditions perf mode sets: a `repeatEach` other than 1, or
 trace/video recorded. Common causes are `--repeat-each` on the command line, another config
 wrapper applied after `withPerf()`, and `test.use({ trace, video })` in test files, which override
 the config. Remove them for perf runs; a thresholds run sets its number of passes with
@@ -462,7 +469,7 @@ the config. Remove them for perf runs; a thresholds run sets its number of passe
 
 ### RUN_PASS_FAILED
 
-**Warning.** A pass after the first one ended without writing its `reports/pw-perf/pass-<k>.json`,
+**Warning — requires action.** A pass after the first one ended without writing its `reports/pw-perf/pass-<k>.json`,
 or wrote one of another run. The usual cause is a step of the test script before Playwright that
 failed in that pass (seeding data, starting a service); the output of that pass is above the
 warning. The other passes are evaluated; the report shows the pass under "Passes". See
@@ -482,7 +489,7 @@ command runs on its own, or turn the confirmation passes off (`PW_PERF_CONFIRM=0
 
 ### TESTS_FAILED_IN_CONFIRMATION
 
-**Warning.** Tests passed in the main pass but failed when the test command ran again for a
+**Warning — requires action.** Tests passed in the main pass but failed when the test command ran again for a
 confirmation pass. Their samples from that pass are left out of the confirmation, and the run
 keeps the test results of the main pass, so these failures alone do not fail the run. The usual
 cause is test data that the tests change and nothing prepares again: run the measurement through
@@ -491,7 +498,7 @@ set `retries` in the Playwright config. See [cli.md](cli.md#passes).
 
 ### RUN_REPORT_DIR_NOT_CLEANED
 
-**Warning.** Every `test` and `thresholds` run empties `report.dir` (default `reports/pw-perf/`)
+**Warning — requires action.** Every `test` and `thresholds` run empties `report.dir` (default `reports/pw-perf/`)
 when its first test starts, so old reports never mix with new ones. The folder was left as it is
 because it does not look like a results folder: it is the project directory, the directory of
 `playwright.config`, the home directory, the filesystem root, `thresholds.dir` or a folder that
@@ -502,7 +509,7 @@ check that the folder is writable. The run itself is not affected.
 
 ### TESTS_FAILED
 
-**Warning.** Some test executions failed, but no more than `gate.maxFailedTestShare` (10% by
+**Warning — information, nothing to do.** Some test executions failed, but no more than `gate.maxFailedTestShare` (10% by
 default). Their samples are counted, including those recorded before a test failed, and the
 performance result decides the exit code. A test that fails early records fewer samples, so fix
 the failing tests in your regular test run; a test that fails only in perf mode
@@ -519,7 +526,7 @@ failures are expected.
 
 ### TESTS_NOT_INSTRUMENTED
 
-**Warning.** Tests of measured projects finished without the samples attachment, so they were
+**Warning — requires action.** Tests of measured projects finished without the samples attachment, so they were
 not measured. The message counts tests (not repetitions) and names up to three files, e.g.
 `2 tests in tests/api.spec.ts import test without withPerfFixtures() (e.g. straight from
 @playwright/test), so they were not measured.` Import `test` from a wrapped test object or from
@@ -531,7 +538,7 @@ every mode, also when deriving thresholds: these tests get no thresholds.
 
 ### ATTACHMENT_DUPLICATE
 
-**Warning.** A test result had more than one samples attachment; all of them were processed. This
+**Warning — requires action.** A test result had more than one samples attachment; all of them were processed. This
 happens when two separately wrapped test objects are merged, or the fixtures are added twice in
 another way. Apply `withPerfFixtures()` once, to the final test object.
 
@@ -539,6 +546,11 @@ another way. Apply `withPerfFixtures()` once, to the final test object.
 
 **Tool error (exit code 3).** `report.json` could not be written to `report.dir`. Check that the
 directory is writable and the disk is not full.
+
+### REPORT_SUMMARY_WRITE_FAILED
+
+**Warning — requires action.** `summary.md` could not be written to `report.dir`; the other files and
+the result of the run are not affected. Check that the directory is writable, then run again.
 
 ### REPORT_JUNIT_WRITE_FAILED
 
@@ -612,19 +624,19 @@ the directory where the shards ran the test command (in CI: the root of the chec
 
 ### MERGE_SHARDS_DIFFERENT_COMMIT
 
-**Warning.** The shards ran on different commits, so they measured different code. The merge goes
+**Warning — requires action.** The shards ran on different commits, so they measured different code. The merge goes
 on. Merge the shard files of one pipeline run; re-run all shards after a new commit.
 
 ### MERGE_SHARDS_DIFFERENT_HOSTS
 
-**Warning.** The shards ran on machines with different CPU, core count or system. Different
+**Warning — information, nothing to do.** The shards ran on machines with different CPU, core count or system. Different
 machines add noise to the statistics; the summary shows a table of the shards. Run all shards on
 the same machine type, and derive the thresholds with the same number of shards and machine type
 as the measurement.
 
 ### MERGE_ENV_IGNORED
 
-**Warning.** `PW_PERF_ENV`, `PW_PERF_PRUNE` or `PW_PERF_PASSES` was set in the merge job with a
+**Warning — information, nothing to do.** `PW_PERF_ENV`, `PW_PERF_PRUNE` or `PW_PERF_PASSES` was set in the merge job with a
 value other than the one in the shard files. These variables belong to the test command: the merge
 uses the values of the shard files. Set them in the shard jobs.
 
@@ -637,22 +649,28 @@ please open an issue with the full message.
 
 ### EVAL_NO_SAMPLES
 
-**Warning.** The run recorded no samples, so nothing was evaluated. Tests must use the fixtures of
+**Warning — requires action.** The run recorded no samples, so nothing was evaluated. Tests must use the fixtures of
 a test object wrapped with `withPerfFixtures()`, and the `measure` options (`include`, `exclude`,
 `resourceTypes`) must not filter out every request. See also
 [`TESTS_NOT_INSTRUMENTED`](#tests_not_instrumented).
 
+### EVAL_PERCENTILE_MISMATCH
+
+**Removed in 2.0.0.** In 1.x: the thresholds file was derived for another percentile than the one the
+run evaluated. Since 2.0.0 percentiles are shown in the report but not compared with limits.
+
 ### EVAL_ENVIRONMENT_SLOW
 
-**Warning.** Most endpoints (or steps) of this run are slower than in the thresholds run by the
-factor in the message, measured as the median over the keys that have a baseline. Each key is
-compared after this factor, so a slower runner or environment does not fail every key at once.
-Check the load of the test environment and run again. A slowdown of the whole application looks
+**Warning — requires action, or information when another warning explains it.** Most endpoints (or steps) of this run are slower than in the thresholds run by the
+ratio in the message (`×1.35`), measured as the median over the keys that have a usual time. Each
+key is compared with limits adjusted by it, so a slower runner or environment does not fail every key at once.
+Check the load of the test environment and run again. The warning is only information when
+`EVAL_WORKERS_DIFFER` already explains it or the thresholds file comes from 1.x. A slowdown of the whole application looks
 the same and is not reported per key. The warning does not fail the run.
 
 ### EVAL_WORKERS_DIFFER
 
-**Warning.** This measurement run uses another number of workers than the thresholds run it
+**Warning — requires action, or information when another warning explains it.** This measurement run uses another number of workers than the thresholds run it
 compares with (`generated.workers` of the thresholds file): the load on the backend differs, so
 timings are noisier and false alarms are more likely. A measurement run takes the number of
 workers of the thresholds run (see [Workers](cli.md#workers)), so the hint names the cause:
@@ -662,19 +680,20 @@ this one), endpoints and steps files from different thresholds runs (derive both
 something that changes `workers` after `withPerf()` in the Playwright config. It also appears
 when the measurement is split into another number of shards than the thresholds run
 (`generated.shards`): 4 shards with 3 workers each load the backend like 12 workers, so derive the
-thresholds with the same `--shard` split ([Sharded runs](ci.md#sharded-runs)). The warning does
-not fail the run.
+thresholds with the same `--shard` split ([Sharded runs](ci.md#sharded-runs)). With a thresholds
+file from 1.x the warning is only information: `THRESHOLDS_METHOD_OUTDATED` already asks for new
+thresholds. The warning does not fail the run.
 
 ### EVAL_NOT_CONFIRMED
 
-**Information.** An endpoint (or step) was slower than usual in the main pass but not when the
+**Warning — information, nothing to do.** An endpoint (or step) was slower than usual in the main pass but not when the
 test command ran again: the slowdown was not confirmed and is probably chance. It does not fail
 the run. A real slowdown repeats in every pass; if the same key shows up in the next runs, look at
 it in the report.
 
 ### EVAL_CONFIRMATION_OFF
 
-**Information.** Confirmation passes are off (`run.confirm: false` or `PW_PERF_CONFIRM=0`), so a
+**Warning — information, nothing to do.** Confirmation passes are off (`run.confirm: false` or `PW_PERF_CONFIRM=0`), so a
 slowdown seen in the main pass is reported as a warning and does not fail the run. Absolute
 limits (`maxMedian`), errors and non-success responses still fail it. Turn confirmation on again
 unless the tests must not run twice: a single pass gives a false alarm in almost every run.
@@ -690,14 +709,14 @@ again; see also `RUN_PASS_FAILED` and `TESTS_FAILED_IN_CONFIRMATION`.
 
 ### THRESHOLDS_LOW_SENSITIVITY
 
-**Warning.** More than half of the keys of a kind detect only a large slowdown (×2 or more): their
+**Warning — requires action.** More than half of the keys of a kind detect only a large slowdown (×2 or more): their
 pass medians varied widely in the thresholds run, typically because they are called once per pass
 or the environment was noisy. Derive the thresholds with more passes (`run.passes.thresholds`):
 more passes narrow the usual range of rarely called keys.
 
 ### THRESHOLDS_FILE_MISSING
 
-**Warning.** The thresholds file for a kind (endpoints) and the current environment label was not
+**Warning — requires action.** The thresholds file for a kind (endpoints) and the current environment label was not
 found, so those keys are evaluated with the default limits from `checks.*.limit`. It is reported
 only in test mode and only for a kind that has keys in the run; the thresholds run that writes
 the file does not report it. Derive thresholds with `PW_PERF_MODE=thresholds npm run e2e` and commit the file. When an
@@ -706,7 +725,7 @@ a file exists. See [thresholds.md](thresholds.md).
 
 ### THRESHOLDS_FILE_EMPTY
 
-**Warning.** The thresholds file for a kind (endpoints or steps) exists but has no entries, so
+**Warning — requires action.** The thresholds file for a kind (endpoints or steps) exists but has no entries, so
 those keys are evaluated with the default limits from `checks.*.limit`. The guided setup creates
 such empty files; a thresholds run fills them. It is reported only in test mode and only for a
 kind that has keys in the run. Derive thresholds with `PW_PERF_MODE=thresholds npm run e2e` and
@@ -714,24 +733,24 @@ commit the file. See [thresholds.md](thresholds.md).
 
 ### THRESHOLDS_KEYS_ON_DEFAULTS
 
-**Warning.** The thresholds file of a kind (endpoints or steps) has entries, but some keys of this
+**Warning — requires action.** The thresholds file of a kind (endpoints or steps) has entries, but some keys of this
 run have none, so they were evaluated with the default limits from `checks.*.limit`. These are
 usually new endpoints or steps, or keys renamed by a code or normalization change. The message
-gives the number of keys and up to three of them; the console lists them in a table under the
-counters (at most 10 rows) and the report shows them with the source `default`. It is reported
+gives the number of keys and up to three of them; the console lists them in a table (at most 10
+rows) and the report shows them with the source `default`. It is reported
 only in test mode; keys with too few samples to be evaluated are not counted. Derive thresholds
 again with `PW_PERF_MODE=thresholds npm run e2e` to add entries (locked entries are kept) and
 commit the file. See [thresholds.md](thresholds.md#keys-without-an-entry).
 
 ### THRESHOLDS_FILE_OUTDATED
 
-**Warning.** The thresholds file has an older format version and was migrated while reading. The
+**Warning — requires action.** The thresholds file has an older format version and was migrated while reading. The
 next thresholds run (`PW_PERF_MODE=thresholds`) writes it in the current format and keeps locked entries.
 Files of 1.x give `THRESHOLDS_METHOD_OUTDATED` instead.
 
 ### THRESHOLDS_METHOD_OUTDATED
 
-**Warning.** The thresholds files come from version 1.x. Version 2.0 learns the usual range of every
+**Warning — requires action.** The thresholds files come from version 1.x. Version 2.0 learns the usual range of every
 endpoint and step and confirms slowdowns before it fails a run; until you derive the thresholds
 again, keys are compared with an approximate usual time reconstructed from the old median limit,
 and locked or hand-written entries keep their old median limit. The warning repeats in every
@@ -743,27 +762,27 @@ or remove the entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thresholds npm run e2e`
 
 ### THRESHOLDS_UNSEEN_ENTRIES
 
-**Warning.** Entries in a thresholds file belong to keys that did not appear in this run. Either
+**Warning — information, nothing to do.** Entries in a thresholds file belong to keys that did not appear in this run. Either
 the run covered only part of the tests (a filter), or the endpoints are gone. Run the full
 measurement set, or remove stale entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thresholds npm run e2e`.
 
 ### THRESHOLDS_ENTRIES_NOT_EVALUATED
 
-**Warning.** Keys with an entry in the thresholds file had fewer samples than the rules need
+**Warning — information, nothing to do.** Keys with an entry in the thresholds file had fewer samples than the rules need
 (`minSamples`), so they were not evaluated. Call the endpoint more often in the measured tests,
 or accept that it is called rarely. See the sample arithmetic in
 [adoption.md](adoption.md).
 
 ### THRESHOLDS_ENV_MISMATCH
 
-**Warning.** The environment label recorded in a thresholds file does not match the label of the
+**Warning — requires action.** The environment label recorded in a thresholds file does not match the label of the
 run. When evaluating, the file was probably copied or renamed by hand; when deriving (thresholds
 mode), the source report was recorded for another environment than the files are
 written for. Check `PW_PERF_ENV` and `run.env`, and derive thresholds for each environment separately.
 
 ### THRESHOLDS_SOURCE_MISMATCH
 
-**Warning.** A thresholds file was derived under other conditions than the current run (or the
+**Warning — requires action.** A thresholds file was derived under other conditions than the current run (or the
 source report): another browser, Playwright version (major.minor), machine or normalization
 rules, or another `measure.coldSamples` (files written before 1.1.0 do not record it and are not
 compared on it). Timings from another machine or browser are not comparable: derive thresholds on
@@ -774,7 +793,7 @@ origins) add `PW_PERF_PRUNE=1` to the thresholds run, so the entries of the old 
 
 ### THRESHOLDS_ENTRY_NOT_TIMED
 
-**Warning.** Keys with an entry in the thresholds file were called often enough
+**Warning — requires action.** Keys with an entry in the thresholds file were called often enough
 (at least 5 times), but too few of their responses were successful
 (`measure.successStatuses`), so their time limits could not be checked. The message names up to
 three keys with their statuses, e.g. `GET /api/me (20 × 401)`. Typical causes are an expired login,
@@ -785,12 +804,11 @@ when its entry has `maxNonSuccessRate`, which thresholds runs of version 1.1.0 o
 
 ### THRESHOLDS_WORKLOAD_SHIFT
 
-**Warning.** Some keys got a different number of samples per pass than in the thresholds run, by
+**Warning — information, nothing to do.** Some keys got a different number of samples per pass than in the thresholds run, by
 `thresholds.workloadShift.factor` (2 by default) or more in either direction, e.g. after a change
 of the tests, fixtures or test data. Percentiles of fewer or more samples are not comparable, so a
 change of the result may come from the tests, not from the application. The message names up to
-three keys with the largest change (`4.0 → 0.8 samples per pass (×0.20)`); the console shows the
-samples as `now/base` in the violations table and the HTML report has a "Compared with the
+three keys with the largest change (`4.0 → 0.8 samples per pass (×0.20)`); the HTML report has a "Compared with the
 thresholds run" block. Retries of failed tests add samples too: when shifted keys have samples
 from failed tests, the hint says so first, and the shift usually goes away once the tests pass. The
 warning does not change the result. After an intended change of the
@@ -799,18 +817,18 @@ tests, derive thresholds again with `PW_PERF_MODE=thresholds npm run e2e`; set
 
 ### THRESHOLDS_MUTED
 
-**Warning.** Some keys are muted in the thresholds file (`gate: "warn"` with `until`), so their
+**Warning — information, nothing to do.** Some keys are muted in the thresholds file (`gate: "warn"` with `until`), so their
 violations are reported but do not block. Remove `gate` and `until` from the entry once the cause
 is fixed.
 
 ### THRESHOLDS_MUTE_EXPIRING
 
-**Warning.** The muting of some keys ends within 7 days. Fix the cause before the end date, or
+**Warning — requires action.** The muting of some keys ends within 7 days. Fix the cause before the end date, or
 extend `until` on purpose.
 
 ### THRESHOLDS_MUTE_EXPIRED
 
-**Warning.** The `until` date of a muting has passed, so the key blocks again. Remove `gate` and
+**Warning — requires action.** The `until` date of a muting has passed, so the key blocks again. Remove `gate` and
 `until` from the entry, or extend `until` on purpose.
 
 ## Thresholds derivation
@@ -838,28 +856,28 @@ written. Run more passes
 
 ### THRESHOLDS_KIND_SKIPPED
 
-**Warning.** One kind of keys has no key with enough samples, so its file was not written; the
+**Warning — information, nothing to do.** One kind of keys has no key with enough samples, so its file was not written; the
 files of the other kinds were. Run more repetitions if you need that file.
 
 ### THRESHOLDS_MANUAL_FILE
 
-**Warning.** An existing thresholds file was written by hand (`generated: null`). Its complete
+**Warning — requires action.** An existing thresholds file was written by hand (`generated: null`). Its complete
 entries that are not locked are recomputed. Mark entries you want to keep as they are with
 `"locked": true`.
 
 ### THRESHOLDS_SOURCE_TESTS_FAILED
 
-**Warning.** The source report has failed test executions; their samples may raise the
+**Warning — requires action.** The source report has failed test executions; their samples may raise the
 thresholds. Review the diff before committing, or fix the tests and derive again.
 
 ### THRESHOLDS_SOURCE_TEST_MODE
 
-**Warning.** The source report comes from a `test` run, which usually has fewer passes than a
+**Warning — requires action.** The source report comes from a `test` run, which usually has fewer passes than a
 `thresholds` run. Prefer a thresholds run (`PW_PERF_MODE=thresholds`) as the source.
 
 ### THRESHOLDS_LOOSENED_MUCH
 
-**Warning.** Some time limits grew by more than `thresholds.loosenWarnRelative` (50% by default)
+**Warning — requires action.** Some time limits grew by more than `thresholds.loosenWarnRelative` (50% by default)
 in this derivation; these entries are marked with `!` in the diff. Check that the new limits do
 not accept a regression before you commit them.
 
@@ -870,13 +888,13 @@ that `thresholds.dir` is writable, then derive again.
 
 ### THRESHOLDS_COPY_FAILED
 
-**Warning.** The thresholds files were written to `thresholds.dir`, but a copy could not be written
+**Warning — requires action.** The thresholds files were written to `thresholds.dir`, but a copy could not be written
 to `report.dir` (a thresholds run copies them there for the CI artifact). The exit code does not
 change. Check that `report.dir` is writable, or commit the files from `thresholds.dir`.
 
 ### THRESHOLDS_DIFF_WRITE_FAILED
 
-**Warning.** The thresholds files were written, but `thresholds-diff.md` could not be written to
+**Warning — requires action.** The thresholds files were written, but `thresholds-diff.md` could not be written to
 `report.dir`. Check that the directory is writable; the diff is also printed in the console.
 
 ## Files and schemas

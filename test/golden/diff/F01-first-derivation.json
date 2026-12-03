@@ -31,25 +31,29 @@
           "key": "GET /api/rare",
           "category": "added",
           "changes": [],
-          "limits": {"center":200,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
+          "limits": {"center":200,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05},
+          "usual": {"before":null,"after":{"center":200,"limit":620}}
         },
         {
           "key": "GET /api/search?q",
           "category": "added",
           "changes": [],
-          "limits": {"center":95.5,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
+          "limits": {"center":95.5,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05},
+          "usual": {"before":null,"after":{"center":95.5,"limit":296.1}}
         },
         {
           "key": "GET /api/tickets",
           "category": "added",
           "changes": [],
-          "limits": {"center":180,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05}
+          "limits": {"center":180,"range":22,"maxErrorRate":0.05,"maxNonSuccessRate":0.05},
+          "usual": {"before":null,"after":{"center":180,"limit":558}}
         },
         {
           "key": "POST /api/orders",
           "category": "added",
           "changes": [],
-          "limits": {"center":640,"range":22,"maxErrorRate":0.075,"maxNonSuccessRate":0.157}
+          "limits": {"center":640,"range":22,"maxErrorRate":0.075,"maxNonSuccessRate":0.157},
+          "usual": {"before":null,"after":{"center":640,"limit":1984}}
         }
       ],
       "counts": {"migrated":0,"added":4,"removed":0,"loosened":0,"tightened":0,"mixed":0,"unchanged":0,"locked":0,"unseen":0,"skipped":1},

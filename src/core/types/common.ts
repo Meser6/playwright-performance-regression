@@ -24,15 +24,20 @@ export type IoIssue = Issue & { path: string };
 export class ConfigError extends Error {
   readonly issues: ConfigIssue[];
 
-  constructor(issues: ConfigIssue[]) {
+  /** `docs` gives the link to the section of a code (09-REQ-61), or null. */
+  constructor(issues: ConfigIssue[], docs: (code: string) => string | null = () => null) {
     const count = `${issues.length} ${issues.length === 1 ? 'problem' : 'problems'}`;
     super(
       [
         `${PACKAGE_NAME}: invalid configuration (${count})`,
-        ...issues.flatMap((issue) => [
-          `  - ${issue.message}`,
-          ...(issue.hint === undefined ? [] : [`    ${issue.hint}`]),
-        ]),
+        ...issues.flatMap((issue) => {
+          const url = docs(issue.code);
+          return [
+            `  - ${issue.message}`,
+            ...(issue.hint === undefined ? [] : [`    ${issue.hint}`]),
+            ...(url === null ? [] : [`    Docs: ${url}`]),
+          ];
+        }),
         `See ${DOCS_CONFIG_URL} for all options.`,
       ].join('\n'),
     );
