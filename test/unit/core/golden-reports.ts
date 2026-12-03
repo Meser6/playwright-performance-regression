@@ -385,7 +385,7 @@ export function goldenReportCase(name: GoldenReportName): {
     evaluatedPercentile: cfg.checks.time.percentile.level,
     rawUrls: false,
     coldSamples: cfg.measure.coldSamples,
-    minSamples: cfg.checks.time.median.minSamples,
+    minSamples: cfg.thresholds.method.minSamples,
   });
   if (s.shards === undefined) feedPasses(agg, s.results);
   else {

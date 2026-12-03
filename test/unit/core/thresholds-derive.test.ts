@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { methodSettings } from '../../../src/core/config/index.ts';
+import { DEFAULT_CONFIG } from '../../../src/core/config/index.ts';
 import type { ResolvedConfig } from '../../../src/core/config/index.ts';
 import { baselineEvaluation } from '../../../src/core/evaluate/tolerance.ts';
 import { evaluate } from './evaluate-helpers.ts';
@@ -53,7 +53,7 @@ import {
 import type { ReportAggregateSpec, ReportSpec } from './thresholds-helpers.ts';
 
 const KEY = 'GET /api/tickets';
-const NORMAL = methodSettings('normal');
+const NORMAL = DEFAULT_CONFIG.thresholds.method;
 
 /** Five passes of 40 samples around 120 ms. */
 const STABLE = passesSpec([118, 121, 120, 123, 119]);
@@ -250,11 +250,7 @@ describe('self-consistency (10-REQ-05)', () => {
 
   test('10-AC-03 evaluating every golden report with its derived thresholds violates no errors or nonSuccess rule', () => {
     const allOn = cfg({
-      checks: {
-        time: { median: { minSamples: 1 } },
-        errors: { minSamples: 1 },
-        nonSuccess: { minSamples: 1 },
-      },
+      thresholds: { method: { minSamples: 1 } },
     });
     let evaluated = 0;
     for (const { name, report } of goldenReports()) {

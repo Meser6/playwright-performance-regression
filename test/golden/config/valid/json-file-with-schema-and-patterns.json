@@ -12,13 +12,13 @@
     },
     "checks": {
       "time": {
-        "p99": { "enabled": false },
-        "percentile": { "level": "p90", "limit": { "api": 800 }, "margin": { "relative": 0.25, "minMs": 50 } },
+        "percentile": { "level": "p90" },
         "median": { "limit": { "api": 500 } }
       },
       "errors": { "statuses": ["5xx", "429", "FAILED", "PENDING"] }
     },
-    "gate": { "tolerance": "5%" }
+    "gate": { "tolerance": "5%" },
+    "thresholds": { "preset": "loose" }
   },
   "expected": { "ok": true }
 }

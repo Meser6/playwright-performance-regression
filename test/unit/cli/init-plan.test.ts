@@ -26,6 +26,7 @@ import {
   wrapTestObject,
 } from '../../../src/cli/init/patterns.ts';
 import { CONFIG_OPTIONS } from '../../../src/cli/init/generated/config-options.ts';
+import { INTERNAL_OPTIONS } from '../../../src/core/config/generated/defaults.ts';
 import { LANGUAGES, MESSAGES } from '../../../src/cli/init/messages.ts';
 import type { WizardLanguage } from '../../../src/cli/init/messages.ts';
 import {
@@ -236,7 +237,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
     ]);
     expect(config).toMatch(/Default: 'normal'\.\n {4}preset: 'loose',/u);
     const normal = renderPerfConfig({ ...ANSWERS, preset: 'normal' });
-    expect(normal).toMatch(/regressions\.\n {4}preset: 'normal',/u);
+    expect(normal).toMatch(/alarms\.\n {4}preset: 'normal',/u);
     expect(normal).not.toContain('Default:');
   });
 
@@ -288,7 +289,6 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       '  },',
       '  gate: {',
       '    tolerance: 0,',
-      '    hardLimitFactor: 2,',
       '  },',
       '  thresholds: {',
       "    preset: 'normal',",
@@ -362,11 +362,10 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       'gate',
       'thresholds',
       'report',
-      'advanced',
     ]);
     expect(
       CONFIG_OPTIONS.filter((o) => /^checks\.[^.]+$/u.test(o.path)).map((o) => o.path),
-    ).toEqual(['checks.time', 'checks.slowShare', 'checks.errors', 'checks.nonSuccess']);
+    ).toEqual(['checks.time', 'checks.errors', 'checks.nonSuccess']);
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(100);
   });
 
@@ -379,7 +378,14 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       else expect(option.default, option.path).toEqual(get(option.path));
     }
     const paths = new Set(CONFIG_OPTIONS.map((o) => o.path));
+    // The wizard never writes nor names an internal option (03-AC-27, 04-REQ-46).
+    const internal = Object.keys(INTERNAL_OPTIONS);
+    const isInternal = (path: string): boolean =>
+      internal.some((p) => p === path || p.startsWith(`${path}.`) || path.startsWith(`${p}.`)) &&
+      !CONFIG_OPTIONS.some((o) => o.path.startsWith(`${path}.`));
+    for (const option of CONFIG_OPTIONS) expect(internal, option.path).not.toContain(option.path);
     const walk = (value: unknown, prefix: string): void => {
+      if (prefix !== '' && isInternal(prefix)) return;
       if (prefix !== '') expect(paths, prefix).toContain(prefix);
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return;
       for (const [k, v] of Object.entries(value)) walk(v, prefix === '' ? k : `${prefix}.${k}`);

@@ -3,7 +3,7 @@
 import type { ConfigIssue, Result } from '../types/common.ts';
 import { envLabelOrNull } from '../schema/common.ts';
 import { int, isRecord, matches } from '../schema/dsl.ts';
-import { DEFAULT_CONFIG } from './generated/defaults.ts';
+import { DEFAULT_CONFIG, INTERNAL_OPTIONS } from './generated/defaults.ts';
 import { define, describeValue, formatPath, valueAt } from './paths.ts';
 import type { Segment } from './paths.ts';
 import type {
@@ -17,6 +17,7 @@ import type {
 } from './types.ts';
 import { expandSteps } from './steps.ts';
 import { presetLayer, presetOf } from './presets.ts';
+import type { SensitivityPreset } from './presets.ts';
 import { issue, PATTERN_LISTS, regexIssues, relationalIssues, schemaIssues } from './validate.ts';
 
 const KEY_BUILDER_SNAPSHOT = '[function]';
@@ -204,6 +205,41 @@ function applyOverrides(config: ResolvedConfigJson, overrides: ConfigOverrides):
   }
 }
 
+const INTERNAL_HINT =
+  "Prefer thresholds.preset: 'strict' catches smaller slowdowns, 'loose' gives fewer false alarms. Remove the option unless you are calibrating the method (docs/configuration.md#internals).";
+
+/** Leaf paths set in the input, depth first (arrays and other values are leaves). */
+function leafPaths(node: unknown, prefix: Segment[] = []): Segment[][] {
+  if (!isRecord(node)) return prefix.length === 0 ? [] : [prefix];
+  return Object.entries(node).flatMap(([name, value]) => leafPaths(value, [...prefix, name]));
+}
+
+/**
+ * CONFIG_INTERNAL_OPTION for every internal option the user's config sets, even to the value of
+ * the preset (03-REQ-33): with the value of the preset (or the default) and the value used.
+ */
+function internalOptionWarnings(
+  input: unknown,
+  defaults: unknown,
+  merged: unknown,
+  preset: SensitivityPreset,
+): ConfigIssue[] {
+  const warnings: ConfigIssue[] = [];
+  for (const path of leafPaths(input)) {
+    const name = formatPath(path);
+    const setBy = INTERNAL_OPTIONS[name];
+    if (setBy === undefined) continue;
+    const used = JSON.stringify(valueAt(merged, path));
+    const usual = JSON.stringify(valueAt(defaults, path));
+    const message =
+      setBy === 'preset'
+        ? `internal option, normally set by thresholds.preset ('${preset}' uses ${usual}); this run uses ${used}.`
+        : `internal option (default ${usual}); this run uses ${used}.`;
+    warnings.push(issue('CONFIG_INTERNAL_OPTION', path, message, INTERNAL_HINT));
+  }
+  return warnings;
+}
+
 type JsonPattern = string | { regex: string; flags?: string };
 
 function snapshotPattern(pattern: JsonPattern): JsonPattern {
@@ -222,7 +258,7 @@ function compilePattern(pattern: JsonPattern): ResolvedUrlPattern {
 }
 
 /**
- * Resolves the package config: schema defaults, the margins of thresholds.preset, then `input`,
+ * Resolves the package config: schema defaults, the values of thresholds.preset, then `input`,
  * then `overrides` (03-REQ-04).
  * Returns every problem at once (03-REQ-09); warnings come with a successful result.
  */
@@ -245,8 +281,9 @@ export function resolveConfig(
   // The checks between options run on the merged config even when some options are invalid,
   // so that all problems are reported together; they skip values of the wrong type.
   const { $schema: _schema, ...withoutSchema } = isRecord(document) ? document : {};
-  // The margins of thresholds.preset sit between the defaults and the input (03-REQ-24).
-  const defaults = merge(DEFAULT_CONFIG, presetLayer(presetOf(withoutSchema)));
+  // The values of thresholds.preset sit between the defaults and the input (03-REQ-24).
+  const preset = presetOf(withoutSchema);
+  const defaults = merge(DEFAULT_CONFIG, presetLayer(preset));
   const merged = merge(defaults, withoutSchema) as ResolvedConfigJson;
   if (errors.length === 0) applyOverrides(merged, overrides);
   const relational = relationalIssues(merged, (path) => order.has(formatPath(path)));
@@ -292,7 +329,16 @@ export function resolveConfig(
     value: {
       config,
       snapshot,
-      warnings: sortByInput(relational.warnings, order),
+      warnings: sortByInput(
+        [
+          ...relational.warnings,
+          // A snapshot holds every value (03-REQ-08): nothing there was set on purpose.
+          ...(source === 'snapshot'
+            ? []
+            : internalOptionWarnings(withoutSchema, defaults, merged, preset)),
+        ],
+        order,
+      ),
     },
   };
 }

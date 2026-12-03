@@ -143,23 +143,16 @@ export function checkValue(check: Pick<Check, 'rule'>, value: number): string {
 // ---------------------------------------------------------------------------------------------
 // Key details (11, chapter 6.5, 11-REQ-60)
 
-function lowestMinSamples(report: RunReport, level: string): { rule: string; n: number } | null {
+/** The first enabled rule and the minimum number of samples of every rule (D-63). */
+function lowestMinSamples(report: RunReport): { rule: string; n: number } | null {
   const checks = report.config.checks;
   if (checks === undefined) return null;
-  const rules: [string, { enabled?: boolean; minSamples?: number } | undefined][] = [
-    ['median', checks.time?.median],
-    [level, checks.time?.percentile],
-    ['p99', checks.time?.p99],
-    ['apdex', checks.slowShare?.apdex],
-    ['wilson', checks.slowShare?.wilson],
-    ['errors', checks.errors],
-  ];
-  let best: { rule: string; n: number } | null = null;
-  for (const [rule, cfg] of rules) {
-    if (cfg?.enabled === false || cfg?.minSamples === undefined) continue;
-    if (best === null || cfg.minSamples < best.n) best = { rule, n: cfg.minSamples };
-  }
-  return best;
+  // A report migrated from 1.x has no thresholds.method in its snapshot.
+  const n = report.config.thresholds?.method?.minSamples;
+  if (n === undefined) return null;
+  if (checks.time?.median?.enabled !== false) return { rule: 'median', n };
+  if (checks.errors?.enabled !== false) return { rule: 'errors', n };
+  return null;
 }
 
 /** A section of the details block: a small heading with a muted note on the right. */
@@ -189,7 +182,7 @@ function checksTable(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
   const ev = agg.evaluation;
   if (ev.result === 'not-evaluated') {
     const reason = reasonText(ev.reason);
-    const lowest = lowestMinSamples(ctx.report, ctx.level);
+    const lowest = lowestMinSamples(ctx.report);
     return part(
       'Checks',
       null,

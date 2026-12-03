@@ -45,7 +45,7 @@
 +}
 --- /dev/null
 +++ b/pw-perf.config.ts
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,81 @@
 +// Configuration of playwright-performance-regression, written by its guided setup.
 +// It lists the most important options only; every option, with its default, is described at
 +// https://github.com/Meser6/playwright-performance-regression/blob/main/docs/configuration.md
@@ -70,8 +70,9 @@
 +    // Measure only the tests whose title or tags match this regular expression, e.g. '@perf'.
 +    // Setup and teardown projects still run in full.
 +    grep: null,
-+    // true: slowMo is set to 0 in every measured project in perf mode, because it delays every
-+    // browser action and distorts the times. false: slowMo stays and perf mode warns about it.
++    // true: slowMo is set to 0 in every measured project in perf mode. slowMo adds a fixed delay
++    // to every action, so step timings are less sensitive to a slower application; endpoint
++    // timings are not affected. false: slowMo stays and perf mode notes it.
 +    overrideSlowMo: false,
 +  },
 +
@@ -106,16 +107,13 @@
 +    // How many endpoints may exceed their thresholds before the run fails: a number, or a share
 +    // of the measured keys like '5%'. 0: every violation fails the run.
 +    tolerance: 0,
-+    // A time above threshold x this factor fails the run regardless of tolerance. null turns
-+    // hard limits off.
-+    hardLimitFactor: 2,
 +  },
 +
 +  // Thresholds files and derivation.
 +  thresholds: {
-+    // Headroom added to the measured times when thresholds are derived. 'strict' catches smaller
-+    // regressions but alarms more often on a noisy environment, 'loose' only flags clear
-+    // regressions.
++    // How sensitive the slowdown check is: the package learns the usual range of every endpoint
++    // and step from the thresholds run. 'strict' catches smaller slowdowns but alarms more often
++    // without a reason, 'loose' flags only clear slowdowns with the fewest false alarms.
 +    preset: 'normal',
 +    // Directory of the thresholds files (commit them), relative to the Playwright config
 +    // directory.

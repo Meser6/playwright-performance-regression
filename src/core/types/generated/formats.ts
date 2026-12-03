@@ -208,7 +208,7 @@ export interface PackageConfig {
      */
     confirm?: boolean;
     /**
-     * Sets use.launchOptions.slowMo to 0 in every measured project in perf mode (03-REQ-27, D-45). slowMo delays every browser action and distorts the measured times; off by default because some tests are unstable without it. false: slowMo stays and perf mode warns about it (CONFIG_SLOW_MO).
+     * Sets use.launchOptions.slowMo to 0 in every measured project in perf mode (03-REQ-27, D-45). slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected. Off by default because some tests are unstable without slowMo. false: slowMo stays, as part of the usual run conditions, and perf mode notes it (CONFIG_SLOW_MO). Changing it between the thresholds run and the measurement run shifts step timings: derive thresholds again.
      */
     overrideSlowMo?: boolean;
   };
@@ -447,7 +447,7 @@ export interface PackageConfig {
     keyBuilder?: '[function]';
   };
   /**
-   * What is checked for every key (09) and how thresholds are derived for it (10). Each rule: enabled, minSamples, limit (for keys without an entry in the thresholds file) and margin (headroom added when deriving thresholds).
+   * What is checked for every key (09): the median of every pass against the usual range of the key from the thresholds file, the error rate and the share of responses outside measure.successStatuses. Each rule has enabled and a limit for keys without a baseline or without an entry in the thresholds file.
    */
   checks?: {
     /**
@@ -455,7 +455,7 @@ export interface PackageConfig {
      */
     time?: {
       /**
-       * Median (p50) must not exceed the limit.
+       * The median of every pass must stay within the usual range of the key learned in the thresholds run; a slowdown fails the run when it repeats in the confirmation passes (09-REQ-49). Keys without a baseline use the limit.
        */
       median?: {
         /**
@@ -463,28 +463,7 @@ export interface PackageConfig {
          */
         enabled?: boolean;
         /**
-         * Minimum samples for the rule to run (09-REQ-07).
-         */
-        minSamples?: number;
-        /**
-         * Headroom added to the source run value when deriving this limit (10, chapter 5).
-         */
-        margin?: {
-          /**
-           * Relative headroom, e.g. 0.4 = +40%.
-           */
-          relative?: number;
-          /**
-           * Minimum absolute headroom in ms.
-           */
-          minMs?: number;
-          /**
-           * Relative headroom when the key has fewer than thresholds.smallSampleN samples.
-           */
-          smallSampleRelative?: number;
-        };
-        /**
-         * Limit in ms for keys without an entry in the thresholds file (00, 4.5).
+         * Limit in ms of the median of a pass for keys without a baseline, such as new keys (09-REQ-44).
          */
         limit?: {
           /**
@@ -498,221 +477,56 @@ export interface PackageConfig {
         };
       };
       /**
-       * The percentile chosen in level must not exceed the limit.
+       * Percentile shown in the report next to the median (09-REQ-47); it does not fail the run.
        */
       percentile?: {
         /**
-         * Run this rule.
-         */
-        enabled?: boolean;
-        /**
-         * Minimum samples for the rule to run (09-REQ-07).
-         */
-        minSamples?: number;
-        /**
-         * Which percentile this rule evaluates, e.g. p95 (the thresholds file records it as evaluatedPercentile).
+         * Which percentile the report shows, e.g. p95.
          */
         level?: string;
-        /**
-         * Limit in ms for keys without an entry in the thresholds file.
-         */
-        limit?: {
-          /**
-           * Threshold limit in whole milliseconds, rounded up (02-REQ-08).
-           */
-          api?: number;
-          /**
-           * Threshold limit in whole milliseconds, rounded up (02-REQ-08).
-           */
-          step?: number;
-        };
-        /**
-         * Headroom added to the source run value when deriving this limit (10, chapter 5).
-         */
-        margin?: {
-          /**
-           * Relative headroom, e.g. 0.4 = +40%.
-           */
-          relative?: number;
-          /**
-           * Minimum absolute headroom in ms.
-           */
-          minMs?: number;
-          /**
-           * Relative headroom when the key has fewer than thresholds.smallSampleN samples.
-           */
-          smallSampleRelative?: number;
-        };
-      };
-      /**
-       * p99 must not exceed the limit.
-       */
-      p99?: {
-        /**
-         * Run this rule.
-         */
-        enabled?: boolean;
-        /**
-         * Minimum samples for the rule to run (09-REQ-07).
-         */
-        minSamples?: number;
-        /**
-         * Headroom added to the source run value when deriving this limit (10, chapter 5).
-         */
-        margin?: {
-          /**
-           * Relative headroom over the source p99.
-           */
-          relative?: number;
-          /**
-           * The p99 limit is at least this many ms above the percentile limit.
-           */
-          minGapMs?: number;
-          /**
-           * The p99 limit is at least this share above the percentile limit.
-           */
-          minGapRelative?: number;
-        };
-        /**
-         * Limit in ms for keys without an entry in the thresholds file.
-         */
-        limit?: {
-          /**
-           * Threshold limit in whole milliseconds, rounded up (02-REQ-08).
-           */
-          api?: number;
-          /**
-           * Threshold limit in whole milliseconds, rounded up (02-REQ-08).
-           */
-          step?: number;
-        };
       };
     };
     /**
-     * Rules on the share of slow responses, relative to the Apdex threshold T. Run only for keys with a key-specific T from the thresholds file (09-REQ-07).
+     * Apdex shown in the report (09-REQ-47); it does not fail the run.
      */
     slowShare?: {
       /**
-       * Apdex threshold T: satisfied below T, tolerated up to 4T (08). Used by the apdex and wilson rules, which run only for keys whose thresholds file entry has a key-specific t (09-D-12). These settings bound the derived T (10).
+       * Apdex threshold T per kind of key.
        */
       t?: {
+        /**
+         * Internal. Bounds of the Apdex threshold T of endpoint keys with a baseline; T and Apdex are shown in the report only (09-REQ-47).
+         */
         api?: {
           /**
-           * Lower clamp of derived T.
+           * Internal. Lower clamp of T.
            */
           min?: number;
           /**
-           * Upper clamp of derived T; when p50 is above it, t, minApdex and maxWilson are null (10-D-13).
+           * Internal. Upper clamp of T; when p50 is above it, the key has no T.
            */
           max?: number;
           /**
-           * Derived T is at most medianFactor × p50.
+           * Internal. T is at most medianFactor × p50.
            */
           medianFactor?: number;
         };
+        /**
+         * Internal. Bounds of the Apdex threshold T of step keys with a baseline; T and Apdex are shown in the report only (09-REQ-47).
+         */
         step?: {
           /**
-           * Lower clamp of derived T.
+           * Internal. Lower clamp of T.
            */
           min?: number;
           /**
-           * Upper clamp of derived T; when p50 is above it, t, minApdex and maxWilson are null (10-D-13).
+           * Internal. Upper clamp of T; when p50 is above it, the key has no T.
            */
           max?: number;
           /**
-           * Derived T is at most medianFactor × p50.
+           * Internal. T is at most medianFactor × p50.
            */
           medianFactor?: number;
-        };
-      };
-      /**
-       * Apdex(T) must not fall below the limit (upper confidence bound compared, ADR-0010). Runs only for keys with a key-specific T from the thresholds file.
-       */
-      apdex?: {
-        /**
-         * Run this rule.
-         */
-        enabled?: boolean;
-        /**
-         * Minimum samples for the rule to run (09-REQ-07).
-         */
-        minSamples?: number;
-        /**
-         * Headroom added to the source run value when deriving this limit (10, chapter 5).
-         */
-        margin?: {
-          /**
-           * Subtracted from the source Apdex.
-           */
-          absolute?: number;
-          /**
-           * Subtracted when the key has fewer than thresholds.smallSampleN samples.
-           */
-          smallSampleAbsolute?: number;
-        };
-        /**
-         * minApdex for hand-written thresholds file entries that set t but omit minApdex (02-REQ-21). Keys without an entry never run this rule (09-D-12).
-         */
-        limit?: {
-          /**
-           * Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places (02-REQ-08); hand-written values with more decimals are accepted (02-D-11).
-           */
-          api?: number;
-          /**
-           * Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places (02-REQ-08); hand-written values with more decimals are accepted (02-D-11).
-           */
-          step?: number;
-        };
-      };
-      /**
-       * Share of samples slower than T must not exceed the limit (lower Wilson bound compared, ADR-0010). Runs only for keys with a key-specific T.
-       */
-      wilson?: {
-        /**
-         * Run this rule.
-         */
-        enabled?: boolean;
-        /**
-         * Minimum samples for the rule to run (09-REQ-07).
-         */
-        minSamples?: number;
-        /**
-         * Headroom added to the source run value when deriving this limit (10, chapter 5).
-         */
-        margin?: {
-          /**
-           * Multiplier of the source share of slow samples.
-           */
-          factor?: number;
-          /**
-           * Added after multiplying.
-           */
-          add?: number;
-          /**
-           * Lower clamp of the derived limit.
-           */
-          min?: number;
-          /**
-           * Upper clamp of the derived limit (self-consistency may exceed it, 10-REQ-05).
-           */
-          max?: number;
-          /**
-           * Minimum limit when the key has fewer than thresholds.smallSampleN samples.
-           */
-          smallSampleMin?: number;
-        };
-        /**
-         * maxWilson for hand-written thresholds file entries that set t but omit maxWilson (02-REQ-21). Keys without an entry never run this rule (09-D-12).
-         */
-        limit?: {
-          /**
-           * Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places (02-REQ-08); hand-written values with more decimals are accepted (02-D-11).
-           */
-          api?: number;
-          /**
-           * Value between 0 and 1 inclusive. The thresholds generator writes at most 3 decimal places (02-REQ-08); hand-written values with more decimals are accepted (02-D-11).
-           */
-          step?: number;
         };
       };
     };
@@ -724,10 +538,6 @@ export interface PackageConfig {
        * Run this rule.
        */
       enabled?: boolean;
-      /**
-       * Minimum samples for the rule to run (09-REQ-07).
-       */
-      minSamples?: number;
       /**
        * Request statuses counted as errors by the 'errors' rule (08, 09): a class like '5xx', an exact code like '429', FAILED (request failed without a response, not aborted), ABORTED (cancelled by the browser, e.g. on navigation), PENDING (still in flight at test end).
        */
@@ -746,19 +556,19 @@ export interface PackageConfig {
         step?: number;
       };
       /**
-       * Headroom added to the source run value when deriving this limit (10, chapter 5).
+       * Internal. Headroom of the derived maxErrorRate in the thresholds file (10, chapter 5).
        */
       margin?: {
         /**
-         * Multiplier of the source error rate.
+         * Internal: set by thresholds.preset. Multiplier of the rate in the thresholds run.
          */
         factor?: number;
         /**
-         * Added after multiplying.
+         * Internal. Added after multiplying.
          */
         add?: number;
         /**
-         * Minimum derived limit.
+         * Internal. Minimum derived limit.
          */
         min?: number;
       };
@@ -772,10 +582,6 @@ export interface PackageConfig {
        */
       enabled?: boolean;
       /**
-       * Minimum samples for the rule to run (09-REQ-07).
-       */
-      minSamples?: number;
-      /**
        * Limit for keys without an entry in the thresholds file. null (default): the rule runs only for keys whose entry has maxNonSuccessRate.
        */
       limit?: {
@@ -785,19 +591,19 @@ export interface PackageConfig {
         api?: number | null;
       };
       /**
-       * Headroom added to the source run value when deriving this limit (10, chapter 5).
+       * Internal. Headroom of the derived maxNonSuccessRate in the thresholds file (10, chapter 5).
        */
       margin?: {
         /**
-         * Multiplier of the source non-success rate.
+         * Internal: set by thresholds.preset. Multiplier of the rate in the thresholds run.
          */
         factor?: number;
         /**
-         * Added after multiplying.
+         * Internal. Added after multiplying.
          */
         add?: number;
         /**
-         * Minimum derived limit.
+         * Internal. Minimum derived limit.
          */
         min?: number;
       };
@@ -812,10 +618,6 @@ export interface PackageConfig {
      */
     tolerance?: number | string;
     /**
-     * A time check exceeding limit x factor always blocks, regardless of tolerance. Null disables hard limits.
-     */
-    hardLimitFactor?: number | null;
-    /**
      * 'block': violations on keys evaluated with default thresholds can fail the run; 'warn': they only warn.
      */
     defaultThresholds?: 'block' | 'warn';
@@ -829,7 +631,7 @@ export interface PackageConfig {
    */
   thresholds?: {
     /**
-     * Headroom preset for derived thresholds (D-41, 10-REQ-23): sets the defaults of every checks.*.margin; margin fields set explicitly win. strict: small headroom, catches smaller regressions, more false alarms on a noisy environment. normal: recommended start. loose: large headroom, only clear regressions, for shared noisy environments.
+     * Sensitivity of the comparison (D-41, 03-REQ-24, 10-REQ-23): the package learns the usual range of every key from the thresholds run, and the preset sets how far outside it a time must be to count as a slowdown. strict: catches smaller slowdowns, but alarms more often without a reason (a stable environment used only for tests). normal: recommended to start with. loose: only clear slowdowns, the fewest false alarms (shared, noisy environments).
      */
     preset?: 'strict' | 'normal' | 'loose';
     /**
@@ -845,24 +647,77 @@ export interface PackageConfig {
      */
     update?: 'all' | 'new-only';
     /**
-     * Keys with fewer samples get the small-sample headroom (checks.*.margin.smallSample*) when deriving thresholds (10).
+     * Internal: set by thresholds.preset. Values of the comparison method (08-REQ-50, 08-REQ-56).
      */
-    smallSampleN?: number;
+    method?: {
+      /**
+       * Internal: set by thresholds.preset. How many spreads of a key above its baseline the limit lies (08-REQ-54).
+       */
+      z?: number;
+      /**
+       * Internal: set by thresholds.preset. Smallest slowdown, as a factor, that the limit of a key allows however small its spread (08-REQ-54).
+       */
+      minChangeFactor?: number;
+      /**
+       * Internal: set by thresholds.preset. Smallest slowdown in ms that the limit of a key allows (08-REQ-56).
+       */
+      minChangeMs?: number;
+      /**
+       * Internal: set by thresholds.preset. Weight of the typical spread when the spread of a key is pulled toward it (08-REQ-53).
+       */
+      shrinkWeight?: number;
+      /**
+       * Internal: set by thresholds.preset. Samples per pass from which a key is frequent rather than rare (08-REQ-50).
+       */
+      frequentMinSamplesPerPass?: number;
+      /**
+       * Internal: set by thresholds.preset. Typical spread used when no key of a class can give it (08-REQ-52).
+       */
+      fallbackSpread?: number;
+      /**
+       * Internal: set by thresholds.preset. Spread of an approximate baseline from a 1.x thresholds file (08-REQ-59).
+       */
+      approximateSpread?: number;
+      /**
+       * Internal: set by thresholds.preset. Most confirmation passes of a measurement run (09-REQ-49).
+       */
+      confirmationPasses?: number;
+      /**
+       * Internal: set by thresholds.preset. Slowdown of most keys at once from which the run warns EVAL_ENVIRONMENT_SLOW (09-REQ-45).
+       */
+      environmentWarnFactor?: number;
+      /**
+       * Internal: set by thresholds.preset. Smallest detectable slowdown from which a key counts as having low sensitivity (09-REQ-46).
+       */
+      lowSensitivityFactor?: number;
+      /**
+       * Internal: set by thresholds.preset. Share of keys with low sensitivity above which the run warns THRESHOLDS_LOW_SENSITIVITY (09-REQ-46).
+       */
+      lowSensitivityShare?: number;
+      /**
+       * Internal: set by thresholds.preset. Fewest samples for setting cold samples apart, for absolute limits without confirmation and for the errors and nonSuccess rules (08-REQ-42, 09-REQ-07, 09-REQ-44).
+       */
+      minSamples?: number;
+    };
     /**
-     * When re-deriving, an existing unlocked entry keeps its limit if the new value differs by less than this (10-REQ-18). Avoids noise-only diffs.
+     * Internal: set by thresholds.preset. When re-deriving, an unlocked entry keeps its baseline and limits if the new ones differ by less than this (10-REQ-18). Avoids noise-only diffs.
      */
     hysteresis?: {
       /**
-       * For ms limits: relative difference, e.g. 0.1 = 10%.
+       * Internal: set by thresholds.preset. Relative change of the center of a baseline, e.g. 0.1 = 10%.
        */
       relative?: number;
       /**
-       * For ratio limits: absolute difference. At most 0.01 so a kept entry stays self-consistent (10-REQ-05).
+       * Internal: set by thresholds.preset. Relative change of the spread of an entry and of the typical spread of a file (10-REQ-28).
+       */
+      spread?: number;
+      /**
+       * Internal: set by thresholds.preset. Absolute change of error rate limits. At most 0.01 so a kept entry stays self-consistent (10-REQ-05).
        */
       ratio?: number;
     };
     /**
-     * Warn (THRESHOLDS_LOOSENED_MUCH) when a derived time limit grows by more than this share (10-REQ-20).
+     * Internal. Warn (THRESHOLDS_LOOSENED_MUCH) when the center of a baseline grows by more than this share in one derivation (10-REQ-20).
      */
     loosenWarnRelative?: number;
     /**
@@ -870,7 +725,7 @@ export interface PackageConfig {
      */
     workloadShift?: {
       /**
-       * Warn when samples per pass change by this factor or more in either direction; null turns the warning off.
+       * Internal. Warn when samples per pass change by this factor or more in either direction; null turns the warning off.
        */
       factor?: number | null;
     };
@@ -901,11 +756,11 @@ export interface PackageConfig {
    */
   advanced?: {
     /**
-     * Successful durations retained per key (NF-02).
+     * Internal. Successful durations retained per key (NF-02).
      */
     maxSamplesPerKey?: number;
     /**
-     * Seed of the sampling random generator (P-06).
+     * Internal. Seed of the sampling random generator (P-06).
      */
     seed?: number;
   };

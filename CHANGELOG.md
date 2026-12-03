@@ -93,6 +93,18 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   runs. The workload comparison of a run with confirmation passes no longer divides by them.
 - `CONFIG_SLOW_MO` is information: the same `slowMo` in both runs gives no false alarms; it only
   makes step timings less sensitive.
+- **BREAKING:** configuration options after the new method. The options of the removed rules and
+  margins (`checks.time.p99`, `checks.slowShare.apdex`, `checks.slowShare.wilson`, the `margin`,
+  `minSamples` and `enabled`/`limit` of `checks.time.percentile`, `thresholds.smallSampleN`,
+  `gate.hardLimitFactor`) are `CONFIG_UNKNOWN_OPTION` with a hint to
+  [docs/upgrading.md](docs/upgrading.md#removed-options-20); `CONFIG_PERCENTILE_IS_P99` is gone.
+  A run report of format 5 drops them from its config snapshot when read.
+- `thresholds.preset` sets the sensitivity: `strict`, `normal` and `loose` differ only in
+  `thresholds.method.z` (3.5 / 4 / 5) and the factor of the errors and nonSuccess margins (1.25 /
+  1.5 / 2). The values of the method are configurable internal options (`thresholds.method.*`,
+  `thresholds.hysteresis.spread` and others); setting one gives `CONFIG_INTERNAL_OPTION`.
+  `docs/configuration.md` lists them in an "Internals" appendix, and the generated config and the
+  setup wizard no longer show them; step 5 of the wizard is "Sensitivity".
 
 ## [1.1.1] - 2026-11-28
 

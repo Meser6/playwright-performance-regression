@@ -130,7 +130,7 @@ describe('init wizard', () => {
     expect(out).toContain('measures the response times of backend endpoints');
     expect(out).not.toMatch(/warn-only|several environments|Environment labels/u);
     expect(out).toContain(
-      'How much headroom should derived thresholds have? [strict/normal/loose] (normal)',
+      'How sensitive should the slowdown check be? [strict/normal/loose] (normal)',
     );
     // No CI step and no CI file (04-D-53); step 6 says the command is not changed.
     expect(out).toContain(
@@ -1027,7 +1027,7 @@ export default defineConfig({
     expect(script.asked[1]).toBe('  Language / Język? [en/es/fr/pl/it/uk/ru] (en) ');
     expect(script.asked[2]).toBe('  Naciśnij Enter, aby kontynuować. ');
     expect(script.asked).toContain(
-      '  Jaki zapas mają mieć wyznaczone progi? [strict/normal/loose] (normal) ',
+      '  Jak czułe ma być wykrywanie spowolnień? [strict/normal/loose] (normal) ',
     );
   });
 

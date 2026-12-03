@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import {
   DEFAULT_CONFIG,
@@ -68,18 +70,18 @@ describe('defaults and merging (03-REQ-04 – 03-REQ-08)', () => {
   test('03-AC-05 a user array replaces the default array; objects are merged', () => {
     const { snapshot } = resolved({
       measure: { exclude: ['intercom.io'], resourceTypes: ['fetch'] },
-      checks: { time: { percentile: { limit: { api: 2500 } } } },
+      checks: { time: { median: { limit: { api: 2500 } } } },
     });
     expect(snapshot.measure.exclude).toEqual(['intercom.io']);
     expect(snapshot.measure.resourceTypes).toEqual(['fetch']);
-    expect(snapshot.checks.time.percentile.limit).toEqual({ api: 2500, step: 15000 });
-    expect(snapshot.checks.time.percentile.level).toBe(DEFAULT_CONFIG.checks.time.percentile.level);
+    expect(snapshot.checks.time.median.limit).toEqual({ api: 2500, step: 10000 });
+    expect(snapshot.checks.time.median.enabled).toBe(DEFAULT_CONFIG.checks.time.median.enabled);
     expect(snapshot.measure.include).toEqual(DEFAULT_CONFIG.measure.include);
   });
 
   test('03-AC-05 null and scalars replace the default; an empty array clears a list', () => {
-    const { snapshot } = resolved({ gate: { hardLimitFactor: null }, measure: { exclude: [] } });
-    expect(snapshot.gate.hardLimitFactor).toBeNull();
+    const { snapshot } = resolved({ run: { grep: null }, measure: { exclude: [] } });
+    expect(snapshot.run.grep).toBeNull();
     expect(snapshot.measure.exclude).toEqual([]);
   });
 
@@ -232,7 +234,7 @@ describe('URL patterns and the key builder (03, chapter 5; 02-REQ-17)', () => {
     expectTypeOf<{
       measure: { include: UrlPattern[] };
       keys: { keyBuilder: KeyBuilder; extraIdPatterns: RegExp[] };
-      checks: { time: { p99: { enabled: false } } };
+      checks: { time: { median: { enabled: false } } };
     }>().toExtend<PerfConfigInput>();
     expectTypeOf<{ measure: { exclude: number[] } }>().not.toExtend<PerfConfigInput>();
     expectTypeOf<{ unknownOption: true }>().not.toExtend<PerfConfigInput>();
@@ -348,80 +350,32 @@ describe('validation and error catalog (03-REQ-09 – 03-REQ-12)', () => {
     expect(resolved({ checks: { time: { percentile: { level: 'p50' } } } }).warnings).toEqual([]);
   });
 
-  test('03-AC-03 limits must not decrease from median to percentile to p99', () => {
-    expect(issues({ checks: { time: { median: { limit: { api: 3000 } } } } })).toEqual([
-      {
-        code: 'CONFIG_INVALID_VALUE',
-        path: 'checks.time.median.limit.api',
-        message:
-          'checks.time.median.limit.api: must be <= checks.time.percentile.limit.api (2000), got 3000',
-        hint: expect.stringContaining('must not decrease') as string,
-      },
-    ]);
-    expect(issues({ checks: { time: { p99: { limit: { api: 1000 } } } } })).toEqual([
-      {
-        code: 'CONFIG_INVALID_VALUE',
-        path: 'checks.time.p99.limit.api',
-        message:
-          'checks.time.p99.limit.api: must be >= checks.time.percentile.limit.api (2000), got 1000',
-        hint: expect.stringContaining('must not decrease') as string,
-      },
-    ]);
-    // The T threshold may be above the percentile limit (10-D-03).
-    expect(
-      resolved({ checks: { slowShare: { t: { api: { min: 3000, max: 3000 } } } } }).warnings,
-    ).toEqual([]);
-  });
-
-  test('03-AC-03 T bounds and the Wilson margin need min <= max', () => {
-    const list = issues({
-      checks: {
-        slowShare: {
-          t: { api: { min: 2500 } },
-          wilson: { margin: { min: 0.2 } },
-        },
-      },
-    });
+  test('03-AC-03 T bounds need min <= max', () => {
+    const list = issues({ checks: { slowShare: { t: { api: { min: 2500 } } } } });
     expect(list.map((i) => [i.code, i.path])).toEqual([
       ['CONFIG_INVALID_VALUE', 'checks.slowShare.t.api.min'],
-      ['CONFIG_INVALID_VALUE', 'checks.slowShare.wilson.margin.min'],
     ]);
     expect(list[0]?.message).toBe(
       'checks.slowShare.t.api.min: must be <= checks.slowShare.t.api.max (2000), got 2500',
     );
   });
 
-  test('03-AC-03 minSamples of every rule is at least the median minSamples', () => {
-    const list = issues({ checks: { time: { median: { minSamples: 30 } } } });
-    // One issue per rule that needs fewer samples, all about the option the user set.
-    expect(list.map((i) => i.message)).toEqual([
-      'checks.time.median.minSamples: must be <= checks.time.percentile.minSamples (20), got 30',
-      'checks.time.median.minSamples: must be <= checks.slowShare.apdex.minSamples (20), got 30',
-      'checks.time.median.minSamples: must be <= checks.slowShare.wilson.minSamples (20), got 30',
-      'checks.time.median.minSamples: must be <= checks.errors.minSamples (5), got 30',
-      'checks.time.median.minSamples: must be <= checks.nonSuccess.minSamples (5), got 30',
-    ]);
-    expect(issues({ checks: { errors: { minSamples: 2 } } })[0]?.path).toBe(
-      'checks.errors.minSamples',
-    );
-  });
-
   test('03-AC-03 03-AC-17 at least one rule must be enabled, without an exception', () => {
     const off = { enabled: false };
-    const checks = {
-      time: { median: off, percentile: off, p99: off },
-      slowShare: { apdex: off, wilson: off },
-      errors: off,
-    };
+    const checks = { time: { median: off }, errors: off };
     expect(issues({ checks })[0]).toMatchObject({
       code: 'CONFIG_INVALID_VALUE',
       path: 'checks',
       hint: 'Enable at least one rule in checks.',
     });
     expect(resolved({ checks: { ...checks, errors: { enabled: true } } }).warnings).toEqual([]);
+    // nonSuccess does not count (03-REQ-30).
+    expect(codes(issues({ checks: { ...checks, nonSuccess: { enabled: true } } }))).toEqual([
+      'CONFIG_INVALID_VALUE',
+    ]);
   });
 
-  test('03-AC-03 warnings: duplicate origin label, eventsource, percentile p99', () => {
+  test('03-AC-03 warnings: duplicate origin label, eventsource; p99 as the percentile is fine', () => {
     const { warnings } = resolved({
       measure: { resourceTypes: ['fetch', 'eventsource'] },
       keys: {
@@ -436,7 +390,6 @@ describe('validation and error catalog (03-REQ-09 – 03-REQ-12)', () => {
     expect(warnings.map((w) => [w.code, w.path])).toEqual([
       ['CONFIG_RESOURCE_TYPE_LONG_LIVED', 'measure.resourceTypes'],
       ['CONFIG_DUPLICATE_ORIGIN_LABEL', 'keys.origins'],
-      ['CONFIG_PERCENTILE_IS_P99', 'checks.time.percentile.level'],
     ]);
     expect(warnings[1]?.message).toBe(
       'keys.origins: "https://a.example.com", "https://b.example.com" share the label "api", so their endpoint keys are merged',
@@ -618,39 +571,38 @@ describe('removed gate.warnOnly (D-40)', () => {
   });
 });
 
-describe('margin presets (D-41)', () => {
-  test('10-AC-20 a preset sets the margin defaults and explicit fields win', () => {
-    const strict = resolved({ thresholds: { preset: 'strict' } }).config.checks;
-    expect(strict.time.percentile.margin).toEqual({
-      relative: 0.25,
-      minMs: 50,
-      smallSampleRelative: 0.5,
-    });
-    expect(strict.time.p99.margin.relative).toBe(0.1);
-    expect(strict.errors.margin.factor).toBe(1.25);
-    expect(strict.slowShare.apdex.margin).toEqual({ absolute: 0.03, smallSampleAbsolute: 0.06 });
-    expect(strict.slowShare.wilson.margin.factor).toBe(1.25);
-    // Fields outside the table keep the schema defaults.
-    expect(strict.time.p99.margin.minGapMs).toBe(DEFAULT_CONFIG.checks.time.p99.margin.minGapMs);
-    expect(strict.errors.margin.add).toBe(DEFAULT_CONFIG.checks.errors.margin.add);
-
-    const loose = resolved({
-      thresholds: { preset: 'loose' },
-      checks: { time: { median: { margin: { minMs: 30 } } } },
-    });
-    expect(loose.config.checks.time.median.margin).toEqual({
-      relative: 0.6,
-      minMs: 30,
-      smallSampleRelative: 1.2,
-    });
-    expect(loose.snapshot.thresholds.preset).toBe('loose');
-    expect(loose.config.checks.errors.margin.factor).toBe(2);
-
+describe('sensitivity presets (D-41, D-63)', () => {
+  test('10-AC-20 a preset sets z and the error margins; the other method values are the same', () => {
+    const at = (preset?: 'strict' | 'normal' | 'loose') =>
+      resolved(preset === undefined ? {} : { thresholds: { preset } }).config;
+    const same = {
+      minChangeFactor: 1.1,
+      minChangeMs: 50,
+      shrinkWeight: 4,
+      frequentMinSamplesPerPass: 3,
+      fallbackSpread: 0.2,
+      approximateSpread: 0.1,
+      environmentWarnFactor: 1.3,
+      lowSensitivityFactor: 2,
+      lowSensitivityShare: 0.5,
+      confirmationPasses: 2,
+      minSamples: 5,
+    };
+    for (const [preset, z, factor] of [
+      ['strict', 3.5, 1.25],
+      ['loose', 5, 2],
+      [undefined, 4, 1.5],
+      ['normal', 4, 1.5],
+    ] as const) {
+      const config = at(preset);
+      expect(config.thresholds.method).toEqual({ z, ...same });
+      expect(config.checks.errors.margin).toEqual({ factor, add: 0.02, min: 0.05 });
+      expect(config.checks.nonSuccess.margin).toEqual({ factor, add: 0.02, min: 0.05 });
+      expect(config.thresholds.hysteresis).toEqual({ relative: 0.1, spread: 0.25, ratio: 0.01 });
+    }
     // normal equals the schema defaults.
-    expect(resolved({}).config.checks).toEqual(DEFAULT_CONFIG.checks);
-    expect(resolved({ thresholds: { preset: 'normal' } }).config.checks).toEqual(
-      DEFAULT_CONFIG.checks,
-    );
+    expect(at('normal').checks).toEqual(DEFAULT_CONFIG.checks);
+    expect(at('normal').thresholds).toEqual(DEFAULT_CONFIG.thresholds);
     expect(codes(issues({ thresholds: { preset: 'tight' } }))).toEqual(['CONFIG_INVALID_VALUE']);
   });
 
@@ -706,3 +658,246 @@ describe('measure.api (03-REQ-28, D-46)', () => {
     }
   });
 });
+
+describe('options after the new comparison method (03-REQ-32 – 03-REQ-34, D-63)', () => {
+  const REMOVED: [string, unknown, string][] = [
+    ['checks.time.median.margin', { checks: { time: { median: { margin: {} } } } }, 'fixed margin'],
+    [
+      'checks.time.percentile.margin',
+      { checks: { time: { percentile: { margin: {} } } } },
+      'fixed margin',
+    ],
+    ['checks.time.p99.margin', { checks: { time: { p99: { margin: {} } } } }, 'fixed margin'],
+    [
+      'checks.slowShare.apdex.margin',
+      { checks: { slowShare: { apdex: { margin: {} } } } },
+      'fixed margin',
+    ],
+    [
+      'checks.slowShare.wilson.margin',
+      { checks: { slowShare: { wilson: { margin: {} } } } },
+      'fixed margin',
+    ],
+    ['thresholds.smallSampleN', { thresholds: { smallSampleN: 20 } }, 'fixed margin'],
+    [
+      'checks.time.percentile.enabled',
+      { checks: { time: { percentile: { enabled: false } } } },
+      'no longer fail',
+    ],
+    [
+      'checks.time.percentile.minSamples',
+      { checks: { time: { percentile: { minSamples: 5 } } } },
+      'no longer fail',
+    ],
+    [
+      'checks.time.percentile.limit',
+      { checks: { time: { percentile: { limit: { api: 1 } } } } },
+      'no longer fail',
+    ],
+    ['checks.time.p99', { checks: { time: { p99: { enabled: false } } } }, 'no longer fail'],
+    ['checks.slowShare.apdex', { checks: { slowShare: { apdex: {} } } }, 'no longer fail'],
+    ['checks.slowShare.wilson', { checks: { slowShare: { wilson: {} } } }, 'no longer fail'],
+    [
+      'checks.time.median.minSamples',
+      { checks: { time: { median: { minSamples: 5 } } } },
+      'from 1 sample',
+    ],
+    ['checks.errors.minSamples', { checks: { errors: { minSamples: 5 } } }, 'from 1 sample'],
+    [
+      'checks.nonSuccess.minSamples',
+      { checks: { nonSuccess: { minSamples: 5 } } },
+      'from 1 sample',
+    ],
+    ['gate.hardLimitFactor', { gate: { hardLimitFactor: null } }, 'without a hard limit'],
+    ['run.passes.test', { run: { passes: { test: 1 } } }, 'confirmation passes'],
+  ];
+
+  test('03-AC-25 every removed option gives CONFIG_UNKNOWN_OPTION with its hint and the upgrading link', () => {
+    for (const [path, input, text] of REMOVED) {
+      const found = issues(input);
+      // The margin of a removed block is reported on the block, with the hint of the margins.
+      const at = /^checks\.(?:time\.p99|slowShare\.(?:apdex|wilson))\.margin$/u.test(path)
+        ? path.slice(0, -'.margin'.length)
+        : path;
+      expect(found, path).toHaveLength(1);
+      expect(found[0], path).toMatchObject({ code: 'CONFIG_UNKNOWN_OPTION', path: at });
+      expect(found[0]?.message, path).toBe(`${at}: unknown option`);
+      expect(found[0]?.hint, path).toContain(text);
+      expect(found[0]?.hint, path).toMatch(/See docs\/upgrading\.md#removed-options-20\.$/u);
+    }
+    // A removed block gives one issue on the block; a margin field one on the margin.
+    expect(issues({ checks: { time: { p99: { enabled: false, minSamples: 50 } } } })).toHaveLength(
+      1,
+    );
+    expect(issues({ checks: { time: { median: { margin: { relative: 0.3 } } } } })).toMatchObject([
+      { code: 'CONFIG_UNKNOWN_OPTION', path: 'checks.time.median.margin' },
+    ]);
+    // perfDefaults and the schema have none of them.
+    const schemaText = JSON.stringify(configSchema());
+    for (const [path] of REMOVED) {
+      const segments = path.split('.');
+      const value = segments.reduce<unknown>(
+        (node, name) =>
+          node !== null && typeof node === 'object'
+            ? (node as Record<string, unknown>)[name]
+            : undefined,
+        perfDefaults,
+      );
+      expect(value, path).toBeUndefined();
+    }
+    for (const name of ['hardLimitFactor', 'smallSampleN', '"p99":', '"apdex":', '"wilson":']) {
+      expect(schemaText.split('"$defs"')[0], name).not.toContain(name);
+    }
+    // The internal margins and the percentile of the report stay.
+    expect(
+      resolved({ checks: { errors: { margin: { factor: 2 } } } }).config.checks.errors.margin
+        .factor,
+    ).toBe(2);
+    expect(
+      resolved({ checks: { time: { percentile: { level: 'p90' } } } }).config.checks.time.percentile
+        .level,
+    ).toBe('p90');
+  });
+
+  test('03-AC-26 an internal option applies with CONFIG_INTERNAL_OPTION; the preset sets the rest', () => {
+    const z = resolved({ thresholds: { method: { z: 4.5 } } });
+    expect(z.config.thresholds.method.z).toBe(4.5);
+    expect(z.warnings).toEqual([
+      {
+        code: 'CONFIG_INTERNAL_OPTION',
+        path: 'thresholds.method.z',
+        message:
+          "thresholds.method.z: internal option, normally set by thresholds.preset ('normal' uses 4); this run uses 4.5.",
+        hint: "Prefer thresholds.preset: 'strict' catches smaller slowdowns, 'loose' gives fewer false alarms. Remove the option unless you are calibrating the method (docs/configuration.md#internals).",
+      },
+    ]);
+    const loose = resolved({ thresholds: { preset: 'loose' } });
+    expect(loose.config.thresholds.method.z).toBe(5);
+    expect(loose.config.checks.errors.margin.factor).toBe(2);
+    expect(loose.warnings).toEqual([]);
+    const strict = resolved({ thresholds: { preset: 'strict', method: { z: 4 } } });
+    expect(strict.config.thresholds.method.z).toBe(4);
+    expect(strict.config.checks.errors.margin.factor).toBe(1.25);
+    expect(strict.warnings.map((w) => w.message)).toEqual([
+      "thresholds.method.z: internal option, normally set by thresholds.preset ('strict' uses 3.5); this run uses 4.",
+    ]);
+    expect(resolved({ thresholds: { loosenWarnRelative: 0.3 } }).warnings[0]?.message).toBe(
+      'thresholds.loosenWarnRelative: internal option (default 0.5); this run uses 0.3.',
+    );
+    // One warning per leaf, in the order of the input; the value equal to the preset counts too.
+    expect(
+      resolved({
+        advanced: { seed: 1 },
+        checks: {
+          errors: { margin: { factor: 1.5, add: 0.01 } },
+          slowShare: { t: { api: { min: 400 } } },
+        },
+      }).warnings.map((w) => w.path),
+    ).toEqual([
+      'advanced.seed',
+      'checks.errors.margin.factor',
+      'checks.errors.margin.add',
+      'checks.slowShare.t.api.min',
+    ]);
+    // A snapshot holds every value: no warnings.
+    expect(resolved(z.snapshot, { source: 'snapshot' }).warnings).toEqual([]);
+    expect(resolved(z.snapshot, { source: 'snapshot' }).config.thresholds.method.z).toBe(4.5);
+    for (const method of [{ confirmationPasses: 0 }, { z: 0 }]) {
+      expect(codes(issues({ thresholds: { method } }))).toEqual(['CONFIG_INVALID_VALUE']);
+    }
+  });
+
+  test('03-AC-27 every leaf of the schema is either public or internal; internal ones are marked', () => {
+    const schema = configSchema();
+    const leaves: { path: string; internal: boolean; description: string }[] = [];
+    const visit = (node: Record<string, unknown>, prefix: string, inside: boolean): void => {
+      const properties = (node['properties'] ?? {}) as Record<string, Record<string, unknown>>;
+      for (const [name, child] of Object.entries(properties)) {
+        const path = prefix === '' ? name : `${prefix}.${name}`;
+        const internal = inside || child['x-internal'] === true;
+        if (child['properties'] === undefined) {
+          leaves.push({ path, internal, description: String(child['description'] ?? '') });
+        } else visit(child, path, internal);
+      }
+    };
+    visit(schema, '', false);
+    const internal = leaves.filter((l) => l.internal).map((l) => l.path);
+    expect(internal).toEqual(INTERNAL_LEAVES);
+    for (const leaf of leaves.filter((l) => l.internal)) {
+      expect(leaf.description, leaf.path).toMatch(/^Internal[.:]/u);
+    }
+    const isPublic = (path: string): boolean =>
+      PUBLIC_OPTIONS.some((p) => path === p || path.startsWith(`${p}.`));
+    for (const leaf of leaves) {
+      expect(isPublic(leaf.path) !== leaf.internal, leaf.path).toBe(true);
+    }
+  });
+});
+
+/** Leaves of the options of 03-REQ-33, in schema order. */
+const INTERNAL_LEAVES = [
+  ...['api', 'step'].flatMap((kind) =>
+    ['min', 'max', 'medianFactor'].map((f) => `checks.slowShare.t.${kind}.${f}`),
+  ),
+  ...['errors', 'nonSuccess'].flatMap((rule) =>
+    ['factor', 'add', 'min'].map((f) => `checks.${rule}.margin.${f}`),
+  ),
+  ...[
+    'z',
+    'minChangeFactor',
+    'minChangeMs',
+    'shrinkWeight',
+    'frequentMinSamplesPerPass',
+    'fallbackSpread',
+    'approximateSpread',
+    'confirmationPasses',
+    'environmentWarnFactor',
+    'lowSensitivityFactor',
+    'lowSensitivityShare',
+    'minSamples',
+  ].map((name) => `thresholds.method.${name}`),
+  'thresholds.hysteresis.relative',
+  'thresholds.hysteresis.spread',
+  'thresholds.hysteresis.ratio',
+  'thresholds.loosenWarnRelative',
+  'thresholds.workloadShift.factor',
+  'advanced.maxSamplesPerKey',
+  'advanced.seed',
+];
+
+/** The public options of 03-REQ-34 (objects stand for all their fields). */
+const PUBLIC_OPTIONS = [
+  '$schema',
+  'run.env',
+  'run.passes.thresholds',
+  'run.confirm',
+  'run.grep',
+  'run.keepReporters',
+  'run.overrideSlowMo',
+  'measure',
+  'keys',
+  'checks.time.median.enabled',
+  'checks.time.median.limit.api',
+  'checks.time.median.limit.step',
+  'checks.time.percentile.level',
+  'checks.errors.enabled',
+  'checks.errors.statuses',
+  'checks.errors.limit.api',
+  'checks.errors.limit.step',
+  'checks.nonSuccess.enabled',
+  'checks.nonSuccess.limit.api',
+  'gate.tolerance',
+  'gate.defaultThresholds',
+  'gate.maxFailedTestShare',
+  'thresholds.preset',
+  'thresholds.dir',
+  'thresholds.filePrefix',
+  'thresholds.update',
+  'report',
+];
+
+function configSchema(): Record<string, unknown> {
+  return JSON.parse(
+    readFileSync(join(import.meta.dirname, '../../../schemas/config.schema.json'), 'utf8'),
+  ) as Record<string, unknown>;
+}

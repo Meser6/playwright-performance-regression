@@ -92,7 +92,7 @@ describe('golden run reports of 1.1.0 (02-REQ-43)', () => {
       evaluatedPercentile: cfg.checks.time.percentile.level,
       rawUrls: false,
       coldSamples: cfg.measure.coldSamples,
-      minSamples: cfg.checks.time.median.minSamples,
+      minSamples: cfg.thresholds.method.minSamples,
     };
     // The results of the cold report, recorded as passes 1…5 of a run (02-REQ-36).
     const live = new JournalAggregator(options);

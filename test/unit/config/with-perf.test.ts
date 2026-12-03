@@ -144,12 +144,9 @@ describe('withPerf in perf mode', () => {
   });
 
   test('keeps resolveConfig warnings in the registry; slowMo is left to the reporter', () => {
-    withPerf(
-      { use: { launchOptions: { slowMo: 50 } } },
-      { checks: { time: { percentile: { level: 'p99' } } } },
-    );
+    withPerf({ use: { launchOptions: { slowMo: 50 } } }, { thresholds: { method: { z: 4.5 } } });
     // CONFIG_SLOW_MO needs the projects of the run, which only the reporter knows (03-REQ-27).
-    expect(getRegistered()?.warnings.map((w) => w.code)).toEqual(['CONFIG_PERCENTILE_IS_P99']);
+    expect(getRegistered()?.warnings.map((w) => w.code)).toEqual(['CONFIG_INTERNAL_OPTION']);
   });
 
   test('03-AC-19 run.overrideSlowMo sets slowMo to 0 without a warning', () => {

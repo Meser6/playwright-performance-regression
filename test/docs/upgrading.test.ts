@@ -1,8 +1,11 @@
 // docs/upgrading.md for thresholds of 1.x (13-REQ-31): the section the THRESHOLDS_METHOD_OUTDATED
-// hint and the wizard link to, in the order of the specification.
+// hint and the wizard link to, in the order of the specification; the removed and internal options
+// in docs/upgrading.md and docs/configuration.md (13-REQ-32).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { INTERNAL_OPTIONS } from '../../src/core/config/generated/defaults.ts';
+import { REMOVED_OPTIONS_20 } from '../../src/core/config/validate.ts';
 import { upgradingUrl } from '../../src/core/types/index.ts';
 
 const root = join(import.meta.dirname, '../..');
@@ -33,4 +36,29 @@ test('13-AC-16 docs/upgrading.md has the 1.x section with its points in order; t
     'blob/v2.0.0/docs/upgrading.md#from-1x-to-20',
   );
   expect(read('docs/troubleshooting.md')).toMatch(/^### THRESHOLDS_METHOD_OUTDATED$/mu);
+});
+
+test('13-AC-17 internal options only in #internals, removed options only in upgrading.md', () => {
+  const config = read('docs/configuration.md');
+  const start = config.indexOf('\n## Internals\n');
+  expect(start).toBeGreaterThan(-1);
+  const [publicPart, internals] = [config.slice(0, start), config.slice(start)];
+  const internalPaths = Object.keys(INTERNAL_OPTIONS);
+  expect(internalPaths.length).toBeGreaterThan(20);
+  for (const path of internalPaths) {
+    expect(publicPart, path).not.toContain(`\`${path}\``);
+    expect(internals, path).toContain(`\`${path}\``);
+  }
+  // The values of the three presets (10-REQ-23).
+  expect(internals).toMatch(/\| `thresholds\.method\.z` +\| `3\.5` +\| `4` +\| `5` +\|/u);
+  expect(internals).toContain('`strict` / `normal` / `loose`: `1.25` / `1.5` / `2`');
+  const upgrading = read('docs/upgrading.md');
+  const table = upgrading.slice(upgrading.indexOf('#### Removed options (2.0)'));
+  for (const path of REMOVED_OPTIONS_20.keys()) {
+    expect(config, path).not.toMatch(new RegExp(`\`${path.replaceAll('.', '\\.')}[\`.]`, 'u'));
+    expect(table, path).toContain(`\`${path}\``);
+  }
+  // The links of the hints lead to existing headings.
+  expect(upgrading).toMatch(/^#### Removed options \(2\.0\)$/mu);
+  expect(config).toMatch(/^## Internals$/mu);
 });

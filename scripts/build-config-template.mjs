@@ -65,7 +65,8 @@ export function templateOptions(schema) {
   /** @type {TemplateOption[]} */
   const out = [];
   for (const option of listOptions(schema)) {
-    if (SKIPPED.has(option.path)) continue;
+    // The wizard never writes nor names an internal option (03-REQ-33, 04-REQ-46).
+    if (SKIPPED.has(option.path) || option.internal) continue;
     const parentPath = option.path.split('.').slice(0, -1).join('.');
     const name = option.path.split('.').at(-1) ?? '';
     const parentDefault = defaults.get(parentPath);

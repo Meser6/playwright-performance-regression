@@ -19,7 +19,6 @@
       "checks": {
         "nonSuccess": {
           "enabled": true,
-          "minSamples": 5,
           "limit": {
             "api": null
           },
