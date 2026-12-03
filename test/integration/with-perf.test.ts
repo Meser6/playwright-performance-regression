@@ -1,7 +1,7 @@
 // Runs real Playwright on the projects in test/integration/projects/ with the built package
 // (dist/, ESM and CJS builds). The tests use no browser, so no browser has to be installed.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -46,6 +46,8 @@ interface Run {
   out: string;
   main: MainRecord;
   executions: Execution[];
+  /** The package reporter wrote report.json or outcome.json (04-REQ-62). */
+  reported: boolean;
 }
 
 let scratch = '';
@@ -85,6 +87,10 @@ function runPlaywright(
     },
   );
   // The package reporter writes its run report to report.dir of the sample project.
+  const reportDir = join(projects, project, 'reports/pw-perf');
+  const reported = ['report.json', 'outcome.json'].some((name) =>
+    existsSync(join(reportDir, name)),
+  );
   rmSync(join(projects, project, 'reports/pw-perf'), { recursive: true, force: true });
   const output = `${result.stdout}${result.stderr}`;
   const read = (name: string): string => {
@@ -101,6 +107,7 @@ function runPlaywright(
       .split('\n')
       .filter((line) => line !== '')
       .map((line) => JSON.parse(line) as Execution),
+    reported,
   };
 }
 
@@ -257,6 +264,29 @@ describe('withPerf with real Playwright', () => {
         'PW_PERF_MODE: expected "test", "thresholds" or "check", got "perf"',
       );
       expect(run.executions).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  test(
+    '01-AC-10 a thresholds file of a newer package stops test and thresholds runs before any test',
+    () => {
+      const dir = join(scratch, 'too-new');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, 'pw-perf-thresholds.json'),
+        JSON.stringify({ schemaVersion: 99, kind: 'api', generated: null, entries: {} }),
+      );
+      for (const mode of ['test', 'thresholds']) {
+        const run = runPlaywright('esm-ts', { PW_PERF_MODE: mode, PW_PERF_THRESHOLDS_DIR: dir });
+        expect(run.status, run.output).not.toBe(0);
+        expect(run.output).toContain(
+          'playwright-performance-regression: invalid thresholds file (1 problem); no test was run',
+        );
+        expect(run.output).toContain('troubleshooting.md#schema_version_too_new');
+        expect(run.executions).toEqual([]);
+        expect(run.reported).toBe(false);
+      }
     },
     TIMEOUT,
   );

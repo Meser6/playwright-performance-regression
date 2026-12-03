@@ -115,7 +115,12 @@ export default tseslint.config(
 
   // Module dependency rules (01, chapter 5; 01-REQ-25) for the modules outside src/core.
   ...moduleBoundaries('src/mode', ['./', '../core/types/']),
-  ...moduleBoundaries('src/registry', ['./', '../core/types/', '../mode/'], ['../core/config/']),
+  ...moduleBoundaries(
+    'src/registry',
+    ['./', '../core/types/', '../mode/'],
+    // Types only: the resolved config and the thresholds files of withPerf() (01-REQ-45).
+    ['../core/config/', '../core/evaluate/'],
+  ),
   ...moduleBoundaries(
     'src/config',
     [
@@ -124,10 +129,12 @@ export default tseslint.config(
       '../mode/',
       '../registry/',
       '../../package.json',
-      // Workers from the baseline: the only I/O of withPerf() (01-REQ-44, 01-REQ-09).
+      // Workers from the baseline and the thresholds files before the tests: the only I/O of
+      // withPerf() (01-REQ-44, 01-REQ-45, 01-REQ-09).
       'node:fs',
       'node:os',
       'node:path',
+      '../io/thresholds.ts',
     ],
     ['@playwright/test'],
   ),

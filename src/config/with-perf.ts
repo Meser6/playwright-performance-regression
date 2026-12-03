@@ -16,8 +16,21 @@ import {
 } from '../mode/index.ts';
 import type { PerfModeState } from '../mode/index.ts';
 import { setRegistered } from '../registry/index.ts';
-import { cpuCores, readBaselineWorkers } from './baseline-workers.ts';
-import type { BaselineWorkers } from './baseline-workers.ts';
+import type { RegisteredThresholds } from '../registry/index.ts';
+import { cachedThresholdsIo } from '../io/thresholds.ts';
+import type { SyncThresholdsIo } from '../io/thresholds.ts';
+import {
+  configDirectory,
+  cpuCores,
+  nodeBaselineIo,
+  readBaselineWorkers,
+} from './baseline-workers.ts';
+import type { BaselineFiles, BaselineWorkers } from './baseline-workers.ts';
+import {
+  checksThresholdsFiles,
+  invalidThresholdsIssues,
+  readThresholdsFiles,
+} from './thresholds-files.ts';
 import { reporterEntryPath } from './reporter-path.ts';
 import { planPerfRun } from './run-conditions.ts';
 import { version } from '../../package.json';
@@ -36,7 +49,8 @@ function invalid(issues: ConfigError['issues']): ConfigError {
  * conditions of perf mode; invalid config or mode variables throw ConfigError before any test
  * runs. The returned config depends only on the arguments and the environment, so it is the same
  * in the main process and in the workers (01-REQ-09). Only in the main process it sets
- * PW_PERF_RUN_ID for the workers and warns about arguments (04-REQ-60, 04-REQ-61).
+ * PW_PERF_RUN_ID for the workers and warns about arguments (04-REQ-60, 04-REQ-61); in the first
+ * pass of a test or a thresholds run it also checks the thresholds files (01-REQ-45).
  */
 export function withPerf<T extends PlaywrightTestConfig>(
   config: T,
@@ -60,7 +74,10 @@ export function withPerf<T extends PlaywrightTestConfig>(
   });
   if (!resolved.ok) throw invalid(resolved.issues);
   const { config: perf, snapshot, warnings } = resolved.value;
-  const workers = baselineWorkers(state, perf);
+  // One reading of every thresholds file for the check and the workers (01-REQ-45, 01-REQ-44).
+  const io = cachedThresholdsIo();
+  const thresholds = thresholdsBeforeTests(state, perf, io);
+  const workers = baselineWorkers(state, perf, io);
 
   const plan = planPerfRun(config, {
     keepReporters: perf.run.keepReporters,
@@ -81,8 +98,36 @@ export function withPerf<T extends PlaywrightTestConfig>(
     warnings: [...warnings, ...argvIssues],
     perfConfigPassed: perfConfig !== undefined,
     ...(workers === null ? {} : { workers }),
+    ...(thresholds === null ? {} : { thresholds }),
   });
   return plan.value.config;
+}
+
+/** Where the thresholds files of the run are (09-REQ-01). */
+function thresholdsFiles(perf: ResolvedConfig): BaselineFiles {
+  return {
+    dir: perf.thresholds.dir,
+    filePrefix: perf.thresholds.filePrefix,
+    env: perf.run.env,
+    api: perf.measure.api,
+    steps: perf.measure.steps.enabled,
+  };
+}
+
+/**
+ * The thresholds files checked before the tests (01-REQ-45): an invalid file throws a ConfigError,
+ * so no test runs. Null where the files are not checked (a check, workers, passes 2…N).
+ */
+function thresholdsBeforeTests(
+  state: PerfModeState,
+  perf: ResolvedConfig,
+  io: SyncThresholdsIo,
+): RegisteredThresholds | null {
+  if (!checksThresholdsFiles(state, process.env)) return null;
+  const read = readThresholdsFiles(thresholdsFiles(perf), configDirectory(nodeBaselineIo()), io);
+  const issues = invalidThresholdsIssues(read.files);
+  if (issues.length > 0) throw new ConfigError(issues, docs, 'thresholds');
+  return read;
 }
 
 /**
@@ -91,7 +136,11 @@ export function withPerf<T extends PlaywrightTestConfig>(
  * the workers and passes 2…N, which only read the variable. Null in a thresholds run (04-REQ-77).
  * Updates `state` with the value, so the registered mode state carries it.
  */
-function baselineWorkers(state: PerfModeState, perf: ResolvedConfig): BaselineWorkers | null {
+function baselineWorkers(
+  state: PerfModeState,
+  perf: ResolvedConfig,
+  io: SyncThresholdsIo,
+): BaselineWorkers | null {
   if (state.mode === 'thresholds') return null;
   let baseline: number | null;
   let legacy = false;
@@ -101,13 +150,14 @@ function baselineWorkers(state: PerfModeState, perf: ResolvedConfig): BaselineWo
     // A worker without the variable (it did not reach the worker): the config stays.
     baseline = null;
   } else {
-    const read = readBaselineWorkers({
-      dir: perf.thresholds.dir,
-      filePrefix: perf.thresholds.filePrefix,
-      env: perf.run.env,
-      api: perf.measure.api,
-      steps: perf.measure.steps.enabled,
-    });
+    const read = readBaselineWorkers(
+      thresholdsFiles(perf),
+      nodeBaselineIo((path) => {
+        const text = io.readText(path);
+        if (text === null) throw new Error(`${path}: no file`);
+        return text;
+      }),
+    );
     baseline = read?.workers ?? null;
     legacy = read?.legacy ?? false;
     process.env[BASELINE_WORKERS_ENV] = baseline === null ? 'none' : String(baseline);

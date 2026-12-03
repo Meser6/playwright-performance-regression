@@ -8,6 +8,7 @@ import { stripAnsi } from '../../../src/console/color.ts';
 import { renderHtmlReport } from '../../../src/html/index.ts';
 import { buildJunitXml, buildSummaryMarkdown } from '../../../src/core/report/index.ts';
 import { configFileNotPassedWarning, runSettings } from '../../../src/reporter/session.ts';
+import { loadThresholdsSync } from '../../../src/io/thresholds.ts';
 import { createAjv, validator } from '../../contract/schemas.ts';
 import {
   batch,
@@ -251,6 +252,37 @@ describe('reporter session in test mode', () => {
     expect(outcome.exitCode).toBe(3);
     expect(codes(outcome.toolErrors)).toEqual(['SCHEMA_INVALID_JSON']);
     expect(readReport().evaluation.status).toBe('error');
+  });
+
+  test('01-AC-10 the files read by withPerf() are used without reading them again', async () => {
+    const location = {
+      configDir: dir,
+      dir: '.',
+      filePrefix: 'pw-perf-thresholds',
+      env: null,
+      steps: false,
+    };
+    writeFileSync(
+      join(dir, 'pw-perf-thresholds.json'),
+      JSON.stringify({ schemaVersion: 4, kind: 'api', generated: null, entries: {} }),
+    );
+    const files = loadThresholdsSync(location);
+    // Changed after withPerf() read it: the run keeps the content checked before the tests.
+    writeFileSync(join(dir, 'pw-perf-thresholds.json'), '{ not json');
+    for (const [configDir, exitCode, status] of [
+      [dir, 0, 'loaded'],
+      [join(dir, 'other'), 3, 'invalid'],
+    ] as const) {
+      const s = session(fakeHost(dir), {
+        ...registered({}, { mode: 'test' }),
+        thresholds: { configDir, files },
+      });
+      s.begin(fakeConfig(dir), ROOT);
+      runTests(s, dir, 25, PATHS, steady);
+      await s.end({ status: 'passed' });
+      expect(readOutcome(join(dir, 'reports/pw-perf', 'outcome.json')).exitCode).toBe(exitCode);
+      expect(readReport().thresholdFiles[0]).toMatchObject({ kind: 'api', status });
+    }
   });
 
   test('09-AC-16 with an environment label the file without the label is not used', async () => {
