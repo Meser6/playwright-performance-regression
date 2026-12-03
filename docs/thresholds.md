@@ -226,23 +226,29 @@ are kept.
 A walk through one real run: the `fast-failure` report of the [demo](https://meser6.github.io/playwright-performance-regression/)
 ([`fast-failure.html`](https://meser6.github.io/playwright-performance-regression/fast-failure.html)).
 `examples/with-setup` was measured against the demo server of this repository: a thresholds run
-(10 passes), then a test run (10 passes) with three changes on the server. Every console excerpt
-and screenshot below comes from that run (`node scripts/build-demo-report.mjs --docs`); numbers in
-your own runs differ.
+(5 passes), then a test run with three changes on the server. Every console excerpt and screenshot
+below comes from that run (`node scripts/build-demo-report.mjs --docs`); numbers in your own runs
+differ.
 
 ### 1. The scenario
 
 `GET /api/products` answered **200 in about 120 ms** in the thresholds run. Then the login broke:
-the same endpoint answers **401 in about 8 ms**, twice per pass, so 20 × 401 in the test run. In a
-chart of response times the endpoint just got more than ten times faster.
+the same endpoint answers **401 in about 10 ms**. The tests call it 6 times per pass, so the main
+pass of the test run has 6 × 401. In a chart of response times the endpoint just got more than ten
+times faster.
+
+The share of failing responses is judged on the main pass only and needs at least 5 responses of
+the endpoint in it (`thresholds.method.minSamples`, see [Internals](configuration.md#internals)):
+an endpoint called once or twice per pass is not checked for failing responses. Nothing was slower
+than usual in the main pass, so the run had no confirmation passes.
 
 ### 2. Without the `nonSuccess` rule: the run passes
 
 Timings are computed from successful responses only (`measure.successStatuses`, 2xx and 3xx by
-default), so the key has no timed samples and the time rules (median, p95, p99, Apdex) do not run.
+default), so the key has no timed responses, no median and nothing to compare with its usual time.
 The `errors` rule passes too: 401 is not in `checks.errors.statuses` (5xx and failed requests by
-default), because many tests call 4xx on purpose. This is how every 1.0.x run ended. The same run
-with `checks: { nonSuccess: { enabled: false } }`:
+default), because many tests call 4xx on purpose. The same run with
+`checks: { nonSuccess: { enabled: false } }`:
 
 ```text
 ╭──────────────────────────────────────────────────────────────────────────╮
@@ -252,45 +258,45 @@ with `checks: { nonSuccess: { enabled: false } }`:
 
 The endpoints table shows why, in the samples column:
 
-![The endpoint row: within the limit, 0 / 20 samples, 20 × 401 (not timed)](img/fast-failure-rule-off.png)
+![The endpoint row: within the limit, 0 / 6 samples, 6 × 401 (not timed)](img/fast-failure-rule-off.png)
 
-Since 1.1.0 the run at least warns, also with the rule turned off:
+The run at least warns, also with the rule turned off:
 
 ```text
   ⚠ THRESHOLDS_ENTRY_NOT_TIMED: 1 endpoint key with thresholds was not timed because its responses were not successful:
-    GET /api/products (20 × 401).
+    GET /api/products (6 × 401).
     Hint: Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key when
           its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later).
-    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v1.0.1/docs/troubleshooting.md#thresholds_entry_not_timed
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v1.1.1/docs/troubleshooting.md#thresholds_entry_not_timed
 ```
 
-### 3. With the `nonSuccess` rule (1.1.0): the run fails
+### 3. With the `nonSuccess` rule: the run fails
 
-The thresholds run wrote `maxNonSuccessRate` for the entry (5% here, the minimum of the margin;
-the share in the thresholds run was 0). The test run has 20 of 20 responses outside the success
-statuses: a share of 1.000, and the lower 95% confidence bound of 0.839 is compared with the
-limit, so even a few samples cannot fail the rule by chance. The console says it in plain words:
-how many responses failed now, how many in the thresholds run, and the limit.
+The thresholds run wrote `maxNonSuccessRate` for the entry (5% here; the share in the thresholds
+run was 0). In the main pass of the test run all 6 responses were outside the success statuses.
+The console says it in plain words: how many responses failed now, how many in the thresholds run,
+and the limit.
 
 ```text
-┌────┬───────────────────┬─────────────────────────────────────────────────────────┬───────────────┐
-│    │ endpoint          │ what changed                                            │ result        │
-├────┼───────────────────┼─────────────────────────────────────────────────────────┼───────────────┤
-│ ❌ │ GET /api/products │ 100% of responses were 401 (20 of 20; was 0%, limit 5%) │ fails the run │
-└────┴───────────────────┴─────────────────────────────────────────────────────────┴───────────────┘
-Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v1.0.1/docs/performance-testing-101.md#glossary
+┌────┬───────────────────┬───────────────────────────────────────────────────────┬───────────────┐
+│    │ endpoint          │ what changed                                          │ result        │
+├────┼───────────────────┼───────────────────────────────────────────────────────┼───────────────┤
+│ ❌ │ GET /api/products │ 100% of responses were 401 (6 of 6; was 0%, limit 5%) │ fails the run │
+└────┴───────────────────┴───────────────────────────────────────────────────────┴───────────────┘
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v1.1.1/docs/performance-testing-101.md#glossary
 
 ╭───────────────────────────────────────────────╮
 │ ❌  FAILED  1 endpoint with failing responses │
 ╰───────────────────────────────────────────────╯
 ```
 
-In the key details of the HTML report, under "Measurements", the checks table and the durations of the unsuccessful
-responses per status (not part of the time statistics):
+The same row is in "What got slower" of the HTML report and in `summary.md`. In the key details,
+under "Measurements", the checks table and the durations of the unsuccessful responses per status
+(not part of the time statistics):
 
-![Checks of GET /api/products: the error share passes, the non-success share of 100% (lower bound 83.9%) is over the 5.0% limit and fails the run](img/fast-failure-checks.png)
+![Checks of GET /api/products: the error share passes, the non-success share of 100% is over the 5.0% limit and fails the run](img/fast-failure-checks.png)
 
-![Unsuccessful responses of GET /api/products: 20 × 401 with p50 and p95](img/fast-failure-unsuccessful.png)
+![Unsuccessful responses of GET /api/products: 6 × 401 with p50 and p95](img/fast-failure-unsuccessful.png)
 
 Fix the login or the test data, not the thresholds. Re-derive only when the new statuses are
 intended (an endpoint that now answers 404 by design).
@@ -298,37 +304,37 @@ intended (an endpoint that now answers 404 by design).
 ### 4. Workload context: the same tests, fewer calls
 
 The second change of the run: the shop page stopped loading the cart, so `GET /api/cart` is called
-once per pass instead of three times. Its median still passes, but percentiles of 10 samples are
-not comparable with percentiles of 30, and a key whose share of the traffic changes often hides a
-change of the tests or of the application. The run warns without blocking:
+once per pass instead of three times. Its median still passes, but a key whose share of the traffic
+changes often hides a change of the tests or of the application. The run tells you without
+blocking, in the line "Information":
 
 ```text
 ℹ Information (2): STATS_COLD_SLOW, THRESHOLDS_WORKLOAD_SHIFT — details in the report (Warnings).
 ```
 
-The key details compare the two runs (under "Measurements"):
+The warning `THRESHOLDS_WORKLOAD_SHIFT` says `GET /api/cart 3.0 → 1.0 samples per pass`, and the key
+details compare the two runs (under "Measurements"):
 
 ![Compared with the thresholds run: GET /api/cart 3.0 → 1.0 samples per pass](img/fast-failure-workload.png)
 
 Read it as a question: did the tests or the application change on purpose? If yes (a fixture
 change, tests removed or added, a page that calls the endpoint less), derive thresholds again in
-that pull request, so the limits come from the new workload. If not, find out why the calls
+that pull request, so the usual times come from the new workload. If not, find out why the calls
 disappeared before trusting the result.
 
 ### 5. Cold samples: the first call is set apart
 
-The third change: the first call of `GET /api/prices` in every run is about 400 ms slower, as
-after a container start or a lazy service. Since 1.1.0 the first sample of every key in each pass
-(`measure.coldSamples: 1`) is cold: when enough warm samples remain, the cold samples stay out of
-the evaluated statistics and of the derived thresholds, so a slow start does not move p95. The demo
-calls `GET /api/prices` once per pass, so all its samples are cold and stay in the statistics (the
-median of 10 samples does not depend on one slow call); the warning compares the slow call with the
-p50 of all its samples.
+The third change: the first call of `GET /api/prices` in every pass is about 400 ms slower, as
+after a container start or a lazy service. The first call of every key in each pass
+(`measure.coldSamples: 1`) is cold: when the key is called at least 6 times per pass, the cold call
+stays out of the median, the usual time and the other statistics, so a slow start does not look
+like a slowdown. The demo calls `GET /api/prices` 6 times per pass, so its first call is set apart.
+A key called 2–5 times per pass keeps its first call in the median.
 
 The warning is `STATS_COLD_SLOW` in the `ℹ Information` line above; the Warnings tab of the report
-names the endpoint and both times.
+names the endpoint and both times, and the key details show them under "Measurements":
 
-![Cold vs warm of GET api/api/prices: the first call several times slower than the p50 of all samples](img/fast-failure-cold.png)
+![Cold vs warm of GET api/api/prices: the first call 450 ms, warm p50 66 ms (×6.8), not evaluated](img/fast-failure-cold.png)
 
-Set `measure.coldSamples: 0` to evaluate the first calls too (the behaviour of 1.0.x), or warm the
-application up before the tests.
+Set `measure.coldSamples: 0` to evaluate the first calls too, or warm the application up before the
+tests.

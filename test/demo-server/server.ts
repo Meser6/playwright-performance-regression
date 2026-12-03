@@ -30,6 +30,13 @@
 //     "statuses": {"GET /api/orders": 401}   status of "GET /api/<anything else>" answers
 //     "appSkip": ["/api/cart"]               calls the shop page /app leaves out
 //     "cold": {"GET /api/orders": 400}       extra delay of the first call of the endpoint
+//     "mainPass": {"GET /api/cart": 3}       delay factor applied only in the main pass of a
+//                                            measurement run (13-REQ-29, the not-confirmed row)
+// Started as a command (the webServer of examples/with-setup), the server takes its first control
+// call from the variable DEMO_CONTROL (the same JSON) and knows its pass from PW_PERF_PASS: unset
+// in the main pass, "k/N" in passes 2…N, each pass starting its own server (01, chapter 6). The
+// noise seed moves by k - 1, so the passes do not repeat the same delays.
+import { realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -52,14 +59,19 @@ interface State {
   appSkip: string[];
   /** Extra delay of the first call per endpoint; an entry is removed by that call. */
   cold: Map<string, number>;
+  /** Delay factors per endpoint applied only in the main pass. */
+  mainPass: Map<string, number>;
+  /** Not the main pass: PW_PERF_PASS is set (passes 2…N). */
+  laterPass: boolean;
 }
 
-interface Control {
+export interface Control {
   delays?: Record<string, number>;
   noise?: NoiseOptions | null;
   statuses?: Record<string, number>;
   appSkip?: string[];
   cold?: Record<string, number>;
+  mainPass?: Record<string, number>;
 }
 
 const CORS = {
@@ -144,10 +156,20 @@ function json(res: ServerResponse, status: number, body: unknown): void {
 }
 
 function delayOf(state: State, key: string, fallback: number): number {
-  const median = state.delays.get(key) ?? fallback;
+  const factor = state.laterPass ? 1 : (state.mainPass.get(key) ?? 1);
+  const median = (state.delays.get(key) ?? fallback) * factor;
   const cold = state.cold.get(key) ?? 0;
   state.cold.delete(key);
   return (state.noise === null ? median : state.noise(median)) + cold;
+}
+
+function applyControl(state: State, body: Control): void {
+  if (body.delays !== undefined) state.delays = new Map(Object.entries(body.delays));
+  if (body.noise !== undefined) state.noise = body.noise === null ? null : createNoise(body.noise);
+  state.statuses = new Map(Object.entries(body.statuses ?? {}));
+  state.appSkip = body.appSkip ?? [];
+  state.cold = new Map(Object.entries(body.cold ?? {}));
+  state.mainPass = new Map(Object.entries(body.mainPass ?? {}));
 }
 
 async function handle(state: State, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -160,13 +182,7 @@ async function handle(state: State, req: IncomingMessage, res: ServerResponse): 
     return;
   }
   if (method === 'POST' && path === '/__control') {
-    const body = JSON.parse((await readBody(req)) || '{}') as Control;
-    if (body.delays !== undefined) state.delays = new Map(Object.entries(body.delays));
-    if (body.noise !== undefined)
-      state.noise = body.noise === null ? null : createNoise(body.noise);
-    state.statuses = new Map(Object.entries(body.statuses ?? {}));
-    state.appSkip = body.appSkip ?? [];
-    state.cold = new Map(Object.entries(body.cold ?? {}));
+    applyControl(state, JSON.parse((await readBody(req)) || '{}') as Control);
     json(res, 200, { ok: true });
     return;
   }
@@ -237,6 +253,16 @@ export interface DemoServerOptions {
   port?: number;
   /** Port of the second origin; 0 or omitted: a free port. */
   apiPort?: number;
+  /** The first control call (POST /__control body). */
+  control?: Control;
+  /** PW_PERF_PASS of the pass that started the server: "k/N" in passes 2…N, else unset. */
+  pass?: string;
+}
+
+/** k of PW_PERF_PASS=k/N, 1 in the main pass. */
+function passNumber(pass: string | undefined): number {
+  const k = Number(/^(\d+)\//u.exec(pass ?? '')?.[1] ?? 1);
+  return Number.isInteger(k) && k >= 1 ? k : 1;
 }
 
 /** Starts both origins, on free ports unless given. */
@@ -247,7 +273,17 @@ export async function startDemoServer(options: DemoServerOptions = {}): Promise<
     statuses: new Map(),
     appSkip: [],
     cold: new Map(),
+    mainPass: new Map(),
+    laterPass: options.pass !== undefined && options.pass !== '',
   };
+  if (options.control !== undefined) {
+    const k = passNumber(options.pass);
+    const noise = options.control.noise;
+    applyControl(state, {
+      ...options.control,
+      ...(noise ? { noise: { ...noise, seed: noise.seed + k - 1 } } : {}),
+    });
+  }
   const servers = [0, 1].map(() =>
     createServer((req, res) => {
       handle(state, req, res).catch(() => {
@@ -277,10 +313,18 @@ export async function startDemoServer(options: DemoServerOptions = {}): Promise<
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath: the demo script starts the server through a symlink (scripts/build-demo-report.mjs).
+if (
+  process.argv[1] !== undefined &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const server = await startDemoServer({
     port: Number(process.env.PORT ?? 0),
     apiPort: Number(process.env.API_PORT ?? 0),
+    ...(process.env.DEMO_CONTROL
+      ? { control: JSON.parse(process.env.DEMO_CONTROL) as Control }
+      : {}),
+    ...(process.env.PW_PERF_PASS ? { pass: process.env.PW_PERF_PASS } : {}),
   });
   process.stdout.write(`${JSON.stringify({ url: server.url, apiUrl: server.apiUrl })}\n`);
   const stop = (): void => {

@@ -146,16 +146,18 @@
       "report": {
         "dir": "reports/pw-perf",
         "html": true,
+        "jobSummary": true,
         "junit": true,
         "rawUrls": false
       },
       "run": {
+        "confirm": true,
         "env": null,
         "grep": null,
         "keepReporters": [],
         "overrideSlowMo": false,
         "passes": {
-          "thresholds": 10
+          "thresholds": 5
         }
       },
       "thresholds": {
@@ -163,9 +165,24 @@
         "filePrefix": "pw-perf-thresholds",
         "hysteresis": {
           "ratio": 0.01,
-          "relative": 0.1
+          "relative": 0.1,
+          "spread": 0.25
         },
         "loosenWarnRelative": 0.5,
+        "method": {
+          "approximateSpread": 0.1,
+          "confirmationPasses": 2,
+          "environmentWarnFactor": 1.3,
+          "fallbackSpread": 0.2,
+          "frequentMinSamplesPerPass": 3,
+          "lowSensitivityFactor": 2,
+          "lowSensitivityShare": 0.5,
+          "minChangeFactor": 1.1,
+          "minChangeMs": 50,
+          "minSamples": 5,
+          "shrinkWeight": 4,
+          "z": 4
+        },
         "preset": "normal",
         "update": "all",
         "workloadShift": {
@@ -177,63 +194,1166 @@
     "endpoints": {
       "GET /api/cart": {
         "cold": {
-          "count": 10,
+          "count": 1,
           "durations": [
-            88.3,
-            79,
-            86.2,
-            66.1,
-            71
+            74.1
           ],
           "excluded": false,
-          "max": 126.7,
-          "ratio": 1.67,
+          "max": 74.1,
+          "ratio": 1,
+          "reason": "too-few-samples",
+          "test": {
+            "file": "tests/shop.spec.ts",
+            "line": 29,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "the cart loads"
+          },
+          "warmP50": 74.1
+        },
+        "count": 1,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 85.6,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.37,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0717,
+            "spread": 0.0896,
+            "threshold": 0.3142,
+            "typicalSpread": 0.0475,
+            "usualRangePct": 7
+          },
+          "checks": [
+            {
+              "actual": 74.1,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 74.1,
+                    "exceeded": false,
+                    "factor": 1.01,
+                    "limit": 136.8,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 136.8,
+              "n": 1,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": -12.1,
+                "exceeded": false,
+                "factor": 1.01,
+                "logRatio": -0.1527,
+                "normalized": 73.5,
+                "normalizedRatio": 0.86,
+                "ratio": 0.87
+              },
+              "usage": 0.5417
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "pass",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 15,
+              "passes": 5,
+              "share": 0.1304,
+              "successCount": 15,
+              "workers": 5
+            },
+            "now": {
+              "count": 1,
+              "passes": 1,
+              "share": 0.0476,
+              "successCount": 1,
+              "workers": 5
+            },
+            "perPassRatio": 0.33,
+            "shifted": true
+          }
+        },
+        "failedTimings": [],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": {
+          "counts": [
+            1
+          ],
+          "edges": [
+            71.48,
+            74.99
+          ]
+        },
+        "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 74.1,
+            "n": 1,
+            "pass": 1
+          }
+        ],
+        "samples": {
+          "durations": [
+            74.1
+          ],
+          "sampled": false
+        },
+        "slowest": [
+          {
+            "duration": 74.1,
+            "startedAt": "2026-12-02T21:41:53.270Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 29,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "the cart loads"
+            }
+          }
+        ],
+        "stats": {
+          "avg": 74.1,
+          "max": 74.1,
+          "min": 74.1,
+          "percentiles": {
+            "p50": 74.1,
+            "p90": 74.1,
+            "p95": 74.1,
+            "p99": 74.1
+          }
+        },
+        "statuses": {
+          "200": 1
+        },
+        "successCount": 1,
+        "testCount": 1,
+        "timeSources": {
+          "browser": 1,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 29,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "the cart loads"
+          }
+        ],
+        "ttfb": {
+          "otherP50": 0.5,
+          "p50": 73.6,
+          "p95": 73.6
+        }
+      },
+      "GET /api/cart/items": {
+        "cold": {
+          "count": 1,
+          "durations": [
+            96.2
+          ],
+          "excluded": false,
+          "max": 96.2,
+          "ratio": 1,
+          "reason": "too-few-samples",
+          "test": {
+            "file": "tests/shop.spec.ts",
+            "line": 29,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "the cart loads"
+          },
+          "warmP50": 96.2
+        },
+        "count": 1,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 84.1,
+            "class": "rare",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.38,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0737,
+            "spread": 0.0946,
+            "threshold": 0.3229,
+            "typicalSpread": 0.0438,
+            "usualRangePct": 8
+          },
+          "checks": [
+            {
+              "actual": 96.2,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 96.2,
+                    "exceeded": false,
+                    "factor": 1.01,
+                    "limit": 135.3,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 135.3,
+              "n": 1,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 11.3,
+                "exceeded": false,
+                "factor": 1.01,
+                "logRatio": 0.126,
+                "normalized": 95.4,
+                "normalizedRatio": 1.13,
+                "ratio": 1.14
+              },
+              "usage": 0.711
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "pass",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 5,
+              "passes": 5,
+              "share": 0.0434,
+              "successCount": 5,
+              "workers": 5
+            },
+            "now": {
+              "count": 1,
+              "passes": 1,
+              "share": 0.0476,
+              "successCount": 1,
+              "workers": 5
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": {
+          "counts": [
+            1
+          ],
+          "edges": [
+            95.32,
+            100
+          ]
+        },
+        "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 96.2,
+            "n": 1,
+            "pass": 1
+          }
+        ],
+        "samples": {
+          "durations": [
+            96.2
+          ],
+          "sampled": false
+        },
+        "slowest": [
+          {
+            "duration": 96.2,
+            "startedAt": "2026-12-02T21:41:53.270Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 29,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "the cart loads"
+            }
+          }
+        ],
+        "stats": {
+          "avg": 96.2,
+          "max": 96.2,
+          "min": 96.2,
+          "percentiles": {
+            "p50": 96.2,
+            "p90": 96.2,
+            "p95": 96.2,
+            "p99": 96.2
+          }
+        },
+        "statuses": {
+          "200": 1
+        },
+        "successCount": 1,
+        "testCount": 1,
+        "timeSources": {
+          "browser": 1,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 29,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "the cart loads"
+          }
+        ],
+        "ttfb": {
+          "otherP50": 0.5,
+          "p50": 95.7,
+          "p95": 95.7
+        }
+      },
+      "GET /api/products": {
+        "cold": null,
+        "count": 6,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 117.3,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.29,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0576,
+            "spread": 0.0662,
+            "threshold": 0.2524,
+            "typicalSpread": 0.0475,
+            "usualRangePct": 6
+          },
+          "checks": [
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 0,
+              "passed": true,
+              "rule": "errors",
+              "usage": 0
+            },
+            {
+              "actual": 0.6097,
+              "blocking": true,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 1,
+              "passed": false,
+              "rule": "nonSuccess",
+              "usage": 12.194
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "fail",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 30,
+              "passes": 5,
+              "share": 0.2608,
+              "successCount": 25,
+              "workers": 5
+            },
+            "now": {
+              "count": 6,
+              "passes": 1,
+              "share": 0.2857,
+              "successCount": 0,
+              "workers": 5
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [
+          {
+            "count": 6,
+            "p50": 10.7,
+            "p95": 12.6,
+            "status": 401
+          }
+        ],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": null,
+        "nonSuccessCount": 6,
+        "perPass": [],
+        "samples": {
+          "durations": [],
+          "sampled": false
+        },
+        "slowest": [],
+        "stats": null,
+        "statuses": {
+          "401": 6
+        },
+        "successCount": 0,
+        "testCount": 3,
+        "timeSources": {
+          "browser": 6,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 13,
+            "project": "chromium",
+            "sampleCount": 4,
+            "title": "the product list pages"
+          },
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 3,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "the shop loads"
+          },
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 8,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "prices come from the API"
+          }
+        ],
+        "ttfb": null
+      },
+      "GET /api/users/:id": {
+        "cold": {
+          "count": 1,
+          "durations": [
+            2.5
+          ],
+          "excluded": false,
+          "max": 2.5,
+          "ratio": 1,
+          "reason": "too-few-samples",
+          "test": {
+            "file": "tests/shop.spec.ts",
+            "line": 3,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "the shop loads"
+          },
+          "warmP50": 2.5
+        },
+        "count": 2,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 2.7,
+            "class": "rare",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.19,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0389,
+            "spread": 0.0332,
+            "threshold": 0.1705,
+            "typicalSpread": 0.0438,
+            "usualRangePct": 4
+          },
+          "checks": [
+            {
+              "actual": 2.5,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 2.5,
+                    "exceeded": false,
+                    "factor": 1.01,
+                    "limit": 53.2,
+                    "n": 2,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 53.2,
+              "n": 2,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": -0.2,
+                "exceeded": false,
+                "factor": 1.01,
+                "logRatio": -0.0854,
+                "normalized": 2.5,
+                "normalizedRatio": 0.93,
+                "ratio": 0.93
+              },
+              "usage": 0.047
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "pass",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 10,
+              "passes": 5,
+              "share": 0.0869,
+              "successCount": 10,
+              "workers": 5
+            },
+            "now": {
+              "count": 2,
+              "passes": 1,
+              "share": 0.0952,
+              "successCount": 2,
+              "workers": 5
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": {
+          "counts": [
+            2
+          ],
+          "edges": [
+            2.488,
+            2.61
+          ]
+        },
+        "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 2.5,
+            "n": 2,
+            "pass": 1
+          }
+        ],
+        "samples": {
+          "durations": [
+            2.5,
+            2.5
+          ],
+          "sampled": false
+        },
+        "slowest": [
+          {
+            "duration": 2.5,
+            "startedAt": "2026-12-02T21:41:52.148Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 3,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "the shop loads"
+            }
+          },
+          {
+            "duration": 2.5,
+            "startedAt": "2026-12-02T21:41:52.229Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 8,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "prices come from the API"
+            }
+          }
+        ],
+        "stats": {
+          "avg": 2.5,
+          "max": 2.5,
+          "min": 2.5,
+          "percentiles": {
+            "p50": 2.5,
+            "p90": 2.5,
+            "p95": 2.5,
+            "p99": 2.5
+          }
+        },
+        "statuses": {
+          "200": 2
+        },
+        "successCount": 2,
+        "testCount": 2,
+        "timeSources": {
+          "browser": 2,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 3,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "the shop loads"
+          },
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 8,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "prices come from the API"
+          }
+        ],
+        "ttfb": {
+          "otherP50": 0.8,
+          "p50": 1.8,
+          "p95": 1.8
+        }
+      },
+      "GET /app": {
+        "cold": {
+          "count": 1,
+          "durations": [
+            1.5
+          ],
+          "excluded": false,
+          "max": 1.5,
+          "ratio": 1.15,
+          "reason": "too-few-samples",
+          "test": {
+            "file": "tests/shop.spec.ts",
+            "line": 3,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "the shop loads"
+          },
+          "warmP50": 1.3
+        },
+        "count": 2,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 1.2,
+            "class": "rare",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.21,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0438,
+            "spread": 0.0438,
+            "threshold": 0.1919,
+            "typicalSpread": 0.0438,
+            "usualRangePct": 4
+          },
+          "checks": [
+            {
+              "actual": 1.4,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 1.4,
+                    "exceeded": false,
+                    "factor": 1.01,
+                    "limit": 51.7,
+                    "n": 2,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 51.7,
+              "n": 2,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 0.2,
+                "exceeded": false,
+                "factor": 1.01,
+                "logRatio": 0.1458,
+                "normalized": 1.4,
+                "normalizedRatio": 1.17,
+                "ratio": 1.17
+              },
+              "usage": 0.0271
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "pass",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 10,
+              "passes": 5,
+              "share": 0.0869,
+              "successCount": 10,
+              "workers": 5
+            },
+            "now": {
+              "count": 2,
+              "passes": 1,
+              "share": 0.0952,
+              "successCount": 2,
+              "workers": 5
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": {
+          "counts": [
+            1,
+            0,
+            0,
+            1
+          ],
+          "edges": [
+            1.271,
+            1.334,
+            1.399,
+            1.468,
+            1.54
+          ]
+        },
+        "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 1.4,
+            "n": 2,
+            "pass": 1
+          }
+        ],
+        "samples": {
+          "durations": [
+            1.3,
+            1.5
+          ],
+          "sampled": false
+        },
+        "slowest": [
+          {
+            "duration": 1.5,
+            "startedAt": "2026-12-02T21:41:52.144Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 3,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "the shop loads"
+            }
+          },
+          {
+            "duration": 1.3,
+            "startedAt": "2026-12-02T21:41:52.226Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 8,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "prices come from the API"
+            }
+          }
+        ],
+        "stats": {
+          "avg": 1.4,
+          "max": 1.5,
+          "min": 1.3,
+          "percentiles": {
+            "p50": 1.4,
+            "p90": 1.5,
+            "p95": 1.5,
+            "p99": 1.5
+          }
+        },
+        "statuses": {
+          "200": 2
+        },
+        "successCount": 2,
+        "testCount": 2,
+        "timeSources": {
+          "browser": 2,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 3,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "the shop loads"
+          },
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 8,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "prices come from the API"
+          }
+        ],
+        "ttfb": {
+          "otherP50": 0.9,
+          "p50": 0.5,
+          "p95": 0.6
+        }
+      },
+      "GET /page": {
+        "cold": {
+          "count": 1,
+          "durations": [
+            1
+          ],
+          "excluded": false,
+          "max": 1,
+          "ratio": 1.11,
           "reason": "too-few-samples",
           "test": {
             "file": "tests/shop.spec.ts",
             "line": 13,
             "project": "chromium",
             "repeatEachIndex": 0,
-            "title": "the cart loads"
+            "title": "the product list pages"
           },
-          "warmP50": 76
+          "warmP50": 0.9
         },
-        "count": 10,
+        "count": 3,
         "errorCount": 0,
         "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 0.9,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.16,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0336,
+            "spread": 0,
+            "threshold": 0.1472,
+            "typicalSpread": 0.0475,
+            "usualRangePct": 3
+          },
           "checks": [
             {
-              "actual": 76,
+              "actual": 0.9,
               "blocking": false,
-              "limit": 187,
-              "n": 10,
-              "observed": null,
-              "passed": true,
-              "rule": "maxMedian",
-              "usage": 0.4064,
-              "pass": 1,
               "confirmation": {
-                "status": "not-exceeded",
-                "required": 3,
                 "exceeded": 0,
                 "passes": [
                   {
-                    "pass": 1,
-                    "actual": 76,
-                    "limit": 187,
-                    "factor": null,
-                    "n": 10,
-                    "exceeded": false
+                    "actual": 0.9,
+                    "exceeded": false,
+                    "factor": 1.01,
+                    "limit": 51.4,
+                    "n": 3,
+                    "pass": 1
                   }
                 ],
-                "shard": null
-              }
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 51.4,
+              "n": 3,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 0,
+                "exceeded": false,
+                "factor": 1.01,
+                "logRatio": -0.0084,
+                "normalized": 0.9,
+                "normalizedRatio": 0.9,
+                "ratio": 0.9
+              },
+              "usage": 0.0175
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "pass",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 15,
+              "passes": 5,
+              "share": 0.1304,
+              "successCount": 15,
+              "workers": 5
+            },
+            "now": {
+              "count": 3,
+              "passes": 1,
+              "share": 0.1429,
+              "successCount": 3,
+              "workers": 5
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": {
+          "counts": [
+            3
+          ],
+          "edges": [
+            0,
+            1.049
+          ]
+        },
+        "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 0.9,
+            "n": 3,
+            "pass": 1
+          }
+        ],
+        "samples": {
+          "durations": [
+            0.9,
+            0.9,
+            1
+          ],
+          "sampled": false
+        },
+        "slowest": [
+          {
+            "duration": 1,
+            "startedAt": "2026-12-02T21:41:52.778Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 13,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "the product list pages"
+            }
+          },
+          {
+            "duration": 0.9,
+            "startedAt": "2026-12-02T21:41:52.865Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 21,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "prices refresh"
+            }
+          },
+          {
+            "duration": 0.9,
+            "startedAt": "2026-12-02T21:41:53.262Z",
+            "test": {
+              "file": "tests/shop.spec.ts",
+              "line": 29,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "the cart loads"
+            }
+          }
+        ],
+        "stats": {
+          "avg": 0.9,
+          "max": 1,
+          "min": 0.9,
+          "percentiles": {
+            "p50": 0.9,
+            "p90": 1,
+            "p95": 1,
+            "p99": 1
+          }
+        },
+        "statuses": {
+          "200": 3
+        },
+        "successCount": 3,
+        "testCount": 3,
+        "timeSources": {
+          "browser": 3,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 13,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "the product list pages"
+          },
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 21,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "prices refresh"
+          },
+          {
+            "file": "tests/shop.spec.ts",
+            "line": 29,
+            "project": "chromium",
+            "sampleCount": 1,
+            "title": "the cart loads"
+          }
+        ],
+        "ttfb": {
+          "otherP50": 0.7,
+          "p50": 0.2,
+          "p95": 0.3
+        }
+      },
+      "GET api/api/prices": {
+        "cold": {
+          "count": 1,
+          "durations": [
+            450.1
+          ],
+          "excluded": true,
+          "max": 450.1,
+          "ratio": 6.81,
+          "reason": null,
+          "test": {
+            "file": "tests/shop.spec.ts",
+            "line": 8,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "prices come from the API"
+          },
+          "warmP50": 66.1
+        },
+        "count": 6,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 65,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.19,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0393,
+            "spread": 0.0288,
+            "threshold": 0.1722,
+            "typicalSpread": 0.0475,
+            "usualRangePct": 4
+          },
+          "checks": [
+            {
+              "actual": 66.1,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 66.1,
+                    "exceeded": false,
+                    "factor": 1.01,
+                    "limit": 116,
+                    "n": 5,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 116,
+              "n": 5,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": 0.5,
+                "exceeded": false,
+                "factor": 1.01,
+                "logRatio": 0.0084,
+                "normalized": 65.5,
+                "normalizedRatio": 1.01,
+                "ratio": 1.02
+              },
+              "usage": 0.5698
             },
             {
               "actual": 0,
               "blocking": false,
               "limit": 0.05,
-              "n": 10,
+              "n": 6,
               "observed": 0,
               "passed": true,
               "rule": "errors",
@@ -243,7 +1363,7 @@
               "actual": 0,
               "blocking": false,
               "limit": 0.05,
-              "n": 10,
+              "n": 6,
               "observed": 0,
               "passed": true,
               "rule": "nonSuccess",
@@ -251,8 +1371,8 @@
             }
           ],
           "limits": {
-            "maxMedian": 187,
             "maxErrorRate": 0.05,
+            "maxMedian": null,
             "maxNonSuccessRate": 0.05
           },
           "muted": null,
@@ -262,251 +1382,21 @@
           "workload": {
             "base": {
               "count": 30,
-              "passes": 10,
-              "share": 0.25,
-              "successCount": 20,
-              "workers": 1
+              "passes": 5,
+              "share": 0.2608,
+              "successCount": 25,
+              "workers": 5
             },
             "now": {
-              "count": 10,
-              "passes": 10,
-              "share": 0.1,
-              "successCount": 10,
-              "workers": 1
-            },
-            "perPassRatio": 0.33,
-            "shifted": true
-          },
-          "baseline": null
-        },
-        "failedTimings": [],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": {
-          "counts": [
-            2,
-            2,
-            1,
-            0,
-            1,
-            1,
-            1,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            1
-          ],
-          "edges": [
-            64.94,
-            68.13,
-            71.48,
-            74.99,
-            78.67,
-            82.54,
-            86.6,
-            90.85,
-            95.32,
-            100,
-            104.9,
-            110.1,
-            115.5,
-            121.2,
-            127.1
-          ]
-        },
-        "nonSuccessCount": 0,
-        "samples": {
-          "durations": [
-            65.1,
-            66.1,
-            69.4,
-            71,
-            73,
-            79,
-            86.2,
-            88.3,
-            96.8,
-            126.7
-          ],
-          "sampled": false
-        },
-        "slowest": [
-          {
-            "duration": 126.7,
-            "startedAt": "2026-11-27T12:48:12.797Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 8,
-              "title": "the cart loads"
-            }
-          },
-          {
-            "duration": 96.8,
-            "startedAt": "2026-11-27T12:48:07.045Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 5,
-              "title": "the cart loads"
-            }
-          },
-          {
-            "duration": 88.3,
-            "startedAt": "2026-11-27T12:47:57.554Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "the cart loads"
-            }
-          }
-        ],
-        "stats": {
-          "avg": 82.2,
-          "max": 126.7,
-          "min": 65.1,
-          "percentiles": {
-            "p50": 76,
-            "p90": 99.8,
-            "p95": 113.2,
-            "p99": 124
-          }
-        },
-        "statuses": {
-          "200": 10
-        },
-        "successCount": 10,
-        "testCount": 1,
-        "timeSources": {
-          "browser": 10,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 13,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "the cart loads"
-          }
-        ],
-        "ttfb": {
-          "otherP50": 0.6,
-          "p50": 75.5,
-          "p95": 112.7
-        },
-        "perPass": []
-      },
-      "GET /api/cart/items": {
-        "cold": {
-          "count": 10,
-          "durations": [
-            83.1,
-            85.3,
-            86.2,
-            97.1,
-            78.6
-          ],
-          "excluded": false,
-          "max": 97.1,
-          "ratio": 1.13,
-          "reason": "too-few-samples",
-          "test": {
-            "file": "tests/shop.spec.ts",
-            "line": 13,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "the cart loads"
-          },
-          "warmP50": 85.9
-        },
-        "count": 10,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 85.9,
-              "blocking": false,
-              "limit": 193,
-              "n": 10,
-              "observed": null,
-              "passed": true,
-              "rule": "maxMedian",
-              "usage": 0.4451,
-              "pass": 1,
-              "confirmation": {
-                "status": "not-exceeded",
-                "required": 3,
-                "exceeded": 0,
-                "passes": [
-                  {
-                    "pass": 1,
-                    "actual": 85.9,
-                    "limit": 193,
-                    "factor": null,
-                    "n": 10,
-                    "exceeded": false
-                  }
-                ],
-                "shard": null
-              }
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 10,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 10,
-              "observed": 0,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0
-            }
-          ],
-          "limits": {
-            "maxMedian": 193,
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05
-          },
-          "muted": null,
-          "reason": null,
-          "result": "pass",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 10,
-              "passes": 10,
-              "share": 0.0833,
-              "successCount": 10,
-              "workers": 1
-            },
-            "now": {
-              "count": 10,
-              "passes": 10,
-              "share": 0.1,
-              "successCount": 10,
-              "workers": 1
+              "count": 6,
+              "passes": 1,
+              "share": 0.2857,
+              "successCount": 5,
+              "workers": 5
             },
             "perPassRatio": 1,
             "shifted": false
-          },
-          "baseline": null
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -514,1175 +1404,200 @@
         "histogram": {
           "counts": [
             1,
-            0,
-            0,
+            1,
             0,
             1,
             0,
-            4,
-            2,
-            1,
-            1
+            0,
+            2
           ],
           "edges": [
-            61.9,
-            64.94,
-            68.13,
-            71.48,
-            74.99,
-            78.67,
-            82.54,
-            86.6,
-            90.85,
-            95.32,
-            100
-          ]
-        },
-        "nonSuccessCount": 0,
-        "samples": {
-          "durations": [
-            62.4,
-            78.6,
-            83.1,
-            85.3,
-            85.5,
-            86.2,
-            88.1,
-            88.4,
-            92.2,
-            97.1
-          ],
-          "sampled": false
-        },
-        "slowest": [
-          {
-            "duration": 97.1,
-            "startedAt": "2026-11-27T12:48:03.273Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 3,
-              "title": "the cart loads"
-            }
-          },
-          {
-            "duration": 92.2,
-            "startedAt": "2026-11-27T12:48:10.904Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 7,
-              "title": "the cart loads"
-            }
-          },
-          {
-            "duration": 88.4,
-            "startedAt": "2026-11-27T12:48:08.971Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 6,
-              "title": "the cart loads"
-            }
-          }
-        ],
-        "stats": {
-          "avg": 84.7,
-          "max": 97.1,
-          "min": 62.4,
-          "percentiles": {
-            "p50": 85.9,
-            "p90": 92.7,
-            "p95": 94.9,
-            "p99": 96.7
-          }
-        },
-        "statuses": {
-          "200": 10
-        },
-        "successCount": 10,
-        "testCount": 1,
-        "timeSources": {
-          "browser": 10,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 13,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "the cart loads"
-          }
-        ],
-        "ttfb": {
-          "otherP50": 0.5,
-          "p50": 85.3,
-          "p95": 94.5
-        },
-        "perPass": []
-      },
-      "GET /api/products": {
-        "cold": null,
-        "count": 20,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0.8389,
-              "blocking": true,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 1,
-              "passed": false,
-              "rule": "nonSuccess",
-              "usage": 16.778
-            }
-          ],
-          "limits": {
-            "maxMedian": 247,
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05
-          },
-          "muted": null,
-          "reason": null,
-          "result": "fail",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.1666,
-              "successCount": 10,
-              "workers": 1
-            },
-            "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.2,
-              "successCount": 0,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          },
-          "baseline": null
-        },
-        "failedTimings": [
-          {
-            "count": 20,
-            "p50": 10,
-            "p95": 12.6,
-            "status": 401
-          }
-        ],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": null,
-        "nonSuccessCount": 20,
-        "samples": {
-          "durations": [],
-          "sampled": false
-        },
-        "slowest": [],
-        "stats": null,
-        "statuses": {
-          "401": 20
-        },
-        "successCount": 0,
-        "testCount": 2,
-        "timeSources": {
-          "browser": 20,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 3,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "the shop loads"
-          },
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 8,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "prices come from the API"
-          }
-        ],
-        "ttfb": null,
-        "perPass": []
-      },
-      "GET /api/users/:id": {
-        "cold": {
-          "count": 10,
-          "durations": [
-            2.3,
-            2.3,
-            2.2,
-            2.3,
-            2.3
-          ],
-          "excluded": true,
-          "max": 2.6,
-          "ratio": 1.24,
-          "reason": null,
-          "test": {
-            "file": "tests/shop.spec.ts",
-            "line": 3,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "the shop loads"
-          },
-          "warmP50": 2.1
-        },
-        "count": 20,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 2.1,
-              "blocking": false,
-              "limit": 103,
-              "n": 10,
-              "observed": null,
-              "passed": true,
-              "rule": "maxMedian",
-              "usage": 0.0204,
-              "pass": 1,
-              "confirmation": {
-                "status": "not-exceeded",
-                "required": 3,
-                "exceeded": 0,
-                "passes": [
-                  {
-                    "pass": 1,
-                    "actual": 2.1,
-                    "limit": 103,
-                    "factor": null,
-                    "n": 10,
-                    "exceeded": false
-                  }
-                ],
-                "shard": null
-              }
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0
-            }
-          ],
-          "limits": {
-            "maxMedian": 103,
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05
-          },
-          "muted": null,
-          "reason": null,
-          "result": "pass",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.1666,
-              "successCount": 10,
-              "workers": 1
-            },
-            "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.2,
-              "successCount": 10,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          },
-          "baseline": null
-        },
-        "failedTimings": [],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": {
-          "counts": [
-            2,
-            5,
-            3
-          ],
-          "edges": [
-            1.957,
-            2.054,
-            2.154,
-            2.26
-          ]
-        },
-        "nonSuccessCount": 0,
-        "samples": {
-          "durations": [
-            2,
-            2,
-            2.1,
-            2.1,
-            2.1,
-            2.1,
-            2.1,
-            2.2,
-            2.2,
-            2.2
-          ],
-          "sampled": false
-        },
-        "slowest": [
-          {
-            "duration": 2.2,
-            "startedAt": "2026-11-27T12:47:56.985Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 8,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "prices come from the API"
-            }
-          },
-          {
-            "duration": 2.2,
-            "startedAt": "2026-11-27T12:48:06.917Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 8,
-              "project": "chromium",
-              "repeatEachIndex": 5,
-              "title": "prices come from the API"
-            }
-          },
-          {
-            "duration": 2.2,
-            "startedAt": "2026-11-27T12:48:10.764Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 8,
-              "project": "chromium",
-              "repeatEachIndex": 7,
-              "title": "prices come from the API"
-            }
-          }
-        ],
-        "stats": {
-          "avg": 2.1,
-          "max": 2.2,
-          "min": 2,
-          "percentiles": {
-            "p50": 2.1,
-            "p90": 2.2,
-            "p95": 2.2,
-            "p99": 2.2
-          }
-        },
-        "statuses": {
-          "200": 20
-        },
-        "successCount": 10,
-        "testCount": 2,
-        "timeSources": {
-          "browser": 20,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 3,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "the shop loads"
-          },
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 8,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "prices come from the API"
-          }
-        ],
-        "ttfb": {
-          "otherP50": 0.5,
-          "p50": 1.6,
-          "p95": 1.6
-        },
-        "perPass": []
-      },
-      "GET /app": {
-        "cold": {
-          "count": 10,
-          "durations": [
-            1.1,
-            1.3,
-            1.2,
-            1.2,
-            1.2
-          ],
-          "excluded": true,
-          "max": 1.3,
-          "ratio": 1.63,
-          "reason": null,
-          "test": {
-            "file": "tests/shop.spec.ts",
-            "line": 3,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "the shop loads"
-          },
-          "warmP50": 0.8
-        },
-        "count": 20,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 0.8,
-              "blocking": false,
-              "limit": 101,
-              "n": 10,
-              "observed": null,
-              "passed": true,
-              "rule": "maxMedian",
-              "usage": 0.0079,
-              "pass": 1,
-              "confirmation": {
-                "status": "not-exceeded",
-                "required": 3,
-                "exceeded": 0,
-                "passes": [
-                  {
-                    "pass": 1,
-                    "actual": 0.8,
-                    "limit": 101,
-                    "factor": null,
-                    "n": 10,
-                    "exceeded": false
-                  }
-                ],
-                "shard": null
-              }
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0
-            }
-          ],
-          "limits": {
-            "maxMedian": 101,
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05
-          },
-          "muted": null,
-          "reason": null,
-          "result": "pass",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.1666,
-              "successCount": 10,
-              "workers": 1
-            },
-            "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.2,
-              "successCount": 10,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          },
-          "baseline": null
-        },
-        "failedTimings": [],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": {
-          "counts": [
-            10
-          ],
-          "edges": [
-            0,
-            1.049
-          ]
-        },
-        "nonSuccessCount": 0,
-        "samples": {
-          "durations": [
-            0.8,
-            0.8,
-            0.8,
-            0.8,
-            0.8,
-            0.8,
-            0.9,
-            0.9,
-            0.9,
-            0.9
-          ],
-          "sampled": false
-        },
-        "slowest": [
-          {
-            "duration": 0.9,
-            "startedAt": "2026-11-27T12:47:56.982Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 8,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "prices come from the API"
-            }
-          },
-          {
-            "duration": 0.9,
-            "startedAt": "2026-11-27T12:47:59.294Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 8,
-              "project": "chromium",
-              "repeatEachIndex": 1,
-              "title": "prices come from the API"
-            }
-          },
-          {
-            "duration": 0.9,
-            "startedAt": "2026-11-27T12:48:10.761Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 8,
-              "project": "chromium",
-              "repeatEachIndex": 7,
-              "title": "prices come from the API"
-            }
-          }
-        ],
-        "stats": {
-          "avg": 0.8,
-          "max": 0.9,
-          "min": 0.8,
-          "percentiles": {
-            "p50": 0.8,
-            "p90": 0.9,
-            "p95": 0.9,
-            "p99": 0.9
-          }
-        },
-        "statuses": {
-          "200": 20
-        },
-        "successCount": 10,
-        "testCount": 2,
-        "timeSources": {
-          "browser": 20,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 3,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "the shop loads"
-          },
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 8,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "prices come from the API"
-          }
-        ],
-        "ttfb": {
-          "otherP50": 0.6,
-          "p50": 0.2,
-          "p95": 0.3
-        },
-        "perPass": []
-      },
-      "GET /page": {
-        "cold": {
-          "count": 10,
-          "durations": [
-            0.9,
-            0.8,
-            0.8,
-            0.8,
-            0.8
-          ],
-          "excluded": false,
-          "max": 2.2,
-          "ratio": 2.44,
-          "reason": "too-few-samples",
-          "test": {
-            "file": "tests/shop.spec.ts",
-            "line": 13,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "the cart loads"
-          },
-          "warmP50": 0.9
-        },
-        "count": 10,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 0.9,
-              "blocking": false,
-              "limit": 101,
-              "n": 10,
-              "observed": null,
-              "passed": true,
-              "rule": "maxMedian",
-              "usage": 0.0089,
-              "pass": 1,
-              "confirmation": {
-                "status": "not-exceeded",
-                "required": 3,
-                "exceeded": 0,
-                "passes": [
-                  {
-                    "pass": 1,
-                    "actual": 0.9,
-                    "limit": 101,
-                    "factor": null,
-                    "n": 10,
-                    "exceeded": false
-                  }
-                ],
-                "shard": null
-              }
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 10,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 10,
-              "observed": 0,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0
-            }
-          ],
-          "limits": {
-            "maxMedian": 101,
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05
-          },
-          "muted": null,
-          "reason": null,
-          "result": "pass",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 10,
-              "passes": 10,
-              "share": 0.0833,
-              "successCount": 10,
-              "workers": 1
-            },
-            "now": {
-              "count": 10,
-              "passes": 10,
-              "share": 0.1,
-              "successCount": 10,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          },
-          "baseline": null
-        },
-        "failedTimings": [],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": {
-          "counts": [
-            9,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1
-          ],
-          "edges": [
-            0,
-            1.049,
-            1.101,
-            1.155,
-            1.212,
-            1.271,
-            1.334,
-            1.399,
-            1.468,
-            1.54,
-            1.616,
-            1.695,
-            1.778,
-            1.866,
-            1.957,
-            2.054,
-            2.154,
-            2.26
-          ]
-        },
-        "nonSuccessCount": 0,
-        "samples": {
-          "durations": [
-            0.7,
-            0.8,
-            0.8,
-            0.8,
-            0.8,
-            0.9,
-            0.9,
-            0.9,
-            0.9,
-            2.2
-          ],
-          "sampled": false
-        },
-        "slowest": [
-          {
-            "duration": 2.2,
-            "startedAt": "2026-11-27T12:48:12.790Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 8,
-              "title": "the cart loads"
-            }
-          },
-          {
-            "duration": 0.9,
-            "startedAt": "2026-11-27T12:47:57.548Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 0,
-              "title": "the cart loads"
-            }
-          },
-          {
-            "duration": 0.9,
-            "startedAt": "2026-11-27T12:48:07.039Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 13,
-              "project": "chromium",
-              "repeatEachIndex": 5,
-              "title": "the cart loads"
-            }
-          }
-        ],
-        "stats": {
-          "avg": 1,
-          "max": 2.2,
-          "min": 0.7,
-          "percentiles": {
-            "p50": 0.9,
-            "p90": 1,
-            "p95": 1.6,
-            "p99": 2.1
-          }
-        },
-        "statuses": {
-          "200": 10
-        },
-        "successCount": 10,
-        "testCount": 1,
-        "timeSources": {
-          "browser": 10,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/shop.spec.ts",
-            "line": 13,
-            "project": "chromium",
-            "sampleCount": 10,
-            "title": "the cart loads"
-          }
-        ],
-        "ttfb": {
-          "otherP50": 0.6,
-          "p50": 0.2,
-          "p95": 0.2
-        },
-        "perPass": []
-      },
-      "GET api/api/prices": {
-        "cold": {
-          "count": 10,
-          "durations": [
-            449.8,
-            74.4,
-            55.8,
-            60.9,
-            69.1
-          ],
-          "excluded": false,
-          "max": 449.8,
-          "ratio": 6.92,
-          "reason": "too-few-samples",
-          "test": {
-            "file": "tests/shop.spec.ts",
-            "line": 8,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "prices come from the API"
-          },
-          "warmP50": 65
-        },
-        "count": 10,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 65,
-              "blocking": false,
-              "limit": 163,
-              "n": 10,
-              "observed": null,
-              "passed": true,
-              "rule": "maxMedian",
-              "usage": 0.3988,
-              "pass": 1,
-              "confirmation": {
-                "status": "not-exceeded",
-                "required": 3,
-                "exceeded": 0,
-                "passes": [
-                  {
-                    "pass": 1,
-                    "actual": 65,
-                    "limit": 163,
-                    "factor": null,
-                    "n": 10,
-                    "exceeded": false
-                  }
-                ],
-                "shard": null
-              }
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 10,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 10,
-              "observed": 0,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0
-            }
-          ],
-          "limits": {
-            "maxMedian": 163,
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05
-          },
-          "muted": null,
-          "reason": null,
-          "result": "pass",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 10,
-              "passes": 10,
-              "share": 0.0833,
-              "successCount": 10,
-              "workers": 1
-            },
-            "now": {
-              "count": 10,
-              "passes": 10,
-              "share": 0.1,
-              "successCount": 10,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          },
-          "baseline": null
-        },
-        "failedTimings": [],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": {
-          "counts": [
-            2,
-            3,
-            0,
-            3,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1
-          ],
-          "edges": [
-            51.09,
             56.23,
+            59,
             61.9,
+            64.94,
             68.13,
+            71.48,
             74.99,
-            82.54,
-            90.85,
-            100,
-            110.1,
-            121.2,
-            133.4,
-            146.8,
-            161.6,
-            177.8,
-            195.7,
-            215.4,
-            237.1,
-            261,
-            287.3,
-            316.2,
-            348.1,
-            383.1,
-            421.7,
-            464.2
+            78.67
           ]
         },
         "nonSuccessCount": 0,
+        "perPass": [
+          {
+            "median": 66.1,
+            "n": 5,
+            "pass": 1
+          }
+        ],
         "samples": {
           "durations": [
-            52,
-            55.8,
-            58.1,
+            58.8,
             59,
-            60.9,
-            69.1,
-            70,
-            74.4,
-            75,
-            449.8
+            66.1,
+            75.2,
+            75.3
           ],
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 449.8,
-            "startedAt": "2026-11-27T12:47:57.016Z",
+            "duration": 75.3,
+            "startedAt": "2026-12-02T21:41:53.141Z",
             "test": {
               "file": "tests/shop.spec.ts",
-              "line": 8,
+              "line": 21,
               "project": "chromium",
               "repeatEachIndex": 0,
-              "title": "prices come from the API"
+              "title": "prices refresh"
             }
           },
           {
-            "duration": 75,
-            "startedAt": "2026-11-27T12:48:14.647Z",
+            "duration": 75.2,
+            "startedAt": "2026-12-02T21:41:52.872Z",
             "test": {
               "file": "tests/shop.spec.ts",
-              "line": 8,
+              "line": 21,
               "project": "chromium",
-              "repeatEachIndex": 9,
-              "title": "prices come from the API"
+              "repeatEachIndex": 0,
+              "title": "prices refresh"
             }
           },
           {
-            "duration": 74.4,
-            "startedAt": "2026-11-27T12:47:59.308Z",
+            "duration": 66.1,
+            "startedAt": "2026-12-02T21:41:53.070Z",
             "test": {
               "file": "tests/shop.spec.ts",
-              "line": 8,
+              "line": 21,
               "project": "chromium",
-              "repeatEachIndex": 1,
-              "title": "prices come from the API"
+              "repeatEachIndex": 0,
+              "title": "prices refresh"
             }
           }
         ],
         "stats": {
-          "avg": 102.4,
-          "max": 449.8,
-          "min": 52,
+          "avg": 66.9,
+          "max": 75.3,
+          "min": 58.8,
           "percentiles": {
-            "p50": 65,
-            "p90": 112.5,
-            "p95": 281.1,
-            "p99": 416.1
+            "p50": 66.1,
+            "p90": 75.3,
+            "p95": 75.3,
+            "p99": 75.3
           }
         },
         "statuses": {
-          "200": 10
+          "200": 6
         },
-        "successCount": 10,
-        "testCount": 1,
+        "successCount": 5,
+        "testCount": 2,
         "timeSources": {
-          "browser": 10,
+          "browser": 6,
           "node": 0
         },
         "topTests": [
           {
             "file": "tests/shop.spec.ts",
+            "line": 21,
+            "project": "chromium",
+            "sampleCount": 5,
+            "title": "prices refresh"
+          },
+          {
+            "file": "tests/shop.spec.ts",
             "line": 8,
             "project": "chromium",
-            "sampleCount": 10,
+            "sampleCount": 1,
             "title": "prices come from the API"
           }
         ],
         "ttfb": {
-          "otherP50": 0.6,
-          "p50": 64.5,
-          "p95": 280.4
-        },
-        "perPass": []
+          "otherP50": 0.5,
+          "p50": 65.6,
+          "p95": 74.8
+        }
       }
     },
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 1,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 7,
           "keys": 7,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
           "violations": 1,
-          "withBaseline": 0,
-          "lowSensitivity": 0,
-          "approximate": 0
+          "withBaseline": 6
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 1,
           "keys": 1,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
-          "withBaseline": 0,
-          "lowSensitivity": 0,
-          "approximate": 0
+          "withBaseline": 1
         }
       },
+      "environment": [
+        {
+          "applied": true,
+          "factor": 1.01,
+          "keys": 6,
+          "kind": "api",
+          "logFactor": 0.0084,
+          "medianLogRatio": 0.0084,
+          "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 5,
+            "run": 5
+          }
+        },
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 1,
+          "kind": "step",
+          "logFactor": 0,
+          "medianLogRatio": -1.6196,
+          "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 5,
+            "run": 5
+          }
+        }
+      ],
       "gateEnabled": true,
-      "status": "failed",
-      "environment": [],
-      "confirmation": {
-        "mode": "extra-passes",
-        "maxPasses": 2,
-        "passes": [],
-        "exceededInMainPass": 0,
-        "confirmed": 0,
-        "notConfirmed": 0,
-        "unresolved": 0,
-        "singlePass": 0
-      }
+      "status": "failed"
     },
-    "finishedAt": "2026-11-27T12:48:15.264Z",
+    "finishedAt": "2026-12-02T21:41:53.676Z",
     "host": {
       "arch": "arm64",
       "ci": false,
@@ -1697,21 +1612,21 @@
       {
         "label": "",
         "origin": "http://127.0.0.1:3000",
-        "requestCount": 90
+        "requestCount": 15
       },
       {
         "label": "api",
         "origin": "http://localhost:3001",
-        "requestCount": 10
+        "requestCount": 6
       }
     ],
     "passes": {
-      "completed": 10,
+      "completed": 1,
       "failed": [],
-      "planned": 10
+      "planned": 1
     },
     "playwright": {
-      "version": "1.57.0"
+      "version": "1.65.1"
     },
     "runConditions": {
       "overriddenSettings": [
@@ -1740,28 +1655,24 @@
           "role": "measured"
         }
       ],
-      "workers": 1
+      "workers": 5
     },
-    "runId": "2026-11-27T12-47-55-5aad",
+    "runId": "2026-12-02T21-41-51-878a",
     "schemaVersion": 6,
     "shards": null,
-    "startedAt": "2026-11-27T12:47:56.034Z",
+    "startedAt": "2026-12-02T21:41:51.395Z",
     "stepNormalization": "1ce40951042b97",
     "steps": {
       "open shop": {
         "cold": {
-          "count": 10,
+          "count": 1,
           "durations": [
-            18,
-            18,
-            19,
-            18,
-            17
+            41
           ],
-          "excluded": true,
-          "max": 19,
-          "ratio": 0.56,
-          "reason": null,
+          "excluded": false,
+          "max": 41,
+          "ratio": 1.11,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/shop.spec.ts",
             "line": 3,
@@ -1769,53 +1680,66 @@
             "repeatEachIndex": 0,
             "title": "the shop loads"
           },
-          "warmP50": 34
+          "warmP50": 37
         },
-        "count": 20,
+        "count": 2,
         "errorCount": 0,
         "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 197,
+            "class": "rare",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 5,
+            "shrunkSpread": 0.0033,
+            "spread": 0.0033,
+            "threshold": 0.0953,
+            "typicalSpread": 0.0033,
+            "usualRangePct": 0
+          },
           "checks": [
             {
-              "actual": 34,
+              "actual": 39,
               "blocking": false,
-              "limit": 347,
-              "n": 10,
-              "observed": null,
-              "passed": true,
-              "rule": "maxMedian",
-              "usage": 0.098,
-              "pass": 1,
               "confirmation": {
-                "status": "not-exceeded",
-                "required": 3,
                 "exceeded": 0,
                 "passes": [
                   {
-                    "pass": 1,
-                    "actual": 34,
-                    "limit": 347,
-                    "factor": null,
-                    "n": 10,
-                    "exceeded": false
+                    "actual": 39,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 247,
+                    "n": 2,
+                    "pass": 1
                   }
                 ],
-                "shard": null
-              }
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 247,
+              "n": 2,
+              "observed": null,
+              "pass": 1,
               "passed": true,
-              "rule": "errors",
-              "usage": 0
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": -158,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": -1.6196,
+                "normalized": 39,
+                "normalizedRatio": 0.2,
+                "ratio": 0.2
+              },
+              "usage": 0.1579
             }
           ],
           "limits": {
-            "maxMedian": 347,
             "maxErrorRate": 0.05,
+            "maxMedian": null,
             "maxNonSuccessRate": null
           },
           "muted": null,
@@ -1824,23 +1748,22 @@
           "thresholdSource": "file",
           "workload": {
             "base": {
-              "count": 20,
-              "passes": 10,
+              "count": 10,
+              "passes": 5,
               "share": 1,
               "successCount": 10,
-              "workers": 1
+              "workers": 5
             },
             "now": {
-              "count": 20,
-              "passes": 10,
+              "count": 2,
+              "passes": 1,
               "share": 1,
-              "successCount": 10,
-              "workers": 1
+              "successCount": 2,
+              "workers": 5
             },
             "perPassRatio": 1,
             "shifted": false
-          },
-          "baseline": null
+          }
         },
         "failedTimings": [],
         "fromFailedTests": 0,
@@ -1849,51 +1772,13 @@
           "counts": [
             1,
             0,
-            3,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            2,
-            4
+            1
           ],
           "edges": [
-            12.71,
-            13.34,
-            13.99,
-            14.68,
-            15.4,
-            16.16,
-            16.95,
-            17.78,
-            18.66,
-            19.57,
-            20.54,
-            21.54,
-            22.6,
-            23.71,
-            24.88,
-            26.1,
-            27.38,
-            28.73,
-            30.14,
-            31.62,
-            33.18,
-            34.81,
-            36.52
+            36.52,
+            38.31,
+            40.19,
+            42.17
           ]
         },
         "location": {
@@ -1901,95 +1786,82 @@
           "line": 10
         },
         "nonSuccessCount": null,
+        "perPass": [
+          {
+            "median": 39,
+            "n": 2,
+            "pass": 1
+          }
+        ],
         "samples": {
           "durations": [
-            13,
-            14,
-            14,
-            14,
-            34,
-            34,
-            35,
-            36,
-            36,
-            36
+            37,
+            41
           ],
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 36,
-            "startedAt": "2026-11-27T12:48:03.112Z",
+            "duration": 41,
+            "startedAt": "2026-12-02T21:41:52.142Z",
             "test": {
               "file": "tests/shop.spec.ts",
-              "line": 8,
+              "line": 3,
               "project": "chromium",
-              "repeatEachIndex": 3,
-              "title": "prices come from the API"
+              "repeatEachIndex": 0,
+              "title": "the shop loads"
             }
           },
           {
-            "duration": 36,
-            "startedAt": "2026-11-27T12:48:08.812Z",
+            "duration": 37,
+            "startedAt": "2026-12-02T21:41:52.224Z",
             "test": {
               "file": "tests/shop.spec.ts",
               "line": 8,
               "project": "chromium",
-              "repeatEachIndex": 6,
-              "title": "prices come from the API"
-            }
-          },
-          {
-            "duration": 36,
-            "startedAt": "2026-11-27T12:48:12.647Z",
-            "test": {
-              "file": "tests/shop.spec.ts",
-              "line": 8,
-              "project": "chromium",
-              "repeatEachIndex": 8,
+              "repeatEachIndex": 0,
               "title": "prices come from the API"
             }
           }
         ],
         "stats": {
-          "avg": 26.6,
-          "max": 36,
-          "min": 13,
+          "avg": 39,
+          "max": 41,
+          "min": 37,
           "percentiles": {
-            "p50": 34,
-            "p90": 36,
-            "p95": 36,
-            "p99": 36
+            "p50": 39,
+            "p90": 40.6,
+            "p95": 40.8,
+            "p99": 41
           }
         },
         "statuses": {
-          "ok": 20
+          "ok": 2
         },
         "stepErrorsFromFailedTests": 0,
-        "successCount": 10,
+        "successCount": 2,
         "testCount": 2,
         "timeSources": {
           "browser": 0,
-          "node": 20
+          "node": 2
         },
         "topTests": [
           {
             "file": "tests/shop.spec.ts",
             "line": 3,
             "project": "chromium",
-            "sampleCount": 10,
+            "sampleCount": 1,
             "title": "the shop loads"
           },
           {
             "file": "tests/shop.spec.ts",
             "line": 8,
             "project": "chromium",
-            "sampleCount": 10,
+            "sampleCount": 1,
             "title": "prices come from the API"
           }
         ],
-        "ttfb": null,
-        "perPass": []
+        "ttfb": null
       }
     },
     "suite": {
@@ -2001,63 +1873,32 @@
       "tests": [
         {
           "errorCount": 0,
-          "executions": 10,
-          "file": "tests/shop.spec.ts",
-          "keyCount": 3,
-          "line": 13,
-          "maxRequestMs": 126.7,
-          "project": "chromium",
-          "requestCount": 30,
-          "title": "the cart loads",
-          "topKeys": [
-            {
-              "count": 10,
-              "key": "GET /api/cart/items",
-              "totalMs": 846.9
-            },
-            {
-              "count": 10,
-              "key": "GET /api/cart",
-              "totalMs": 821.6
-            },
-            {
-              "count": 10,
-              "key": "GET /page",
-              "totalMs": 9.7
-            }
-          ],
-          "totalMs": 1678.2,
-          "violatedKeyCount": 0,
-          "violatedKeys": []
-        },
-        {
-          "errorCount": 0,
-          "executions": 10,
+          "executions": 1,
           "file": "tests/shop.spec.ts",
           "keyCount": 4,
           "line": 8,
-          "maxRequestMs": 449.8,
+          "maxRequestMs": 450.1,
           "project": "chromium",
-          "requestCount": 40,
+          "requestCount": 4,
           "title": "prices come from the API",
           "topKeys": [
             {
-              "count": 10,
+              "count": 1,
               "key": "GET api/api/prices",
-              "totalMs": 1024.1
+              "totalMs": 450.1
             },
             {
-              "count": 10,
+              "count": 1,
               "key": "GET /api/users/:id",
-              "totalMs": 21.1
+              "totalMs": 2.5
             },
             {
-              "count": 10,
+              "count": 1,
               "key": "GET /app",
-              "totalMs": 8.4
+              "totalMs": 1.3
             }
           ],
-          "totalMs": 1053.6,
+          "totalMs": 453.9,
           "violatedKeyCount": 1,
           "violatedKeys": [
             "GET /api/products"
@@ -2065,32 +1906,117 @@
         },
         {
           "errorCount": 0,
-          "executions": 10,
+          "executions": 1,
+          "file": "tests/shop.spec.ts",
+          "keyCount": 2,
+          "line": 21,
+          "maxRequestMs": 75.3,
+          "project": "chromium",
+          "requestCount": 6,
+          "title": "prices refresh",
+          "topKeys": [
+            {
+              "count": 5,
+              "key": "GET api/api/prices",
+              "totalMs": 334.4
+            },
+            {
+              "count": 1,
+              "key": "GET /page",
+              "totalMs": 0.9
+            }
+          ],
+          "totalMs": 335.3,
+          "violatedKeyCount": 0,
+          "violatedKeys": []
+        },
+        {
+          "errorCount": 0,
+          "executions": 1,
+          "file": "tests/shop.spec.ts",
+          "keyCount": 3,
+          "line": 29,
+          "maxRequestMs": 96.2,
+          "project": "chromium",
+          "requestCount": 3,
+          "title": "the cart loads",
+          "topKeys": [
+            {
+              "count": 1,
+              "key": "GET /api/cart/items",
+              "totalMs": 96.2
+            },
+            {
+              "count": 1,
+              "key": "GET /api/cart",
+              "totalMs": 74.1
+            },
+            {
+              "count": 1,
+              "key": "GET /page",
+              "totalMs": 0.9
+            }
+          ],
+          "totalMs": 171.2,
+          "violatedKeyCount": 0,
+          "violatedKeys": []
+        },
+        {
+          "errorCount": 0,
+          "executions": 1,
           "file": "tests/shop.spec.ts",
           "keyCount": 3,
           "line": 3,
-          "maxRequestMs": 2.6,
+          "maxRequestMs": 2.5,
           "project": "chromium",
-          "requestCount": 30,
+          "requestCount": 3,
           "title": "the shop loads",
           "topKeys": [
             {
-              "count": 10,
+              "count": 1,
               "key": "GET /api/users/:id",
-              "totalMs": 22.2
+              "totalMs": 2.5
             },
             {
-              "count": 10,
+              "count": 1,
               "key": "GET /app",
-              "totalMs": 11.9
+              "totalMs": 1.5
             },
             {
-              "count": 10,
+              "count": 1,
               "key": "GET /api/products",
               "totalMs": 0
             }
           ],
-          "totalMs": 34.1,
+          "totalMs": 4,
+          "violatedKeyCount": 1,
+          "violatedKeys": [
+            "GET /api/products"
+          ]
+        },
+        {
+          "errorCount": 0,
+          "executions": 1,
+          "file": "tests/shop.spec.ts",
+          "keyCount": 2,
+          "line": 13,
+          "maxRequestMs": 1,
+          "project": "chromium",
+          "requestCount": 5,
+          "title": "the product list pages",
+          "topKeys": [
+            {
+              "count": 1,
+              "key": "GET /page",
+              "totalMs": 1
+            },
+            {
+              "count": 4,
+              "key": "GET /api/products",
+              "totalMs": 0
+            }
+          ],
+          "totalMs": 1,
           "violatedKeyCount": 1,
           "violatedKeys": [
             "GET /api/products"
@@ -2103,31 +2029,31 @@
           "requestCount": 4,
           "requests": [
             {
-              "duration": 0.9,
+              "duration": 1.3,
               "key": "GET /app",
-              "offset": 47,
+              "offset": 32,
               "status": "200"
             },
             {
-              "duration": 2.2,
+              "duration": 2.5,
               "key": "GET /api/users/:id",
-              "offset": 50,
+              "offset": 35,
               "status": "200"
             },
             {
               "duration": null,
               "key": "GET /api/products",
-              "offset": 50,
+              "offset": 35,
               "status": "401"
             },
             {
-              "duration": 449.8,
+              "duration": 450.1,
               "key": "GET api/api/prices",
-              "offset": 81,
+              "offset": 68,
               "status": "200"
             }
           ],
-          "spanMs": 530.8,
+          "spanMs": 518.1,
           "test": {
             "file": "tests/shop.spec.ts",
             "line": 8,
@@ -2135,78 +2061,174 @@
             "repeatEachIndex": 0,
             "title": "prices come from the API"
           },
-          "totalMs": 452.9
+          "totalMs": 453.9
         },
         {
           "omitted": 0,
-          "requestCount": 3,
+          "requestCount": 6,
           "requests": [
             {
-              "duration": 2.2,
+              "duration": 0.9,
               "key": "GET /page",
-              "offset": 47,
+              "offset": 32,
               "status": "200"
             },
             {
-              "duration": 62.4,
-              "key": "GET /api/cart/items",
-              "offset": 54,
+              "duration": 75.2,
+              "key": "GET api/api/prices",
+              "offset": 39,
               "status": "200"
             },
             {
-              "duration": 126.7,
-              "key": "GET /api/cart",
-              "offset": 54,
+              "duration": 59,
+              "key": "GET api/api/prices",
+              "offset": 116,
+              "status": "200"
+            },
+            {
+              "duration": 58.8,
+              "key": "GET api/api/prices",
+              "offset": 177,
+              "status": "200"
+            },
+            {
+              "duration": 66.1,
+              "key": "GET api/api/prices",
+              "offset": 237,
+              "status": "200"
+            },
+            {
+              "duration": 75.3,
+              "key": "GET api/api/prices",
+              "offset": 308,
               "status": "200"
             }
           ],
-          "spanMs": 180.7,
+          "spanMs": 383.3,
           "test": {
             "file": "tests/shop.spec.ts",
-            "line": 13,
+            "line": 21,
             "project": "chromium",
-            "repeatEachIndex": 8,
-            "title": "the cart loads"
+            "repeatEachIndex": 0,
+            "title": "prices refresh"
           },
-          "totalMs": 191.3
+          "totalMs": 335.3
         },
         {
           "omitted": 0,
           "requestCount": 3,
           "requests": [
             {
-              "duration": 1.2,
-              "key": "GET /app",
-              "offset": 148,
+              "duration": 0.9,
+              "key": "GET /page",
+              "offset": 37,
               "status": "200"
             },
             {
-              "duration": 2.6,
+              "duration": 74.1,
+              "key": "GET /api/cart",
+              "offset": 45,
+              "status": "200"
+            },
+            {
+              "duration": 96.2,
+              "key": "GET /api/cart/items",
+              "offset": 45,
+              "status": "200"
+            }
+          ],
+          "spanMs": 141.2,
+          "test": {
+            "file": "tests/shop.spec.ts",
+            "line": 29,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "the cart loads"
+          },
+          "totalMs": 171.2
+        },
+        {
+          "omitted": 0,
+          "requestCount": 3,
+          "requests": [
+            {
+              "duration": 1.5,
+              "key": "GET /app",
+              "offset": 123,
+              "status": "200"
+            },
+            {
+              "duration": 2.5,
               "key": "GET /api/users/:id",
-              "offset": 151,
+              "offset": 127,
               "status": "200"
             },
             {
               "duration": null,
               "key": "GET /api/products",
-              "offset": 151,
+              "offset": 127,
               "status": "401"
             }
           ],
-          "spanMs": 153.6,
+          "spanMs": 129.5,
           "test": {
             "file": "tests/shop.spec.ts",
             "line": 3,
             "project": "chromium",
-            "repeatEachIndex": 8,
+            "repeatEachIndex": 0,
             "title": "the shop loads"
           },
-          "totalMs": 3.8
+          "totalMs": 4
+        },
+        {
+          "omitted": 0,
+          "requestCount": 5,
+          "requests": [
+            {
+              "duration": 1,
+              "key": "GET /page",
+              "offset": 46,
+              "status": "200"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/products",
+              "offset": 54,
+              "status": "401"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/products",
+              "offset": 66,
+              "status": "401"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/products",
+              "offset": 76,
+              "status": "401"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/products",
+              "offset": 88,
+              "status": "401"
+            }
+          ],
+          "spanMs": 88,
+          "test": {
+            "file": "tests/shop.spec.ts",
+            "line": 13,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "the product list pages"
+          },
+          "totalMs": 1
         }
       ]
     },
     "tests": {
-      "expected": 50,
+      "expected": 7,
       "flaky": 0,
       "skipped": 0,
       "status": "passed",
@@ -2220,53 +2242,23 @@
           ],
           "coldSamples": 1,
           "derivation": {
+            "fallbackSpread": 0.2,
+            "frequentMinSamplesPerPass": 3,
             "margins": {
-              "apdex": {
-                "absolute": 0.05,
-                "smallSampleAbsolute": 0.1
-              },
               "errors": {
                 "add": 0.02,
                 "factor": 1.5,
                 "min": 0.05
               },
-              "median": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
               "nonSuccess": {
                 "add": 0.02,
                 "factor": 1.5,
                 "min": 0.05
-              },
-              "p99": {
-                "minGapMs": 50,
-                "minGapRelative": 0.1,
-                "relative": 0.2
-              },
-              "percentile": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
-              "wilson": {
-                "add": 0.02,
-                "factor": 1.5,
-                "max": 0.15,
-                "min": 0.03,
-                "smallSampleMin": 0.1
               }
             },
-            "smallSampleN": 20,
-            "t": {
-              "max": 2000,
-              "medianFactor": 2,
-              "min": 500
-            }
+            "preset": "normal"
           },
           "env": null,
-          "evaluatedPercentile": "p95",
           "host": {
             "arch": "arm64",
             "ci": false,
@@ -2275,21 +2267,23 @@
             "platform": "darwin"
           },
           "normalization": "12dbfe36924852",
-          "playwrightVersion": "1.57.0",
-          "sourcePasses": 10,
-          "sourceRunId": "2026-11-27T12-46-56-fe0e",
-          "sourceRunStartedAt": "2026-11-27T12:46:56.917Z",
-          "sourceSampleCount": 80,
+          "playwrightVersion": "1.65.1",
+          "shards": 1,
+          "sourcePasses": 5,
+          "sourceRunId": "2026-12-02T21-41-15-9909",
+          "sourceRunStartedAt": "2026-12-02T21:41:15.524Z",
+          "sourceSampleCount": 105,
           "tool": {
             "name": "playwright-performance-regression",
-            "version": "1.0.1"
-          }
+            "version": "1.1.1"
+          },
+          "workers": 5
         },
         "kind": "api",
+        "legacy": null,
         "path": "pw-perf-thresholds.json",
         "status": "loaded",
-        "unseenKeys": [],
-        "legacy": null
+        "unseenKeys": []
       },
       {
         "generated": {
@@ -2298,48 +2292,18 @@
           ],
           "coldSamples": 1,
           "derivation": {
+            "fallbackSpread": 0.2,
+            "frequentMinSamplesPerPass": 3,
             "margins": {
-              "apdex": {
-                "absolute": 0.05,
-                "smallSampleAbsolute": 0.1
-              },
               "errors": {
                 "add": 0.02,
                 "factor": 1.5,
                 "min": 0.05
-              },
-              "median": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
-              "p99": {
-                "minGapMs": 50,
-                "minGapRelative": 0.1,
-                "relative": 0.2
-              },
-              "percentile": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
-              "wilson": {
-                "add": 0.02,
-                "factor": 1.5,
-                "max": 0.15,
-                "min": 0.03,
-                "smallSampleMin": 0.1
               }
             },
-            "smallSampleN": 20,
-            "t": {
-              "max": 10000,
-              "medianFactor": 2,
-              "min": 1000
-            }
+            "preset": "normal"
           },
           "env": null,
-          "evaluatedPercentile": "p95",
           "host": {
             "arch": "arm64",
             "ci": false,
@@ -2348,38 +2312,40 @@
             "platform": "darwin"
           },
           "normalization": "1ce40951042b97",
-          "playwrightVersion": "1.57.0",
-          "sourcePasses": 10,
-          "sourceRunId": "2026-11-27T12-46-56-fe0e",
-          "sourceRunStartedAt": "2026-11-27T12:46:56.917Z",
+          "playwrightVersion": "1.65.1",
+          "shards": 1,
+          "sourcePasses": 5,
+          "sourceRunId": "2026-12-02T21-41-15-9909",
+          "sourceRunStartedAt": "2026-12-02T21:41:15.524Z",
           "sourceSampleCount": 10,
           "tool": {
             "name": "playwright-performance-regression",
-            "version": "1.0.1"
-          }
+            "version": "1.1.1"
+          },
+          "workers": 5
         },
         "kind": "step",
+        "legacy": null,
         "path": "pw-perf-thresholds.steps.json",
         "status": "loaded",
-        "unseenKeys": [],
-        "legacy": null
+        "unseenKeys": []
       }
     ],
     "tool": {
       "name": "playwright-performance-regression",
-      "version": "1.0.1"
+      "version": "1.1.1"
     },
     "toolErrors": [],
     "warnings": [
       {
         "code": "STATS_COLD_SLOW",
         "hint": "The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.",
-        "message": "1 key is much slower on the first call (cold start): GET api/api/prices 450 ms vs warm p50 65 ms (×6.9)."
+        "message": "1 key is much slower on the first call (cold start): GET api/api/prices 450 ms vs warm p50 66 ms (×6.8)."
       },
       {
         "code": "THRESHOLDS_ENTRY_NOT_TIMED",
         "hint": "Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key when its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later).",
-        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/products (20 × 401)."
+        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/products (6 × 401)."
       },
       {
         "code": "THRESHOLDS_WORKLOAD_SHIFT",
