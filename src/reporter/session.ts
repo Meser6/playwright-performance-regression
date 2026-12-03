@@ -66,7 +66,12 @@ import {
   parseSampleBatch,
   schemaIssueToIssue,
 } from '../core/schema/index.ts';
-import { addKeyedApiRequest, addKeyedRequest, resultId } from '../core/stats/index.ts';
+import {
+  addKeyedApiRequest,
+  addKeyedRequest,
+  resultId,
+  trafficIssues,
+} from '../core/stats/index.ts';
 import type { TestMeta } from '../core/stats/index.ts';
 import type { Aggregates } from '../core/stats/index.ts';
 import {
@@ -1428,6 +1433,8 @@ export class RunSession {
     );
     const pending = this.pendingWarning();
     if (pending !== null) warnings.push(pending);
+    // Mocked responses and long polling, right after the pending requests (09-REQ-66).
+    warnings.push(...trafficIssues(aggregates.endpoints, aggregates.routed));
     const tests = this.testsResult(result.status);
     const assessment = assessRun({ tests, maxFailures: this.maxFailures }, cfg.gate);
     warnings.push(...assessment.warnings);
@@ -1992,6 +1999,8 @@ export class RunSession {
       ...aggregates.issues,
       ...detectKeyExplosion(Object.keys(aggregates.endpoints)),
       ...this.steps.issues(Object.keys(aggregates.steps)),
+      // A check is where mocks and long polling show up first (04-REQ-52, 09-REQ-66).
+      ...trafficIssues(aggregates.endpoints, aggregates.routed),
     ];
     // An unset baseURL is reported only by a check (03-REQ-21).
     const unset = baseUrls

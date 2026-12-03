@@ -77,11 +77,20 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   this was decided" and an approximate usual time. `docs/configuration.md` links each internal
   option to the section that explains it, and the FAQ points to the page.
 - **Troubleshooting by symptom.** [docs/troubleshooting.md](docs/troubleshooting.md) starts with
-  12 symptoms as a QA sees them ("The run is red (exit code 2)", "A slowdown was not confirmed",
+  13 symptoms as a QA sees them ("The run is red (exit code 2)", "A slowdown was not confirmed",
   "Everything got slower", "Tests fail only in a confirmation pass", "Nothing was measured", …),
   each with what you see, why it happens, what to check and links to its codes. The code sections
   follow in alphabetical order, with a `Symptom:` link back; their anchors, used by the `Docs:`
   links, are unchanged. The FAQ and the 101 page link to the symptoms.
+- **Warnings for mocked responses and long polling.** Responses answered by `page.route()`
+  (`route.fulfill()`, `routeFromHAR`, `route.fetch()` followed by `route.fulfill()`) are recognised
+  by their browser timing (no request was sent; Chromium and WebKit) and named with
+  `COLLECTOR_RESPONSES_MOCKED`, with the number of mocked responses per endpoint, so a HAR replay
+  that mixes with real calls of the same endpoint shows up. An endpoint pending at the end of the
+  test in at least half of its calls gets `COLLECTOR_LONG_POLLING`. Both require action (exclude
+  the URL with `measure.exclude`), appear in `PW_PERF_MODE=check`, test and thresholds runs, and
+  change no result, entry or file format; troubleshooting has a new symptom "A mocked or
+  never-ending endpoint is measured".
 
 ### Changed
 
