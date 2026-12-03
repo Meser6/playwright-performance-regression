@@ -226,8 +226,7 @@
         "keepReporters": [],
         "overrideSlowMo": false,
         "passes": {
-          "test": 5,
-          "thresholds": 10
+          "thresholds": 5
         }
       },
       "thresholds": {
@@ -1619,8 +1618,7 @@
         "keepReporters": [],
         "overrideSlowMo": false,
         "passes": {
-          "test": 5,
-          "thresholds": 10
+          "thresholds": 5
         }
       },
       "thresholds": {

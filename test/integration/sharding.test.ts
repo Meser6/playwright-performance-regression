@@ -82,11 +82,12 @@ function collect(to: string, ...from: string[]): void {
 
 describe('17 sharded runs', () => {
   test(
-    '17-AC-01 17-AC-08 a shard of examples/with-setup writes its shard file with both passes, no report',
+    '17-AC-01 17-AC-08 a shard of examples/with-setup writes its shard file with all passes, no report',
     async () => {
       const dir = harness.copy('with-setup', join(ROOT, 'examples'));
+      // A thresholds run: only it has a number of passes since 2.0 (D-61).
       const run = await harness.run(dir, {
-        env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '2' },
+        env: { PW_PERF_MODE: 'thresholds', PW_PERF_PASSES: '3' },
         args: ['--shard=1/2'],
       });
       expect(run.status, run.output).toBe(0);
@@ -94,13 +95,13 @@ describe('17 sharded runs', () => {
         passes: { completed: number };
         entries: unknown[];
       };
-      expect(file.passes.completed).toBe(2);
+      expect(file.passes.completed).toBe(3);
       expect(file.entries.length).toBeGreaterThan(0);
       expect(run.outcome?.exitCode).toBe(0);
       expect(run.report).toBeNull();
       expect(existsSync(join(dir, REPORTS, 'junit.xml'))).toBe(false);
       expect(existsSync(join(dir, 'pw-perf-thresholds.json'))).toBe(false);
-      expect(run.output).toContain('pw-perf · measurement run · shard 1/2');
+      expect(run.output).toContain('pw-perf · thresholds run · shard 1/2');
       expect(run.output).toContain(
         'Next: when all 2 shards are done, run PW_PERF_MODE=merge npx pw-perf in the merge job',
       );
@@ -114,7 +115,7 @@ describe('17 sharded runs', () => {
     async () => {
       const dir = clone('empty');
       const run = await harness.run(dir, {
-        env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '1' },
+        env: { PW_PERF_MODE: 'test' },
         args: ['--shard=3/3'],
       });
       const file = JSON.parse(readFileSync(join(dir, REPORTS, 'shard-3-of-3.json'), 'utf8')) as {
@@ -140,7 +141,7 @@ describe('17 sharded runs', () => {
           [s2, '2/2'],
         ] as const) {
           const run = await harness.run(dir, {
-            env: { PW_PERF_MODE: mode, PW_PERF_PASSES: '3' },
+            env: { PW_PERF_MODE: mode, ...(mode === 'thresholds' ? { PW_PERF_PASSES: '3' } : {}) },
             args: [`--shard=${shard}`],
           });
           expect(run.status, run.output).toBe(0);
@@ -196,9 +197,10 @@ describe('17 sharded runs', () => {
       expect(merged.shards?.total).toBe(2);
       expect(merged.shards?.list.map((s) => s.index)).toEqual([1, 2]);
       expect(merged.endpoints['GET /api/a']?.evaluation.result).toBe('fail');
-      // 17-AC-11: the shared key has one cold sample per shard and pass (08-REQ-41).
-      expect(merged.passes.planned).toBe(3);
-      expect(merged.endpoints['GET /api/shared']?.cold?.count).toBe(2 * 3);
+      // 17-AC-11: the shared key has one cold sample per shard in the main pass (08-REQ-41); a
+      // measurement run plans 1 pass (D-61), its confirmation passes only confirm (09-REQ-49).
+      expect(merged.passes.planned).toBe(1);
+      expect(merged.endpoints['GET /api/shared']?.cold?.count).toBe(2);
       expect(readFileSync(join(m, REPORTS, 'report.html'), 'utf8')).toContain(
         '<h3 id="shards-h">Shards</h3>',
       );

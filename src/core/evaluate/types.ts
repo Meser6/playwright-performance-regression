@@ -1,4 +1,5 @@
 // Types of the evaluation (09, chapter 10).
+import type { WorkersCause } from './workers.ts';
 import type { SchemaIssue } from '../schema/index.ts';
 import type { ConfirmationOptions, ShardTimeChecks } from './confirmation.ts';
 import type {
@@ -63,6 +64,8 @@ export interface EvaluateOptions {
   passes?: number;
   /** Effective workers of the run (09-REQ-40); default 1. */
   workers?: number;
+  /** Why the workers may differ from the baseline (09-REQ-45, 01-REQ-44); default: no cause known. */
+  workersCause?: WorkersCause;
   /**
    * 09-REQ-49, 09-REQ-52: run.confirm and the passes used as confirmation (the extra passes of a
    * test run, passes 2 and 3 of a thresholds run, 09-REQ-15).

@@ -1,10 +1,9 @@
 {
-  "name": "esm-ts with answers other than the defaults: typed test command, @perf, 3 passes, loose preset (no CI file, 04-D-53)",
+  "name": "esm-ts with answers other than the defaults: typed test command, @perf, loose preset (no CI file, 04-D-53)",
   "input": {
     "project": "init-esm-ts",
     "answers": {
       "scope": "tagged",
-      "passesTest": 3,
       "measure": "all",
       "preset": "loose",
       "command": "npm run e2e -- --grep \"@smoke\"",

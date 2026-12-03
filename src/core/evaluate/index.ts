@@ -1,5 +1,7 @@
 // Evaluation of keys, gate policy and exit outcome (09).
 export { allowedViolations, dueChecks, evaluate } from './evaluate.ts';
+export { workersDifferWarning } from './workers.ts';
+export type { WorkersCause } from './workers.ts';
 export {
   confirmationLabel,
   confirmationMode,

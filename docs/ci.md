@@ -123,8 +123,8 @@ step, or leave it: GitLab only warns about a missing file, Jenkins and Azure acc
 
 ## Sharded runs
 
-A measurement run uses one worker and repeats the tests in passes, so a large suite can take
-hours. When it no longer fits the time limit of a job (or the night), split it across machines
+A thresholds run repeats the tests in passes and a measurement run may repeat them to confirm a
+slowdown, so a large suite can take hours. When it no longer fits the time limit of a job (or the night), split it across machines
 with Playwright's `--shard=i/n`, as you would a regular run, and add a merge job:
 
 1. **Shard jobs** run your usual test command with `PW_PERF_MODE` and `--shard=i/n`. Each shard

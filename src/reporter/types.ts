@@ -88,8 +88,8 @@ export interface ReporterIo {
     configDir: string,
     configFile: string | undefined,
   ): { name: string; source: 'package' | 'config' } | null;
-  /** A path in the temporary directory (04-REQ-49). */
-  tempPath(name: string): string;
+  /** Removes a directory of the temporary directory with its files (04-REQ-49). */
+  removeTempDirSync(name: string): void;
   /** Text of a file, null when missing (pass files, 02-REQ-36). */
   readTextFile(path: string): Promise<string | null>;
   /** Text of a file, null when missing or unreadable (previous report, 04-REQ-66). */

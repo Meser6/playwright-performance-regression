@@ -39,7 +39,7 @@ const browsers: PlaywrightTestConfig = {
 };
 
 describe('planPerfRun: run limits and artifacts', () => {
-  test('04-AC-16 sets workers 1, repeatEach 1, maxFailures 0, globalTimeout 0, keeps retries and turns artifacts off (04-REQ-33, D-38)', () => {
+  test('04-AC-16 keeps workers, sets repeatEach 1, maxFailures 0, globalTimeout 0, keeps retries and turns artifacts off (04-REQ-33, D-38, D-61)', () => {
     const { config } = plan({
       workers: 4,
       retries: 2,
@@ -50,7 +50,7 @@ describe('planPerfRun: run limits and artifacts', () => {
       projects: [{ name: 'chromium', workers: 2, retries: 1, use: { trace: 'retain-on-failure' } }],
     });
     expect(config).toMatchObject({
-      workers: 1,
+      workers: 4,
       retries: 2,
       repeatEach: 1,
       maxFailures: 0,
@@ -77,6 +77,16 @@ describe('planPerfRun: run limits and artifacts', () => {
     expect(plan(browsers)).toEqual(first);
   });
 
+  test('04-AC-74 the workers of the baseline replace those of the config (01-REQ-44, D-61)', () => {
+    const baseline = plan({ workers: 6, projects: [{ name: 'a' }] }, { workers: 3 });
+    expect(baseline.config.workers).toBe(3);
+    expect(baseline.runConditions.overridden).toEqual(['workers']);
+    const same = plan({ workers: 3, projects: [{ name: 'a' }] }, { workers: 3 });
+    expect(same.runConditions.overridden).toEqual([]);
+    const none = plan({ workers: 6, projects: [{ name: 'a' }] }, { workers: null });
+    expect(none.config.workers).toBe(6);
+  });
+
   test('lists the settings it changed, for the info line of the reporter (01-REQ-37)', () => {
     expect(plan({ workers: 1, projects: [{ name: 'a' }] }).runConditions.overridden).toEqual([]);
     expect(
@@ -87,15 +97,7 @@ describe('planPerfRun: run limits and artifacts', () => {
         use: { video: 'retain-on-failure', screenshot: 'only-on-failure' },
         projects: [{ name: 'a', repeatEach: 2, use: { trace: { mode: 'on' } } }],
       }).runConditions.overridden,
-    ).toEqual([
-      'workers',
-      'repeatEach',
-      'maxFailures',
-      'globalTimeout',
-      'trace',
-      'video',
-      'screenshot',
-    ]);
+    ).toEqual(['repeatEach', 'maxFailures', 'globalTimeout', 'trace', 'video', 'screenshot']);
     // Values equal to what perf mode needs are not changes; retries stay from the config (D-38).
     expect(
       plan({
@@ -202,7 +204,7 @@ describe('planPerfRun: measured projects (04-REQ-18, D-44)', () => {
   test('a config without projects is one default project, always measurable (01-REQ-10)', () => {
     const result = plan({ workers: 2, testDir: 'e2e', use: { browserName: 'webkit' } });
     expect(result.measuredProjects).toEqual(['']);
-    expect(result.config).toMatchObject({ testDir: 'e2e', workers: 1, repeatEach: 1 });
+    expect(result.config).toMatchObject({ testDir: 'e2e', workers: 2, repeatEach: 1 });
     expect(result.config.retries).toBeUndefined();
     expect(result.config.projects).toBeUndefined();
   });

@@ -259,6 +259,11 @@ describe('evaluation of a pass (08-REQ-55, 08-REQ-56)', () => {
     expect(passExceedance(1180, 905, 0.7304, lnF, 50).ratio).toBe(1.3);
   });
 
+  test('08-REQ-56 a center of 0 ms gives finite ratios: the denominator is LOG_FLOOR_MS', () => {
+    expect(passExceedance(0, 0, 0.1, 0, 50)).toMatchObject({ ratio: 0, normalizedRatio: 0 });
+    expect(passExceedance(0.4, 0, 0.1, 0, 50)).toMatchObject({ ratio: 0.4, exceeded: false });
+  });
+
   test('08-AC-30 run 2: export with K = 1 exceeded', () => {
     expect(passExceedance(3900, 1500, 0.4599, 0.0538, 50)).toMatchObject({
       limit: 2507.2,

@@ -3,7 +3,11 @@ import { definePerfConfig } from '../../../../dist/config.js';
 const out = process.env.INTEGRATION_OUT ?? 'out';
 
 export default definePerfConfig({
-  run: { passes: { test: 5, thresholds: 5 } },
+  run: { passes: { thresholds: 5 } },
+  // FAILED_SHARE: gate.maxFailedTestShare of the run (09-REQ-24); one pass has only 4 tests.
+  ...(process.env.FAILED_SHARE === undefined
+    ? {}
+    : { gate: { maxFailedTestShare: Number(process.env.FAILED_SHARE) } }),
   report: { dir: `${out}/reports/pw-perf` },
   thresholds: { dir: process.env.THRESHOLDS_DIR ?? out },
   // GATE_WARN_ONLY=1: violations only warn. Thresholds derived from a few milliseconds of a local

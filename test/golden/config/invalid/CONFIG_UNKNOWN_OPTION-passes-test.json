@@ -1,0 +1,5 @@
+{
+  "name": "run.passes.test is removed in 2.0 (03-REQ-23, D-61)",
+  "input": { "run": { "passes": { "test": 5 } } },
+  "expected": { "code": "CONFIG_UNKNOWN_OPTION", "paths": ["run.passes.test"] }
+}

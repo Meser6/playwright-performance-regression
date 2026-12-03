@@ -43,7 +43,12 @@ import {
   suggestCommand,
   userCommand,
 } from '../core/report/index.ts';
-import { estimateText, msPerTest, randomHostIssue, startEstimate } from '../core/check/index.ts';
+import {
+  estimateText,
+  randomHostIssue,
+  scaledMsPerTest,
+  startEstimate,
+} from '../core/check/index.ts';
 import type { CommandContext, PerfMode, WrittenFile } from '../core/report/index.ts';
 import { StepRecorder } from './steps.ts';
 import { writeJunitFile } from './junit.ts';
@@ -76,19 +81,20 @@ import { colorEnabled, paint } from '../console/color.ts';
 import { nextLine, outcomeLine } from '../console/outcome-line.ts';
 import { formatCheckSummary } from '../console/check-summary.ts';
 import { asciiTerminal } from '../console/box.ts';
-import { formatStartBanner } from '../console/start-banner.ts';
+import { formatStartBanner, workersRow } from '../console/start-banner.ts';
 import { formatSummary } from '../console/summary.ts';
 import { formatThresholdsDiff } from '../console/thresholds-diff.ts';
 import { renderHtmlReport } from '../html/index.ts';
 import {
   DEFAULT_MAX_TESTS,
-  checkStateFileName,
+  checkStateDirName,
   generateRunId,
   passCommand,
   passesOverride,
   readModeState,
   runShape,
   scriptEnv,
+  hasWorkersFlag,
   testArgsFromArgv,
   testFilters,
   writeModeState,
@@ -181,6 +187,8 @@ export interface RunSettings {
   toolErrors: Issue[];
   /** withPerf() got the package config; false checks for CONFIG_FILE_NOT_PASSED (03-REQ-29). */
   perfConfigPassed?: boolean;
+  /** Workers from the baseline found by withPerf() (01-REQ-44); absent without it. */
+  workers?: RegisteredState['workers'];
 }
 
 /**
@@ -205,6 +213,7 @@ export function runSettings(
       warnings: [...registered.warnings],
       toolErrors: [],
       perfConfigPassed: registered.perfConfigPassed ?? true,
+      ...(registered.workers === undefined ? {} : { workers: registered.workers }),
     };
   }
   const read = readModeState(env);
@@ -216,7 +225,6 @@ export function runSettings(
     ...(mode.confirm === undefined ? {} : { confirm: mode.confirm }),
     ...(mode.env === undefined ? {} : { env: mode.env }),
     ...(mode.thresholdsDir === undefined ? {} : { thresholdsDir: mode.thresholdsDir }),
-    ...(mode.minSamples === undefined ? {} : { minSamples: mode.minSamples }),
   });
   if (!resolved.ok) throw new Error('the default package config is not valid');
   return {
@@ -365,10 +373,15 @@ export class RunSession {
     return this.settings.mode.mode === 'check';
   }
 
-  /** Passes of the run (D-39): one in a check, N of PW_PERF_PASS=k/N in passes 2…N. */
+  /**
+   * Passes of the run (D-39): one in a check, N of PW_PERF_PASS=k/N in passes 2…N; a thresholds
+   * run has run.passes.thresholds, a test run one planned pass (D-61) and, in a confirmation pass,
+   * the main pass plus the confirmation passes.
+   */
   private get passes(): number {
     if (this.check) return 1;
-    return this.settings.mode.pass?.total ?? this.settings.config.run.passes[this.mode];
+    const planned = this.mode === 'thresholds' ? this.settings.config.run.passes.thresholds : 1;
+    return this.settings.mode.pass?.total ?? planned;
   }
 
   /** thresholds.method.confirmationPasses of the preset (10-REQ-23). */
@@ -377,27 +390,16 @@ export class RunSession {
   }
 
   /**
-   * A test run with one planned pass and run.confirm: exceedances of the main pass start extra
-   * confirmation passes (04-REQ-76, 09-REQ-49).
+   * A test run with run.confirm: exceedances of the main pass start confirmation passes
+   * (04-REQ-76, 09-REQ-49).
    */
   private get confirmsInExtraPasses(): boolean {
-    return (
-      !this.check &&
-      this.mode === 'test' &&
-      this.settings.config.run.confirm &&
-      this.settings.config.run.passes.test === 1
-    );
+    return !this.check && this.mode === 'test' && this.settings.config.run.confirm;
   }
 
-  /** This process is a confirmation pass of a test run (04-REQ-76): after the planned passes. */
+  /** This process is a confirmation pass of a test run (04-REQ-76): every pass after the main one. */
   private get isConfirmationPass(): boolean {
-    const pass = this.settings.mode.pass;
-    return (
-      !this.check &&
-      this.mode === 'test' &&
-      pass !== undefined &&
-      pass.index > this.settings.config.run.passes.test
-    );
+    return !this.check && this.mode === 'test' && this.settings.mode.pass !== undefined;
   }
 
   /** Number of this pass, from 1 (04-REQ-64). */
@@ -578,7 +580,7 @@ export class RunSession {
     const text = this.host.io.readTextFileSync(path);
     if (text === null) return null;
     const parsed = parseRunReport(text, path);
-    return parsed.ok ? msPerTest(parsed.value) : null;
+    return parsed.ok ? scaledMsPerTest(parsed.value, this.conditions.workers) : null;
   }
 
   /** The start banner (04-REQ-65). */
@@ -610,6 +612,18 @@ export class RunSession {
             ? { confirmation: 'off' as const }
             : {}),
         maxTests: this.settings.mode.maxTests ?? DEFAULT_MAX_TESTS,
+        workers: workersRow({
+          mode: this.settings.mode.mode,
+          workers: this.conditions.workers,
+          ...(this.settings.workers === undefined
+            ? {}
+            : {
+                baseline: this.settings.workers.baseline,
+                legacy: this.settings.workers.legacy,
+                cores: this.settings.workers.cores,
+              }),
+          flag: hasWorkersFlag(testArgsFromArgv(this.host.argv)),
+        }),
         estimate: this.check
           ? null
           : startEstimate({
@@ -620,12 +634,16 @@ export class RunSession {
                 ? { confirmationPasses: this.maxConfirmationPasses }
                 : {}),
             }),
-        // 17-REQ-25: a run without shards estimated above 2 hours could be split.
+        // 17-REQ-25: a run without shards estimated above 2 hours could be split; with
+        // confirmation the time with every confirmation pass counts (D-61).
         long:
           !this.check &&
           this.shard === null &&
           lastMs !== null &&
-          tests * this.passes * lastMs > LONG_RUN_MS,
+          tests *
+            (this.confirmsInExtraPasses ? 1 + this.maxConfirmationPasses : this.passes) *
+            lastMs >
+            LONG_RUN_MS,
         shard: this.shard,
         report: this.check
           ? null
@@ -1434,6 +1452,10 @@ export class RunSession {
       startedAt: this.startedAt.toISOString(),
       passes: this.completedPasses,
       workers: this.conditions.workers,
+      workersCause: {
+        flag: hasWorkersFlag(testArgsFromArgv(this.host.argv)),
+        cores: this.settings.workers?.cores ?? null,
+      },
       confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
       ...(this.merging !== null && this.mode === 'test'
         ? {
@@ -1881,12 +1903,10 @@ export class RunSession {
         evaluation: { status: 'error', gateEnabled: false },
       };
     }
-    // The state file of the test selection (04-REQ-49).
+    // The state directory of the test selection (04-REQ-49).
     if (this.settings.mode.runId !== undefined) {
       try {
-        this.host.io.removeFileSync(
-          this.host.io.tempPath(checkStateFileName(this.settings.mode.runId)),
-        );
+        this.host.io.removeTempDirSync(checkStateDirName(this.settings.mode.runId));
       } catch {
         // A left-over file in the temporary directory is harmless.
       }
@@ -2077,7 +2097,8 @@ export class RunSession {
           toolErrors: collapseIssues(toolErrors),
           estimate: estimateText({
             tests: c.selected,
-            passesTest: this.settings.mode.passes ?? cfg.run.passes.test,
+            workers: this.conditions.workers,
+            confirmationPasses: cfg.run.confirm ? this.maxConfirmationPasses : null,
             passesThresholds: cfg.run.passes.thresholds,
             meanMs,
             setupMs: c.setupMs,

@@ -1,5 +1,5 @@
 // The start banner of a perf-mode run (04-REQ-65, uwaga #36): mode, projects, tests × passes,
-// estimate, report path and a tip, as a table without a header row and with the title in its top
+// workers and their source (D-61), estimate, report path and a tip, as a table without a header row and with the title in its top
 // edge (09-REQ-27, 09-D-24). Pure.
 import { table } from './box.ts';
 import { plural } from './text.ts';
@@ -20,6 +20,8 @@ export interface StartBannerInput {
   confirmation?: number | 'off';
   /** Check: PW_PERF_MAX_TESTS. */
   maxTests?: number;
+  /** The Workers row (04-REQ-65, D-61): yellow when it differs from the baseline. */
+  workers?: { text: string; differs: boolean };
   /** Estimate value; null leaves the row out (check). */
   estimate: string | null;
   /** Path of the report, or null when nothing is written (check). */
@@ -30,6 +32,55 @@ export interface StartBannerInput {
   long?: boolean;
   /** --shard=i/n of the run (17-REQ-04), or null. */
   shard?: { current: number; total: number } | null;
+}
+
+/** What the Workers row knows (04-REQ-65): the effective workers and where they come from. */
+export interface WorkersSource {
+  mode: 'test' | 'thresholds' | 'check';
+  /** FullConfig.workers. */
+  workers: number;
+  /** W_b from withPerf() (01-REQ-44); null without a number; undefined without withPerf(). */
+  baseline?: number | null;
+  /** The thresholds file is from 1.x (W_b 1, D-62). */
+  legacy?: boolean;
+  /** CPU cores of this machine (R), when known. */
+  cores?: number;
+  /** --workers or -j in the arguments of Playwright (04-REQ-61). */
+  flag: boolean;
+}
+
+/**
+ * The value of the Workers row (04-REQ-65): `3 (as in the thresholds run)`, `4 (thresholds run: 8;
+ * 4 CPU cores here)`, `6 (--workers; thresholds run: 3)`, `6 (thresholds run: 3)`, `5 (Playwright
+ * config; no thresholds yet)`, `1 (thresholds from 1.x were measured on 1 worker)`, in a thresholds
+ * run `5 (Playwright config)` or `6 (--workers)`. `differs`: not the number of the baseline.
+ */
+export function workersRow(source: WorkersSource): { text: string; differs: boolean } {
+  const n = String(source.workers);
+  const own = source.flag ? '--workers' : 'Playwright config';
+  if (source.mode === 'thresholds' || source.baseline === undefined) {
+    return { text: `${n} (${own})`, differs: false };
+  }
+  const baseline = source.baseline;
+  if (baseline === null) return { text: `${n} (${own}; no thresholds yet)`, differs: false };
+  if (baseline === source.workers) {
+    return {
+      text:
+        source.legacy === true
+          ? `${n} (thresholds from 1.x were measured on 1 worker)`
+          : `${n} (as in the thresholds run)`,
+      differs: false,
+    };
+  }
+  const b = String(baseline);
+  if (source.flag) return { text: `${n} (--workers; thresholds run: ${b})`, differs: true };
+  if (source.cores !== undefined && source.workers === source.cores && source.cores < baseline) {
+    return {
+      text: `${n} (thresholds run: ${b}; ${plural(source.cores, 'CPU core')} here)`,
+      differs: true,
+    };
+  }
+  return { text: `${n} (thresholds run: ${b})`, differs: true };
 }
 
 const TITLES: Record<StartBannerInput['mode'], string> = {
@@ -67,6 +118,8 @@ export function formatStartBanner(
       `${plural(input.tests, 'test')} × ${plural(input.passes, 'pass', 'passes')} = ${plural(input.tests * input.passes, 'test run')}`,
     ]);
   }
+  const workersRow = rows.length;
+  if (input.workers !== undefined) rows.push(['Workers', input.workers.text]);
   if (input.estimate !== null) rows.push(['Estimate', input.estimate]);
   rows.push(['Report', input.report ?? 'no files are written']);
   const split = 'split it across machines with --shard (docs/ci.md)';
@@ -85,7 +138,11 @@ export function formatStartBanner(
       { header: '', style: 'bold' },
       { header: '', flex: true, minWidth: 10 },
     ],
-    rows.map((cells) => ({ cells })),
+    rows.map((cells, i) =>
+      i === workersRow && input.workers?.differs === true
+        ? { cells, cellStyles: [undefined, 'yellow'] }
+        : { cells },
+    ),
     {
       ...opts,
       border: 'cyan',

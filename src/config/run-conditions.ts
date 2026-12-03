@@ -16,6 +16,11 @@ export interface PerfRunInput {
   grep?: string | null;
   /** run.overrideSlowMo (03-REQ-27, D-45): slowMo 0 in every measured project. */
   overrideSlowMo?: boolean;
+  /**
+   * Global workers from the baseline (01-REQ-44, D-61); null or absent: the workers of the config
+   * stay (thresholds run, no baseline).
+   */
+  workers?: number | null;
 }
 
 export interface PerfRunPlan<T> {
@@ -166,13 +171,14 @@ function overriddenSettings(
   config: Config,
   kept: readonly Project[],
   slowMoOverridden: boolean,
+  workers: number | null,
 ): string[] {
   const scopes: { use?: Use }[] = [config, ...kept];
   const repeatChanged = [config, ...kept].some(
     (scope) => scope.repeatEach !== undefined && scope.repeatEach !== 1,
   );
   const changed: [string, boolean][] = [
-    ['workers', config.workers !== 1],
+    ['workers', workers !== null && config.workers !== workers],
     ['repeatEach', repeatChanged],
     ['maxFailures', positive(config.maxFailures)],
     ['globalTimeout', positive(config.globalTimeout)],
@@ -187,9 +193,10 @@ function overriddenSettings(
 
 /**
  * The Playwright config of a perf mode run (01, chapter 4.4): every project (the test command
- * selects them, 04-REQ-18), one worker, every test once per pass (repeatEach 1, D-39), retries
- * from the config (D-38), artifacts off, no run limits, filtered reporters plus the package
- * reporter; with run.overrideSlowMo, slowMo 0 in every measured project (03-REQ-27).
+ * selects them, 04-REQ-18), the workers of the baseline or of the config (04-REQ-77, D-61), every
+ * test once per pass (repeatEach 1, D-39), retries from the config (D-38), artifacts off, no run
+ * limits, filtered reporters plus the package reporter; with run.overrideSlowMo, slowMo 0 in every
+ * measured project (03-REQ-27).
  */
 export function planPerfRun<T extends PlaywrightTestConfig>(
   config: T,
@@ -200,9 +207,10 @@ export function planPerfRun<T extends PlaywrightTestConfig>(
   const measured = measurableProjects(projects);
   const { reporters, removed, replaced } = planReporters(source.reporter, input);
 
+  const workers = input.workers ?? null;
   const result: Config = {
     ...source,
-    workers: 1,
+    ...(workers === null ? {} : { workers }),
     maxFailures: 0,
     globalTimeout: 0,
     use: artifactsOff(source.use),
@@ -245,7 +253,7 @@ export function planPerfRun<T extends PlaywrightTestConfig>(
       config: result as T,
       measuredProjects: measured,
       runConditions: {
-        overridden: overriddenSettings(source, kept, slowMoOverridden),
+        overridden: overriddenSettings(source, kept, slowMoOverridden, workers),
         removedReporters: removed,
         replacedReporters: replaced,
       },

@@ -255,8 +255,9 @@ export default withPerf(defineConfig({ /* your config */ }), perfConfig);
   default list, spread \`perfDefaults\` as in the example above.
 - URL patterns may be \`RegExp\` objects and \`keys.keyBuilder\` may be a function only in a
   TypeScript or JavaScript config; a JSON config uses \`{ "regex": "...", "flags": "..." }\`.
-- \`PW_PERF_ENV\` overrides \`run.env\`, and \`PW_PERF_PASSES\` overrides \`run.passes.test\` or
-  \`run.passes.thresholds\` for the current mode (see [Running](cli.md)).
+- \`PW_PERF_ENV\` overrides \`run.env\`, and \`PW_PERF_PASSES\` overrides \`run.passes.thresholds\`
+  in a thresholds run (see [Running](cli.md)). A measurement run has 1 pass and up to 2
+  confirmation passes, without an option.
 - An invalid config stops the run before any test with a list of all problems; see
   [Troubleshooting](troubleshooting.md).
 `;

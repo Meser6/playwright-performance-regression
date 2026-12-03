@@ -1,38 +1,40 @@
 // Test selection of a check (04-REQ-49): the first test of each file of the measured projects
-// runs, up to PW_PERF_MAX_TESTS tests; the others are skipped before their body. The counters
-// live in a state file in the temporary directory (one worker, written synchronously, survives a
-// worker restart); without a run id they live in the memory of the worker.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+// runs, up to PW_PERF_MAX_TESTS tests; the others are skipped before their body. With several
+// workers (D-61) the state is a directory in the temporary directory: a test takes its file and
+// then a slot of the limit by creating marker files exclusively (flag wx), which is atomic
+// between processes and survives a worker restart. Without a run id the state lives in the
+// memory of the worker.
+import { mkdirSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkStateFileName } from '../mode/index.ts';
+import { checkStateDirName } from '../mode/index.ts';
 
-interface CheckState {
-  /** project + NUL + file of every file with a test that ran. */
-  files: string[];
-  ran: number;
+const memory = { files: new Set<string>(), ran: 0 };
+
+/** `<tmpdir>/playwright-performance-regression-<runId>.check/` (04-REQ-49). */
+export function checkStateDir(runId: string): string {
+  return join(tmpdir(), checkStateDirName(runId));
 }
 
-let memory: CheckState = { files: [], ran: 0 };
-
-/** `<tmpdir>/playwright-performance-regression-<runId>.check.json` (04-REQ-49). */
-export function checkStatePath(runId: string): string {
-  return join(tmpdir(), checkStateFileName(runId));
-}
-
-function load(path: string | null): CheckState {
-  if (path === null) return memory;
-  try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Partial<CheckState>;
-    return { files: Array.isArray(parsed.files) ? parsed.files : [], ran: Number(parsed.ran ?? 0) };
-  } catch {
-    return { files: [], ran: 0 };
+/** FNV-1a of the text as 8 hex digits: a file name for the marker of a test file. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
   }
+  return h.toString(16).padStart(8, '0');
 }
 
-function save(path: string | null, state: CheckState): void {
-  if (path === null) memory = state;
-  else writeFileSync(path, JSON.stringify(state));
+/** Creates `path` only when it does not exist; true when this call created it. */
+function claim(path: string): boolean {
+  try {
+    closeSync(openSync(path, 'wx'));
+    return true;
+  } catch (error) {
+    if ((error as { code?: string }).code === 'EEXIST') return false;
+    throw error;
+  }
 }
 
 /**
@@ -45,15 +47,20 @@ export function checkRunsTest(
   project: string,
   file: string,
 ): boolean {
-  const path = runId === undefined ? null : checkStatePath(runId);
-  const state = load(path);
   const id = `${project}\u0000${file}`;
-  if (state.ran >= maxTests || state.files.includes(id)) return false;
-  save(path, { files: [...state.files, id], ran: state.ran + 1 });
-  return true;
-}
-
-/** Removes the state file after the run (04-REQ-49). */
-export function removeCheckState(runId: string): void {
-  rmSync(checkStatePath(runId), { force: true });
+  if (runId === undefined) {
+    if (memory.ran >= maxTests || memory.files.has(id)) return false;
+    memory.files.add(id);
+    memory.ran += 1;
+    return true;
+  }
+  const dir = checkStateDir(runId);
+  mkdirSync(dir, { recursive: true });
+  // The length keeps two files with the same hash apart in practice; one more file would only
+  // skip a test, never run one too many.
+  if (!claim(join(dir, `file-${hash(id)}-${String(id.length)}`))) return false;
+  for (let k = 1; k <= maxTests; k += 1) {
+    if (claim(join(dir, `slot-${String(k)}`))) return true;
+  }
+  return false;
 }

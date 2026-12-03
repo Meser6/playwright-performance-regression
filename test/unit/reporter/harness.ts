@@ -101,16 +101,16 @@ export function registered(
   mode: PerfModeState,
   measured: string[] = ['chromium'],
 ): RegisteredState {
-  // One pass unless a test asks for more (D-39): passes 2…N start processes.
-  const withPasses = {
-    ...input,
-    run: { ...input.run, passes: { test: 1, thresholds: 1, ...input.run?.passes } },
-  };
-  const resolved = resolveConfig(withPasses, {
+  const resolved = resolveConfig(input, {
     mode: mode.mode === 'check' ? 'test' : mode.mode,
     ...(mode.env === undefined ? {} : { env: mode.env }),
   });
   if (!resolved.ok) throw new Error(JSON.stringify(resolved.issues));
+  // One thresholds pass unless a test asks for more (D-39): passes 2…N start processes. Below the
+  // minimum of 3 (03-REQ-23) only in these unit tests; the report snapshot keeps the default.
+  if (input.run?.passes?.thresholds === undefined) {
+    resolved.value.config.run.passes.thresholds = 1;
+  }
   return {
     config: resolved.value.config,
     snapshot: resolved.value.snapshot,

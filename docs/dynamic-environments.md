@@ -32,7 +32,7 @@ Things to know:
 - API tests (the `request` fixture) are measured when they import the wrapped `test`; their keys
   have the prefix `request` (see [faq.md](faq.md#are-requests-from-the-request-fixture-measured)).
 - Run the measurement in its own CI job, not in the job of the functional tests: it runs the tests
-  several times on one worker.
+  several times.
 
 On Windows prefix the command with `npx cross-env`; see [Running](cli.md#windows).
 

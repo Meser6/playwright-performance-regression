@@ -2,8 +2,9 @@
 
 ## Why does the run take so long?
 
-A measurement run executes every measured test several times (5 by default, 10 in a thresholds
-run) in a single worker, so tests do not compete for the backend and the timings are comparable.
+A thresholds run executes every measured test several times (5 passes by default), and a
+measurement run repeats a slower one up to twice to confirm it; both use the same number of
+workers, so the load on the backend and the timings are comparable.
 Measure a representative subset: tag tests with `@perf` and run
 `PW_PERF_MODE=test npx playwright test --grep @perf`, or select projects with `--project`. See [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure).
 
@@ -50,7 +51,7 @@ Each check needs a minimum number of successful samples per key: 5 for the media
 rate, 20 for p95, Apdex and the slow share, 100 for p99. Endpoints called once by one test get
 only as many samples as passes. Keys below a minimum are not failed; the summary counts them
 as "checked by median only (few samples)" or "skipped (too few samples)". To get more checks on important endpoints, measure more tests
-that call them or raise the passes (`run.passes`, `PW_PERF_PASSES`). The arithmetic is in
+that call them. The arithmetic is in
 [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure).
 
 ## My mocked routes show up as endpoints

@@ -6,6 +6,7 @@ import {
   diffCountsText,
   diffMarker,
   skippedReasonText,
+  workersChangeText,
 } from '../core/types/index.ts';
 import type { KeyDiff, ThresholdsDiff } from '../core/types/index.ts';
 import { table } from './box.ts';
@@ -71,6 +72,9 @@ function fileLines(
   const listed = diff.keys.filter((k) => LISTED_CATEGORIES.has(k.category));
   const expired = diff.keys.filter((k) => k.muted?.expired === true);
   if (diff.fileStatus !== 'unchanged') lines.push(`  ${diffCountsText(diff)}`);
+  // A change of the workers is information, not a warning (10-REQ-30).
+  const workers = workersChangeText(diff);
+  if (workers !== null) lines.push(`  ${workers}`);
   const tableOpts = { width: opts.width, color: opts.color, ascii: opts.ascii === true };
 
   // Changes in a table (09-REQ-27, 09-D-24): marker, key, values before and after.

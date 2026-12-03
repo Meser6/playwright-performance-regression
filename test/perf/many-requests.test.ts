@@ -46,7 +46,8 @@ describe('12-PERF-04 a test with 20,000 requests', () => {
     expect(plain.status, plain.output).toBe(0);
     const perf = await runNode([PLAYWRIGHT, 'test'], PROJECT, {
       ...env('perf'),
-      PW_PERF_MODE: 'thresholds',
+      // One pass: a measurement run without thresholds files (D-61).
+      PW_PERF_MODE: 'test',
     });
     expect(perf.status, perf.output).toBe(0);
 

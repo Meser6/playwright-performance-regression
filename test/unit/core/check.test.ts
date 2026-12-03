@@ -7,6 +7,7 @@ import {
   msPerTest,
   proposePattern,
   randomHostIssue,
+  scaledMsPerTest,
   startEstimate,
 } from '../../../src/core/check/index.ts';
 import { formatCheckSummary } from '../../../src/console/check-summary.ts';
@@ -101,27 +102,42 @@ describe('04-AC-45 estimate of the start banner (04-REQ-66)', () => {
     expect(
       estimateText({
         tests: 10,
-        passesTest: 5,
-        passesThresholds: 10,
+        workers: 1,
+        confirmationPasses: 2,
+        passesThresholds: 5,
         meanMs: 6000,
         setupMs: 60_000,
       }),
     ).toBe(
-      'measurement run ≈ 10 min (10 tests × 5 passes × 6.0 s), thresholds run ≈ 20 min (× 10 passes), 1 worker',
+      'measurement run ≈ 2 min, up to ≈ 6 min with confirmation (10 tests × 6.0 s / 1 worker), thresholds run ≈ 10 min (× 5 passes)',
     );
   });
 });
 
 describe('04-AC-35 estimate and output', () => {
-  test('N 214, R 5, m 6.2 s, S 0 is 1 h 51 min; no measured test is not available', () => {
-    expect(
-      estimateText({ tests: 214, passesTest: 5, passesThresholds: 10, meanMs: 6200, setupMs: 0 }),
-    ).toBe(
-      'measurement run ≈ 1 h 51 min (214 tests × 5 passes × 6.2 s), thresholds run ≈ 3 h 42 min (× 10 passes), 1 worker',
+  test('04-AC-75 N 214, m 6.2 s, 3 workers: divided by the workers, with and without confirmation', () => {
+    const input = { tests: 214, workers: 3, passesThresholds: 5, meanMs: 6200, setupMs: 0 };
+    expect(estimateText({ ...input, confirmationPasses: 2 })).toBe(
+      'measurement run ≈ 8 min, up to ≈ 23 min with confirmation (214 tests × 6.2 s / 3 workers), thresholds run ≈ 37 min (× 5 passes)',
     );
-    expect(
-      estimateText({ tests: 10, passesTest: 5, passesThresholds: 10, meanMs: null, setupMs: 0 }),
-    ).toBe('not available (no measured test ran)');
+    expect(estimateText({ ...input, confirmationPasses: null })).toBe(
+      'measurement run ≈ 8 min (214 tests × 6.2 s / 3 workers), thresholds run ≈ 37 min (× 5 passes)',
+    );
+    expect(estimateText({ ...input, confirmationPasses: 2, meanMs: null })).toBe(
+      'not available (no measured test ran)',
+    );
+  });
+
+  test('04-AC-74 the start estimate scales the time per test by the workers of the last run', () => {
+    const report = {
+      startedAt: '2026-11-21T10:00:00.000Z',
+      finishedAt: '2026-11-21T10:01:40.000Z',
+      tests: { status: 'passed' as const, expected: 10, unexpected: 0, flaky: 0, skipped: 0 },
+      runConditions: { workers: 1 },
+    };
+    expect(scaledMsPerTest(report, 4)).toBe(2500);
+    expect(scaledMsPerTest(report, 1)).toBe(10_000);
+    expect(scaledMsPerTest({ ...report, runConditions: { workers: 3 } }, 6)).toBe(5000);
   });
 
   test('the output of a golden data set equals the golden console file at width 120', () => {
@@ -178,8 +194,9 @@ describe('04-AC-35 estimate and output', () => {
       toolErrors: [],
       estimate: estimateText({
         tests: 214,
-        passesTest: 5,
-        passesThresholds: 10,
+        workers: 3,
+        confirmationPasses: 2,
+        passesThresholds: 5,
         meanMs: 6200,
         setupMs: 0,
       }),

@@ -60,6 +60,7 @@ export {
   sensitivityText,
   skippedReasonText,
   typicalSpreadText,
+  workersChangeText,
 } from './thresholds.ts';
 export type {
   DeriveOptions,

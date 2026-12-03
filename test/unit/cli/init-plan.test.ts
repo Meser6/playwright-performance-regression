@@ -67,7 +67,6 @@ function files(entries: Record<string, string>): Map<string, string> {
 
 const ANSWERS: InitAnswers = {
   scope: 'all',
-  passesTest: 5,
   measure: 'all',
   preset: 'normal',
   command: 'npx playwright test',
@@ -217,8 +216,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       '  run: {',
       '    env: null,',
       '    passes: {',
-      '      test: 5,',
-      '      thresholds: 10,',
+      '      thresholds: 5,',
       '    },',
       "    grep: '@perf',",
       '    overrideSlowMo: false,',
@@ -259,7 +257,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       expect(listed).toContain(option);
     // Every value the answers can set is among them (04-REQ-38 steps 2-5).
     const answers: InitAnswers[] = [
-      { ...ANSWERS, scope: 'tagged', passesTest: 3, measure: 'api', preset: 'strict' },
+      { ...ANSWERS, scope: 'tagged', measure: 'api', preset: 'strict' },
       { ...ANSWERS, measure: 'steps', preset: 'loose' },
     ];
     for (const a of answers)
@@ -274,8 +272,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       '  run: {',
       '    env: null,',
       '    passes: {',
-      '      test: 5,',
-      '      thresholds: 10,',
+      '      thresholds: 5,',
       '    },',
       '    grep: null,',
       '    overrideSlowMo: false,',
@@ -315,9 +312,8 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
     // No line wider than the owner's layout.
     for (const line of config.split('\n').filter((l) => !l.includes('https://')))
       expect(line.length, line).toBeLessThanOrEqual(97);
-    const other = renderPerfConfig({ ...ANSWERS, passesTest: 7 });
-    expect(section(other, 'run')).toContain('      test: 7,');
-    expect(other).toMatch(/ passes on 1 worker\)\. Default: 5\.\n {6}test: 7,/u);
+    // 04-AC-38: no run.passes.test in the template (04-REQ-46, D-61).
+    expect(config).not.toMatch(/^\s*test: \d+,$/mu);
   });
 
   test('04-REQ-46 every listed option is a comment with its default and its text, in schema order', () => {
@@ -400,9 +396,8 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
   test('04-AC-23 04-REQ-46 pw-perf.config.ts is valid TypeScript and the same in every wizard language', async () => {
     const info = await detectDir(join(PROJECTS, 'init-esm-ts'));
     const text = (lang: WizardLanguage): string =>
-      planInitChanges(info, { ...ANSWERS, passesTest: 3 }, lang).changes.find(
-        (c) => c.path === 'pw-perf.config.ts',
-      )?.after ?? '';
+      planInitChanges(info, ANSWERS, lang).changes.find((c) => c.path === 'pw-perf.config.ts')
+        ?.after ?? '';
     const en = text('en');
     for (const lang of LANGUAGES) expect(text(lang), lang).toBe(en);
     const answers = { ...ANSWERS, preset: 'strict', scope: 'tagged' } as const;
@@ -526,7 +521,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
         'playwright.config.ts': 'export default defineConfig({});\n',
       }),
     );
-    const plan = planInitChanges(info, { ...ANSWERS, passesTest: 3 });
+    const plan = planInitChanges(info, { ...ANSWERS, scope: 'tagged' });
     expect(plan.changes.map((c) => c.path)).not.toContain('pw-perf.config.ts');
     expect(plan.changes.map((c) => c.path)).not.toContain('playwright.config.ts');
     expect(plan.manualSteps.map((s) => s.message)).toEqual([

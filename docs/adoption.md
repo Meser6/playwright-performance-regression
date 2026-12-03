@@ -24,9 +24,9 @@ for you.
 The package needs two things in your project:
 
 1. `playwright.config` is wrapped in `withPerf()`. Outside a measurement run this returns your
-   config object unchanged; inside one it switches to one worker, runs every test once per pass
-   (`repeatEach: 1`; the reporter runs your test command once per pass) and adds the package
-   reporter.
+   config object unchanged; inside one it runs every test once per pass (`repeatEach: 1`; the
+   reporter runs your test command once per pass), takes the number of workers of the thresholds
+   run ([Workers](cli.md#workers)) and adds the package reporter.
 2. The `test` object your browser tests use is wrapped in `withPerfFixtures()` (or the tests
    import the ready `test` from `playwright-performance-regression/test`). Outside a measurement
    run this only adds the `perf` fixture; Playwright's `page` and `context` are left alone.
@@ -130,8 +130,8 @@ your test command in it. Running `init` again changes nothing that is already se
 
 ## Choosing the tests to measure
 
-A measurement run executes every measured test several times in one worker, so it is much slower
-than your normal suite. `init` measures all tests by default; to measure a subset, tag a few representative tests with
+A thresholds run executes every measured test several times (passes), and a measurement run may
+repeat it up to twice to confirm a slowdown, so perf runs are slower than your normal suite. `init` measures all tests by default; to measure a subset, tag a few representative tests with
 `@perf` and set `run: { grep: '@perf' }` in `pw-perf.config.ts` (answering `@perf` in `init` does
 this); it applies only in perf mode, to the measured projects, so setup projects still run in
 full. You can also select projects with `--project` in the measurement command: setup and
@@ -154,19 +154,20 @@ samples = calls per test × tests that call it × repetitions
 | apdex, slow share | 20 (and an entry with `t` in the thresholds file)  |
 | p99               | 100                                                |
 
-Example: an endpoint called once by 2 tests with the default 5 passes has 10 samples, so the
-median and error-rate checks run and the p95 check is skipped. With 2 tests and
-`PW_PERF_PASSES=10` it reaches 20 samples and p95 is checked too. A key below a check's minimum is reported as "median
+Example: an endpoint called once by 5 tests has 5 samples in a measurement run (1 pass), so the
+median and error-rate checks run and the p95 check is skipped; called by 20 tests it reaches 20
+samples and p95 is checked too. A key below a check's minimum is reported as "median
 only" or "not evaluated" instead of failing; see [FAQ](faq.md#why-do-most-keys-have-too-few-samples-or-are-evaluated-by-median-only).
 Since 1.1.0 the first sample of each key in each pass is cold (`measure.coldSamples: 1`): the
 cold samples are left out of the evaluated statistics when at least 5 warm samples remain, so a key
 called once per pass keeps all its samples, and a key called twice per pass is evaluated on the
 second calls ([Cold samples](thresholds.md#5-cold-samples-the-first-call-is-set-apart)).
 
-Rough run time: `passes × (measured tests × average test time + setup)`: the setup projects and
-the steps of your test script run once per pass. With 20 tests of 6 s and 5 passes that is about
-10 minutes on one worker. A thresholds run uses 10 passes by default (`run.passes.thresholds`),
-so it takes about twice as long. The start banner of every run shows an estimate.
+Rough run time: `passes × (measured tests × average test time / workers + setup)`: the setup
+projects and the steps of your test script run once per pass. With 20 tests of 6 s on one worker a
+measurement run takes about 2 minutes, up to about 6 with both confirmation passes. A thresholds
+run uses 5 passes by default (`run.passes.thresholds`), so it takes about 10 minutes. The start
+banner of every run shows an estimate.
 
 ## Start without blocking builds
 

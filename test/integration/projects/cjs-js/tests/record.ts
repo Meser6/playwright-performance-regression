@@ -10,7 +10,7 @@ export function record(testInfo: TestInfo): void {
     | {
         mode: unknown;
         measuredProjects: string[];
-        config: { run: { passes: { test: number } }; keys: { origins: unknown } };
+        config: { run: { passes: { thresholds: number } }; keys: { origins: unknown } };
       }
     | undefined;
   const line = {
@@ -21,7 +21,7 @@ export function record(testInfo: TestInfo): void {
     registry: state && {
       mode: state.mode,
       measuredProjects: state.measuredProjects,
-      passes: state.config.run.passes.test,
+      passes: state.config.run.passes.thresholds,
       origins: state.config.keys.origins,
     },
   };

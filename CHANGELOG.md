@@ -27,7 +27,7 @@ Work towards 2.0.0 (new comparison method); not released yet.
   baseline and with low sensitivity (run report format 6). The diff of a thresholds run shows the
   usual time and range of each key. Files are kept unchanged when the new baseline lies within
   the hysteresis of the old one.
-- **Confirmation in this run.** When a measurement run with one test pass finds an endpoint or
+- **Confirmation in this run.** When a measurement run finds an endpoint or
   step slower than usual, it runs the whole test command again (at most twice, with the same npm
   script and its setup steps) and fails only on a slowdown seen in all 3 passes. Every time check
   in the report has a `confirmation` (status, passes, observations) and the evaluation a summary
@@ -37,9 +37,26 @@ Work towards 2.0.0 (new comparison method); not released yet.
   `EVAL_CONFIRMATION_INCOMPLETE` (exit code 3) and `TESTS_FAILED_IN_CONFIRMATION`. In a sharded
   run each shard confirms its own keys and the merge combines the results. A thresholds run shows
   the same confirmation from its passes 2 and 3 for information.
+- **Workers from the baseline.** Perf mode no longer forces one worker. A measurement run and a
+  check use the number of workers of the thresholds run (`generated.workers` of the endpoints
+  file, else the steps file), capped at the CPU cores of the machine; without thresholds files the
+  workers of the Playwright config. Thresholds from 1.x give 1 worker. The start banner has a
+  `Workers` row that names where the number comes from, and the estimates divide by the workers.
+  New warning `EVAL_WORKERS_DIFFER` when a measurement run uses another number of workers than the
+  thresholds run, with a hint on the cause (`--workers`, fewer CPU cores, endpoints and steps
+  files from different runs, a change after `withPerf()`). The thresholds diff shows
+  `Workers: 3 → 6` when a thresholds run changes the number.
 
 ### Changed
 
+- **BREAKING:** one mode of work. A measurement run has 1 pass and up to 2 confirmation passes;
+  `run.passes.test` is removed (`CONFIG_UNKNOWN_OPTION` with a hint) and `PW_PERF_PASSES` in a
+  measurement run is `MODE_INVALID_VALUE`. `run.passes.thresholds` defaults to 5 (was 10) and
+  must be at least 3. Workers are no longer a run condition (`RUN_CONDITIONS_CHANGED`).
+- The setup wizard no longer asks for the passes; its check runs a thresholds run with 3 passes and
+  a measurement run without confirmation, without the internal `PW_PERF_MIN_SAMPLES` (removed).
+- A check with several workers selects its tests through marker files in a temporary directory,
+  so the limit of `PW_PERF_MAX_TESTS` holds across workers and worker restarts.
 - **BREAKING:** the thresholds file format is 4: `median`, `percentile`, `p99`, `t`, `minApdex`
   and `maxWilson` of an entry are gone. The run report format is 6: the checks `percentile`,
   `p99`, `apdex` and `wilson`, the hard limit and its hint are gone; an older report is read and
@@ -47,8 +64,6 @@ Work towards 2.0.0 (new comparison method); not released yet.
 - `maxMedian` checks a key from one evaluated sample.
 - A slowdown of the `median` rule seen in one pass only (`run.confirm: false`) no longer fails the
   run; `maxMedian` without confirmation needs `thresholds.method.minSamples` samples.
-- `PW_PERF_PASS` no longer overrides `run.passes.test` of a measurement run: passes after the
-  planned ones are confirmation passes.
 
 ## [1.1.1] - 2026-11-28
 

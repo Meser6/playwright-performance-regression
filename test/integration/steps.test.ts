@@ -14,7 +14,8 @@ afterAll(async () => {
   await harness?.close();
 });
 
-const PERF = { PW_PERF_MODE: 'test', PW_PERF_PASSES: '3' };
+// A thresholds run: only it has a number of passes since 2.0 (06-AC-09, D-61).
+const PERF = { PW_PERF_MODE: 'thresholds', PW_PERF_PASSES: '3' };
 
 describe('steps project', () => {
   let dir = '';
@@ -85,7 +86,8 @@ describe('steps project', () => {
       const off = dir;
       rmSync(join(off, 'pw-perf-thresholds.steps.json'), { force: true });
       const run = await harness.run(off, {
-        env: { ...PERF, STEPS_OFF: '1' },
+        // A measurement run: this project calls no endpoint, so a thresholds run would refuse.
+        env: { PW_PERF_MODE: 'test', STEPS_OFF: '1' },
       });
       expect(run.status, run.output).toBe(0);
       expect(run.report?.steps).toEqual({});

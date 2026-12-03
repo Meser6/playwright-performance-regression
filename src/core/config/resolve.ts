@@ -20,7 +20,7 @@ import { presetLayer, presetOf } from './presets.ts';
 import { issue, PATTERN_LISTS, regexIssues, relationalIssues, schemaIssues } from './validate.ts';
 
 const KEY_BUILDER_SNAPSHOT = '[function]';
-const passesSchema = int({ minimum: 1, maximum: 1000 });
+const passesSchema = int({ minimum: 3, maximum: 1000 });
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (!isRecord(value)) return false;
@@ -177,12 +177,16 @@ function overrideIssues(overrides: ConfigOverrides): ConfigIssue[] {
       ),
     );
   }
-  if (overrides.passes !== undefined && !matches(passesSchema, overrides.passes)) {
+  if (
+    overrides.passes !== undefined &&
+    overrides.mode === 'thresholds' &&
+    !matches(passesSchema, overrides.passes)
+  ) {
     issues.push(
       issue(
         'CONFIG_INVALID_VALUE',
-        ['run', 'passes', overrides.mode ?? 'test'],
-        `the passes override must be an integer from 1 to 1000, got ${describeValue(overrides.passes)}`,
+        ['run', 'passes', 'thresholds'],
+        `the passes override must be an integer from 3 to 1000, got ${describeValue(overrides.passes)}`,
         'Fix the number of passes, e.g. 5.',
       ),
     );
@@ -194,12 +198,9 @@ function applyOverrides(config: ResolvedConfigJson, overrides: ConfigOverrides):
   if (overrides.env !== undefined) config.run.env = overrides.env;
   if (overrides.confirm !== undefined) config.run.confirm = overrides.confirm;
   if (overrides.thresholdsDir !== undefined) config.thresholds.dir = overrides.thresholdsDir;
-  if (overrides.minSamples !== undefined) {
-    const median = config.checks.time.median;
-    median.minSamples = Math.min(median.minSamples, overrides.minSamples);
-  }
-  if (overrides.passes !== undefined) {
-    config.run.passes[overrides.mode === 'thresholds' ? 'thresholds' : 'test'] = overrides.passes;
+  // The measurement run has no number of passes (03-REQ-23, D-61).
+  if (overrides.passes !== undefined && overrides.mode === 'thresholds') {
+    config.run.passes.thresholds = overrides.passes;
   }
 }
 

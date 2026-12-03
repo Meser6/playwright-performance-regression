@@ -136,10 +136,11 @@ describe('withPerf with real Playwright', () => {
     '04-AC-09 04-AC-12 04-AC-13 perf mode applies the run conditions and the registry reaches the worker',
     () => {
       // One pass, so main.json and the worker records belong to the same process.
-      const run = runPlaywright('esm-ts', { PW_PERF_MODE: 'test', PW_PERF_PASSES: '1' });
+      const run = runPlaywright('esm-ts', { PW_PERF_MODE: 'test' });
       expect(run.status, run.output).toBe(0);
       expect(run.main.sameObject).toBe(false);
-      expect(run.main.workers).toBe(1);
+      // No thresholds file: the workers of the Playwright config stay (01-REQ-44, D-61).
+      expect(run.main.workers).toBe(2);
       // No project is removed and every project runs once per pass (D-39, D-44); retries: 1 of
       // the Playwright config stays (D-38).
       expect(run.main.projects.map((p) => [p.name, p.repeatEach, p.retries, p.trace])).toEqual([
@@ -170,15 +171,19 @@ describe('withPerf with real Playwright', () => {
 
       const registry = {
         // The worker inherits the run id of the main process (04-REQ-60).
-        mode: { mode: 'test', passes: 1, runId: expect.stringMatching(/^\d{4}-/u) },
+        mode: {
+          mode: 'test',
+          runId: expect.stringMatching(/^\d{4}-/u),
+          baselineWorkers: 'none',
+        },
         measuredProjects: ['chromium', 'firefox', 'webkit'],
-        passes: 1,
+        passes: 3,
         origins: { 'https://api.example.com': 'ts' },
       };
       expect(run.main.registry).toEqual({
         ...registry,
         runConditions: {
-          overridden: ['workers', 'trace'],
+          overridden: ['trace'],
           removedReporters: ['junit', 'html'],
           replacedReporters: ['list'],
         },
@@ -191,7 +196,7 @@ describe('withPerf with real Playwright', () => {
   test(
     '03-AC-18 run.grep filters the measured project only; setup and teardown run in full',
     () => {
-      const env = { PW_PERF_MODE: 'test', PW_PERF_PASSES: '1' };
+      const env = { PW_PERF_MODE: 'test' };
       const none = runPlaywright('esm-ts', { ...env, INTEGRATION_GREP: 'no-such-tag' });
       expect([count(none, 'setup'), count(none, 'chromium'), count(none, 'cleanup')]).toEqual([
         1, 0, 1,
@@ -224,17 +229,17 @@ describe('withPerf with real Playwright', () => {
     () => {
       const run = runPlaywright(
         'esm-ts',
-        { PW_PERF_MODE: 'thresholds', PW_PERF_PASSES: '2' },
+        { PW_PERF_MODE: 'thresholds', PW_PERF_PASSES: '3' },
         undefined,
         ['--project', 'firefox'],
       );
       // The tests of this project record no samples, so the derivation refuses (10-REQ-13).
       expect(run.status, run.output).toBe(1);
       expect(run.output).toContain('THRESHOLDS_EMPTY_REPORT');
-      // Two passes: the setup project and the firefox test run once in each; --project reaches
-      // pass 2 too.
+      // Three passes: the setup project and the firefox test run once in each; --project reaches
+      // passes 2 and 3 too.
       expect([count(run, 'setup'), count(run, 'firefox'), count(run, 'chromium')]).toEqual([
-        2, 2, 0,
+        3, 3, 0,
       ]);
     },
     TIMEOUT,
@@ -276,7 +281,7 @@ describe('withPerf with real Playwright', () => {
         expect(run.main.registry?.origins).toEqual({ 'https://api.example.com': label });
         expect(run.main.reporters.at(-1)?.[0]).toBe(reporter);
         const measured = run.executions.filter((e) => e.title === 'measured');
-        expect(measured.length).toBeGreaterThanOrEqual(2);
+        expect(measured.length).toBeGreaterThanOrEqual(1);
         for (const execution of measured) {
           expect(execution.registry?.origins).toEqual({ 'https://api.example.com': label });
           expect(execution.retry).toBe(0);

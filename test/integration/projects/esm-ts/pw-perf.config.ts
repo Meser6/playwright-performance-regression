@@ -4,7 +4,7 @@ const keep = ['./record-reporter.mjs', ...(process.env.INTEGRATION_KEEP_JUNIT ? 
 
 export default definePerfConfig({
   run: {
-    passes: { test: 2 },
+    passes: { thresholds: 3 },
     keepReporters: keep,
     grep: process.env.INTEGRATION_GREP ?? null,
   },

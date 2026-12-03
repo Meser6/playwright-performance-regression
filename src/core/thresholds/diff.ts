@@ -182,6 +182,14 @@ export function diffThresholds(
     keys: diffs,
     counts,
     typicalSpread: { before: typicalBefore, after: after.content === null ? null : typicalAfter },
+    // A file of 1.x gets its workers in the migration line, not here (10-REQ-30, D-62).
+    workers: {
+      before:
+        loaded === null || (before.status === 'loaded' && (before.migratedFrom ?? 4) <= 3)
+          ? null
+          : (loaded.generated?.workers ?? null),
+      after: after.content === null ? null : (after.content.generated?.workers ?? null),
+    },
     sensitivity:
       after.content === null
         ? null

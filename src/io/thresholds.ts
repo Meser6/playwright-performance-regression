@@ -2,6 +2,7 @@
 // The reporter reads them (10, chapter 3).
 import type { LoadedThresholds, LoadedThresholdsFile } from '../core/evaluate/index.ts';
 import { parseThresholdsFile } from '../core/schema/index.ts';
+import { thresholdsFileName } from '../core/thresholds/index.ts';
 import { KINDS } from '../core/types/index.ts';
 import type { Kind } from '../core/types/index.ts';
 import { fileExists, readTextFile, relativeSlashPath, resolvePath } from './files.ts';
@@ -21,14 +22,7 @@ export interface ThresholdsLocation {
   api?: boolean;
 }
 
-/** File name part of each kind; endpoints have none (02-REQ-35, D-37). */
-const NAME_PART: Record<Kind, string | null> = { api: null, step: 'steps' };
-
-/** `<prefix>[.<part>][.<env>].json` (02-REQ-35). */
-export function thresholdsFileName(prefix: string, kind: Kind, env: string | null): string {
-  const part = NAME_PART[kind];
-  return `${prefix}${part === null ? '' : `.${part}`}${env === null ? '' : `.${env}`}.json`;
-}
+export { thresholdsFileName };
 
 /** Absolute paths of the thresholds files of every kind for the label of the run. */
 export function thresholdsFilePaths(location: ThresholdsLocation): Record<Kind, string> {

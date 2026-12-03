@@ -168,6 +168,11 @@ export interface ThresholdsDiff {
   typicalSpread: { before: TypicalSpreads | null; after: TypicalSpreads | null };
   /** Sensitivity of the file after the derivation (10-REQ-29); null when nothing is written. */
   sensitivity: FileSensitivity | null;
+  /**
+   * generated.workers before and after (10-REQ-30, D-61); null on a side without one (new file,
+   * manual file, file of 1.x, nothing written).
+   */
+  workers?: { before: number | null; after: number | null };
 }
 
 /** Short name of a value in the diff output (10, chapter 9.1). */
@@ -303,6 +308,17 @@ export function typicalSpreadText(diff: ThresholdsDiff): string | null {
       : `${cls} ${classSpreadText(old)} → ${classSpreadText(now)}`;
   };
   return `Usual noise between passes: ${part('frequent')}, ${part('rare')}`;
+}
+
+/**
+ * Workers line of the diff (10-REQ-30): `Workers: 3 → 6 (measurement runs will use 6 workers)`;
+ * null when the number is the same or one side has none.
+ */
+export function workersChangeText(diff: ThresholdsDiff): string | null {
+  const w = diff.workers;
+  if (w === undefined || w.before === null || w.after === null || w.before === w.after) return null;
+  const n = String(w.after);
+  return `Workers: ${String(w.before)} → ${n} (measurement runs will use ${n} ${w.after === 1 ? 'worker' : 'workers'})`;
 }
 
 /**

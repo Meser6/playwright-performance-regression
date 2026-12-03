@@ -146,8 +146,8 @@ describe('04-REQ-71 emptying report.dir', () => {
     expect(readdirSync(results).sort()).toEqual(before);
 
     start(
-      { run: { passes: { test: 3 } } },
-      { mode: 'test', runId: 'r', pass: { index: 2, total: 3 } },
+      { run: { passes: { thresholds: 3 } } },
+      { mode: 'thresholds', runId: 'r', pass: { index: 2, total: 3 } },
     );
     expect(readdirSync(results).sort()).toEqual(before);
   });

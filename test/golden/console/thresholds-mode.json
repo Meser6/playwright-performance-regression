@@ -203,7 +203,6 @@
         "keepReporters": [],
         "grep": null,
         "passes": {
-          "test": 5,
           "thresholds": 10
         }
       },

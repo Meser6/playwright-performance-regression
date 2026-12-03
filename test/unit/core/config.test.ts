@@ -102,13 +102,13 @@ describe('defaults and merging (03-REQ-04 – 03-REQ-08)', () => {
   });
 
   test('03-AC-06 environment overrides win over the config (03-REQ-07)', () => {
-    const input = { run: { env: 'staging', passes: { test: 3, thresholds: 7 } } };
+    const input = { run: { env: 'staging', passes: { thresholds: 7 } } };
+    // Only a thresholds run has a number of passes (03-REQ-23, D-61).
     expect(resolved(input, { env: 'prod', passes: 9 }).snapshot.run).toMatchObject({
       env: 'prod',
-      passes: { test: 9, thresholds: 7 },
+      passes: { thresholds: 7 },
     });
     expect(resolved(input, { passes: 9, mode: 'thresholds' }).snapshot.run.passes).toEqual({
-      test: 3,
       thresholds: 9,
     });
     expect(resolved(input, { env: null }).snapshot.run.env).toBeNull();
@@ -121,16 +121,6 @@ describe('defaults and merging (03-REQ-04 – 03-REQ-08)', () => {
       '/tmp/pw-perf-check-1',
     );
     expect(resolved(input, {}).snapshot.thresholds.dir).toBe('perf');
-  });
-
-  test('04-AC-38 the min samples of the wizard check cap only checks.time.median.minSamples', () => {
-    const capped = resolved({}, { minSamples: 2 }).snapshot.checks;
-    expect(capped.time.median.minSamples).toBe(2);
-    expect(capped.time.percentile.minSamples).toBe(20);
-    expect(capped.errors.minSamples).toBe(5);
-    const low = { checks: { time: { median: { minSamples: 1 } } } };
-    expect(resolved(low, { minSamples: 2 }).snapshot.checks.time.median.minSamples).toBe(1);
-    expect(resolved({}, {}).snapshot.checks.time.median.minSamples).toBe(5);
   });
 
   test('invalid overrides are reported with the option they replace', () => {
@@ -233,7 +223,7 @@ describe('URL patterns and the key builder (03, chapter 5; 02-REQ-17)', () => {
   });
 
   test('definePerfConfig returns its argument unchanged', () => {
-    const config = { run: { passes: { test: 3 } } };
+    const config = { run: { passes: { thresholds: 3 } } };
     expect(definePerfConfig(config)).toBe(config);
   });
 
@@ -286,24 +276,32 @@ describe('validation and error catalog (03-REQ-09 – 03-REQ-12)', () => {
     });
   });
 
-  test('03-AC-16 run.passes defaults to 5 and 10; run.repeat is unknown with a hint (03-REQ-23)', () => {
-    expect(resolved({}).snapshot.run.passes).toEqual({ test: 5, thresholds: 10 });
-    expect(issues({ run: { passes: { test: 0 } } })[0]).toMatchObject({
-      code: 'CONFIG_INVALID_VALUE',
-      path: 'run.passes.test',
-    });
+  test('03-AC-16 run.passes is { thresholds: 5 }, at least 3; run.passes.test and run.repeat are unknown with a hint (03-REQ-23)', () => {
+    expect(resolved({}).snapshot.run.passes).toEqual({ thresholds: 5 });
+    expect(resolved({}, { passes: 3, mode: 'thresholds' }).snapshot.run.passes.thresholds).toBe(3);
+    for (const value of [2, 0]) {
+      expect(issues({ run: { passes: { thresholds: value } } })[0]).toMatchObject({
+        code: 'CONFIG_INVALID_VALUE',
+        path: 'run.passes.thresholds',
+        hint: 'Set at least 3 passes: the usual range of each key is learned from the spread between passes. Default: 5.',
+      });
+    }
+    const [test] = issues({ run: { passes: { test: 5 } } });
+    expect(test).toMatchObject({ code: 'CONFIG_UNKNOWN_OPTION', path: 'run.passes.test' });
+    expect(test?.hint).toContain('1 pass and up to 2 confirmation passes');
+    expect(test?.hint).toContain('run.confirm: false');
     const [old] = issues({ run: { repeat: { test: 3 } } });
     expect(old).toMatchObject({ code: 'CONFIG_UNKNOWN_OPTION', path: 'run.repeat' });
     expect(old?.hint).toContain('Renamed to run.passes');
   });
 
   test('03-AC-03 CONFIG_INVALID_TYPE gives the path, the value received and an example', () => {
-    const [problem] = issues({ run: { passes: { test: 'five' } } });
+    const [problem] = issues({ report: { dir: 5 } });
     expect(problem).toEqual({
       code: 'CONFIG_INVALID_TYPE',
-      path: 'run.passes.test',
-      message: 'run.passes.test: must be integer, got "five"',
-      hint: 'Default: 5. schemas/config.schema.json in the package lists every option and its format.',
+      path: 'report.dir',
+      message: 'report.dir: must be string, got 5',
+      hint: 'Default: "reports/pw-perf". schemas/config.schema.json in the package lists every option and its format.',
     });
     expect(issues(5)[0]).toMatchObject({ code: 'CONFIG_INVALID_TYPE', path: '' });
     expect(issues({ report: { html: () => true } })[0]?.message).toBe(
@@ -452,7 +450,7 @@ describe('validation and error catalog (03-REQ-09 – 03-REQ-12)', () => {
       gate: { tolerance: -1 },
       checks: { time: { percentile: { level: 'p10' } } },
       measure: { exclud: [], include: [{ regex: '[' }] },
-      run: { passes: { test: 0 } },
+      run: { passes: { thresholds: 0 } },
     });
     expect(list.map((i) => i.path)).toEqual([
       'report.html',
@@ -460,7 +458,7 @@ describe('validation and error catalog (03-REQ-09 – 03-REQ-12)', () => {
       'checks.time.percentile.level',
       'measure.exclud',
       'measure.include[0]',
-      'run.passes.test',
+      'run.passes.thresholds',
     ]);
   });
 

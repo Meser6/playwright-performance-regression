@@ -184,15 +184,11 @@ export interface PackageConfig {
      */
     env?: string | null;
     /**
-     * Passes of the test command (D-03, D-39): the command runs once per pass and every test runs once in each pass. Overridden by PW_PERF_PASSES for the current mode.
+     * Passes of the thresholds run (D-03, D-39, D-61): the test command runs once per pass and every test runs once in each pass. A measurement run has 1 pass and up to 2 confirmation passes (run.confirm), without an option. Overridden by PW_PERF_PASSES in a thresholds run.
      */
     passes?: {
       /**
-       * Passes in a measurement run.
-       */
-      test?: number;
-      /**
-       * Passes in a thresholds derivation run.
+       * Passes in a thresholds run, at least 3: the usual range of each key is learned from the spread between passes (03-REQ-23). More passes narrow the usual range of rarely called keys.
        */
       thresholds?: number;
     };

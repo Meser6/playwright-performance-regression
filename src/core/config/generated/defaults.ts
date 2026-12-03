@@ -6,7 +6,7 @@ import type { DefaultConfigJson } from '../types.ts';
 export const DEFAULT_CONFIG: DefaultConfigJson = {
   run: {
     env: null,
-    passes: { test: 5, thresholds: 10 },
+    passes: { thresholds: 5 },
     grep: null,
     keepReporters: [],
     confirm: true,
