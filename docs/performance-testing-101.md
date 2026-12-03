@@ -76,7 +76,8 @@ than usual in all 3 passes: "confirmed in this run (3 of 3 passes)". In the same
 an alarm in 2–9 % of runs without any change, against 32–75 % with version 1.x.
 
 When nothing is slower than usual in the main pass, there are no confirmation passes and the run
-takes as long as your normal test command.
+takes as long as your normal test command. See also
+[The run takes 3 passes](troubleshooting.md#the-run-takes-3-passes).
 
 ## Why a run can pass with a suspicious endpoint
 
@@ -86,7 +87,8 @@ described above, so the run does not fail. The console lists it under `Confirmat
 `summary.md` and the HTML report show it in "What got slower" with ℹ.
 
 You do not need to do anything. If the same endpoint is "not confirmed" in many runs in a row,
-something may be wrong with it: report it to the team that owns the endpoint.
+something may be wrong with it: report it to the team that owns the endpoint. See also
+[A slowdown was not confirmed](troubleshooting.md#a-slowdown-was-not-confirmed).
 
 ## Why some endpoints detect only big slowdowns
 
@@ -111,6 +113,8 @@ To make an endpoint more sensitive:
 - give the thresholds run more passes (`run.passes.thresholds`, for example 7);
 - in a stable environment used only by your tests, use `thresholds.preset: 'strict'`.
 
+See also [An endpoint detects only big slowdowns](troubleshooting.md#an-endpoint-detects-only-big-slowdowns).
+
 ## When everything got slower
 
 Sometimes the whole environment is slower: a busier CI machine, a slower day of the test
@@ -124,7 +128,8 @@ warns with [`EVAL_ENVIRONMENT_SLOW`](troubleshooting.md#eval_environment_slow): 
 run say less.
 
 A limit of this method: when a change slows down the whole application, it looks the same as a slow
-environment. See [Known limits](#known-limits).
+environment. See [Known limits](#known-limits). What to check:
+[Everything got slower](troubleshooting.md#everything-got-slower).
 
 ## What an endpoint key is
 
@@ -136,7 +141,8 @@ per operation with `keys.operations`. A `test.step` block is a **step** key name
 for example `login › submit`.
 
 When the URLs of your application change, the keys change too. The new keys have no usual time yet:
-they are checked with the default limit until the next thresholds run.
+they are checked with the default limit until the next thresholds run
+([All endpoints are new after a URL change](troubleshooting.md#all-endpoints-are-new-after-a-url-change)).
 
 ## Why thresholds come from CI, not your laptop
 
@@ -154,7 +160,9 @@ first (a user that must not exist yet, an order with a fixed number) can fail in
 although it passed in the main pass. The run then warns with
 [`TESTS_FAILED_IN_CONFIRMATION`](troubleshooting.md#tests_failed_in_confirmation). Make such tests
 create unique data or clean up after themselves, or put the setup into the command that runs in
-every pass.
+every pass. What to check:
+[Tests fail only in a confirmation pass](troubleshooting.md#tests-fail-only-in-a-confirmation-pass)
+and [Confirmation could not finish](troubleshooting.md#confirmation-could-not-finish-exit-code-3).
 
 ## How to read the result
 
@@ -250,8 +258,9 @@ endpoint to see its details:
    ```
 
 There are no commands to lock or mute: you edit the thresholds file and commit it like code. More in
-[Thresholds](thresholds.md#muting-a-flaky-key) and, for every code, in
-[Troubleshooting](troubleshooting.md).
+[Thresholds](thresholds.md#muting-a-flaky-key), in
+[The run is red](troubleshooting.md#the-run-is-red-exit-code-2) and, for every code, in
+[Troubleshooting](troubleshooting.md#codes).
 
 ## Known limits
 

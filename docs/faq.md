@@ -7,7 +7,8 @@ measurement run repeats a slower one up to twice to confirm it; both use the sam
 workers, so the load on the backend and the timings are comparable. Why the passes are needed:
 [Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes).
 Measure a representative subset: tag tests with `@perf` and run
-`PW_PERF_MODE=test npx playwright test --grep @perf`, or select projects with `--project`. See [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure).
+`PW_PERF_MODE=test npx playwright test --grep @perf`, or select projects with `--project`. See [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure)
+and [The run takes 3 passes](troubleshooting.md#the-run-takes-3-passes).
 
 ## Where do false alarms come from?
 
@@ -38,10 +39,12 @@ requests. Then:
 - noise: see the previous question.
 
 Step by step for someone new to this:
-[What to do when the run fails](performance-testing-101.md#what-to-do-when-the-run-fails).
+[What to do when the run fails](performance-testing-101.md#what-to-do-when-the-run-fails) and
+[The run is red](troubleshooting.md#the-run-is-red-exit-code-2).
 
 Exit code 3 is different: the measurement itself did not work. The summary lists the tool errors;
-each code is explained in [Troubleshooting](troubleshooting.md).
+see [The run ended with an error](troubleshooting.md#the-run-ended-with-an-error-exit-code-3), and
+each code is explained in [Troubleshooting](troubleshooting.md#codes).
 
 ## My endpoint got faster but the app is broken
 
@@ -57,7 +60,8 @@ An endpoint called rarely, or one whose time varies a lot, has a wide usual rang
 slowdown is lost in that noise: an endpoint called 1–2 times per pass is watched only from about
 ×2.4–×3. The key details in the HTML report show "detects a slowdown of ×… or more" for each
 endpoint. How to make it more sensitive:
-[Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns).
+[Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns)
+and [An endpoint detects only big slowdowns](troubleshooting.md#an-endpoint-detects-only-big-slowdowns).
 
 ## My mocked routes show up as endpoints
 

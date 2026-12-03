@@ -201,7 +201,7 @@ exit code of the run (0, 2 or 3) itself. With an argument (`npx pw-perf merge`) 
 [`CLI_UNKNOWN_COMMAND`](troubleshooting.md#cli_unknown_command); `PW_PERF_MODE=merge` in front of
 the test command is [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value). A check with
 `--shard` checks only the tests of that shard. CI recipes and rules:
-[Sharded runs](ci.md#sharded-runs); problems: [Shards and merge](troubleshooting.md#shards-and-merge).
+[Sharded runs](ci.md#sharded-runs); problems: [`MERGE_*` and `SHARD_*` codes](troubleshooting.md#codes).
 
 Without `--reporter`, the reporters of the config are used as `withPerf()` adjusted them (see
 [`run.keepReporters`](configuration.md#runkeepreporters)): a measurement run has hundreds of test
