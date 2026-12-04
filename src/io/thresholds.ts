@@ -1,11 +1,19 @@
 // Locating and reading the thresholds files of a run (09-REQ-01 – 09-REQ-03; 02, chapter 8.1).
-// The reporter reads them (10, chapter 3).
+// The reporter reads them (10, chapter 3); since 2.0.0 withPerf() reads them before the tests with
+// the same logic (01-REQ-45).
 import type { LoadedThresholds, LoadedThresholdsFile } from '../core/evaluate/index.ts';
 import { parseThresholdsFile } from '../core/schema/index.ts';
 import { thresholdsFileName } from '../core/thresholds/index.ts';
 import { KINDS } from '../core/types/index.ts';
 import type { Kind } from '../core/types/index.ts';
-import { fileExists, readTextFile, relativeSlashPath, resolvePath } from './files.ts';
+import {
+  fileExists,
+  fileExistsSync,
+  readExistingTextFileSync,
+  readTextFile,
+  relativeSlashPath,
+  resolvePath,
+} from './files.ts';
 
 export interface ThresholdsLocation {
   /** Absolute directory of the Playwright config file; base of thresholds.dir (01-REQ-21). */
@@ -32,19 +40,32 @@ export function thresholdsFilePaths(location: ThresholdsLocation): Record<Kind, 
   return Object.fromEntries(KINDS.map((kind) => [kind, path(kind)])) as Record<Kind, string>;
 }
 
-async function loadFile(location: ThresholdsLocation, kind: Kind): Promise<LoadedThresholdsFile> {
-  const absolute = thresholdsFilePaths(location)[kind];
-  const path = relativeSlashPath(location.configDir, absolute);
-  // Not read at all while its kind is off, even when it exists (09-REQ-31, 09-REQ-35).
-  if (kind === 'step' ? !location.steps : location.api === false) {
-    return { status: 'missing', kind, path, envlessFileExists: false };
-  }
-  let text: string | null;
-  try {
-    text = await readTextFile(absolute);
-  } catch (error) {
+function kindOff(location: ThresholdsLocation, kind: Kind): boolean {
+  return kind === 'step' ? !location.steps : location.api === false;
+}
+
+/** Absolute path of the file of `kind` without the environment label, or null without a label. */
+function envlessPath(location: ThresholdsLocation, kind: Kind): string | null {
+  if (location.env === null) return null;
+  return resolvePath(
+    resolvePath(location.configDir, location.dir),
+    thresholdsFileName(location.filePrefix, kind, null),
+  );
+}
+
+/**
+ * The state of one thresholds file from what reading it gave (09-REQ-02): the one logic of the
+ * reporter and of withPerf(), so both always agree (01-REQ-45).
+ */
+function fileState(
+  location: ThresholdsLocation,
+  kind: Kind,
+  read: { text: string } | { text: null; envlessFileExists: boolean } | { error: unknown },
+): LoadedThresholdsFile {
+  const path = relativeSlashPath(location.configDir, thresholdsFilePaths(location)[kind]);
+  if ('error' in read) {
     // The file is there but cannot be read: never fall back to default thresholds (09-REQ-02).
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = read.error instanceof Error ? read.error.message : String(read.error);
     return {
       status: 'invalid',
       kind,
@@ -59,20 +80,12 @@ async function loadFile(location: ThresholdsLocation, kind: Kind): Promise<Loade
       ],
     };
   }
-  if (text === null) {
+  if (read.text === null) {
     // Only the file for the label of the run is used (09-REQ-03); the one without the label is
     // mentioned in the hint.
-    const envless =
-      location.env !== null &&
-      (await fileExists(
-        resolvePath(
-          resolvePath(location.configDir, location.dir),
-          thresholdsFileName(location.filePrefix, kind, null),
-        ),
-      ));
-    return { status: 'missing', kind, path, envlessFileExists: envless };
+    return { status: 'missing', kind, path, envlessFileExists: read.envlessFileExists };
   }
-  const parsed = parseThresholdsFile(text, path, kind);
+  const parsed = parseThresholdsFile(read.text, path, kind);
   if (!parsed.ok) return { status: 'invalid', kind, path, issues: parsed.issues };
   const { file, migratedFrom, legacy, rows } = parsed.value;
   return {
@@ -84,6 +97,87 @@ async function loadFile(location: ThresholdsLocation, kind: Kind): Promise<Loade
     ...(legacy === null ? {} : { legacy }),
     ...(rows === null ? {} : { rows }),
   };
+}
+
+/** A file of a kind that is off: not read at all, even when it exists (09-REQ-31, 09-REQ-35). */
+function offState(location: ThresholdsLocation, kind: Kind): LoadedThresholdsFile {
+  const path = relativeSlashPath(location.configDir, thresholdsFilePaths(location)[kind]);
+  return { status: 'missing', kind, path, envlessFileExists: false };
+}
+
+async function loadFile(location: ThresholdsLocation, kind: Kind): Promise<LoadedThresholdsFile> {
+  if (kindOff(location, kind)) return offState(location, kind);
+  let text: string | null;
+  try {
+    text = await readTextFile(thresholdsFilePaths(location)[kind]);
+  } catch (error) {
+    return fileState(location, kind, { error });
+  }
+  if (text !== null) return fileState(location, kind, { text });
+  const envless = envlessPath(location, kind);
+  return fileState(location, kind, {
+    text: null,
+    envlessFileExists: envless !== null && (await fileExists(envless)),
+  });
+}
+
+/** Synchronous file reading for withPerf() (01-REQ-45); `readText` returns null for no file. */
+export interface SyncThresholdsIo {
+  readText: (path: string) => string | null;
+  exists: (path: string) => boolean;
+}
+
+const NODE_SYNC_IO: SyncThresholdsIo = {
+  readText: readExistingTextFileSync,
+  exists: fileExistsSync,
+};
+
+/**
+ * Synchronous reading that keeps the text of every file read, so withPerf() reads each
+ * thresholds file once for the check and for the workers of the baseline (01-REQ-45, 01-REQ-44).
+ */
+export function cachedThresholdsIo(io: SyncThresholdsIo = NODE_SYNC_IO): SyncThresholdsIo {
+  const texts = new Map<string, string | null>();
+  return {
+    readText: (path) => {
+      if (!texts.has(path)) texts.set(path, io.readText(path));
+      return texts.get(path) ?? null;
+    },
+    exists: io.exists,
+  };
+}
+
+function loadFileSync(
+  location: ThresholdsLocation,
+  kind: Kind,
+  io: SyncThresholdsIo,
+): LoadedThresholdsFile {
+  if (kindOff(location, kind)) return offState(location, kind);
+  let text: string | null;
+  try {
+    text = io.readText(thresholdsFilePaths(location)[kind]);
+  } catch (error) {
+    return fileState(location, kind, { error });
+  }
+  if (text !== null) return fileState(location, kind, { text });
+  const envless = envlessPath(location, kind);
+  return fileState(location, kind, {
+    text: null,
+    envlessFileExists: envless !== null && io.exists(envless),
+  });
+}
+
+/**
+ * loadThresholds for withPerf() before the tests (01-REQ-45): the same states, paths and issues,
+ * read synchronously.
+ */
+export function loadThresholdsSync(
+  location: ThresholdsLocation,
+  io: SyncThresholdsIo = NODE_SYNC_IO,
+): LoadedThresholds {
+  return Object.fromEntries(
+    KINDS.map((kind) => [kind, loadFileSync(location, kind, io)]),
+  ) as Record<Kind, LoadedThresholdsFile>;
 }
 
 /**

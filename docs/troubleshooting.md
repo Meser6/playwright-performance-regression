@@ -78,12 +78,26 @@ trusted. The most common causes:
 - A confirmation pass could not finish: see
   [Confirmation could not finish](#confirmation-could-not-finish-exit-code-3).
 - The package config has an error, for example an option that does not exist.
-- A thresholds file was written by a newer version of the package than the one installed.
+- A thresholds file was written by a newer version of the package than the one installed, or is
+  not valid JSON (for example after a merge conflict).
+
+Errors in the package config and in a thresholds file stop the run while Playwright loads its
+config, before the first test:
+
+```text
+playwright-performance-regression: invalid thresholds file (1 problem); no test was run
+  - pw-perf-thresholds.json: …
+```
+
+Playwright then exits with code 1 and writes no `reports/pw-perf/outcome.json`; the CI recipes in
+[ci.md](ci.md) read a missing file as exit code 3.
 
 **What to check**
 
 1. Read `❌ Errors` in the console or in `summary.md`. Each error has a code and a `Docs` link.
-2. `reports/pw-perf/outcome.json` has `exitCode` 3; the report lists the same errors.
+   An error before the first test is the first lines of the output instead.
+2. `reports/pw-perf/outcome.json` has `exitCode` 3; the report lists the same errors. Without
+   the file, the run stopped before the first test.
 3. Fix the cause and run the measurement again. A run with exit code 3 says nothing about the speed
    of your application.
 
@@ -1024,11 +1038,17 @@ are not measured reliably. Use a separate script without these options for the m
 Fix the JSON syntax (for example after a merge conflict), or delete a generated file and let the
 package write it again.
 
+In a measurement or thresholds run an invalid thresholds file stops the run before the first test;
+in `PW_PERF_MODE=check` and in the merge of shards it is listed with the other errors.
+
 ### SCHEMA_VALIDATION_FAILED
 
 **Error.** The file is valid JSON but does not match its format; the message lists up to five
 fields with the problem. Fix the listed fields; the JSON Schemas in the package's `schemas/`
 directory describe each format. Hand edits of thresholds files are the usual cause.
+
+In a measurement or thresholds run an invalid thresholds file stops the run before the first test;
+in `PW_PERF_MODE=check` and in the merge of shards it is listed with the other errors.
 
 ### SCHEMA_VERSION_MISMATCH
 
@@ -1041,10 +1061,16 @@ version of the package.
 **Error.** The file has no `schemaVersion`. Add it at the top level, or let the package write the
 file again.
 
+In a measurement or thresholds run an invalid thresholds file stops the run before the first test;
+in `PW_PERF_MODE=check` and in the merge of shards it is listed with the other errors.
+
 ### SCHEMA_VERSION_TOO_NEW
 
 **Error.** The file was written by a newer version of the package than the one installed. Update
 the package (all machines and CI should use the same version).
+
+In a measurement or thresholds run an invalid thresholds file stops the run before the first test;
+in `PW_PERF_MODE=check` and in the merge of shards it is listed with the other errors.
 
 Symptom: [The run ended with an error (exit code 3)](#the-run-ended-with-an-error-exit-code-3), [A warning about thresholds from 1.x after upgrading](#a-warning-about-thresholds-from-1x-after-upgrading).
 
@@ -1230,6 +1256,9 @@ Symptom: [The run is red (exit code 2)](#the-run-is-red-exit-code-2), [All endpo
 
 **Error.** A thresholds file has a `kind` that does not match its file name: endpoint limits live
 in `pw-perf-thresholds[.steps][.<env>].json`. Move the entries to the right file or fix `kind`.
+
+In a measurement or thresholds run an invalid thresholds file stops the run before the first test;
+in `PW_PERF_MODE=check` and in the merge of shards it is listed with the other errors.
 
 ### THRESHOLDS_KIND_SKIPPED
 

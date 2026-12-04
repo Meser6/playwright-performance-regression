@@ -179,6 +179,14 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   of calls per pass instead of the minimum samples of the removed rules. Golden test data has only
   texts of the current code (no `--prune`, `--repeat`, `run.repeat` or `pw-perf-thresholds.api.*`
   hints), so they cannot reach the documentation or the demo.
+- **Thresholds files are checked before the tests.** A measurement or thresholds run (also a shard)
+  reads and validates its thresholds files while Playwright loads the config; an invalid file or
+  one written by a newer package version (`SCHEMA_VERSION_TOO_NEW`, `SCHEMA_*`,
+  `THRESHOLDS_KIND_MISMATCH`) stops the run before the first test with `invalid thresholds file
+…; no test was run`, Playwright exit code 1 and no `outcome.json` (like a config error), instead
+  of after all passes with exit code 3. A missing file and a file from 1.x still run;
+  `PW_PERF_MODE=check` and the merge of shards report the file as before. The reporter uses the
+  files read before the tests, so each file is read once per run.
 
 ### Fixed
 

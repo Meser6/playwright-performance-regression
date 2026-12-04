@@ -1,6 +1,6 @@
-// Workers of perf mode from the baseline (01-REQ-44, 04-REQ-77, D-61, ADR-0017). The only I/O of
-// withPerf() (01-REQ-09): in the main process of a test or a check it reads generated.workers of
-// the thresholds files once, and passes the result to the workers and to passes 2…N in
+// Workers of perf mode from the baseline (01-REQ-44, 04-REQ-77, D-61, ADR-0017). With the check of
+// the thresholds files (01-REQ-45) the only I/O of withPerf() (01-REQ-09): in the main process of
+// a test or a check it reads generated.workers of the thresholds files once, and passes the result to the workers and to passes 2…N in
 // PW_PERF_BASELINE_WORKERS, so they read nothing and compute the same config.
 import { readFileSync, statSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -38,12 +38,15 @@ export interface BaselineIo {
   argv: readonly string[];
 }
 
-const NODE_IO: () => BaselineIo = () => ({
-  readFile: (path) => readFileSync(path, 'utf8'),
-  isDirectory: (path) => statSync(path).isDirectory(),
-  cwd: process.cwd(),
-  argv: process.argv,
-});
+/** The I/O of this process; `readFile` defaults to readFileSync and throws without a file. */
+export function nodeBaselineIo(readFile?: (path: string) => string): BaselineIo {
+  return {
+    readFile: readFile ?? ((path) => readFileSync(path, 'utf8')),
+    isDirectory: (path) => statSync(path).isDirectory(),
+    cwd: process.cwd(),
+    argv: process.argv,
+  };
+}
 
 /** CPU cores of this machine (R in 01-REQ-44). */
 export function cpuCores(): number {
@@ -97,7 +100,7 @@ export function fileWorkers(text: string): { workers: number; legacy: boolean } 
 /** W_b from the thresholds files (01-REQ-44): the api file, else the step file; null without. */
 export function readBaselineWorkers(
   files: BaselineFiles,
-  io: BaselineIo = NODE_IO(),
+  io: BaselineIo = nodeBaselineIo(),
 ): { workers: number; legacy: boolean } | null {
   const base = isAbsolute(files.dir) ? files.dir : resolve(configDirectory(io), files.dir);
   const kinds: Kind[] = [

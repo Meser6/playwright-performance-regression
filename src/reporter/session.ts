@@ -196,6 +196,8 @@ export interface RunSettings {
   perfConfigPassed?: boolean;
   /** Workers from the baseline found by withPerf() (01-REQ-44); absent without it. */
   workers?: RegisteredState['workers'];
+  /** Thresholds files read by withPerf() before the tests (01-REQ-45); absent: read them here. */
+  thresholds?: RegisteredState['thresholds'];
 }
 
 /**
@@ -221,6 +223,7 @@ export function runSettings(
       toolErrors: [],
       perfConfigPassed: registered.perfConfigPassed ?? true,
       ...(registered.workers === undefined ? {} : { workers: registered.workers }),
+      ...(registered.thresholds === undefined ? {} : { thresholds: registered.thresholds }),
     };
   }
   const read = readModeState(env);
@@ -1211,9 +1214,18 @@ export class RunSession {
     return status;
   }
 
-  /** Thresholds files of the run, read once (09-REQ-01). */
+  /**
+   * Thresholds files of the run, read once (09-REQ-01): those withPerf() read and checked before
+   * the tests (01-REQ-45) when their paths are relative to the same config directory, else read
+   * now.
+   */
   private async thresholds(): Promise<LoadedThresholds> {
     if (this.loadedThresholds !== null) return this.loadedThresholds;
+    const early = this.settings.thresholds;
+    if (early !== undefined && early.configDir === this.configDir) {
+      this.loadedThresholds = early.files;
+      return this.loadedThresholds;
+    }
     const cfg = this.settings.config;
     this.loadedThresholds = await this.host.io.loadThresholds({
       configDir: this.configDir,
