@@ -1,5 +1,5 @@
 {
-  "specCommit": "npm-spec@5e7a61c",
+  "specCommit": "npm-spec@b00c2ab",
   "ids": [
     {"id":"01-AC-01","kind":"AC"},
     {"id":"01-AC-02","kind":"AC"},
@@ -1492,6 +1492,7 @@
     {"id":"17-AC-14","kind":"AC"},
     {"id":"17-AC-15","kind":"AC"},
     {"id":"17-AC-16","kind":"AC"},
+    {"id":"17-AC-17","kind":"AC"},
     {"id":"17-D-01","kind":"D"},
     {"id":"17-D-02","kind":"D"},
     {"id":"17-D-03","kind":"D"},
@@ -1506,6 +1507,7 @@
     {"id":"17-D-12","kind":"D"},
     {"id":"17-D-13","kind":"D"},
     {"id":"17-D-14","kind":"D"},
+    {"id":"17-D-15","kind":"D"},
     {"id":"17-REQ-01","kind":"REQ"},
     {"id":"17-REQ-02","kind":"REQ"},
     {"id":"17-REQ-03","kind":"REQ"},
@@ -1537,6 +1539,7 @@
     {"id":"17-REQ-29","kind":"REQ"},
     {"id":"17-REQ-30","kind":"REQ"},
     {"id":"17-REQ-31","kind":"REQ"},
+    {"id":"17-REQ-32","kind":"REQ"},
     {"id":"18-AC-01","kind":"AC"},
     {"id":"18-AC-02","kind":"AC"},
     {"id":"18-AC-03","kind":"AC"},

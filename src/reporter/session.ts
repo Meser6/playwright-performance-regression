@@ -159,6 +159,15 @@ const LONG_RUN_MS = 2 * 60 * 60 * 1000;
 const MERGE_COMMAND = 'PW_PERF_MODE=merge npx pw-perf';
 /** Folder of the merge: the default report.dir, relative to the working directory (17-REQ-13). */
 export const MERGE_DIR = DEFAULT_CONFIG.report.dir;
+/**
+ * Warnings that only the missing data causes in a merge with a missing shard; the merge leaves
+ * them out of the report, its data stays (17-REQ-32, 17-D-15).
+ */
+export const MISSING_SHARD_WARNINGS: ReadonlySet<string> = new Set([
+  'THRESHOLDS_UNSEEN_ENTRIES',
+  'THRESHOLDS_WORKLOAD_SHIFT',
+  'THRESHOLDS_ENTRIES_NOT_EVALUATED',
+]);
 
 /** What a merge gives the session (17-REQ-15, 17-REQ-16): the valid shard files, sorted. */
 export interface MergeInput {
@@ -1475,7 +1484,12 @@ export class RunSession {
           }
         : {}),
     });
-    warnings.push(...evaluation.warnings);
+    const missingShard = (this.merging?.input.missing.length ?? 0) > 0;
+    warnings.push(
+      ...evaluation.warnings.filter(
+        (issue) => !missingShard || !MISSING_SHARD_WARNINGS.has(issue.code),
+      ),
+    );
     toolErrors.push(...evaluation.toolErrors);
     const build = (): RunReport =>
       buildRunReport(

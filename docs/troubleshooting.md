@@ -795,6 +795,8 @@ please open an issue with the full message.
 the shard files of all shard jobs to `reports/pw-perf/` (in GitHub Actions: `download-artifact`
 with `merge-multiple: true`) and run the merge from the root of the checkout. With a custom
 `report.dir` the shards write their files there; copy them to `reports/pw-perf/` of the merge job.
+A shard job that stopped before its tests writes no shard file: when every shard job failed with
+exit code 1, look at its log, e.g. for an [invalid thresholds file](#schema_validation_failed).
 
 ### MERGE_SHARDS_DIFFERENT_COMMIT
 
@@ -832,8 +834,13 @@ or a different lock file on one machine. Merge the files of one pipeline run.
 
 **Error — the result is not trustworthy (exit code 3).** Some shard numbers from 1 to n have no file, e.g. a shard job hit its
 time limit or did not upload its artifact. The report covers the other shards for diagnosis, but no
-thresholds files are written. Check the shard jobs; every shard must upload
-`reports/pw-perf/shard-*.json`, also when it failed (`if: always()`).
+thresholds files are written. Warnings that only the missing data causes are left out of the
+report: `THRESHOLDS_UNSEEN_ENTRIES` (keys called only by the tests of the missing shard),
+`THRESHOLDS_WORKLOAD_SHIFT` and `THRESHOLDS_ENTRIES_NOT_EVALUATED` (keys called also in the missing
+shard have fewer samples); the counts in the `Checked:` line and the key data stay. Check the shard
+jobs; every shard must upload `reports/pw-perf/shard-*.json`, also when it failed (`if: always()`).
+A shard job that stopped before its tests (a config error such as an invalid thresholds file, exit
+code 1) writes no shard file: see its log.
 
 ### MERGE_WRONG_DIRECTORY
 
