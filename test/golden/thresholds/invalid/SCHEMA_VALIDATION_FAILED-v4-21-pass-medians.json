@@ -1,0 +1,55 @@
+{
+  "name": "passMedians with 21 items (02-AC-25)",
+  "expectedKind": "api",
+  "input": {
+    "schemaVersion": 4,
+    "kind": "api",
+    "generated": null,
+    "entries": {
+      "GET /api/ping": {
+        "baseline": {
+          "center": 30,
+          "passMedians": [
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30,
+            30
+          ],
+          "seenInPasses": 21,
+          "samples": 30,
+          "class": "frequent",
+          "spread": 0.0216
+        },
+        "maxErrorRate": 0.05,
+        "maxNonSuccessRate": 0.05,
+        "source": {
+          "count": 30,
+          "successCount": 30,
+          "passes": 5,
+          "share": 0.1,
+          "workers": 3
+        }
+      }
+    }
+  },
+  "expected": {
+    "code": "SCHEMA_VALIDATION_FAILED"
+  }
+}

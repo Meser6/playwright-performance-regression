@@ -3,7 +3,12 @@
 // pass replays them. An internal format: written and read by the same package version in one run,
 // so it has no schema file and no migration (like the sample batch, 02-REQ-13). Pure.
 import { Aggregator } from '../core/stats/index.ts';
-import type { EnrichedRequestSample, EnrichedStepSample, TestMeta } from '../core/stats/index.ts';
+import type {
+  EnrichedRequestSample,
+  EnrichedStepSample,
+  SegmentKind,
+  TestMeta,
+} from '../core/stats/index.ts';
 import type { Issue, RunReport } from '../core/types/index.ts';
 
 export const PASS_FILE_FORMAT = 'pw-perf-pass';
@@ -19,12 +24,16 @@ export function isPassFileName(name: string): boolean {
   return /^pass-[1-9][0-9]*\.json$/u.test(name);
 }
 
-/** One aggregator call, in call order; 'p' is the start of a pass (08-REQ-41, 17-REQ-10). */
+/**
+ * One aggregator call, in call order; 'p' is the start of a pass with its number and kind
+ * (08-REQ-41, 08-REQ-48, 17-REQ-10); a bare 'p' starts the next planned pass.
+ */
 export type PassEntry =
   | ['r', string, EnrichedRequestSample, string | null, string | null, string | null]
   | ['s', EnrichedStepSample]
   | ['e', TestMeta]
-  | ['p'];
+  | ['p']
+  | ['p', number, SegmentKind];
 
 export type TestCounts = Omit<RunReport['tests'], 'status'>;
 
@@ -100,9 +109,9 @@ export class JournalAggregator extends Aggregator {
     this.journal?.push(['e', meta]);
   }
 
-  override startSegment(): void {
-    super.startSegment();
-    this.journal?.push(['p']);
+  override newSegment(pass?: number, kind: SegmentKind = 'pass'): void {
+    super.newSegment(pass, kind);
+    this.journal?.push(['p', this.currentSegment.pass, kind]);
   }
 }
 
@@ -112,7 +121,8 @@ export function replayEntries(aggregator: Aggregator, entries: readonly PassEntr
     if (entry[0] === 'r') aggregator.addRequest(entry[1], entry[2], entry[3], entry[4], entry[5]);
     else if (entry[0] === 's') aggregator.addStep(entry[1]);
     else if (entry[0] === 'e') aggregator.endResult(entry[1]);
-    else aggregator.startSegment();
+    else if (entry.length === 1) aggregator.newSegment();
+    else aggregator.newSegment(entry[1], entry[2]);
   }
 }
 

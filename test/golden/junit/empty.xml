@@ -9,6 +9,7 @@
       <property name="pw-perf.evaluation" value="passed"/>
       <property name="pw-perf.exitCode" value="0"/>
       <property name="pw-perf.passes" value="1/1"/>
+      <property name="pw-perf.confirmationPasses" value="0"/>
       <property name="pw-perf.shards" value="0"/>
       <property name="pw-perf.commit" value=""/>
       <property name="pw-perf.branch" value=""/>
@@ -17,7 +18,9 @@
     <testcase classname="pw-perf.run" name="measurement run" time="0">
       <system-out>Mode: test
 Tests: 3 passed, 0 failed, 0 flaky, 0 skipped; passes 1/1
-Evaluation: passed (exit code 0)
+PASSED nothing was checked
+Checked: nothing was measured.
+Exit code: 0
 Warnings: none</system-out>
     </testcase>
   </testsuite>

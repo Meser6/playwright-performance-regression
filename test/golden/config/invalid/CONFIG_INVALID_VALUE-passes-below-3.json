@@ -1,0 +1,5 @@
+{
+  "name": "a thresholds run needs at least 3 passes (03-REQ-23, D-61)",
+  "input": { "run": { "passes": { "thresholds": 2 } } },
+  "expected": { "code": "CONFIG_INVALID_VALUE", "paths": ["run.passes.thresholds"] }
+}

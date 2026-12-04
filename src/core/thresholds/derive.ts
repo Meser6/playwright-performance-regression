@@ -1,7 +1,8 @@
 // Derivation of the thresholds files from a run report (10, chapters 3–8).
 import type { ResolvedConfig } from '../config/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
-import { sourceForKind } from '../evaluate/index.ts';
+import { listPhrase } from '../describe/text.ts';
+import { RETRY_HINT, sourceForKind } from '../evaluate/index.ts';
 import type { LoadedThresholds, LoadedThresholdsFile, RunSource } from '../evaluate/index.ts';
 import {
   COLD_SAMPLES_HINT,
@@ -13,6 +14,9 @@ import {
 } from '../evaluate/files.ts';
 import { floorTo, stringifyStable } from '../format/index.ts';
 import { SCHEMA_VERSIONS, schemaIssueToIssue } from '../schema/index.ts';
+import type { KeyBaseline, KeyPasses, MethodSettings } from '../stats/index.ts';
+import { kindBaselines } from '../stats/index.ts';
+import { lowSensitivityWarning } from '../evaluate/tolerance.ts';
 import type {
   AggregateStats,
   Generated,
@@ -25,9 +29,22 @@ import type {
 } from '../types/index.ts';
 import { KINDS, PACKAGE_NAME, PRUNE_COMMAND, THRESHOLDS_COMMAND } from '../types/index.ts';
 import { entrySelfConsistent } from './consistency.ts';
-import { isComplete, loosenedMuch, withinHysteresis } from './entries.ts';
-import { deriveEntry, derivationSettings, isDerivable, minDeriveSamples } from './formulas.ts';
-import type { DeriveOptions, DerivedFile, DerivedThresholds } from './types.ts';
+import {
+  baselineTolerance,
+  hasApproximateBaseline,
+  hasBaseline,
+  keepClassSpread,
+  loosenedMuch,
+  withinHysteresis,
+} from './entries.ts';
+import { deriveEntry, derivationSettings, isDerivable, keyPassesOf } from './formulas.ts';
+import type {
+  DeriveOptions,
+  DerivedFile,
+  DerivedThresholds,
+  FileSensitivity,
+  TypicalSpreads,
+} from './types.ts';
 
 const KIND_NOUN: Record<Kind, string> = { api: 'endpoint', step: 'step' };
 
@@ -38,6 +55,66 @@ export function aggregatesOf(report: RunReport, kind: Kind): Record<string, Aggr
     step: report.steps,
   };
   return byKind[kind];
+}
+
+/**
+ * Baselines of every key of the kind with an evaluated sample and the typical spread computed
+ * from them (10-REQ-01, 10-REQ-03, 10-REQ-28), before any hysteresis.
+ */
+export function kindDerivation(
+  report: RunReport,
+  kind: Kind,
+  method: MethodSettings,
+): { baselines: Record<string, KeyBaseline>; typicalSpread: TypicalSpreads } {
+  const keys: Record<string, KeyPasses> = {};
+  for (const [key, stats] of Object.entries(aggregatesOf(report, kind))) {
+    if (isDerivable(stats)) keys[key] = keyPassesOf(stats);
+  }
+  return kindBaselines(keys, method);
+}
+
+/**
+ * Typical spread of the written file (10-REQ-28): per class the old value when the new one is
+ * within thresholds.hysteresis.spread of it; with update: new-only the old one as a whole.
+ */
+export function fileTypicalSpread(
+  old: TypicalSpreads | null,
+  fresh: TypicalSpreads,
+  thresholds: Pick<ResolvedConfig['thresholds'], 'update' | 'hysteresis'>,
+): TypicalSpreads {
+  const { update, hysteresis } = thresholds;
+  if (old === null) return fresh;
+  if (update === 'new-only') return structuredClone(old);
+  const pick = (cls: 'frequent' | 'rare'): TypicalSpreads['frequent'] =>
+    keepClassSpread(old[cls], fresh[cls], hysteresis.spread) ? { ...old[cls] } : { ...fresh[cls] };
+  return { frequent: pick('frequent'), rare: pick('rare') };
+}
+
+/**
+ * Sensitivity of a file after the derivation (10-REQ-29): entries with a baseline whose key was
+ * seen in the run, those with a minimum detectable change of at least lowSensitivityFactor, and
+ * those seen in one pass only.
+ */
+export function fileSensitivity(
+  entries: Record<string, ThresholdsEntry>,
+  aggregates: Record<string, AggregateStats>,
+  typical: TypicalSpreads | null,
+  method: MethodSettings,
+): FileSensitivity {
+  const result: FileSensitivity = {
+    withBaseline: 0,
+    lowSensitivity: 0,
+    seenOnce: 0,
+    factor: method.lowSensitivityFactor,
+  };
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!hasBaseline(entry) || !Object.hasOwn(aggregates, key)) continue;
+    result.withBaseline += 1;
+    const { minDetectableChange } = baselineTolerance(entry.baseline, typical, method);
+    if (minDetectableChange >= method.lowSensitivityFactor) result.lowSensitivity += 1;
+    if (entry.baseline.seenInPasses === 1) result.seenOnce += 1;
+  }
+  return result;
 }
 
 /** measure.coldSamples of the report's config snapshot; the schema default when missing. */
@@ -94,14 +171,15 @@ function refusal(
     ];
   }
   const derivable = KINDS.some((kind) =>
-    Object.values(aggregatesOf(report, kind)).some((stats) => isDerivable(stats, cfg.checks)),
+    Object.values(aggregatesOf(report, kind)).some((stats) => isDerivable(stats)),
   );
   if (!derivable) {
     return [
       {
         code: 'THRESHOLDS_NOTHING_TO_DERIVE',
-        message: `No key has at least ${minDeriveSamples(cfg.checks)} successful samples (checks.time.median.minSamples); no thresholds file was written.`,
-        hint: `Run more passes (run.passes.thresholds or PW_PERF_PASSES).`,
+        message:
+          'No key has an evaluated sample (a successful response with timing); no thresholds file was written.',
+        hint: 'Check the login and the test data of the measured tests: every call failed or was not timed.',
       },
     ];
   }
@@ -118,6 +196,7 @@ function generatedBlock(
   cfg: ResolvedConfig,
   kind: Kind,
   opts: DeriveOptions,
+  method: MethodSettings,
 ): Generated {
   const source = reportSource(report);
   const sampleCount = Object.values(aggregatesOf(report, kind)).reduce(
@@ -130,8 +209,7 @@ function generatedBlock(
     sourceRunId: report.runId,
     sourceRunStartedAt: report.startedAt,
     sourceSampleCount: sampleCount,
-    evaluatedPercentile: cfg.checks.time.percentile.level,
-    derivation: derivationSettings(cfg, kind),
+    derivation: derivationSettings(cfg, kind, method),
     browsers: source.browsers,
     playwrightVersion: source.playwrightVersion,
     host: source.host,
@@ -139,6 +217,9 @@ function generatedBlock(
     normalization: kind === 'step' ? (report.stepNormalization ?? '') : source.normalization,
     coldSamples: coldSamplesOf(report),
     sourcePasses: report.passes.completed,
+    // Effective workers and shards of the thresholds run (10-REQ-11, D-61, 17-REQ-30).
+    workers: report.runConditions.workers,
+    shards: report.shards?.total ?? 1,
   };
 }
 
@@ -150,13 +231,14 @@ function generatedBlock(
 function generatedChanged(before: Generated, after: Generated): boolean {
   return (
     before.env !== after.env ||
-    before.evaluatedPercentile !== after.evaluatedPercentile ||
     stringifyStable(before.derivation) !== stringifyStable(after.derivation) ||
     !sameList(before.browsers, after.browsers) ||
     majorMinor(before.playwrightVersion) !== majorMinor(after.playwrightVersion) ||
     stringifyStable(before.host) !== stringifyStable(after.host) ||
     before.normalization !== after.normalization ||
-    before.coldSamples !== after.coldSamples
+    before.coldSamples !== after.coldSamples ||
+    before.workers !== after.workers ||
+    before.shards !== after.shards
   );
 }
 
@@ -168,18 +250,21 @@ function sourceBlock(
   stats: AggregateStats,
   kindCount: number,
   passes: number,
+  workers: number,
 ): NonNullable<ThresholdsEntry['source']> {
   return {
     count: stats.count,
     successCount: stats.successCount,
     passes,
     share: kindCount === 0 ? 0 : floorTo(stats.count / kindCount, 4),
+    workers,
   };
 }
 
-/** Muting and note of an entry, kept on every recomputation (10-REQ-21). */
+/** Manual limit, muting and note of an entry, kept on every recomputation (10-REQ-21). */
 function humanFields(entry: ThresholdsEntry): ThresholdsEntry {
   const fields: ThresholdsEntry = {};
+  if (entry.maxMedian !== undefined) fields.maxMedian = entry.maxMedian;
   if (entry.note !== undefined) fields.note = entry.note;
   if (entry.gate !== undefined) fields.gate = entry.gate;
   if (entry.until !== undefined) fields.until = entry.until;
@@ -197,24 +282,22 @@ function deriveKind(
   cfg: ResolvedConfig,
   file: Exclude<LoadedThresholdsFile, { status: 'invalid' }>,
   opts: DeriveOptions,
+  method: MethodSettings,
 ): KindResult {
   const kind = file.kind;
   const aggregates = aggregatesOf(report, kind);
   const keys = Object.keys(aggregates).sort(compareText);
-  const derivable = new Set(
-    keys.filter((key) => {
-      const stats = aggregates[key];
-      return stats !== undefined && isDerivable(stats, cfg.checks);
-    }),
-  );
+  // Baselines of every key first, then the typical spread from them (10-REQ-03).
+  const derivation = kindDerivation(report, kind, method);
+  const derivable = new Set(Object.keys(derivation.baselines));
   const warnings: Issue[] = [];
   if (derivable.size === 0) {
     // 10-REQ-14: the kind is not written; an existing file stays as it is.
     if (keys.length > 0) {
       warnings.push({
         code: 'THRESHOLDS_KIND_SKIPPED',
-        message: `No ${KIND_NOUN[kind]} key has at least ${minDeriveSamples(cfg.checks)} successful samples; ${file.path} was not written.`,
-        hint: `Run more passes (run.passes.thresholds or PW_PERF_PASSES).`,
+        message: `No ${KIND_NOUN[kind]} key has an evaluated sample (a successful response with timing); ${file.path} was not written.`,
+        hint: 'Check the login and the test data of the tests that call these keys.',
       });
     }
     return { file: { kind, content: null, changed: false }, warnings, loosenedMuch: 0 };
@@ -229,7 +312,7 @@ function deriveKind(
   ) {
     warnings.push({
       code: 'THRESHOLDS_MANUAL_FILE',
-      message: `${loaded.path} was written by hand (generated: null); its complete entries that are not locked are recomputed.`,
+      message: `${loaded.path} was written by hand (generated: null); its entries with a usual time that are not locked are recomputed.`,
       hint: 'Mark entries you want to keep as they are with "locked": true.',
     });
   }
@@ -261,22 +344,42 @@ function deriveKind(
     }
   }
 
-  // Existing entries (10-REQ-07), then new keys.
+  // Typical spread of the new file after its hysteresis (10-REQ-28); the entries' hysteresis
+  // compares shrunk spreads with it (10-REQ-18).
   const before = loaded?.file.entries ?? {};
+  const typical = fileTypicalSpread(
+    loaded?.file.typicalSpread ?? null,
+    derivation.typicalSpread,
+    cfg.thresholds,
+  );
+  const hysteresis = cfg.thresholds.hysteresis;
+
+  // Existing entries (10-REQ-07), then new keys.
   const kindCount = keys.reduce((sum, key) => sum + (aggregates[key]?.count ?? 0), 0);
   const passes = report.passes.completed;
-  const derived = (stats: AggregateStats): ThresholdsEntry => ({
-    ...deriveEntry(stats, kind, cfg),
-    source: sourceBlock(stats, kindCount, passes),
-  });
+  const workers = report.runConditions.workers;
+  const derived = (key: string, stats: AggregateStats): ThresholdsEntry | null => {
+    const baseline = derivation.baselines[key];
+    return baseline === undefined
+      ? null
+      : {
+          ...deriveEntry(baseline, stats, kind, cfg),
+          source: sourceBlock(stats, kindCount, passes, workers),
+        };
+  };
   const entries: Record<string, ThresholdsEntry> = {};
   let much = 0;
+  // Rows of 10-REQ-31 of a 1.x file: rows 4 and 5 were generated by 1.x (10-REQ-33).
+  const rows = loaded?.rows;
   for (const key of Object.keys(before).sort(compareText)) {
     const old = before[key];
     if (old === undefined) continue;
     const stats = Object.hasOwn(aggregates, key) ? aggregates[key] : undefined;
-    if (old.locked === true || !isComplete(old)) {
-      // Locked or incomplete: kept byte for byte, also with pruning (10-REQ-07, 10-REQ-08).
+    const row = rows?.[key]?.row;
+    // An approximate entry or a 1.x entry of row 5 is replaced, not compared (10-REQ-33, 10-REQ-34).
+    const migrates = old.locked !== true && (hasApproximateBaseline(old) || row === 5);
+    if (old.locked === true || (!hasBaseline(old) && !migrates)) {
+      // Locked or written by hand: kept byte for byte, also with pruning (10-REQ-07, 10-REQ-08).
       entries[key] = structuredClone(old);
       continue;
     }
@@ -285,39 +388,49 @@ function deriveKind(
       if (!opts.prune) entries[key] = structuredClone(old);
       continue;
     }
-    if (!derivable.has(key) || cfg.thresholds.update === 'new-only') {
+    const fresh = derived(key, stats);
+    if (fresh === null || cfg.thresholds.update === 'new-only' || !hasBaseline(fresh)) {
       entries[key] = structuredClone(old);
       continue;
     }
-    const fresh = deriveEntry(stats, kind, cfg);
+    if (migrates) {
+      // A new baseline without hysteresis; the 1.x median limit of row 5 is not a manual limit.
+      const human = humanFields(old);
+      if (row === 5) delete human.maxMedian;
+      entries[key] = { ...fresh, ...human };
+      continue;
+    }
+    if (!hasBaseline(old)) throw new Error('deriveKind: unreachable entry without a baseline');
     // Hysteresis (10-REQ-18): keep the whole entry when it is close and still self-consistent.
     if (
-      withinHysteresis(old, fresh, cfg.thresholds.hysteresis) &&
+      withinHysteresis(old, fresh, typical, method, hysteresis) &&
       entrySelfConsistent(old, stats, kind, cfg)
     ) {
-      // Kept with its limits and source; fields of 1.1.0 it lacks come from this run (10-REQ-27).
+      // Kept with its baseline and source; fields it lacks come from this run (10-REQ-27).
       const kept: ThresholdsEntry = structuredClone(old);
       if (kept.maxNonSuccessRate === undefined && fresh.maxNonSuccessRate !== undefined) {
         kept.maxNonSuccessRate = fresh.maxNonSuccessRate;
       }
-      kept.source ??= sourceBlock(stats, kindCount, passes);
+      kept.source ??= sourceBlock(stats, kindCount, passes, workers);
       entries[key] = kept;
       continue;
     }
-    entries[key] = { ...fresh, source: sourceBlock(stats, kindCount, passes), ...humanFields(old) };
+    entries[key] = { ...fresh, ...humanFields(old) };
     if (loosenedMuch(old, fresh, cfg.thresholds.loosenWarnRelative)) much += 1;
   }
   for (const key of derivable) {
     const stats = aggregates[key];
     if (Object.hasOwn(before, key) || stats === undefined) continue;
-    entries[key] = derived(stats);
+    const entry = derived(key, stats);
+    if (entry !== null) entries[key] = entry;
   }
 
-  const generated = generatedBlock(report, cfg, kind, opts);
+  const generated = generatedBlock(report, cfg, kind, opts, method);
   const content: ThresholdsFile = {
     schemaVersion: SCHEMA_VERSIONS.thresholds,
     kind,
     generated,
+    typicalSpread: typical,
     entries: Object.fromEntries(
       Object.keys(entries)
         .sort(compareText)
@@ -328,10 +441,21 @@ function deriveKind(
     loaded === null ||
     loaded.migratedFrom !== undefined ||
     loaded.file.generated === null ||
+    stringifyStable(loaded.file.typicalSpread ?? null) !== stringifyStable(typical) ||
     stringifyStable(loaded.file.entries) !== stringifyStable(content.entries) ||
     generatedChanged(loaded.file.generated, generated);
+  const written = changed ? content : structuredClone(loaded.file);
+  // Sensitivity of the file as written (10-REQ-29).
+  const sensitivity = fileSensitivity(
+    written.entries,
+    aggregates,
+    written.typicalSpread ?? null,
+    method,
+  );
+  const lowSensitivity = lowSensitivityWarning(kind, sensitivity, passes, method);
+  if (lowSensitivity !== null) warnings.push(lowSensitivity);
   return {
-    file: { kind, content: changed ? content : structuredClone(loaded.file), changed },
+    file: { kind, content: written, changed },
     warnings,
     loosenedMuch: much,
   };
@@ -366,11 +490,23 @@ export function deriveThresholds(
       hint: 'Check PW_PERF_ENV and run.env: the files are written for the current environment label.',
     });
   }
-  if (report.tests.unexpected > 0) {
+  const later = opts.failedInLaterPasses ?? [];
+  if (report.tests.unexpected > 0 || later.length > 0) {
+    // 08-D-30: tests that failed only in passes 2…N are named apart; their samples of those
+    // passes are not in the baseline (10-REQ-15).
+    const files = [...new Set(later.map((t) => t.file))].sort(compareText);
+    const n = later.length;
+    const laterText =
+      n === 0
+        ? ''
+        : ` ${String(n)} ${n === 1 ? 'test' : 'tests'} passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the usual time: ${listPhrase(files)}.`;
     warnings.push({
       code: 'THRESHOLDS_SOURCE_TESTS_FAILED',
-      message: `The source report has ${plural(report.tests.unexpected, 'failed test execution')}; samples of failed tests may raise the thresholds.`,
-      hint: 'Review the diff before committing, or fix the tests and derive again.',
+      message: `The source report has ${plural(report.tests.unexpected, 'failed test execution')}; samples of failed tests may raise the thresholds.${laterText}`,
+      hint:
+        n === 0
+          ? 'Review the diff before committing, or fix the tests and derive again.'
+          : RETRY_HINT,
     });
   }
   if (report.mode === 'test') {
@@ -382,6 +518,7 @@ export function deriveThresholds(
     });
   }
 
+  const method = cfg.thresholds.method;
   const files: DerivedFile[] = [];
   let much = 0;
   for (const kind of KINDS) {
@@ -392,7 +529,7 @@ export function deriveThresholds(
     if ((kind !== 'api' || !cfg.measure.api) && file.status === 'missing') {
       if (Object.keys(aggregatesOf(report, kind)).length === 0) continue;
     }
-    const result = deriveKind(report, cfg, file, opts);
+    const result = deriveKind(report, cfg, file, opts, method);
     files.push(result.file);
     warnings.push(...result.warnings);
     much += result.loosenedMuch;
@@ -401,7 +538,7 @@ export function deriveThresholds(
     const percent = Math.round(cfg.thresholds.loosenWarnRelative * 100);
     warnings.push({
       code: 'THRESHOLDS_LOOSENED_MUCH',
-      message: `${plural(much, 'entry has', 'entries have')} a time limit that grew by more than ${percent}% in this derivation.`,
+      message: `${plural(much, 'entry has', 'entries have')} a usual time that grew by more than ${percent}% in this derivation.`,
       hint: 'Check that the new thresholds do not accept a regression; the entries are marked with ! in the diff.',
     });
   }

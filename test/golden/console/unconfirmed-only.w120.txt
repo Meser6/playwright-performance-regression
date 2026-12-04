@@ -1,0 +1,14 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: test · 48 tests (48 passed, 0 failed) · main@3f2a91c
+
+ℹ Information (2): THRESHOLDS_WORKLOAD_SHIFT, EVAL_NOT_CONFIRMED — details in the report (Warnings).
+
+Checked: 5 endpoints: 5 compared with their usual time.
+Confirmation: 1 endpoint was slower than usual in the main pass → 1 not confirmed (probably chance).
+Environment: as fast as in the thresholds run (×1.00).
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary
+
+╭───────────────────────────────────────────────────────────────╮
+│ ✅  PASSED  nothing too slow or failing (5 endpoints checked) │
+╰───────────────────────────────────────────────────────────────╯
+Report: /home/ci/app/reports/pw-perf/report.html

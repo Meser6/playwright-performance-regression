@@ -2,6 +2,7 @@
 // reporter and the fixtures of the same process. Symbol.for gives one slot even when the ESM and
 // the CJS build of the package are both loaded (V-01).
 import type { ResolvedConfig, ResolvedConfigJson } from '../core/config/index.ts';
+import type { LoadedThresholds } from '../core/evaluate/index.ts';
 import type { Issue } from '../core/types/index.ts';
 import type { PerfModeState } from '../mode/index.ts';
 
@@ -35,10 +36,27 @@ export interface RegisteredState {
    */
   warnings: Issue[];
   /**
+   * Workers from the baseline (01-REQ-44): W_b, the CPU cores and the global workers withPerf()
+   * set; absent in a thresholds run and without withPerf().
+   */
+  workers?: { baseline: number | null; cores: number; workers: number | null; legacy: boolean };
+  /**
    * withPerf() got the package config as its second argument; false warns about a config file
    * next to the Playwright config that is not passed (03-REQ-29). Unset counts as passed.
    */
   perfConfigPassed?: boolean;
+  /**
+   * The thresholds files read and validated by withPerf() before the tests (01-REQ-45), with the
+   * directory their paths are relative to; the reporter uses them instead of reading the files
+   * again. Absent in a check, in workers, in passes 2…N and without withPerf().
+   */
+  thresholds?: RegisteredThresholds;
+}
+
+/** Thresholds files of 01-REQ-45: `files` paths are relative to `configDir`. */
+export interface RegisteredThresholds {
+  configDir: string;
+  files: LoadedThresholds;
 }
 
 /** The collector of the test running in this worker, as trackContext() sees it (05-REQ-23). */

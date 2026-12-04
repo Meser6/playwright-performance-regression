@@ -176,6 +176,7 @@ describe('buildRunReport (02, chapter 9.1)', () => {
         status: 'loaded',
         generated: null,
         unseenKeys: ['b', 'B', 'a'],
+        legacy: null,
       },
     ];
 
@@ -272,7 +273,6 @@ describe('buildRunReport: data of the HTML report (02-REQ-30)', () => {
     expect(checks.length).toBeGreaterThan(0);
     for (const check of checks) expect(check.usage).toBe(checkUsage(check));
     expect(built.endpoints['POST /api/orders']?.hints.map((h) => h.code)).toEqual([
-      'HINT_ERRORS_DOMINANT',
       'HINT_FAILED_TESTS',
     ]);
     expect(built).toEqual(report);

@@ -2,15 +2,18 @@
 
 ## pw-perf-thresholds.json (created)
 
-3 added · 2 skipped
+4 added · 1 skipped
+
+Usual noise between passes: frequent 0.2 (no keys), rare 0.2 (no keys)
+Sensitivity: 4 of 4 endpoints detect only a slowdown of ×2 or more; 4 were seen in one pass only.
 
 | | Key | Before | After |
 |---|---|---|---|
-| + | `GET /api/search?q` |  | apdex T 500 ms · median 196 · p95 854 · p99 940 · apdex 0.900 · wilson 0.150 · errors 0.050 · nonSuccess 0.050 |
-| + | `GET /api/tickets` |  | apdex T 500 ms · median 280 · p95 376 · p99 510 · apdex 0.945 · wilson 0.035 · errors 0.050 · nonSuccess 0.050 |
-| + | `POST /api/orders` |  | apdex T 868 ms · median 896 · p95 1820 · p99 2002 · apdex 0.900 · wilson 0.150 · errors 0.075 · nonSuccess 0.157 |
+| + | `GET /api/rare` |  | usually 200 ms (±22%) · errors 0.050 · nonSuccess 0.050 |
+| + | `GET /api/search?q` |  | usually 95.5 ms (±22%) · errors 0.050 · nonSuccess 0.050 |
+| + | `GET /api/tickets` |  | usually 180 ms (±22%) · errors 0.050 · nonSuccess 0.050 |
+| + | `POST /api/orders` |  | usually 640 ms (±22%) · errors 0.075 · nonSuccess 0.157 |
 
 Skipped (no entry derived):
 
-- `GET /api/always-failing`: no successful samples, 5 needed (12 × 500)
-- `GET /api/rare`: 3 successful samples, 5 needed
+- `GET /api/always-failing`: no successful responses (12 × 500)

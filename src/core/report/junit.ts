@@ -1,10 +1,21 @@
 // junit.xml of a test-mode run (16): the evaluation of the run report as JUnit XML for the test
 // views of CI systems. Pure: a function of the run report only (16-REQ-04, 16-D-08).
-import { DEFAULT_CONFIG } from '../config/index.ts';
+import {
+  passCounts,
+  describeKey,
+  describeRun,
+  docsUrl,
+  entryHead,
+  groupIssues,
+  groupedWarnings,
+  orderedChecks,
+  plural,
+  samplesPerPass,
+} from '../describe/index.ts';
+import type { IssueEntry, KeyDescription } from '../describe/index.ts';
 import { buildOutcome } from '../evaluate/outcome.ts';
-import { exceedance, formatActual, formatLimit, formatMs, overText } from '../format/violation.ts';
-import { compileStatusMatcher } from '../stats/classification.ts';
-import type { Aggregate, Check, Issue, KeyEvaluation, Kind, RunReport } from '../types/index.ts';
+import { formatMs } from '../format/violation.ts';
+import type { Aggregate, KeyEvaluation, Kind, RunReport } from '../types/index.ts';
 
 /** File name in report.dir (16-REQ-01, 16-D-02). */
 export const JUNIT_FILE = 'junit.xml';
@@ -14,16 +25,6 @@ export const JUNIT_MESSAGE_MAX = 500;
 export const JUNIT_TEXT_MAX = 4_000;
 /** Warnings listed in the system-out of the run test case (16-REQ-08). */
 export const JUNIT_MAX_WARNINGS = 50;
-
-const RULE_ORDER: readonly Check['rule'][] = [
-  'median',
-  'percentile',
-  'p99',
-  'apdex',
-  'wilson',
-  'errors',
-  'nonSuccess',
-];
 
 const SUITES: readonly { kind: Kind; name: string; classname: string }[] = [
   { kind: 'api', name: 'pw-perf endpoints', classname: 'pw-perf.endpoints' },
@@ -134,177 +135,35 @@ function isMuteActive(evaluation: KeyEvaluation): boolean {
   return evaluation.muted !== null && !evaluation.muted.expired;
 }
 
-/** Failed checks of one key: blocking first, then relative exceedance, then rule (09-REQ-20). */
-function failedChecks(evaluation: KeyEvaluation): Check[] {
-  const r = exceedance;
-  return evaluation.checks
-    .filter((c) => !c.passed)
-    .sort(
-      (a, b) =>
-        Number(b.blocking) - Number(a.blocking) ||
-        (r(a) === r(b) ? 0 : r(b) > r(a) ? 1 : -1) ||
-        RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),
-    );
-}
-
-/** Context of the texts of one report. */
-interface Ctx {
-  report: RunReport;
-  level: string;
-  details: string;
-  /** measure.successStatuses of the report's config (08-REQ-01). */
-  isSuccess: (label: string) => boolean;
-}
-
-/** Statuses named in a nonSuccess failure line (16-REQ-21). */
-const NON_SUCCESS_STATUSES = 3;
-
-/** One line for a failed check, as in the console violation table (16-REQ-09). */
-function checkLine(
-  check: Check,
-  evaluation: KeyEvaluation,
-  ctx: Ctx,
-  aggregate?: Aggregate,
-): string {
-  const rule = check.rule === 'percentile' ? ctx.level : check.rule;
-  const sign = check.rule === 'apdex' ? '<' : '>';
-  const source = evaluation.thresholdSource === 'file' ? 'thresholds file' : 'default thresholds';
-  const statuses =
-    check.rule === 'nonSuccess' && aggregate !== undefined
-      ? nonSuccessStatuses(aggregate, ctx)
-      : '';
-  let line = `${rule} ${formatActual(check)} ${sign} limit ${formatLimit(check)} (${overText(check)}), ${String(check.n)} samples${statuses}, ${source}`;
-  if (check.hardLimitExceeded) line += ', HARD limit';
-  if (evaluation.muted?.expired === true) line += `, muting expired on ${evaluation.muted.until}`;
-  return line;
-}
-
-function share(value: number): string {
-  return value.toFixed(3);
-}
-
-/** Statuses outside successStatuses counted by the nonSuccess check: ": 20 × 401" (16-REQ-21). */
-function nonSuccessStatuses(aggregate: Aggregate, ctx: Ctx): string {
-  const labels = Object.entries(aggregate.statuses)
-    .filter(([label]) => /^[1-5][0-9]{2}$/u.test(label) && !ctx.isSuccess(label))
-    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .slice(0, NON_SUCCESS_STATUSES)
-    .map(([label, n]) => `${String(n)} × ${label}`);
-  return labels.length === 0 ? '' : `: ${labels.join(', ')}`;
-}
-
-/** Body of a failure (and of the not-blocking system-out, 16-REQ-09). */
-function violationBody(key: string, aggregate: Aggregate, checks: Check[], ctx: Ctx): string[] {
-  const evaluation = aggregate.evaluation;
-  const lines = checks.map(
-    (c) =>
-      `${checkLine(c, evaluation, ctx, aggregate)} (${c.blocking ? 'blocking' : 'not blocking'})`,
+/**
+ * Body of a failure (and of the system-out of a key that does not fail the run, 16-REQ-09): a line
+ * per failed check, the usual time, the slowest sample and where the details are.
+ */
+function violationBody(
+  key: string,
+  aggregate: Aggregate,
+  text: KeyDescription,
+  report: RunReport,
+): string[] {
+  const failed = orderedChecks(aggregate.evaluation.checks).filter((c) => !c.passed);
+  const effect = text.effect?.short ?? '';
+  const lines = failed.map(
+    (c, i) => `${text.phrases[i] ?? ''} (${c.blocking ? 'fails the run' : effect})`,
   );
-  const l = evaluation.limits;
-  let limits = `Limits: median ${formatMs(l.median)}, ${ctx.level} ${formatMs(l.percentile)}, p99 ${formatMs(l.p99)}, errors <= ${share(l.maxErrorRate)}`;
-  if (l.t !== null) {
-    limits += `, T ${formatMs(l.t)}`;
-    if (l.minApdex !== null) limits += `, apdex >= ${share(l.minApdex)}`;
-    if (l.maxWilson !== null) limits += `, wilson <= ${share(l.maxWilson)}`;
-  }
-  if (l.maxNonSuccessRate !== null) limits += `, nonSuccess <= ${share(l.maxNonSuccessRate)}`;
-  lines.push(limits);
-  lines.push(`Samples: ${String(aggregate.count)}, errors ${String(aggregate.errorCount)}`);
+  if (text.usual !== null) lines.push(`Usual: ${text.usual}`);
   const slowest = aggregate.slowest[0];
-  if (slowest !== undefined) {
+  if (slowest !== undefined && failed.some((c) => c.rule === 'median' || c.rule === 'maxMedian')) {
     const t = slowest.test;
     lines.push(
       `Slowest: ${formatMs(slowest.duration)} in "${t.title}" (${t.file}:${String(t.line)})`,
     );
   }
-  lines.push(`Details: ${ctx.details} (key "${key}")`);
-  return lines;
-}
-
-/** Why the violations of a key do not block (16-REQ-06). */
-function notBlockingReason(evaluation: KeyEvaluation, report: RunReport): string {
-  const gate = report.config.gate;
-  const defaultThresholds = gate?.defaultThresholds ?? DEFAULT_CONFIG.gate.defaultThresholds;
-  if (evaluation.thresholdSource === 'default' && defaultThresholds === 'warn') {
-    return 'default thresholds only warn (gate.defaultThresholds: warn)';
-  }
-  if (!report.evaluation.gateEnabled) return 'the gate is off';
-  return `within gate.tolerance (${String(gate?.tolerance ?? DEFAULT_CONFIG.gate.tolerance)})`;
-}
-
-/** The rule with the smallest minSamples among the enabled ones (16-REQ-06). */
-function mildestRule(report: RunReport): { rule: Check['rule']; minSamples: number } | null {
-  const checks = report.config.checks;
-  const d = DEFAULT_CONFIG.checks;
-  const rules: { rule: Check['rule']; enabled: boolean; minSamples: number }[] = [
-    {
-      rule: 'median',
-      enabled: checks?.time?.median?.enabled ?? d.time.median.enabled,
-      minSamples: checks?.time?.median?.minSamples ?? d.time.median.minSamples,
-    },
-    {
-      rule: 'percentile',
-      enabled: checks?.time?.percentile?.enabled ?? d.time.percentile.enabled,
-      minSamples: checks?.time?.percentile?.minSamples ?? d.time.percentile.minSamples,
-    },
-    {
-      rule: 'p99',
-      enabled: checks?.time?.p99?.enabled ?? d.time.p99.enabled,
-      minSamples: checks?.time?.p99?.minSamples ?? d.time.p99.minSamples,
-    },
-    {
-      rule: 'apdex',
-      enabled: checks?.slowShare?.apdex?.enabled ?? d.slowShare.apdex.enabled,
-      minSamples: checks?.slowShare?.apdex?.minSamples ?? d.slowShare.apdex.minSamples,
-    },
-    {
-      rule: 'wilson',
-      enabled: checks?.slowShare?.wilson?.enabled ?? d.slowShare.wilson.enabled,
-      minSamples: checks?.slowShare?.wilson?.minSamples ?? d.slowShare.wilson.minSamples,
-    },
-    {
-      rule: 'errors',
-      enabled: checks?.errors?.enabled ?? d.errors.enabled,
-      minSamples: checks?.errors?.minSamples ?? d.errors.minSamples,
-    },
-  ];
-  let best: { rule: Check['rule']; minSamples: number } | null = null;
-  for (const r of rules) {
-    if (r.enabled && (best === null || r.minSamples < best.minSamples)) {
-      best = { rule: r.rule, minSamples: r.minSamples };
-    }
-  }
-  return best;
-}
-
-function notEvaluatedMessage(kind: Kind, aggregate: Aggregate, report: RunReport): string {
-  switch (aggregate.evaluation.reason) {
-    case 'too-few-samples': {
-      const mildest = mildestRule(report);
-      if (mildest === null) return `too few samples (${String(aggregate.successCount)})`;
-      const n = mildest.rule === 'errors' ? aggregate.count : aggregate.successCount;
-      const rule = mildest.rule === 'percentile' ? levelOf(report) : mildest.rule;
-      return `too few samples (${String(n)}, the ${rule} rule needs ${String(mildest.minSamples)})`;
-    }
-    case 'thresholds-error': {
-      const file = report.thresholdFiles.find((f) => f.kind === kind && f.status === 'invalid');
-      return file === undefined
-        ? 'the thresholds file is invalid'
-        : `thresholds file ${file.path} is invalid`;
-    }
-    default:
-      return 'no enabled rule applies';
-  }
-}
-
-function levelOf(report: RunReport): string {
-  return (
-    report.config.checks?.time?.percentile?.level ?? DEFAULT_CONFIG.checks.time.percentile.level
-  );
+  const file = report.config.report?.html === false ? 'report.json' : 'report.html';
+  return [...lines, `Details: ${file} (key "${key}")`];
 }
 
 /**
- * system-out lines of 1.1.0 (16-REQ-21): `workload: 40 → 12 samples (per pass 4.0 → 2.4)` for a
+ * system-out lines of 1.1.0 (16-REQ-21): `workload: called 2 times per pass instead of 8` for a
  * key with evaluation.workload and `cold start: first call 1840 ms, warm p50 120 ms` for a key
  * whose cold samples were left out of the statistics.
  */
@@ -312,10 +171,14 @@ function contextLines(aggregate: Aggregate): string[] {
   const lines: string[] = [];
   const workload = aggregate.evaluation.workload;
   if (workload !== null) {
-    const perPass = (side: typeof workload.base): string => (side.count / side.passes).toFixed(1);
-    lines.push(
-      `workload: ${String(workload.base.count)} → ${String(workload.now.count)} samples (per pass ${perPass(workload.base)} → ${perPass(workload.now)})`,
+    const [now, base] = [workload.now, workload.base].map((side) =>
+      samplesPerPass(side.count, side.passes),
     );
+    if (now !== base) {
+      lines.push(
+        `workload: called ${plural(now ?? 0, 'time')} per pass instead of ${String(base)}`,
+      );
+    }
   }
   const cold = aggregate.cold;
   if (cold?.excluded === true && cold.warmP50 !== null) {
@@ -332,45 +195,40 @@ function keyCase(
   classname: string,
   key: string,
   aggregate: Aggregate,
-  ctx: Ctx,
+  report: RunReport,
 ): TestCase {
   const evaluation = aggregate.evaluation;
   const median = aggregate.stats?.percentiles['p50'];
   const children: Child[] = [];
   const muted = evaluation.muted;
-  if (evaluation.result === 'not-evaluated') {
-    children.push({
-      tag: 'skipped',
-      attrs: { message: `not evaluated: ${notEvaluatedMessage(kind, aggregate, ctx.report)}` },
-    });
-  } else if (evaluation.result === 'fail') {
-    const checks = failedChecks(evaluation);
-    const body = violationBody(key, aggregate, checks, ctx);
-    const first = checks[0];
-    const blocking = checks.find((c) => c.blocking);
+  const text = describeKey(kind, aggregate, report);
+  const usual = evaluation.baseline?.approximate === true ? [`Usual: ${text.usual ?? ''}`] : [];
+  if (text.notEvaluated !== null) {
+    children.push({ tag: 'skipped', attrs: { message: text.notEvaluated } });
+  } else if (text.effect !== null) {
+    usual.length = 0;
+    const body = violationBody(key, aggregate, text, report);
+    const blocking = orderedChecks(evaluation.checks).find((c) => c.blocking);
     if (blocking !== undefined) {
       children.push({
         tag: 'failure',
-        attrs: { type: blocking.rule, message: checkLine(blocking, evaluation, ctx, aggregate) },
+        attrs: { type: blocking.rule, message: text.description },
         text: body.join('\n'),
       });
-    } else if (muted !== null && isMuteActive(evaluation)) {
-      const exceeded =
-        first === undefined ? '' : `; ${checkLine(first, evaluation, ctx, aggregate)}`;
+    } else if (isMuteActive(evaluation)) {
       children.push({
         tag: 'skipped',
-        attrs: { message: `muted until ${muted.until}: ${muted.note}${exceeded}` },
+        attrs: { message: `${text.effect.long}; ${text.description}` },
         text: body.join('\n'),
       });
     } else {
-      body.push(`not blocking: ${notBlockingReason(evaluation, ctx.report)}`);
-      children.push({ tag: 'system-out', text: body.join('\n') });
+      children.push({ tag: 'system-out', text: [...body, text.effect.long].join('\n') });
     }
   } else if (muted !== null && isMuteActive(evaluation)) {
     children.push({ tag: 'system-out', text: `muted until ${muted.until}: ${muted.note}` });
   }
-  // Workload and cold start of the key (16-REQ-21), appended to its system-out.
-  const context = contextLines(aggregate);
+  // An approximate usual time (16-REQ-22), workload and cold start (16-REQ-21).
+  const context = [...usual, ...contextLines(aggregate)];
   if (context.length > 0) {
     const out = children.find((c) => c.tag === 'system-out');
     if (out === undefined) children.push({ tag: 'system-out', text: context.join('\n') });
@@ -385,10 +243,34 @@ function keyCase(
   };
 }
 
-function issueLines(issue: Issue): string {
-  return issue.hint === undefined
-    ? `${issue.code}: ${issue.message}`
-    : `${issue.code}: ${issue.message}\nhint: ${issue.hint}`;
+/** An entry after grouping with its hint and the link to the documentation (16-REQ-08). */
+function issueLines(entries: readonly IssueEntry[], report: RunReport): string[] {
+  return entries.flatMap((entry) => {
+    const url = docsUrl(entry.code, report.tool.version);
+    return [
+      entryHead(entry),
+      ...(entry.hint === undefined ? [] : [`hint: ${entry.hint}`]),
+      ...(url === null ? [] : [`docs: ${url}`]),
+    ];
+  });
+}
+
+/**
+ * Warnings in the blocks "Requires action" and "Information", at most JUNIT_MAX_WARNINGS entries;
+ * THRESHOLDS_METHOD_OUTDATED is the first and does not count (16-REQ-08, 16-REQ-22).
+ */
+function warningLines(report: RunReport): string[] {
+  const { action, info } = groupedWarnings(report);
+  if (action.length + info.length === 0) return ['Warnings: none'];
+  const free = action.filter((e) => e.code === 'THRESHOLDS_METHOD_OUTDATED').length;
+  const shownAction = action.slice(0, free + JUNIT_MAX_WARNINGS);
+  const shownInfo = info.slice(0, free + JUNIT_MAX_WARNINGS - shownAction.length);
+  const lines: string[] = [];
+  if (action.length > 0) lines.push('Requires action:', ...issueLines(shownAction, report));
+  if (shownInfo.length > 0) lines.push('Information:', ...issueLines(shownInfo, report));
+  const more = action.length + info.length - shownAction.length - shownInfo.length;
+  if (more > 0) lines.push(`… and ${plural(more, 'more warning')} (see report.json)`);
+  return lines;
 }
 
 /** The `measurement run` test case (16-REQ-08). */
@@ -399,26 +281,20 @@ function runCase(report: RunReport, exitCode: number): TestCase {
     children.push({
       tag: 'error',
       attrs: { type: first.code, message: first.message },
-      text: report.toolErrors.map(issueLines).join('\n'),
+      text: issueLines(groupIssues(report.toolErrors), report).join('\n'),
     });
   }
   const t = report.tests;
+  const run = describeRun(report);
+  const passes = passCounts(report.passes);
   const lines = [
     `Mode: ${report.mode}${report.env === null ? '' : ` (env ${report.env})`}`,
-    `Tests: ${String(t.expected)} passed, ${String(t.unexpected)} failed, ${String(t.flaky)} flaky, ${String(t.skipped)} skipped; passes ${String(report.passes.completed)}/${String(report.passes.planned)}`,
-    `Evaluation: ${report.evaluation.status} (exit code ${String(exitCode)})`,
+    `Tests: ${String(t.expected)} passed, ${String(t.unexpected)} failed, ${String(t.flaky)} flaky, ${String(t.skipped)} skipped; passes ${String(passes.planned)}/${String(report.passes.planned)}${passes.confirmation === 0 ? '' : `, confirmation passes ${String(passes.confirmation)}`}`,
+    `${run.verdict} ${run.reason}`,
+    ...run.lines.map((line) => `${line.label}: ${line.text}`),
+    `Exit code: ${String(exitCode)}`,
+    ...warningLines(report),
   ];
-  const warnings = report.warnings;
-  if (warnings.length === 0) {
-    lines.push('Warnings: none');
-  } else {
-    lines.push(`Warnings: ${String(warnings.length)}`);
-    for (const w of warnings.slice(0, JUNIT_MAX_WARNINGS)) lines.push(`${w.code}: ${w.message}`);
-    if (warnings.length > JUNIT_MAX_WARNINGS) {
-      const more = warnings.length - JUNIT_MAX_WARNINGS;
-      lines.push(`… and ${String(more)} more warning${more === 1 ? '' : 's'} (see report.json)`);
-    }
-  }
   children.push({ tag: 'system-out', text: lines.join('\n') });
   return { classname: 'pw-perf.run', name: 'measurement run', ms: 0, noTime: true, children };
 }
@@ -477,14 +353,7 @@ export function buildJunitXml(report: RunReport): string {
     thresholds: [],
     thresholdsDiff: null,
   }).exitCode;
-  const ctx: Ctx = {
-    report,
-    level: levelOf(report),
-    details: report.config.report?.html === false ? 'report.json' : 'report.html',
-    isSuccess: compileStatusMatcher(
-      report.config.measure?.successStatuses ?? DEFAULT_CONFIG.measure.successStatuses,
-    ),
-  };
+  const passes = passCounts(report.passes);
   const ci = report.ci;
   const suites: Suite[] = [
     {
@@ -498,7 +367,8 @@ export function buildJunitXml(report: RunReport): string {
         ['pw-perf.toolVersion', report.tool.version],
         ['pw-perf.evaluation', report.evaluation.status],
         ['pw-perf.exitCode', String(exitCode)],
-        ['pw-perf.passes', `${String(report.passes.completed)}/${String(report.passes.planned)}`],
+        ['pw-perf.passes', `${String(passes.planned)}/${String(report.passes.planned)}`],
+        ['pw-perf.confirmationPasses', String(passes.confirmation)],
         // Number of merged shards (16-REQ-13, 17-REQ-17); 0 without a merge.
         ['pw-perf.shards', String(report.shards?.list.length ?? 0)],
         ['pw-perf.commit', ci?.commit ?? ''],
@@ -517,7 +387,9 @@ export function buildJunitXml(report: RunReport): string {
     if (keys.length === 0) continue;
     suites.push({
       name,
-      cases: keys.map((key) => keyCase(kind, classname, key, byKind[kind][key] as Aggregate, ctx)),
+      cases: keys.map((key) =>
+        keyCase(kind, classname, key, byKind[kind][key] as Aggregate, report),
+      ),
     });
   }
   const all = suites.flatMap((s) => s.cases);

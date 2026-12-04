@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
+  convertLegacyThresholds,
   isCalendarDate,
   parseOutcome,
   parseRunReport,
@@ -50,14 +51,14 @@ const fakeFormat: VersionedFormat = {
 };
 
 describe('schemaVersion handling (02-REQ-10)', () => {
-  test('sample batch v4, run report v5, thresholds file v3, outcome file v1 (02-REQ-11, 02-REQ-40, 02-REQ-43)', () => {
-    expect(SCHEMA_VERSIONS).toEqual({ samples: 4, runReport: 5, thresholds: 3, outcome: 1 });
+  test('sample batch v4, run report v6, thresholds file v4, outcome file v1 (02-REQ-11, 02-REQ-40, 02-REQ-44)', () => {
+    expect(SCHEMA_VERSIONS).toEqual({ samples: 4, runReport: 6, thresholds: 4, outcome: 1 });
   });
 
   test('02-AC-03 a newer schemaVersion gives SCHEMA_VERSION_TOO_NEW for every migrating format', () => {
     const results = [
-      parseRunReport(text({ ...report, schemaVersion: 6 }), 'report.json'),
-      parseThresholdsFile(text({ ...thresholds, schemaVersion: 4 }), 't.json', 'api'),
+      parseRunReport(text({ ...report, schemaVersion: 7 }), 'report.json'),
+      parseThresholdsFile(text({ ...thresholds, schemaVersion: 5 }), 't.json', 'api'),
       parseOutcome(text({ ...outcome, schemaVersion: 2 }), 'outcome.json'),
     ];
     for (const result of results) {
@@ -474,14 +475,24 @@ describe('run report version 2 (02-REQ-30, 02-REQ-31)', () => {
   });
 });
 
-/** Aggregates without the fields the v4 → v5 migration adds (02-REQ-43). */
+/**
+ * Aggregates without the fields the v4 → v5 migration adds (02-REQ-43) and the v5 → v6 migration
+ * adds or reshapes (perPass, the limits and checks of the evaluation, 02-REQ-44); the result of
+ * the evaluation stays.
+ */
 function withoutV5Fields(aggregates: unknown): unknown {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(aggregates as Record<string, Json>)) {
-    const { cold: _c, nonSuccessCount: _n, failedTimings: _f, evaluation, ...rest } = value;
-    const { workload: _w, limits, ...ev } = evaluation as Json;
-    const { maxNonSuccessRate: _m, ...lim } = limits as Json;
-    out[key] = { ...rest, evaluation: { ...ev, limits: lim } };
+    const {
+      cold: _c,
+      nonSuccessCount: _n,
+      failedTimings: _f,
+      perPass: _p,
+      evaluation,
+      ...rest
+    } = value;
+    const { result, reason, thresholdSource, muted } = evaluation as Json;
+    out[key] = { ...rest, evaluation: { result, reason, thresholdSource, muted } };
   }
   return out;
 }
@@ -506,7 +517,7 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
     const result = parseRunReport(reportV2Text, 'v2.json');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     const migrated = result.value as unknown as Json & typeof reportV2;
-    expect(migrated['schemaVersion']).toBe(5);
+    expect(migrated['schemaVersion']).toBe(6);
     expect(migrated).not.toHaveProperty('custom');
     expect(migrated.evaluation.counts).not.toHaveProperty('custom');
     expect(migrated.thresholdFiles.map((f) => f.kind)).toEqual(
@@ -516,7 +527,7 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
     expect(JSON.stringify(migrated['config'])).not.toContain('"custom"');
     expect(migrated['warnings']).toEqual(reportV2['warnings']);
     // Everything else is unchanged, apart from the aggregate fields of 1.1.0 (02-REQ-43).
-    expect(withoutV5Fields(migrated['endpoints'])).toEqual(reportV2['endpoints']);
+    expect(withoutV5Fields(migrated['endpoints'])).toEqual(withoutV5Fields(reportV2['endpoints']));
     expect(migrated['testBreakdown']).toEqual(reportV2['testBreakdown']);
   });
 
@@ -524,7 +535,7 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
     const result = parseRunReport(raw('run-report', 'v1', 'full-run.json'), 'v1.json');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     const migrated = result.value as unknown as Json & { evaluation: { counts: Json } };
-    expect(migrated['schemaVersion']).toBe(5);
+    expect(migrated['schemaVersion']).toBe(6);
     expect(migrated).not.toHaveProperty('custom');
     expect(migrated.evaluation.counts).not.toHaveProperty('custom');
     expect(JSON.stringify(migrated)).not.toMatch(/"kind":"custom"/u);
@@ -590,12 +601,16 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
       ['v1', raw('run-report', 'v1', 'full-run.json')],
       ['v2', reportV2Text],
     ] as const) {
-      const before = (JSON.parse(text) as { config: { run: { repeat: unknown } } }).config.run;
+      const before = (JSON.parse(text) as { config: { run: { repeat: { thresholds: number } } } })
+        .config.run;
       const result = parseRunReport(text, `${version}.json`);
       if (!result.ok) throw new Error(JSON.stringify(result.issues));
       const migrated = result.value;
       expect(migrated.passes, version).toEqual({ planned: 1, completed: 1, failed: [] });
-      expect(migrated.config.run?.passes, version).toEqual(before.repeat);
+      // run.repeat.test became run.passes.test, removed in 2.0 (03-REQ-23, D-61).
+      expect(migrated.config.run?.passes, version).toEqual({
+        thresholds: before.repeat.thresholds,
+      });
       expect(migrated.config.run, version).not.toHaveProperty('repeat');
     }
   });
@@ -607,7 +622,7 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
     const result = parseThresholdsFile(v1Text, 'pw-perf-thresholds.json', 'api');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     expect(result.value.migratedFrom).toBe(1);
-    expect(result.value.file).toEqual({ ...v1, schemaVersion: 3 });
+    expect(result.value.file).toEqual(convertLegacyThresholds({ ...v1, schemaVersion: 3 }, 1).file);
   });
 
   test('02-AC-18 a thresholds file of kind custom gives SCHEMA_VALIDATION_FAILED in v1 and v2', () => {
@@ -654,7 +669,7 @@ describe('formats of 1.1.0 (02-REQ-43)', () => {
       const result = parseRunReport(text, file);
       if (!result.ok) throw new Error(`${file}: ${JSON.stringify(result.issues)}`);
       const report = result.value;
-      expect(report.schemaVersion, file).toBe(5);
+      expect(report.schemaVersion, file).toBe(6);
       // 17-AC-09: a v4 run was never merged from shards (17-REQ-26).
       expect(report.shards, file).toBeNull();
       // An old run did not set cold samples apart (02-REQ-43).
@@ -681,8 +696,11 @@ describe('formats of 1.1.0 (02-REQ-43)', () => {
       const result = parseThresholdsFile(text, file, 'api');
       if (!result.ok) throw new Error(`${file}: ${JSON.stringify(result.issues)}`);
       expect(result.value.migratedFrom, file).toBe(2);
-      // No content change: the fields of 1.1.0 are optional.
-      expect(result.value.file, file).toEqual({ ...(JSON.parse(text) as Json), schemaVersion: 3 });
+      // No content change up to version 3 (the fields of 1.1.0 are optional), then the
+      // conversion of a 1.x file to version 4 (02-REQ-47).
+      expect(result.value.file, file).toEqual(
+        convertLegacyThresholds({ ...(JSON.parse(text) as Json), schemaVersion: 3 }, 2).file,
+      );
     }
   });
 
@@ -691,5 +709,56 @@ describe('formats of 1.1.0 (02-REQ-43)', () => {
     const result = parseRunReport(text, 'sparse.json');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     expect(result.value.config.measure).toEqual({ coldSamples: 0 });
+  });
+});
+
+describe('confirmation in the run report (02-REQ-48)', () => {
+  const ajv = createAjv();
+  const valid = validator(ajv, 'run-report.schema.json');
+  const full = validInput('run-report', 'full-run.json');
+  type Json = Record<string, unknown>;
+  const checksOf = (r: Json): Json[] =>
+    Object.values(r['endpoints'] as Record<string, { evaluation: { checks: Json[] } }>).flatMap(
+      (a) => a.evaluation.checks,
+    );
+
+  test('02-AC-28 the golden v6 report with confirmation is valid; a missing or extra confirmation is not', () => {
+    expect(valid(full), JSON.stringify(valid.errors)).toBe(true);
+    expect(parseRunReport(text(full), 'report.json').ok).toBe(true);
+
+    const noCheck = structuredClone(full);
+    const time = checksOf(noCheck).find((c) => c['rule'] === 'maxMedian' || c['rule'] === 'median');
+    if (time === undefined) throw new Error('no time check');
+    delete time['confirmation'];
+    const a = parseRunReport(text(noCheck), 'report.json');
+    expect(a.ok ? null : a.issues.map((i) => i.code)).toContain('SCHEMA_VALIDATION_FAILED');
+
+    const extra = structuredClone(full);
+    const errors = checksOf(extra).find((c) => c['rule'] === 'errors');
+    if (errors === undefined) throw new Error('no errors check');
+    errors['confirmation'] = (time as Json)['confirmation'] ?? { status: 'not-exceeded' };
+    const b = parseRunReport(text(extra), 'report.json');
+    expect(b.ok ? null : b.issues.map((i) => i.code)).toContain('SCHEMA_VALIDATION_FAILED');
+
+    const noSummary = structuredClone(full);
+    delete (noSummary['evaluation'] as Json)['confirmation'];
+    const c = parseRunReport(text(noSummary), 'report.json');
+    expect(c.ok ? null : c.issues.map((i) => i.code)).toContain('SCHEMA_VALIDATION_FAILED');
+  });
+
+  test('02-AC-28 a v5 report is migrated with single-pass or not-exceeded and mode off', () => {
+    const v5 = readFileSync(join(GOLDEN_DIR, 'run-report', 'v5', 'full-run.json'), 'utf8');
+    const parsed = parseRunReport(v5, 'report.json');
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+    expect(parsed.value.evaluation.confirmation).toMatchObject({ mode: 'off', passes: [] });
+    const statuses = Object.values(parsed.value.endpoints).flatMap((a) =>
+      a.evaluation.checks.flatMap((check) =>
+        check.rule === 'maxMedian' ? [[check.passed, check.confirmation.status]] : [],
+      ),
+    );
+    expect(statuses.length).toBeGreaterThan(0);
+    for (const [passed, status] of statuses) {
+      expect(status).toBe(passed === true ? 'not-exceeded' : 'single-pass');
+    }
   });
 });

@@ -4,7 +4,8 @@
 import type { Issue } from '../core/types/index.ts';
 import { marks } from './box.ts';
 import { painter } from './color.ts';
-import { issueBox, verdictBox } from './summary.ts';
+import { errorSection, warningSections } from './issues.ts';
+import { verdictBox } from './summary.ts';
 import { padEnd, plural, truncateMiddle } from './text.ts';
 
 export interface CheckProject {
@@ -42,6 +43,7 @@ export interface CheckThresholdsFile {
 
 export interface CheckSummary {
   packageName: string;
+  toolVersion: string;
   ran: number;
   selected: number;
   passed: number;
@@ -62,7 +64,6 @@ export interface CheckSummary {
   shard?: { current: number; total: number } | null;
 }
 
-const MAX_WARNINGS = 10;
 const CHECK_REASON = 'nothing was evaluated and no files were written';
 
 /** The check output, ending with the badge line; the Next: line is printed by the caller. */
@@ -139,8 +140,13 @@ export function formatCheckSummary(
 
   const frame = { width: opts.width, color: opts.color, ascii: opts.ascii ?? false };
   if (s.toolErrors.length > 0 || s.warnings.length > 0) lines.push('');
-  lines.push(...issueBox('error', s.toolErrors, Infinity, frame));
-  lines.push(...issueBox('warning', s.warnings, MAX_WARNINGS, frame));
+  const issues = { ...frame, toolVersion: s.toolVersion };
+  // A check writes no report, so the Information line has no place to point to (04-REQ-50).
+  const context = { warnings: s.warnings, thresholdFiles: [], evaluation: { environment: [] } };
+  lines.push(
+    ...errorSection(s.toolErrors, issues),
+    ...warningSections(context, 'nothing to do', issues),
+  );
   if (lines[lines.length - 1] === '') lines.pop();
 
   lines.push('', `${paint('Estimate:', 'bold')} ${s.estimate}`, '');

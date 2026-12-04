@@ -117,7 +117,7 @@ describe('cold samples (08-REQ-41 – 08-REQ-44)', () => {
     expect(aggregate(TEN.slice(0, 6)).endpoints[KEY]?.cold?.excluded).toBe(true);
   });
 
-  test('cold samples are the first timed ones in input order; errors before them do not count', () => {
+  test('cold samples are the timed ones with the earliest start; errors before them do not count', () => {
     const { endpoints } = aggregate([
       [504, 3000],
       [200, 700],
@@ -147,36 +147,56 @@ describe('cold samples (08-REQ-41 – 08-REQ-44)', () => {
     );
   });
 
-  test('08-AC-28 cold samples are counted in each pass: 2 calls per pass exclude, 1 call per pass keeps', () => {
+  test('08-AC-28 cold samples are counted and decided in each pass', () => {
     const agg = new Aggregator(options());
-    const other = 'GET /api/users';
+    const keys = { seven: 'GET /api/seven', twice: 'GET /api/twice', once: 'GET /api/once' };
+    const mixed = 'GET /api/mixed';
     for (let pass = 0; pass < 5; pass++) {
       // A new pass, as the reporter starts one before each later pass (08-REQ-41).
-      if (pass > 0) agg.startSegment();
+      if (pass > 0) agg.newSegment();
       const test = meta(pass);
-      agg.addRequest(KEY, sample(test, 0, 200, 900), 'https://app.example', '', 'chromium');
-      agg.addRequest(KEY, sample(test, 1, 200, 100 + pass), 'https://app.example', '', 'chromium');
-      agg.addRequest(
-        other,
-        sample(test, 2, 200, 300 + pass),
-        'https://app.example',
-        '',
-        'chromium',
-      );
+      const calls: [string, number][] = [
+        [keys.seven, 7],
+        [keys.twice, 2],
+        [keys.once, 1],
+        [mixed, pass === 4 ? 5 : 6],
+      ];
+      let ordinal = 0;
+      for (const [key, n] of calls) {
+        for (let i = 0; i < n; i++) {
+          const duration = i === 0 ? 900 : 100 + (i % 3);
+          agg.addRequest(
+            key,
+            sample(test, ordinal++, 200, duration),
+            'https://app.example',
+            '',
+            'chromium',
+          );
+        }
+      }
       agg.endResult(test);
     }
     const { endpoints } = agg.finalize();
-    const twice = endpoints[KEY];
-    expect(twice?.cold).toMatchObject({ count: 5, excluded: true, reason: null, max: 900 });
-    expect(twice?.cold?.durations).toEqual([900, 900, 900, 900, 900]);
-    expect(twice?.successCount).toBe(5);
-    expect(twice?.stats?.percentiles['p50']).toBeCloseTo(102, 0);
+    const seven = endpoints[keys.seven];
+    expect(seven?.cold).toMatchObject({ count: 5, excluded: true, reason: null, max: 900 });
+    expect(seven?.cold?.durations).toEqual([900, 900, 900, 900, 900]);
+    expect(seven?.successCount).toBe(30);
+    expect(seven?.stats?.percentiles['p50']).toBeCloseTo(101, 0);
+    const twice = endpoints[keys.twice];
+    // Decided per pass: 1 warm sample per pass is too few, in a thresholds run as in a test run.
+    expect(twice?.cold).toMatchObject({ count: 5, excluded: false, reason: 'too-few-samples' });
+    expect(twice?.successCount).toBe(10);
+    expect(twice?.cold?.warmP50).toBeCloseTo(101, 0);
     expect(twice?.count).toBe(10);
-    const once = endpoints[other];
+    const once = endpoints[keys.once];
     expect(once?.cold).toMatchObject({ count: 5, excluded: false, reason: 'too-few-samples' });
     // Only cold samples: warmP50 is the p50 of all of them (08-REQ-43).
     expect(once?.cold?.warmP50).toBe(once?.stats?.percentiles['p50']);
     expect(once?.successCount).toBe(5);
+    // Pass 5 keeps its cold sample, passes 1–4 exclude theirs.
+    const m = endpoints[mixed];
+    expect(m?.cold).toMatchObject({ count: 5, excluded: false, reason: 'too-few-samples' });
+    expect(m?.successCount).toBe(25);
     // Without the segments (one pass of 10 calls) only the very first call is cold.
     expect(aggregate(TEN).endpoints[KEY]?.cold?.count).toBe(1);
   });
@@ -184,7 +204,7 @@ describe('cold samples (08-REQ-41 – 08-REQ-44)', () => {
   test('more than 5 cold samples keep the first 5 durations and the largest of all as max', () => {
     const agg = new Aggregator(options());
     for (let pass = 0; pass < 8; pass++) {
-      if (pass > 0) agg.startSegment();
+      if (pass > 0) agg.newSegment();
       const test = meta(pass);
       agg.addRequest(
         KEY,
@@ -193,7 +213,7 @@ describe('cold samples (08-REQ-41 – 08-REQ-44)', () => {
         '',
         'chromium',
       );
-      for (let i = 1; i <= 2; i++) {
+      for (let i = 1; i <= 6; i++) {
         agg.addRequest(KEY, sample(test, i, 200, 100 + i), 'https://app.example', '', 'chromium');
       }
       agg.endResult(test);
@@ -203,6 +223,52 @@ describe('cold samples (08-REQ-41 – 08-REQ-44)', () => {
     expect(cold?.durations).toEqual([800, 810, 820, 830, 840]);
     expect(cold?.max).toBe(870);
     expect(cold?.excluded).toBe(true);
+  });
+
+  test('08-AC-36 the cold sample is the one with the earliest start, whatever the order of results', () => {
+    // Test A starts its sample at 10:00:01.000 and ends first; test B (another worker) started
+    // its sample at 10:00:00.500.
+    const a = { ...meta(0), startTime: START + 1000 };
+    const b = { ...meta(1), startTime: START + 500 };
+    const warm = Array.from({ length: 6 }, (_, i) => ({
+      ...meta(2 + i),
+      startTime: START + 2000 + i,
+    }));
+    const build = (order: TestMeta[]) => {
+      const agg = new Aggregator(options());
+      const entries: [TestMeta, number][] = order.map((t) => [
+        t,
+        t === b ? 900 : 100 + (t === a ? 0 : 1),
+      ]);
+      for (const [t, d] of entries) {
+        agg.addRequest(KEY, sample(t, 0, 200, d), 'https://app.example', '', 'chromium');
+        agg.endResult(t);
+      }
+      return agg.finalize().endpoints[KEY];
+    };
+    const ab = build([a, ...warm, b]);
+    const ba = build([b, a, ...warm]);
+    expect(ab?.cold?.durations).toEqual([900]);
+    expect(ab?.cold?.test.line).toBe(b.line);
+    expect(ab?.samples.durations).toContain(100);
+    // topTests keep the line first seen for one test identity, which this helper shares.
+    expect({ ...ba, topTests: [] }).toEqual({ ...ab, topTests: [] });
+    // Equal starts: the sample with the smaller sampleId is cold.
+    const same = { ...b, startTime: a.startTime };
+    const agg = new Aggregator(options());
+    for (const t of [a, same]) {
+      agg.addRequest(
+        KEY,
+        sample(t, 0, 200, t === a ? 100 : 900),
+        'https://app.example',
+        '',
+        'chromium',
+      );
+      agg.endResult(t);
+    }
+    const ids = [a.resultId, same.resultId].sort();
+    const cold = agg.finalize().endpoints[KEY]?.cold;
+    expect(cold?.durations).toEqual([ids[0] === a.resultId ? 100 : 900]);
   });
 
   test('step keys have cold samples too, and nonSuccessCount null and failedTimings []', () => {

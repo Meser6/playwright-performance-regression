@@ -7,6 +7,7 @@ import {
   msPerTest,
   proposePattern,
   randomHostIssue,
+  scaledMsPerTest,
   startEstimate,
 } from '../../../src/core/check/index.ts';
 import { formatCheckSummary } from '../../../src/console/check-summary.ts';
@@ -72,36 +73,77 @@ describe('04-AC-45 estimate of the start banner (04-REQ-66)', () => {
     );
   });
 
+  test('04-AC-73 the estimate of a test run with confirmation gives two times', () => {
+    const last = {
+      startedAt: '2026-11-18T10:00:00.000Z',
+      finishedAt: '2026-11-18T10:01:40.000Z',
+      tests: { status: 'passed' as const, expected: 10, unexpected: 0, flaky: 0, skipped: 0 },
+    };
+    const m = msPerTest(last);
+    expect(m).toBe(10_000);
+    expect(startEstimate({ tests: 48, passes: 1, msPerTest: m, confirmationPasses: 2 })).toBe(
+      '≈ 8 min, up to ≈ 24 min with confirmation (from the last run)',
+    );
+    expect(startEstimate({ tests: 48, passes: 1, msPerTest: m })).toBe(
+      '≈ 8 min (from the last run)',
+    );
+    // Main pass and 2 confirmation passes of 10 executions each in 300 s: the same m.
+    const counts = { expected: 10, unexpected: 0, flaky: 0, skipped: 0 };
+    expect(
+      msPerTest({
+        ...last,
+        finishedAt: '2026-11-18T10:05:00.000Z',
+        evaluation: { confirmation: { passes: [{ tests: counts }, { tests: counts }] } },
+      }),
+    ).toBe(10_000);
+  });
+
   test('the check estimate repeats the setup projects in every pass (04-REQ-51)', () => {
     expect(
       estimateText({
         tests: 10,
-        passesTest: 5,
-        passesThresholds: 10,
+        workers: 1,
+        confirmationPasses: 2,
+        passesThresholds: 5,
         meanMs: 6000,
         setupMs: 60_000,
       }),
     ).toBe(
-      'measurement run ≈ 10 min (10 tests × 5 passes × 6.0 s), thresholds run ≈ 20 min (× 10 passes), 1 worker',
+      'measurement run ≈ 2 min, up to ≈ 6 min with confirmation (10 tests × 6.0 s / 1 worker), thresholds run ≈ 10 min (× 5 passes)',
     );
   });
 });
 
 describe('04-AC-35 estimate and output', () => {
-  test('N 214, R 5, m 6.2 s, S 0 is 1 h 51 min; no measured test is not available', () => {
-    expect(
-      estimateText({ tests: 214, passesTest: 5, passesThresholds: 10, meanMs: 6200, setupMs: 0 }),
-    ).toBe(
-      'measurement run ≈ 1 h 51 min (214 tests × 5 passes × 6.2 s), thresholds run ≈ 3 h 42 min (× 10 passes), 1 worker',
+  test('04-AC-75 N 214, m 6.2 s, 3 workers: divided by the workers, with and without confirmation', () => {
+    const input = { tests: 214, workers: 3, passesThresholds: 5, meanMs: 6200, setupMs: 0 };
+    expect(estimateText({ ...input, confirmationPasses: 2 })).toBe(
+      'measurement run ≈ 8 min, up to ≈ 23 min with confirmation (214 tests × 6.2 s / 3 workers), thresholds run ≈ 37 min (× 5 passes)',
     );
-    expect(
-      estimateText({ tests: 10, passesTest: 5, passesThresholds: 10, meanMs: null, setupMs: 0 }),
-    ).toBe('not available (no measured test ran)');
+    expect(estimateText({ ...input, confirmationPasses: null })).toBe(
+      'measurement run ≈ 8 min (214 tests × 6.2 s / 3 workers), thresholds run ≈ 37 min (× 5 passes)',
+    );
+    expect(estimateText({ ...input, confirmationPasses: 2, meanMs: null })).toBe(
+      'not available (no measured test ran)',
+    );
+  });
+
+  test('04-AC-74 the start estimate scales the time per test by the workers of the last run', () => {
+    const report = {
+      startedAt: '2026-11-21T10:00:00.000Z',
+      finishedAt: '2026-11-21T10:01:40.000Z',
+      tests: { status: 'passed' as const, expected: 10, unexpected: 0, flaky: 0, skipped: 0 },
+      runConditions: { workers: 1 },
+    };
+    expect(scaledMsPerTest(report, 4)).toBe(2500);
+    expect(scaledMsPerTest(report, 1)).toBe(10_000);
+    expect(scaledMsPerTest({ ...report, runConditions: { workers: 3 } }, 6)).toBe(5000);
   });
 
   test('the output of a golden data set equals the golden console file at width 120', () => {
     const data: CheckSummary = {
       packageName: 'pw-perf',
+      toolVersion: '2.0.0',
       ran: 10,
       selected: 214,
       passed: 10,
@@ -153,8 +195,9 @@ describe('04-AC-35 estimate and output', () => {
       toolErrors: [],
       estimate: estimateText({
         tests: 214,
-        passesTest: 5,
-        passesThresholds: 10,
+        workers: 3,
+        confirmationPasses: 2,
+        passesThresholds: 5,
         meanMs: 6200,
         setupMs: 0,
       }),
@@ -171,6 +214,7 @@ describe('04-AC-35 estimate and output', () => {
   test('04-AC-65 a project with request calls only is (no browser) in the check', () => {
     const base: CheckSummary = {
       packageName: 'pw-perf',
+      toolVersion: '2.0.0',
       ran: 2,
       selected: 2,
       passed: 2,
@@ -219,6 +263,7 @@ describe('04-AC-35 estimate and output', () => {
   test('04-AC-70 a measured project with 1 test and 1 request uses the singular; an empty baseURL is (empty)', () => {
     const one: CheckSummary = {
       packageName: 'pw-perf',
+      toolVersion: '2.0.0',
       ran: 1,
       selected: 1,
       passed: 1,

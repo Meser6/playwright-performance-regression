@@ -6,11 +6,13 @@ import type { Issue, Outcome, RunReport } from '../../../src/core/types/index.ts
 import { generateRunId } from '../../../src/mode/index.ts';
 import { stripAnsi } from '../../../src/console/color.ts';
 import { renderHtmlReport } from '../../../src/html/index.ts';
-import { buildJunitXml } from '../../../src/core/report/index.ts';
+import { buildJunitXml, buildSummaryMarkdown } from '../../../src/core/report/index.ts';
 import { configFileNotPassedWarning, runSettings } from '../../../src/reporter/session.ts';
+import { loadThresholdsSync } from '../../../src/io/thresholds.ts';
 import { createAjv, validator } from '../../contract/schemas.ts';
 import {
   batch,
+  confirmationPasses,
   fakeConfig,
   fakeHost,
   fakeTest,
@@ -165,7 +167,7 @@ describe('reporter session in test mode', () => {
 
   test('04-AC-44 onBegin prints the start banner with tests × passes, estimate and report path', () => {
     const captured = fakeHost(dir, { env: { NO_COLOR: '1' } });
-    const s = session(captured, registered({ run: { passes: { test: 5 } } }, { mode: 'test' }));
+    const s = session(captured, registered({}, { mode: 'test' }));
     const tests = [0, 1].map(() => fakeTest(dir));
     const setup = fakeTest(dir, { project: 'setup' });
     s.begin(fakeConfig(dir, { projects: [project('setup'), project('chromium')] }), {
@@ -174,7 +176,9 @@ describe('reporter session in test mode', () => {
     const out = captured.stdout.join('');
     expect(out).toContain('⏳ pw-perf · measurement run');
     expect(out).toContain('Projects │ chromium (setup: setup)');
-    expect(out).toContain('Tests    │ 2 tests × 5 passes = 10 test runs');
+    expect(out).toContain('Tests    │ 2 tests × 1 pass (up to 3 if something is slower)');
+    // The workers row after Tests (04-REQ-65, D-61).
+    expect(out).toContain('Workers  │ 1 (Playwright config)');
     expect(out).toContain('Estimate │ unknown (run PW_PERF_MODE=check for an estimate)');
     expect(out).toContain('Report   │ reports/pw-perf/report.html');
     expect(out).toContain('Tip      │ measure a subset, e.g. --grep @perf');
@@ -224,11 +228,15 @@ describe('reporter session in test mode', () => {
       }),
     );
     const outcomeFile = join(dir, 'reports/pw-perf', 'outcome.json');
-    const captured = fakeHost(dir);
+    // The same slowdown in both confirmation passes (04-REQ-76).
+    const captured = fakeHost(dir, {
+      runPass: confirmationPasses(dir, (later) => runTests(later, dir, 25, PATHS, steady)),
+    });
     const s = session(captured, registered({}, { mode: 'test' }));
     s.begin(fakeConfig(dir), ROOT);
     runTests(s, dir, 25, PATHS, steady);
     expect(await s.end({ status: 'passed' })).toEqual({ status: 'failed' });
+    expect(captured.passes.map((p) => p.env['PW_PERF_PASS'])).toEqual(['2/3', '3/3']);
     expect(readOutcome(outcomeFile).exitCode).toBe(2);
     expect(captured.stdout.join('')).toContain('FAILED');
   });
@@ -244,6 +252,37 @@ describe('reporter session in test mode', () => {
     expect(outcome.exitCode).toBe(3);
     expect(codes(outcome.toolErrors)).toEqual(['SCHEMA_INVALID_JSON']);
     expect(readReport().evaluation.status).toBe('error');
+  });
+
+  test('01-AC-10 the files read by withPerf() are used without reading them again', async () => {
+    const location = {
+      configDir: dir,
+      dir: '.',
+      filePrefix: 'pw-perf-thresholds',
+      env: null,
+      steps: false,
+    };
+    writeFileSync(
+      join(dir, 'pw-perf-thresholds.json'),
+      JSON.stringify({ schemaVersion: 4, kind: 'api', generated: null, entries: {} }),
+    );
+    const files = loadThresholdsSync(location);
+    // Changed after withPerf() read it: the run keeps the content checked before the tests.
+    writeFileSync(join(dir, 'pw-perf-thresholds.json'), '{ not json');
+    for (const [configDir, exitCode, status] of [
+      [dir, 0, 'loaded'],
+      [join(dir, 'other'), 3, 'invalid'],
+    ] as const) {
+      const s = session(fakeHost(dir), {
+        ...registered({}, { mode: 'test' }),
+        thresholds: { configDir, files },
+      });
+      s.begin(fakeConfig(dir), ROOT);
+      runTests(s, dir, 25, PATHS, steady);
+      await s.end({ status: 'passed' });
+      expect(readOutcome(join(dir, 'reports/pw-perf', 'outcome.json')).exitCode).toBe(exitCode);
+      expect(readReport().thresholdFiles[0]).toMatchObject({ kind: 'api', status });
+    }
   });
 
   test('09-AC-16 with an environment label the file without the label is not used', async () => {
@@ -356,7 +395,7 @@ describe('reporter session in test mode', () => {
       expect(await slowMoWarnings(inRun)).toEqual([
         expect.objectContaining({
           message:
-            'use.launchOptions.slowMo: is greater than 0 in project "e2e"; it slows down every browser action and distorts the measured times',
+            'use.launchOptions.slowMo is greater than 0 in project "e2e": slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected.',
           hint: 'Remove slowMo from the Playwright config for the measurement run, or set run.overrideSlowMo: true in the package config.',
         }),
       ]);
@@ -381,7 +420,8 @@ describe('reporter session in test mode', () => {
     await s.end({ status: 'passed' });
     const changed = readReport().warnings.filter((w) => w.code === 'RUN_CONDITIONS_CHANGED');
     expect(changed.map((w) => w.message)).toEqual([
-      'The run conditions differ from those set for perf mode: workers 2 (expected 1); project "chromium" repeatEach 2 (expected 1).',
+      // Workers are no run condition since 2.0: EVAL_WORKERS_DIFFER compares them (D-61).
+      'The run conditions differ from those set for perf mode: project "chromium" repeatEach 2 (expected 1).',
       '1 test result has a trace or video attachment, although perf mode turns them off; recording slows the browser down.',
     ]);
   });
@@ -734,6 +774,156 @@ describe('reporter session: junit.xml (16)', () => {
   });
 });
 
+describe('reporter session: summary.md (19)', () => {
+  const summaryPath = (): string => join(dir, 'reports/pw-perf', 'summary.md');
+  const jobFile = (): string => join(dir, 'step-summary.md');
+  const read = (path: string): string => readFileSync(path, 'utf8');
+
+  async function run(
+    options: {
+      input?: Parameters<typeof registered>[0];
+      mode?: Partial<Parameters<typeof registered>[1]>;
+      session?: Parameters<typeof session>[2];
+      job?: boolean;
+    } = {},
+  ): Promise<{ outcome: Outcome; out: string }> {
+    const captured = fakeHost(dir, {
+      env: options.job === true ? { GITHUB_STEP_SUMMARY: jobFile() } : {},
+    });
+    const s = session(
+      captured,
+      registered(options.input ?? {}, { mode: 'test', ...options.mode }),
+      options.session,
+    );
+    s.begin(fakeConfig(dir), ROOT);
+    runTests(s, dir, 20, PATHS, steady);
+    await s.end({ status: 'passed' });
+    return {
+      outcome: readOutcome(join(dir, 'reports/pw-perf', 'outcome.json')),
+      out: captured.stdout.join(''),
+    };
+  }
+
+  test('19-AC-07 a test run writes summary.md after junit.xml from the written report', async () => {
+    let junit = false;
+    const { outcome } = await run({
+      session: {
+        buildSummary: (input) => {
+          junit = existsSync(join(dir, 'reports/pw-perf', 'junit.xml'));
+          expect(existsSync(join(dir, 'reports/pw-perf', 'outcome.json'))).toBe(false);
+          expect(JSON.parse(JSON.stringify(input.report))).toEqual(readReport());
+          expect(input).toMatchObject({ files: [], html: true, diffFile: false });
+          return buildSummaryMarkdown(input);
+        },
+      },
+    });
+    expect(junit).toBe(true);
+    expect(outcome.exitCode).toBe(0);
+    expect(read(summaryPath())).toMatch(
+      /^<!-- pw-perf-summary:test:- -->\n\n## ✅ Performance: PASSED — /u,
+    );
+    expect(read(summaryPath())).toContain('**Next:** derive thresholds: `PW_PERF_MODE=thresholds');
+  });
+
+  test('19-AC-07 a thresholds run writes summary.md with the section of the thresholds file', async () => {
+    await run({ mode: { mode: 'thresholds' } });
+    const text = read(summaryPath());
+    expect(text).toContain('\n## ✅ Performance thresholds derived\n');
+    expect(text).toContain('\n### Thresholds file `pw-perf-thresholds.json` (new)\n');
+    expect(text).toContain('**Next:** commit `pw-perf-thresholds.json` (2 keys)');
+    expect(text).toContain(' · diff: thresholds-diff.md · ');
+  });
+
+  test('19-AC-08 the summary is appended to GITHUB_STEP_SUMMARY after a blank line, once per run', async () => {
+    writeFileSync(jobFile(), 'existing');
+    await run({ job: true });
+    const first = read(summaryPath());
+    expect(read(jobFile())).toBe(`existing\n\n${first}`);
+    await run({ job: true });
+    expect(read(jobFile())).toBe(`existing\n\n${first}\n${read(summaryPath())}`);
+  });
+
+  test('19-AC-08 an empty job summary gets the same bytes as summary.md', async () => {
+    writeFileSync(jobFile(), '');
+    await run({ job: true });
+    expect(read(jobFile())).toBe(read(summaryPath()));
+  });
+
+  test('19-AC-08 19-REQ-12 report.jobSummary and PW_PERF_JOB_SUMMARY turn the job summary off', async () => {
+    writeFileSync(jobFile(), 'existing');
+    await run({ job: true, input: { report: { jobSummary: false } } });
+    await run({ job: true, mode: { jobSummary: false } });
+    expect(read(jobFile())).toBe('existing');
+    expect(existsSync(summaryPath())).toBe(true);
+    // The variable wins over the configuration.
+    await run({ job: true, input: { report: { jobSummary: false } }, mode: { jobSummary: true } });
+    expect(read(jobFile())).toContain('## ✅ Performance: PASSED');
+  });
+
+  test('04-AC-79 the check of the wizard writes summary.md, never the job summary', async () => {
+    writeFileSync(jobFile(), 'existing');
+    const thresholdsDir = join(dir, 'temporary');
+    mkdirSync(thresholdsDir);
+    await run({ job: true, mode: { mode: 'thresholds', thresholdsDir } });
+    expect(read(jobFile())).toBe('existing');
+    expect(read(summaryPath())).toContain('derived (temporary, setup check)');
+  });
+
+  test('19-AC-08 a missing or full job summary file is a warning and is not created or grown', async () => {
+    const missing = await run({ job: true });
+    expect(existsSync(jobFile())).toBe(false);
+    expect(missing.outcome.exitCode).toBe(0);
+    const [warning] = readReport().warnings.filter((w) => w.code === 'REPORT_SUMMARY_WRITE_FAILED');
+    expect(warning?.message).toContain('GITHUB_STEP_SUMMARY points to a file that does not exist');
+    expect(warning?.hint).toContain('PW_PERF_JOB_SUMMARY=0');
+    writeFileSync(jobFile(), 'x'.repeat(1_048_000));
+    const full = await run({ job: true });
+    expect(read(jobFile())).toHaveLength(1_048_000);
+    expect(full.outcome.exitCode).toBe(0);
+    expect(
+      readReport()
+        .warnings.map((w) => w.message)
+        .join('\n'),
+    ).toContain('the job summary of this step would exceed 1 MiB');
+  });
+
+  test('19-AC-09 a directory in place of summary.md is a warning; the job summary is still written', async () => {
+    writeFileSync(jobFile(), '');
+    const { outcome, out } = await run({
+      job: true,
+      session: {
+        buildSummary: (input) => {
+          mkdirSync(summaryPath(), { recursive: true });
+          return buildSummaryMarkdown(input);
+        },
+      },
+    });
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.toolErrors).toEqual([]);
+    const report = readReport();
+    expect(codes(report.toolErrors)).toEqual([]);
+    expect(report.warnings.at(-1)).toMatchObject({
+      code: 'REPORT_SUMMARY_WRITE_FAILED',
+      hint: 'Check that report.dir is writable.',
+    });
+    expect(out.slice(out.indexOf('Requires action'))).toContain('REPORT_SUMMARY_WRITE_FAILED');
+    expect(read(jobFile())).toContain('## ✅ Performance: PASSED');
+  });
+
+  test('19-REQ-13 an exception while building the summary is a warning with its text', async () => {
+    const { outcome } = await run({
+      session: {
+        buildSummary: () => {
+          throw new Error('summary bug');
+        },
+      },
+    });
+    expect(outcome.exitCode).toBe(0);
+    expect(existsSync(summaryPath())).toBe(false);
+    expect(readReport().warnings.at(-1)?.message).toContain('summary bug');
+  });
+});
+
 describe('reporter session in thresholds mode', () => {
   const thresholdsFile = (): string => join(dir, 'pw-perf-thresholds.json');
 
@@ -770,7 +960,7 @@ describe('reporter session in thresholds mode', () => {
     // No file of the removed custom kind is written (D-32).
     expect(existsSync(join(dir, 'pw-perf-thresholds.custom.json'))).toBe(false);
     expect(readFileSync(outcome.paths.thresholdsDiff ?? '', 'utf8')).toContain('# Thresholds diff');
-    expect(stdout.indexOf('Thresholds: pw-perf-thresholds.json (created)')).toBeGreaterThan(
+    expect(stdout.indexOf('Thresholds file pw-perf-thresholds.json (new): ')).toBeGreaterThan(
       stdout.indexOf('PASSED'),
     );
     expect(stdout).toContain(`Diff: ${join(dir, 'reports/pw-perf', 'thresholds-diff.md')}\n`);

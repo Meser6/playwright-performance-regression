@@ -8,12 +8,12 @@
       "api": {
         "status": "invalid",
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
+        "path": "pw-perf-thresholds.json",
         "issues": [
           {
             "code": "SCHEMA_INVALID_JSON",
-            "source": "pw-perf-thresholds.api.json",
-            "message": "pw-perf-thresholds.api.json: the file is not valid JSON (Unexpected token } in JSON at position 42).",
+            "source": "pw-perf-thresholds.json",
+            "message": "pw-perf-thresholds.json: thresholds file is not valid JSON (Expected double-quoted property name in JSON at position 22 (line 1 column 23))",
             "problems": []
           }
         ]
@@ -32,7 +32,9 @@
         "notEvaluated": 2,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
+        "approximate": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,
@@ -45,7 +47,9 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
+        "approximate": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,

@@ -25,25 +25,27 @@
 +}), perfConfig);
 --- /dev/null
 +++ b/pw-perf-thresholds.json
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,7 @@
 +{
 +  "entries": {},
 +  "generated": null,
 +  "kind": "api",
-+  "schemaVersion": 3
++  "schemaVersion": 4,
++  "typicalSpread": null
 +}
 --- /dev/null
 +++ b/pw-perf-thresholds.steps.json
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,7 @@
 +{
 +  "entries": {},
 +  "generated": null,
 +  "kind": "step",
-+  "schemaVersion": 3
++  "schemaVersion": 4,
++  "typicalSpread": null
 +}
 --- /dev/null
 +++ b/pw-perf.config.ts
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,82 @@
 +// Configuration of playwright-performance-regression, written by its guided setup.
 +// It lists the most important options only; every option, with its default, is described at
 +// https://github.com/Meser6/playwright-performance-regression/blob/main/docs/configuration.md
@@ -57,22 +59,20 @@
 +    // (pw-perf-thresholds.<env>.json). Usually set per run with PW_PERF_ENV=staging instead; see
 +    // docs/dynamic-environments.md.
 +    env: null,
-+    // Passes of the test command: the command runs once per pass and every test runs once in
-+    // each pass.
++    // Passes of the thresholds run: the test command runs once per pass and every test runs once
++    // in each pass.
 +    passes: {
-+      // How many times your test command runs in a measurement run (PW_PERF_MODE=test). More
-+      // passes give more samples per endpoint and steadier results, but the run takes longer
-+      // (tests x passes on 1 worker). Default: 5.
-+      test: 3,
-+      // Passes in a thresholds run (PW_PERF_MODE=thresholds): more passes give steadier
-+      // thresholds.
-+      thresholds: 10,
++      // How many times your test command runs in a thresholds run (PW_PERF_MODE=thresholds), at
++      // least 3. More passes narrow the usual range of rarely called endpoints, but the run
++      // takes longer. A measurement run has 1 pass and up to 2 confirmation passes.
++      thresholds: 5,
 +    },
 +    // Measure only the tests whose title or tags match this regular expression, e.g. '@perf'.
 +    // Setup and teardown projects still run in full. Default: null.
 +    grep: '@perf',
-+    // true: slowMo is set to 0 in every measured project in perf mode, because it delays every
-+    // browser action and distorts the times. false: slowMo stays and perf mode warns about it.
++    // true: slowMo is set to 0 in every measured project in perf mode. slowMo adds a fixed delay
++    // to every action, so step timings are less sensitive to a slower application; endpoint
++    // timings are not affected. false: slowMo stays and perf mode notes it.
 +    overrideSlowMo: false,
 +  },
 +
@@ -107,16 +107,14 @@
 +    // How many endpoints may exceed their thresholds before the run fails: a number, or a share
 +    // of the measured keys like '5%'. 0: every violation fails the run.
 +    tolerance: 0,
-+    // A time above threshold x this factor fails the run regardless of tolerance. null turns
-+    // hard limits off.
-+    hardLimitFactor: 2,
 +  },
 +
 +  // Thresholds files and derivation.
 +  thresholds: {
-+    // Headroom added to the measured times when thresholds are derived. 'strict' catches smaller
-+    // regressions but alarms more often on a noisy environment, 'loose' only flags clear
-+    // regressions. Default: 'normal'.
++    // How sensitive the slowdown check is: the package learns the usual range of every endpoint
++    // and step from the thresholds run. 'strict' catches smaller slowdowns but alarms more often
++    // without a reason, 'loose' flags only clear slowdowns with the fewest false alarms.
++    // Default: 'normal'.
 +    preset: 'loose',
 +    // Directory of the thresholds files (commit them), relative to the Playwright config
 +    // directory.
@@ -125,8 +123,8 @@
 +
 +  // Run outputs.
 +  report: {
-+    // Directory of report.json, report.html and junit.xml (do not commit it), relative to the
-+    // Playwright config directory.
++    // Directory of report.json, report.html, junit.xml and summary.md (do not commit it),
++    // relative to the Playwright config directory.
 +    dir: 'reports/pw-perf',
 +  },
 +});

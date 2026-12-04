@@ -39,6 +39,7 @@ const wilsonMargin = obj({
   max: unit,
   smallSampleMin: unit,
 });
+/** Margins of 1.x thresholds files (derivationSettings). */
 const errorsMargin = obj({ factor: factor10, add: unit, min: unit });
 const tSettings = obj({
   min: msLimit,
@@ -47,28 +48,16 @@ const tSettings = obj({
 });
 
 const enabled = bool;
-const minSamples = int({ minimum: 1 });
+const rateMargin = obj({ factor: num({ minimum: 1, maximum: 10 }), add: unit, min: unit });
 
 const checks = obj({
   time: obj({
-    median: obj({ enabled, minSamples, margin: relativeMargin, limit: limitByKind(msLimit) }),
-    percentile: obj({
-      enabled,
-      minSamples,
-      level: percentileName,
-      limit: limitByKind(msLimit),
-      margin: relativeMargin,
-    }),
-    p99: obj({ enabled, minSamples, margin: p99Margin, limit: limitByKind(msLimit) }),
+    median: obj({ enabled, limit: limitByKind(msLimit) }),
+    percentile: obj({ level: percentileName }),
   }),
-  slowShare: obj({
-    t: obj({ api: tSettings, step: tSettings }),
-    apdex: obj({ enabled, minSamples, margin: apdexMargin, limit: limitByKind(ratio) }),
-    wilson: obj({ enabled, minSamples, margin: wilsonMargin, limit: limitByKind(ratio) }),
-  }),
+  slowShare: obj({ t: obj({ api: tSettings, step: tSettings }) }),
   errors: obj({
     enabled,
-    minSamples,
     statuses: arr(
       str({
         pattern: /^(?:[1-5]xx|[1-5][0-9]{2}|FAILED|ABORTED|PENDING)$/u,
@@ -79,14 +68,29 @@ const checks = obj({
       },
     ),
     limit: limitByKind(ratio),
-    margin: errorsMargin,
+    margin: rateMargin,
   }),
   nonSuccess: obj({
     enabled,
-    minSamples,
     limit: obj({ api: nullable(ratio) }),
-    margin: errorsMargin,
+    margin: rateMargin,
   }),
+});
+
+/** thresholds.method (03-REQ-33, 10-REQ-23): values of the comparison method. */
+const method = obj({
+  z: num({ minimum: 1, maximum: 10 }),
+  minChangeFactor: num({ minimum: 1, maximum: 10 }),
+  minChangeMs: num({ minimum: 0, maximum: 60000 }),
+  shrinkWeight: num({ minimum: 0, maximum: 100 }),
+  frequentMinSamplesPerPass: int({ minimum: 1, maximum: 1000 }),
+  fallbackSpread: num({ minimum: 0.01, maximum: 2 }),
+  approximateSpread: num({ minimum: 0.01, maximum: 2 }),
+  confirmationPasses: int({ minimum: 1, maximum: 5 }),
+  environmentWarnFactor: num({ minimum: 1, maximum: 10 }),
+  lowSensitivityFactor: num({ minimum: 1, maximum: 100 }),
+  lowSensitivityShare: unit,
+  minSamples: int({ minimum: 1, maximum: 1000 }),
 });
 
 const uniqueStrings = (minLength?: number): Schema =>
@@ -97,11 +101,11 @@ export const packageConfig = obj({
   run: obj({
     env: envLabelOrNull,
     passes: obj({
-      test: int({ minimum: 1, maximum: 1000 }),
-      thresholds: int({ minimum: 1, maximum: 1000 }),
+      thresholds: int({ minimum: 3, maximum: 1000 }),
     }),
     grep: nullable(str({ minLength: 1 })),
     keepReporters: uniqueStrings(1),
+    confirm: bool,
     overrideSlowMo: bool,
   }),
   measure: obj({
@@ -203,7 +207,6 @@ export const packageConfig = obj({
         format: 'an integer >= 0 (ms) or a percentage like "5%"',
       }),
     ),
-    hardLimitFactor: nullable(num({ minimum: 1 })),
     defaultThresholds: enumOf(['block', 'warn']),
     maxFailedTestShare: unit,
   }),
@@ -215,12 +218,18 @@ export const packageConfig = obj({
       format: 'a file name prefix of letters, digits, ".", "_" and "-"',
     }),
     update: enumOf(['all', 'new-only']),
-    smallSampleN: int({ minimum: 1 }),
-    hysteresis: obj({ relative: unit, ratio: num({ minimum: 0, maximum: 0.01 }) }),
+    method,
+    hysteresis: obj({ relative: unit, spread: unit, ratio: num({ minimum: 0, maximum: 0.01 }) }),
     loosenWarnRelative: num({ minimum: 0, maximum: 100 }),
     workloadShift: obj({ factor: nullable(num({ exclusiveMinimum: 1, maximum: 100 })) }),
   }),
-  report: obj({ dir: str({ minLength: 1 }), html: bool, junit: bool, rawUrls: bool }),
+  report: obj({
+    dir: str({ minLength: 1 }),
+    html: bool,
+    junit: bool,
+    jobSummary: bool,
+    rawUrls: bool,
+  }),
   advanced: obj({
     maxSamplesPerKey: int({ minimum: 100, maximum: 100000 }),
     seed: int({ minimum: 0, maximum: 4294967295 }),

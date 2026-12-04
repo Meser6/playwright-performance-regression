@@ -9,7 +9,6 @@ const SYMBOLS = {
   bad: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
   warn: '<path d="M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.6h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 10v4m0 3h.01"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
-  bulb: '<path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   l: '<path d="m15 6-6 6 6 6"/>',
   r: '<path d="m9 6 6 6-6 6"/>',
@@ -40,9 +39,13 @@ export function iconSprite(): SafeHtml {
   );
 }
 
+/** Colour of a status icon (11-REQ-70); without one the icon has the colour of its text. */
+export type Tone = 'bad' | 'warn' | 'ok' | 'dim';
+
 /** A 16 px line icon from the sprite, hidden from assistive technology. */
-export function icon(name: IconName): SafeHtml {
-  return trustedHtml(`<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`);
+export function icon(name: IconName, tone?: Tone): SafeHtml {
+  const cls = tone === undefined ? 'i' : `i c-${tone}`;
+  return trustedHtml(`<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`);
 }
 
 /** Shapes of the logo (11-REQ-49, v4 E3): a stopwatch with a small bar chart on its dial. */

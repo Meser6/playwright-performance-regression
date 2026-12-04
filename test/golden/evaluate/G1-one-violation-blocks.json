@@ -1,6 +1,6 @@
 {
   "name": "G1-one-violation-blocks",
-  "description": "G1: default gate (tolerance 0); one key from the file, p95 1500 at limit 1400: V = 1 > 0, the check blocks; failed.",
+  "description": "G1: default gate (tolerance 0); one key with a baseline (center 1000 ms, L_eff 1100 ms), median 1500 ms in the main pass: V = 1 > 0, the median check blocks; failed.",
   "input": {
     "config": {},
     "options": {},
@@ -8,12 +8,18 @@
       "api": {
         "status": "loaded",
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
+        "path": "pw-perf-thresholds.json",
         "file": {
-          "schemaVersion": 2,
+          "schemaVersion": 4,
           "kind": "api",
           "generated": null,
-          "entries": {"GET /api/tickets":{"median":2000,"percentile":1400,"p99":4000,"maxErrorRate":0.05}}
+          "typicalSpread": {"frequent":{"value":0.02,"keys":3},"rare":{"value":0.2,"keys":0}},
+          "entries": {
+            "GET /api/tickets": {
+              "baseline": {"center":1000,"passMedians":[1000,1000,1000,1000,1000],"seenInPasses":5,"samples":100,"class":"frequent","spread":0.02},
+              "maxErrorRate": 0.05
+            }
+          }
         }
       }
     },
@@ -73,7 +79,9 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 1,
+        "lowSensitivity": 0,
+        "approximate": 0,
         "unseenThresholdEntries": 0,
         "violations": 1,
         "blockingViolations": 1,
@@ -86,14 +94,16 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
+        "approximate": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,
         "muted": 0
       }
     },
-    "violations": [{"kind":"api","key":"GET /api/tickets","rule":"percentile","actual":1500,"limit":1400,"hardLimitExceeded":false,"blocking":true}],
+    "violations": [{"kind":"api","key":"GET /api/tickets","rule":"median","actual":1500,"limit":1100,"blocking":true}],
     "notEvaluated": [],
     "warnings": ["THRESHOLDS_KEYS_ON_DEFAULTS"],
     "toolErrors": []

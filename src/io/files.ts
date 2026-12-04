@@ -1,13 +1,21 @@
 // Reading files and file paths for the reporter and the wizard (01, chapter 4.7). The reporter may
 // not import node:* itself (01, chapter 5), so the path helpers it needs live here too.
-import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
-import { access, readFile } from 'node:fs/promises';
+import {
+  accessSync,
+  constants,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
+import { access, appendFile, readFile, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
-/** A path in the temporary directory of the OS (04-REQ-49). */
-export function tempPath(name: string): string {
-  return join(tmpdir(), name);
+/** Removes a directory of the temporary directory of the OS with its files (04-REQ-49). */
+export function removeTempDirSync(name: string): void {
+  rmSync(join(tmpdir(), name), { recursive: true, force: true });
 }
 
 /** Removes a file if it exists; synchronous, for Reporter.onBegin (04-REQ-62). */
@@ -37,12 +45,50 @@ export async function readTextFile(path: string): Promise<string | null> {
   }
 }
 
+/** Size of a file in bytes, or null when it does not exist (19-REQ-10). */
+export async function fileSize(path: string): Promise<number | null> {
+  try {
+    return (await stat(path)).size;
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
+}
+
+/** Appends UTF-8 text to an existing file; throws when there is none (19-REQ-10). */
+export async function appendText(path: string, text: string): Promise<void> {
+  await appendFile(path, text, { flag: constants.O_APPEND | constants.O_WRONLY });
+}
+
 /** Synchronous readTextFile for Reporter.onBegin (04-REQ-66): null when missing or unreadable. */
 export function readTextFileSync(path: string): string | null {
   try {
     return readFileSync(path, 'utf8');
   } catch {
     return null;
+  }
+}
+
+/**
+ * Synchronous readTextFile: null when the file does not exist, throws when it exists but cannot
+ * be read (01-REQ-45: withPerf() reads the thresholds files before the tests).
+ */
+export function readExistingTextFileSync(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
+}
+
+/** Synchronous fileExists. */
+export function fileExistsSync(path: string): boolean {
+  try {
+    accessSync(path);
+    return true;
+  } catch {
+    return false;
   }
 }
 

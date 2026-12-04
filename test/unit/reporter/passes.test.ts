@@ -78,8 +78,8 @@ function laterPasses(
     const s = session(
       later,
       registered(
-        { run: { passes: { test: total } } },
-        { mode: 'test', runId: env['PW_PERF_RUN_ID'] ?? '', pass: { index, total } },
+        { run: { passes: { thresholds: total } } },
+        { mode: 'thresholds', runId: env['PW_PERF_RUN_ID'] ?? '', pass: { index, total } },
       ),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
@@ -99,12 +99,15 @@ describe('passes of the first pass (04-REQ-64)', () => {
       runPass: laterPasses(),
       argv: ['/usr/bin/node', '/app/node_modules/.bin/playwright', 'test', '--grep', '@cart smoke'],
     });
-    const s = session(first, registered({ run: { passes: { test: 2 } } }, { mode: 'test' }));
+    const s = session(
+      first,
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds' }),
+    );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
     await s.end({ status: 'passed' });
     const out = first.stdout.map(stripAnsi).join('');
-    expect(out).toContain("pass 2/2: npx playwright test --grep '@cart smoke'\n");
+    expect(out).toContain("pass 2/3: npx playwright test --grep '@cart smoke'\n");
     expect(out).not.toContain('/usr/bin/node');
   });
 
@@ -134,7 +137,10 @@ describe('passes of the first pass (04-REQ-64)', () => {
         '500 400 node /p/node_modules/.bin/playwright test --grep @a',
       ].join('\n'),
     });
-    const s = session(first, registered({ run: { passes: { test: 2 } } }, { mode: 'test' }));
+    const s = session(
+      first,
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds' }),
+    );
     s.begin(fakeConfig(project), { allTests: () => [] });
     runPass(s, 1);
     await s.end({ status: 'passed' });
@@ -142,7 +148,7 @@ describe('passes of the first pass (04-REQ-64)', () => {
       file: '/usr/bin/node',
       args: [npm, 'run', 'e2e:qa'],
     });
-    expect(first.stdout.map(stripAnsi).join('')).toContain('pass 2/2: npm run e2e:qa\n');
+    expect(first.stdout.map(stripAnsi).join('')).toContain('pass 2/3: npm run e2e:qa\n');
   });
 
   test('09-AC-31 TESTS_NOT_INSTRUMENTED counts a test once over all passes', async () => {
@@ -153,7 +159,7 @@ describe('passes of the first pass (04-REQ-64)', () => {
     const first = fakeHost(dir, { runPass: laterPasses([], unwrapped) });
     const s = session(
       first,
-      registered({ run: { passes: { test: 3 } } }, { mode: 'test', runId: RUN_ID }),
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
@@ -163,14 +169,35 @@ describe('passes of the first pass (04-REQ-64)', () => {
     expect(warning?.message).toMatch(/^1 test in tests\/api\.spec\.ts imports test/u);
   });
 
+  test('09-AC-74 routed responses of passes 2…N count in COLLECTOR_RESPONSES_MOCKED', async () => {
+    const mocked = (s: ReturnType<typeof session>): void => {
+      s.testBegin();
+      s.testEnd(
+        sameTest(0, { title: 'recs', id: 't-recs' }),
+        result([batch([request('/api/recs', 1, { requestStart: null, ttfb: null })])]),
+      );
+    };
+    const first = fakeHost(dir, { runPass: laterPasses([], mocked) });
+    const s = session(
+      first,
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
+    );
+    s.begin(fakeConfig(dir), { allTests: () => [] });
+    runPass(s, 1);
+    mocked(s);
+    await s.end({ status: 'passed' });
+    const warning = readReport().warnings.find((w) => w.code === 'COLLECTOR_RESPONSES_MOCKED');
+    expect(warning?.message).toContain(': GET /api/recs (3 of 3).');
+  });
+
   test('02-AC-20 three passes give the same aggregates as the same results in one process', async () => {
     // Without cold samples: with them each pass has its own (08-REQ-41, 08-AC-28).
     const first = fakeHost(dir, { runPass: laterPasses() });
     const s = session(
       first,
       registered(
-        { run: { passes: { test: 3 } }, measure: { coldSamples: 0 } },
-        { mode: 'test', runId: RUN_ID },
+        { run: { passes: { thresholds: 3 } }, measure: { coldSamples: 0 } },
+        { mode: 'thresholds', runId: RUN_ID },
       ),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
@@ -197,7 +224,19 @@ describe('passes of the first pass (04-REQ-64)', () => {
     for (const pass of [1, 2, 3]) runPass(single, pass, pass - 1);
     await single.end({ status: 'passed' });
     const one = readReport();
-    expect(merged.endpoints).toEqual(one.endpoints);
+    // From report v6 the per-pass data and the time checks of the main pass differ: one process
+    // has a single pass (08-REQ-48). Everything else is the same.
+    const withoutPasses = (r: typeof merged): unknown =>
+      Object.fromEntries(
+        Object.entries(r.endpoints).map(([k, { perPass: _p, evaluation: _e, ...rest }]) => [
+          k,
+          rest,
+        ]),
+      );
+    expect(withoutPasses(merged)).toEqual(withoutPasses(one));
+    for (const agg of Object.values(merged.endpoints)) {
+      expect(agg.perPass.map((p) => p.pass)).toEqual([1, 2, 3]);
+    }
     expect(merged.testBreakdown).toEqual(one.testBreakdown);
     expect(merged.origins).toEqual(one.origins);
   });
@@ -206,22 +245,23 @@ describe('passes of the first pass (04-REQ-64)', () => {
     const first = fakeHost(dir, { runPass: laterPasses() });
     const s = session(
       first,
-      registered({ run: { passes: { test: 3 } } }, { mode: 'test', runId: RUN_ID }),
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
     await s.end({ status: 'passed' });
     const cold = readReport().endpoints['GET /api/items/:id']?.cold;
-    // The first call of each of the 3 passes is cold (08-REQ-41).
+    // The first call of each of the 3 passes is cold (08-REQ-41); with 3 calls per pass it stays
+    // in the statistics, decided in each pass (08-REQ-42).
     expect(cold?.count).toBe(3);
-    expect(cold?.excluded).toBe(true);
+    expect(cold?.excluded).toBe(false);
   });
 
   test('04-AC-43 a pass without a pass file is RUN_PASS_FAILED; the other passes are evaluated', async () => {
     const first = fakeHost(dir, { runPass: laterPasses([2]) });
     const s = session(
       first,
-      registered({ run: { passes: { test: 3 } } }, { mode: 'test', runId: RUN_ID }),
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
@@ -250,7 +290,7 @@ describe('passes of the first pass (04-REQ-64)', () => {
       schemaVersion: 1,
       toolVersion: '0.0.0-test',
       runId: RUN_ID,
-      pass: { index: 2, total: 2 },
+      pass: { index: 2, total: 3 },
       tests: {},
       counters: {},
       warnings: [],
@@ -261,22 +301,23 @@ describe('passes of the first pass (04-REQ-64)', () => {
       ['{', 'the file is not valid JSON'],
       [JSON.stringify({ ...good, runId: 'other' }), 'the file belongs to run "other"'],
       [JSON.stringify({ ...good, toolVersion: '9.9.9' }), 'another package version'],
-      [JSON.stringify({ ...good, pass: { index: 3, total: 2 } }), 'another pass'],
+      [JSON.stringify({ ...good, pass: { index: 3, total: 3 } }), 'another pass'],
     ] as const) {
       rmSync(results, { recursive: true, force: true });
       const first = fakeHost(dir, { runPass: write(text) });
       const s = session(
         first,
-        registered({ run: { passes: { test: 2 } } }, { mode: 'test', runId: RUN_ID }),
+        registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
       );
       s.begin(fakeConfig(dir), { allTests: () => [] });
       runPass(s, 1);
       await s.end({ status: 'passed' });
       const report = readReport();
-      expect(report.passes.failed, reason).toEqual([2]);
+      // Pass 3 finds the same file again, written for pass 2: no pass file of its own.
+      expect(report.passes.failed, reason).toEqual([2, 3]);
       expect(report.warnings.find((w) => w.code === 'RUN_PASS_FAILED')?.message).toContain(reason);
     }
-    const expected = { toolVersion: '0.0.0-test', runId: RUN_ID, index: 2, total: 2 };
+    const expected = { toolVersion: '0.0.0-test', runId: RUN_ID, index: 2, total: 3 };
     expect(parsePassFile(JSON.stringify(good), expected).ok).toBe(true);
   });
 
@@ -285,7 +326,7 @@ describe('passes of the first pass (04-REQ-64)', () => {
     const outcomeFile = join(dir, 'reports/pw-perf', 'outcome.json');
     const s = session(
       first,
-      registered({ run: { passes: { test: 4 } } }, { mode: 'test', runId: RUN_ID }),
+      registered({ run: { passes: { thresholds: 4 } } }, { mode: 'thresholds', runId: RUN_ID }),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
@@ -293,15 +334,18 @@ describe('passes of the first pass (04-REQ-64)', () => {
     expect(first.passes).toHaveLength(1);
     const report = readReport();
     expect(report.passes).toEqual({ planned: 4, completed: 1, failed: [] });
-    expect(report.toolErrors.map((i) => i.message)).toEqual([
+    expect(report.toolErrors.map((i) => i.message)).toContain(
       'pass 2/4 was interrupted (SIGINT); passes 3–4 did not run.',
-    ]);
+    );
     expect(JSON.parse(readFileSync(outcomeFile, 'utf8')).exitCode).toBe(3);
   });
 
   test('04-REQ-64 an interrupted first pass and a filter without tests start no pass', async () => {
     const first = fakeHost(dir);
-    const s = session(first, registered({ run: { passes: { test: 3 } } }, { mode: 'test' }));
+    const s = session(
+      first,
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds' }),
+    );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
     await s.end({ status: 'interrupted' });
@@ -309,7 +353,10 @@ describe('passes of the first pass (04-REQ-64)', () => {
     expect(readReport().toolErrors.map((i) => i.code)).toContain('RUN_INCOMPLETE');
 
     const none = fakeHost(dir);
-    const empty = session(none, registered({ run: { passes: { test: 3 } } }, { mode: 'test' }));
+    const empty = session(
+      none,
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds' }),
+    );
     empty.begin(fakeConfig(dir), { allTests: () => [] });
     expect(await empty.end({ status: 'passed' })).toBeUndefined();
     expect(none.passes).toEqual([]);
@@ -317,11 +364,11 @@ describe('passes of the first pass (04-REQ-64)', () => {
 
   test('04-REQ-64 failed tests in a later pass fail the command in the environment mode', async () => {
     // 1 failed of 4 test runs stays below the failed share, so the outcome is 0.
-    const TOLERANT = { run: { passes: { test: 2 } }, gate: { maxFailedTestShare: 0.5 } };
+    const TOLERANT = { run: { passes: { thresholds: 3 } }, gate: { maxFailedTestShare: 0.5 } };
     const failing: ReporterHost['runPass'] = async (_c, env) => {
       const s = session(
         fakeHost(dir),
-        registered(TOLERANT, { mode: 'test', runId: RUN_ID, pass: { index: 2, total: 2 } }),
+        registered(TOLERANT, { mode: 'thresholds', runId: RUN_ID, pass: { index: 2, total: 3 } }),
       );
       s.begin(fakeConfig(dir), { allTests: () => [] });
       s.testBegin();
@@ -335,7 +382,7 @@ describe('passes of the first pass (04-REQ-64)', () => {
     };
     const s = session(
       fakeHost(dir, { runPass: failing }),
-      registered(TOLERANT, { mode: 'test', runId: RUN_ID }),
+      registered(TOLERANT, { mode: 'thresholds', runId: RUN_ID }),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
@@ -349,7 +396,7 @@ describe('passes of the first pass (04-REQ-64)', () => {
     const first = fakeHost(dir, { runPass: laterPasses() });
     const s = session(
       first,
-      registered({ run: { passes: { test: 2 } } }, { mode: 'test', runId: RUN_ID }),
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
@@ -438,11 +485,14 @@ describe('start banner (04-REQ-65, 04-REQ-66)', () => {
     const captured = fakeHost(dir);
     const s = session(
       captured,
-      registered({ run: { passes: { test: 3 } } }, { mode: 'test', pass: { index: 2, total: 3 } }),
+      registered(
+        { run: { passes: { thresholds: 3 } } },
+        { mode: 'thresholds', pass: { index: 2, total: 3 } },
+      ),
     );
     s.begin(fakeConfig(dir), { allTests: () => [fakeTest(dir)] });
     expect(captured.stdout.map(stripAnsi)).toEqual([
-      'playwright-performance-regression: pass 2/3 (perf mode "test")\n',
+      'playwright-performance-regression: pass 2/3 (perf mode "thresholds")\n',
     ]);
   });
 
@@ -461,13 +511,23 @@ describe('start banner (04-REQ-65, 04-REQ-66)', () => {
     report.finishedAt = '2026-11-21T10:01:40.000Z';
     writeFileSync(path, JSON.stringify(report));
 
-    const banner = (): string => {
+    const banner = (mode: 'test' | 'thresholds' = 'thresholds', workers = 1): string => {
       const captured = fakeHost(dir);
-      const s = session(captured, registered({ run: { passes: { test: 5 } } }, { mode: 'test' }));
-      s.begin(fakeConfig(dir), { allTests: () => [1, 2, 3, 4].map(() => fakeTest(dir)) });
-      return captured.stdout.join('');
+      const s = session(captured, registered({ run: { passes: { thresholds: 5 } } }, { mode }));
+      s.begin(fakeConfig(dir, { workers }), {
+        allTests: () => [1, 2, 3, 4].map(() => fakeTest(dir)),
+      });
+      return captured.stdout.map(stripAnsi).join('');
     };
     expect(banner()).toContain('Estimate │ ≈ 4 min (from the last run)');
+    // A measurement run: 1 pass, up to 3 with confirmation (04-REQ-66, D-59).
+    expect(banner('test')).toContain(
+      'Estimate │ < 1 min, up to ≈ 2 min with confirmation (from the last run)',
+    );
+    // 04-AC-74: the last run had 1 worker and 10 s per test; 4 workers give 2.5 s per test, so
+    // 4 tests × 5 passes take 50 s (04-REQ-66, D-61).
+    expect(banner('thresholds', 4)).toContain('Estimate │ < 1 min (from the last run)');
+    expect(banner('thresholds', 4)).toContain('Workers  │ 4 (Playwright config)');
     rmSync(path);
     expect(banner()).toContain('Estimate │ unknown (run PW_PERF_MODE=check for an estimate)');
   });

@@ -9,11 +9,10 @@ import { asciiTerminal, box as renderBox } from '../../console/box.ts';
 import type { BoxLine } from '../../console/box.ts';
 import { colorEnabled, painter } from '../../console/color.ts';
 import type { ColorStyle, Painter } from '../../console/color.ts';
-import { DEFAULT_CONFIG, MARGIN_PRESETS, resolveConfig } from '../../core/config/index.ts';
-import type { MarginPreset } from '../../core/config/index.ts';
+import { DEFAULT_CONFIG, PRESETS } from '../../core/config/index.ts';
+import type { SensitivityPreset } from '../../core/config/index.ts';
 import { INIT_COMMAND, PACKAGE_NAME, REPOSITORY_URL } from '../../core/types/index.ts';
 import type { CliIssue } from '../../core/types/index.ts';
-import { parsePasses } from '../../mode/index.ts';
 import type { CliHost, Prompt } from '../host.ts';
 import { formatIssues, infoLine } from '../output.ts';
 import type { OutputStyle } from '../output.ts';
@@ -27,7 +26,6 @@ import {
   scriptHints,
 } from './commands.ts';
 import type { CheckRun, RunCommands } from './commands.ts';
-import { DEFAULT_ANSWERS_PASSES } from './defaults.ts';
 import { detectProject } from './detect.ts';
 import type { ProjectInfo } from './detect.ts';
 import { unifiedDiff } from './diff.ts';
@@ -294,16 +292,9 @@ async function askAnswers(dialog: Dialog, info: ProjectInfo): Promise<InitAnswer
   if (scope === 'tagged')
     dialog.line(t('taggedSaved', { configFile: configFileName(info) }), 'dim');
 
+  // Step 3 explains the passes and asks nothing since 2.0: run.passes.test is removed (D-61).
   dialog.stepOf(3, 'stepPasses', 'passesLesson', 'passesSetup');
-  const passesTest = await dialog.ask(
-    t('passesQuestion'),
-    String(DEFAULT_ANSWERS_PASSES),
-    DEFAULT_ANSWERS_PASSES,
-    (a) => {
-      const n = parsePasses(a);
-      return n !== null && resolveConfig({ run: { passes: { test: n } } }, {}).ok ? n : null;
-    },
-  );
+  await dialog.pause();
 
   // Step 4 always, also without test.step calls (04-REQ-47, 04-D-41).
   dialog.step(
@@ -330,9 +321,9 @@ async function askAnswers(dialog: Dialog, info: ProjectInfo): Promise<InitAnswer
 
   dialog.stepOf(5, 'stepPreset', 'presetLesson', 'presetStrict', 'presetNormal', 'presetLoose');
   const normal = DEFAULT_CONFIG.thresholds.preset;
-  const preset = await dialog.ask<MarginPreset>(t('presetQuestion'), normal, normal, (a) => {
-    const answer = a.toLowerCase() as MarginPreset;
-    return MARGIN_PRESETS.includes(answer) ? answer : null;
+  const preset = await dialog.ask<SensitivityPreset>(t('presetQuestion'), normal, normal, (a) => {
+    const answer = a.toLowerCase() as SensitivityPreset;
+    return PRESETS.includes(answer) ? answer : null;
   });
 
   // Step 6: the test command C as typed; Enter keeps the default, 'skip' also skips the check
@@ -359,7 +350,6 @@ async function askAnswers(dialog: Dialog, info: ProjectInfo): Promise<InitAnswer
 
   return {
     scope,
-    passesTest,
     measure,
     preset,
     command,
@@ -565,9 +555,10 @@ async function runCheck(
     dialog.line(dialog.t('checkManual', { command: commands.check }), 'yellow');
     return [];
   }
+  // An inherited PW_PERF_PASSES would be an error in the measurement run (03-REQ-07, D-61).
   const inherited: Record<string, string> = {};
   for (const [name, value] of Object.entries(host.env))
-    if (value !== undefined) inherited[name] = value;
+    if (value !== undefined && name !== 'PW_PERF_PASSES') inherited[name] = value;
   const results: CheckResult[] = [];
   const dir = await host.makeTempDir('pw-perf-check-');
   // Ctrl+C goes to the whole process group: the run stops and the wizard reports 130.
@@ -744,6 +735,10 @@ export async function runInit(
       dialog.say('', `  ${paint(t('runLine', { command: commands.test }), 'bold')}`);
       dialog.line(t('runLesson'), 'dim');
       if (host.platform === 'win32') dialog.line(t('windowsNote'), 'dim');
+      // Thresholds of 1.x: the point of the IMPORTANT box as a line (04-REQ-78).
+      if (info.legacyThresholds.length > 0) {
+        dialog.line(t('importantLegacy', { files: info.legacyThresholds.join(', ') }), 'yellow');
+      }
       dialog.say(`  ${paint(t('nextSteps'), 'bold')}`, `    1. ${t('nextApply')}`);
     } else if (checkResults === null || checkResults.length === 0) {
       dialog.say('', `  ${t('tryCheck', { command: paint(commands.check, 'cyan') })}`);
@@ -763,6 +758,7 @@ export async function runInit(
           reportDir: DEFAULT_CONFIG.report.dir,
           fixFirst: redBox !== null,
           windows: host.platform === 'win32',
+          legacy: info.legacyThresholds,
         },
         { columns: host.stdout.columns, color: dialog.colors, ascii: dialog.ascii },
       );

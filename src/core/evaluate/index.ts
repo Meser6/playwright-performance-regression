@@ -1,5 +1,22 @@
 // Evaluation of keys, gate policy and exit outcome (09).
-export { allowedViolations, evaluate } from './evaluate.ts';
+export { allowedViolations, dueChecks, evaluate } from './evaluate.ts';
+export { workersDifferWarning } from './workers.ts';
+export type { WorkersCause } from './workers.ts';
+export {
+  confirmationLabel,
+  confirmationMode,
+  failedInConfirmationWarning,
+  RETRY_HINT,
+  worseConfirmation,
+} from './confirmation.ts';
+export type {
+  ConfirmationOptions,
+  ConfirmationPassInput,
+  DueCheck,
+  PassTable,
+  ShardTimeCheck,
+  ShardTimeChecks,
+} from './confirmation.ts';
 export { defaultLimits, entryLimits } from './limits.ts';
 export type { Limits } from './limits.ts';
 export { MUTE_EXPIRY_WARN_DAYS } from './muting.ts';
@@ -16,3 +33,24 @@ export type {
   LoadedThresholdsFile,
   RunSource,
 } from './types.ts';
+export {
+  baselineEvaluation,
+  environmentSlowWarning,
+  evaluateKindTime,
+  lowSensitivityWarning,
+  maxMedianLimit,
+} from './tolerance.ts';
+export type {
+  ApproximateBaseline,
+  BaselineEvaluation,
+  EntryBaseline,
+  EnvironmentFactor,
+  KeyTimeEvaluation,
+  KindTimeEvaluation,
+  KindTimeInput,
+  TimeCheck,
+  TimeEntry,
+  TimeKeyInput,
+  ToleranceDetail,
+  TypicalSpreads,
+} from './tolerance.ts';

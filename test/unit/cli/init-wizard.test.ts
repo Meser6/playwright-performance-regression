@@ -130,7 +130,7 @@ describe('init wizard', () => {
     expect(out).toContain('measures the response times of backend endpoints');
     expect(out).not.toMatch(/warn-only|several environments|Environment labels/u);
     expect(out).toContain(
-      'How much headroom should derived thresholds have? [strict/normal/loose] (normal)',
+      'How sensitive should the slowdown check be? [strict/normal/loose] (normal)',
     );
     // No CI step and no CI file (04-D-53); step 6 says the command is not changed.
     expect(out).toContain(
@@ -350,7 +350,7 @@ describe('init wizard', () => {
     const dir = copyProject('init-esm-ts');
     const before = snapshot(dir);
     // Questions before the changes step: tutorial (0a), language (0), Enter (1), scope (2),
-    // passes (3), measure (4), preset (5), test command (6).
+    // Enter (3, no question since 2.0), measure (4), preset (5), test command (6).
     for (let at = 0; at < 8; at += 1) {
       const script = scriptedPrompt([], at);
       const fake = fakeCliHost({ cwd: dir, playwright: null, prompt: script.prompt });
@@ -369,8 +369,6 @@ describe('init wizard', () => {
       '', // language: en
       '', // Enter
       '@perf', // scope
-      '0', // invalid passes, asked again
-      '3',
       'everything', // invalid measure answer, asked again
       'all',
       'tight', // invalid preset, asked again
@@ -402,7 +400,6 @@ describe('init wizard', () => {
       prompt: () => readlinePrompt(input, out, false),
     });
     expect(await main([], fake.host)).toBe(0);
-    expect(output).toContain('Passes of the test command in measurement runs? (5)');
     expect(output).toContain('Run a check now? (Y/n)');
     expect(fake.stdout.join('')).toContain(
       'Type the command without PW_PERF_ variables: the wizard adds PW_PERF_MODE itself.',
@@ -478,7 +475,7 @@ describe('init wizard', () => {
     expect(existsSync(join(dir, 'pw-perf.config.ts'))).toBe(false);
   });
 
-  test('04-AC-38 step 9 runs thresholds then test through the Playwright CLI with 2 passes', async () => {
+  test('04-AC-38 step 9 runs thresholds with 3 passes, then test without confirmation, through the Playwright CLI', async () => {
     const dir = copyProject('init-esm-ts');
     const script = scriptedPrompt([]);
     const fake = fakeCliHost({
@@ -500,7 +497,7 @@ describe('init wizard', () => {
       expect(spawned.file).toBe('/usr/bin/node');
       expect(spawned.args).toEqual(['/project/node_modules/@playwright/test/cli.js', 'test']);
       expect(spawned.options).toMatchObject({ shell: false, stdio: 'inherit' });
-      expect(spawned.options.env['PW_PERF_PASSES']).toBe('2');
+      expect(spawned.options.env['PW_PERF_MIN_SAMPLES']).toBeUndefined();
       expect(spawned.options.env['NO_COLOR']).toBe('1');
     }
     expect(fake.spawned.map((s) => s.options.env['PW_PERF_MODE'])).toEqual(['thresholds', 'test']);
@@ -510,12 +507,13 @@ describe('init wizard', () => {
     expect(tmp).toBeDefined();
     expect(tmp?.startsWith(dir)).toBe(false);
     expect(fake.spawned.map((s) => s.options.env['PW_PERF_THRESHOLDS_DIR'])).toEqual([tmp, tmp]);
-    expect(fake.spawned.map((s) => s.options.env['PW_PERF_MIN_SAMPLES'])).toEqual(['2', '2']);
+    expect(fake.spawned.map((s) => s.options.env['PW_PERF_PASSES'])).toEqual(['3', undefined]);
+    expect(fake.spawned.map((s) => s.options.env['PW_PERF_CONFIRM'])).toEqual([undefined, '0']);
     expect(fake.removedDirs).toEqual([tmp]);
     expect(existsSync(tmp ?? '')).toBe(false);
     const out = fake.stdout.join('');
-    expect(out).toContain('$ PW_PERF_MODE=thresholds PW_PERF_PASSES=2 npx playwright test');
-    expect(out).toContain('$ PW_PERF_MODE=test PW_PERF_PASSES=2 npx playwright test');
+    expect(out).toContain('$ PW_PERF_MODE=thresholds PW_PERF_PASSES=3 npx playwright test');
+    expect(out).toContain('$ PW_PERF_MODE=test PW_PERF_CONFIRM=0 npx playwright test');
     expect(out).not.toContain('PW_PERF_THRESHOLDS_DIR');
     expect(out).not.toContain('PW_PERF_MIN_SAMPLES');
     expect(out).toContain('The check with PW_PERF_MODE=thresholds ended with exit code 1.');
@@ -580,7 +578,7 @@ describe('init wizard', () => {
     ]);
     const out = typed.fake.stdout.join('');
     expect(out).toContain(
-      '$ PW_PERF_MODE=thresholds PW_PERF_PASSES=2 npm run e2e -- --grep "@smoke"',
+      '$ PW_PERF_MODE=thresholds PW_PERF_PASSES=3 npm run e2e -- --grep "@smoke"',
     );
     expect(out).toContain('│    PW_PERF_MODE=test npm run e2e -- --grep "@smoke"');
     expect(out).toContain('│    PW_PERF_MODE=thresholds npm run e2e -- --grep "@smoke"');
@@ -1028,9 +1026,8 @@ export default defineConfig({
     );
     expect(script.asked[1]).toBe('  Language / Język? [en/es/fr/pl/it/uk/ru] (en) ');
     expect(script.asked[2]).toBe('  Naciśnij Enter, aby kontynuować. ');
-    expect(script.asked).toContain('  Ile przebiegów polecenia testów w pomiarze? (5) ');
     expect(script.asked).toContain(
-      '  Jaki zapas mają mieć wyznaczone progi? [strict/normal/loose] (normal) ',
+      '  Jak czułe ma być wykrywanie spowolnień? [strict/normal/loose] (normal) ',
     );
   });
 

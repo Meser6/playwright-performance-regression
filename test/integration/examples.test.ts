@@ -55,7 +55,7 @@ describe.each([
   });
 
   test(
-    '01-AC-05 a thresholds run then a test run pass with the derived thresholds',
+    '01-AC-05 19-AC-07 a thresholds run then a test run pass with the derived thresholds',
     async () => {
       const scripts = (
         JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
@@ -77,6 +77,8 @@ describe.each([
       expect(existsSync(join(dir, 'pw-perf-thresholds.json'))).toBe(true);
       // 16-REQ-14: no junit.xml in thresholds mode.
       expect(existsSync(join(dir, 'reports/pw-perf/junit.xml'))).toBe(false);
+      const summary = (): string => readFileSync(join(dir, 'reports/pw-perf/summary.md'), 'utf8');
+      expect(summary()).toContain('### Thresholds file `pw-perf-thresholds.json` (new)');
       expect(endpointKeys(thresholds).filter((key) => key.includes('/api/'))).toEqual(keys);
       if (name === 'with-setup') {
         // The page object's test.step, measured by default (13-REQ-16, 03-REQ-18, docs/steps.md).
@@ -92,26 +94,37 @@ describe.each([
 
       const run = await harness.run(dir, {
         args,
-        env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '5' },
+        env: { PW_PERF_MODE: 'test' },
       });
       expectStatus(run, 0);
       expect(run.report?.mode).toBe('test');
       expect(existsSync(join(dir, 'reports/pw-perf/report.html'))).toBe(true);
+      expect(summary()).toMatch(
+        /^<!-- pw-perf-summary:test:[^ ]+ -->\n\n## (?:✅|⚠️) Performance: PASSED/u,
+      );
     },
     RUN_TIMEOUT,
   );
 
   test.runIf(name === 'basic')(
-    '16-AC-05 a test run writes reports/pw-perf/junit.xml; with report.junit false it does not',
+    '16-AC-05 19-AC-08 a test run writes junit.xml and the job summary; report.junit false turns junit.xml off',
     async () => {
       const junit = join(dir, 'reports/pw-perf/junit.xml');
-      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '2' } });
+      const job = join(dir, 'step-summary.md');
+      writeFileSync(job, 'existing');
+      const run = await harness.run(dir, {
+        env: { PW_PERF_MODE: 'test', GITHUB_STEP_SUMMARY: job },
+      });
       expectStatus(run, 0);
+      expect(readFileSync(job, 'utf8')).toBe(
+        `existing\n\n${readFileSync(join(dir, 'reports/pw-perf/summary.md'), 'utf8')}`,
+      );
       const xml = readFileSync(junit, 'utf8');
       expect(
         xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="pw-perf"'),
       ).toBe(true);
-      expect(xml).toContain('<property name="pw-perf.passes" value="2/2"/>');
+      // One planned pass; confirmation passes add to the completed ones (D-59, D-61).
+      expect(xml).toMatch(/<property name="pw-perf\.passes" value="[1-3]\/1"\/>/u);
       for (const key of keys) {
         expect(xml).toContain(
           `<testcase classname="pw-perf.endpoints" name="${key.replace(/&/gu, '&amp;')}" time="`,
@@ -125,7 +138,7 @@ describe.each([
           original.replace(/\}\),\n\);\s*$/u, '}),\n  { report: { junit: false } },\n);\n'),
         );
         expect(readFileSync(configFile, 'utf8')).toContain('junit: false');
-        const off = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '2' } });
+        const off = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
         expectStatus(off, 0);
         expect(off.report?.config.report?.junit).toBe(false);
         expect(existsSync(junit)).toBe(false);
@@ -144,14 +157,17 @@ describe.each([
       const before = readdirSync(dir).filter((f) => f.startsWith('pw-perf-thresholds'));
       const contents = before.map((f) => readFileSync(join(dir, f), 'utf8'));
       try {
-        // The 2 passes of the check: PW_PERF_MIN_SAMPLES=2 lets this small suite derive (04-D-46).
-        const env = { PW_PERF_PASSES: '2', PW_PERF_THRESHOLDS_DIR: tmp, PW_PERF_MIN_SAMPLES: '2' };
+        // The runs of the check since 2.0 (D-61): thresholds with 3 passes, then one measurement
+        // pass without confirmation; no PW_PERF_MIN_SAMPLES.
+        const env = { PW_PERF_THRESHOLDS_DIR: tmp };
         const thresholds = await harness.run(dir, {
-          env: { ...env, PW_PERF_MODE: 'thresholds' },
+          env: { ...env, PW_PERF_MODE: 'thresholds', PW_PERF_PASSES: '3' },
         });
         expectStatus(thresholds, 0);
         expect(readdirSync(tmp)).toContain('pw-perf-thresholds.json');
-        const run = await harness.run(dir, { env: { ...env, PW_PERF_MODE: 'test' } });
+        const run = await harness.run(dir, {
+          env: { ...env, PW_PERF_MODE: 'test', PW_PERF_CONFIRM: '0' },
+        });
         expectStatus(run, 0);
         expect(run.report?.config.thresholds?.dir).toBe(tmp);
         expect(warningCodes(run)).not.toContain('THRESHOLDS_FILE_MISSING');
@@ -183,14 +199,16 @@ describe.each([
       try {
         derived.entries = {
           ...derived.entries,
-          'request GET /api/products': { locked: true, median: 1 },
+          'request GET /api/products': { locked: true, maxMedian: 1 },
         };
         writeFileSync(file, JSON.stringify(derived, null, 2));
-        const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '5' } });
+        const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
         expectStatus(run, 1);
         expect(run.outcome?.exitCode).toBe(2);
         expect(run.report?.evaluation.status).toBe('failed');
-        expect(run.output).toMatch(/│ ❌ │ api +│ request GET \/api\/products +│ median/u);
+        expect(run.output).toMatch(
+          /│ ❌ │ request GET \/api\/products +│ median: limit 1 ms \(manual\) → /u,
+        );
         const endpoints = run.report?.endpoints ?? {};
         expect(endpoints['request GET /api/products']?.evaluation.result).toBe('fail');
         expect(endpoints['GET /api/products']?.evaluation.result).toBe('pass');
@@ -204,16 +222,16 @@ describe.each([
   test.runIf(name === 'with-setup')(
     '09-AC-25 a slower step fails the run like an endpoint, without step config',
     async () => {
-      // The derived step file of the first test, with the step's median locked far below its time.
+      // The derived step file of the first test, with the step's maxMedian locked far below its time.
       const file = join(dir, 'pw-perf-thresholds.steps.json');
       const derived = JSON.parse(readFileSync(file, 'utf8')) as { entries: object };
-      derived.entries = { ...derived.entries, 'open shop': { locked: true, median: 1 } };
+      derived.entries = { ...derived.entries, 'open shop': { locked: true, maxMedian: 1 } };
       writeFileSync(file, JSON.stringify(derived, null, 2));
 
-      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test', PW_PERF_PASSES: '3' } });
+      const run = await harness.run(dir, { env: { PW_PERF_MODE: 'test' } });
       expectStatus(run, 1);
       expect(run.report?.evaluation.status).toBe('failed');
-      expect(run.output).toMatch(/│ ❌ │ step +│ open shop +│ median/u);
+      expect(run.output).toMatch(/│ ❌ │ open shop +│ median: limit 1 ms \(manual\) → /u);
     },
     RUN_TIMEOUT,
   );

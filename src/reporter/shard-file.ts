@@ -4,6 +4,7 @@
 // pass file (17-REQ-10): written and read by the same package version, no schema file and no
 // migration. Pure.
 import type { ResolvedConfigJson } from '../core/config/index.ts';
+import type { ShardTimeChecks } from '../core/evaluate/index.ts';
 import type { Issue, RunReport } from '../core/types/index.ts';
 import type { RunConditionsReport } from './begin.ts';
 import type { PassCounters, PassEntry, TestCounts } from './pass-file.ts';
@@ -57,6 +58,14 @@ export interface ShardFile {
   /** Warnings and tool errors collected later in all passes of the shard. */
   warnings: Issue[];
   toolErrors: Issue[];
+  /**
+   * From 2.0.0, test run only (17-REQ-28): time checks of the keys of the shard with their
+   * confirmation, environment factors and confirmation passes of the shard; empty in a thresholds
+   * run.
+   */
+  timeChecks: ShardTimeChecks['timeChecks'];
+  environment: ShardTimeChecks['environment'];
+  confirmation: ShardTimeChecks['confirmation'];
   entries: PassEntry[];
 }
 
@@ -92,6 +101,9 @@ const REQUIRED: readonly (keyof ShardFile)[] = [
   'beginToolErrors',
   'warnings',
   'toolErrors',
+  'timeChecks',
+  'environment',
+  'confirmation',
   'entries',
 ];
 

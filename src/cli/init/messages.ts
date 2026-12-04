@@ -41,7 +41,7 @@ const en = {
   noShort: 'n',
   stepTests: 'Which tests',
   testsLesson:
-    'A measurement run takes about (tests × passes) test runs on 1 worker, so measure the tests that call the important backend endpoints.',
+    'A measurement run is 1 pass of your test command, up to 3 when something is slower than usual; a thresholds run is 5 passes; both with the workers of your Playwright config. Measure the tests that call the important backend endpoints.',
   taggedFiles: 'Files with tests tagged @perf: {count}.',
   noTaggedMessage: 'No test is tagged @perf yet; all tests are measured.',
   noTaggedHint:
@@ -50,8 +50,7 @@ const en = {
   scopeAll: 'all',
   stepPasses: 'Passes',
   passesLesson:
-    'Each rule needs a minimum number of samples per endpoint (minSamples), and samples are calls per test × tests × passes. Your test command, with its setup steps, runs once per pass.',
-  passesQuestion: 'Passes of the test command in measurement runs?',
+    'Your test command, with its setup steps, runs once per pass. A measurement run has 1 pass and up to 2 confirmation passes when something is slower than usual; a thresholds run has 5 passes (run.passes.thresholds): more passes narrow the usual range of rarely called endpoints.',
   stepMeasure: 'What to measure',
   measureApi:
     'api: response times of the backend requests your pages send and of request calls in API tests, grouped into endpoint keys such as "GET /api/users/:id".',
@@ -121,7 +120,8 @@ const en = {
     'It derives thresholds from your own runs, fails a run on a performance regression and leaves an HTML report.',
   usageTitle: 'How to run it:',
   usageCommandPlaceholder: '<your test command>',
-  usageThresholds: 'runs your tests several times on 1 worker and writes the thresholds files;',
+  usageThresholds:
+    'runs your tests 5 times with the workers of your Playwright config and writes the thresholds files;',
   usageCommit: 'commit the thresholds files to the repository;',
   usageTest: 'measures again and fails on a regression; use it locally and in CI.',
   usageCommand:
@@ -130,7 +130,7 @@ const en = {
   varCheck: 'a quick check of the setup on a few tests, without thresholds files',
   varMaxTests: 'tests run by a check (default 10)',
   varEnv: 'environment label: separate thresholds files for each environment',
-  varPasses: 'passes of the test command in this run',
+  varPasses: 'passes of a thresholds run (at least 3)',
   varPrune: 'in a thresholds run: remove entries of endpoints this run did not see',
   filesTitle: 'Files:',
   fileConfig: 'settings of the package; commit it',
@@ -138,17 +138,18 @@ const en = {
   fileReport: 'HTML report and data of the last run; do not commit (listed in .gitignore)',
   oldScripts: 'The perf:* scripts of an earlier wizard ({names}) no longer work; remove them.',
   taggedSaved: '@perf is saved as run.grep in {configFile}; your commands stay the same.',
-  stepPreset: 'Threshold headroom',
+  stepPreset: 'Sensitivity',
   presetLesson:
-    'Thresholds are the times of a thresholds run plus headroom. The preset sets the headroom of every rule:',
+    'The package learns the usual range of the time of every endpoint and step from the thresholds run and raises an alarm when a time is outside it in 3 passes; the preset decides how far outside:',
   presetStrict:
-    'strict: small headroom; catches smaller regressions, more false alarms on a noisy environment.',
+    'strict: catches smaller slowdowns, but alarms more often without a reason (a stable environment used only for tests).',
   presetNormal: 'normal: recommended to start with.',
-  presetLoose: 'loose: large headroom; only clear regressions, for shared or noisy environments.',
-  presetQuestion: 'How much headroom should derived thresholds have? [strict/normal/loose]',
+  presetLoose:
+    'loose: only clear slowdowns, the fewest false alarms (shared, noisy environments). You can change the preset later in thresholds.preset.',
+  presetQuestion: 'How sensitive should the slowdown check be? [strict/normal/loose]',
   stepCheck: 'Check',
   checkLesson:
-    'The check runs your test command like the real runs, only with 2 passes: first PW_PERF_MODE=thresholds, then PW_PERF_MODE=test. Its thresholds go to a temporary folder that is deleted afterwards; your thresholds files are not touched.',
+    'The check runs your test command like the real runs, only shorter: first PW_PERF_MODE=thresholds with 3 passes, then PW_PERF_MODE=test with 1 pass and no confirmation passes. Its thresholds go to a temporary folder that is deleted afterwards; your thresholds files are not touched.',
   checkQuestion: 'Run a check now?',
   checkManual: 'Run it yourself: {command}',
   checkExit: 'The check with PW_PERF_MODE={mode} ended with exit code {code}.',
@@ -167,10 +168,12 @@ const en = {
   runLesson: 'A measurement is your usual test command with PW_PERF_MODE set.',
   importantTitle: 'IMPORTANT',
   importantIntro: 'What to do next, in this order:',
+  importantLegacy:
+    'Your thresholds files come from version 1.x ({files}). Version 2.0 compares with an approximate usual time until you derive them again (step 1 below); see docs/upgrading.md.',
   importantFixFirst:
     'First add the perf fixture (red box above): until then no endpoint is measured.',
   importantThresholds:
-    'Derive the thresholds on CI, on the environment where the tests will run (times from a laptop do not carry over). It can take several hours: your test command runs several times on 1 worker.',
+    'Derive the thresholds on CI, on the environment where the tests will run (times from a laptop do not carry over). It can take several hours for a large suite: your test command runs 5 times in a row.',
   importantDownload:
     'Download the thresholds files from the CI artifacts: the thresholds run also copies them to the report folder {dir}. CI recipes: docs/ci.md.',
   importantCommit: 'Commit them: {files}.',
@@ -225,7 +228,7 @@ const pl: Messages = {
   noShort: 'n',
   stepTests: 'Które testy',
   testsLesson:
-    'Pomiar trwa mniej więcej tyle, co (testy × przebiegi) uruchomień testów na 1 workerze, więc mierz testy, które wywołują ważne endpointy backendu.',
+    'Pomiar to 1 przebieg polecenia testów, do 3, gdy coś jest wolniejsze niż zwykle; run progów to 5 przebiegów; oba z workerami z konfiguracji Playwrighta. Mierz testy, które wywołują ważne endpointy backendu.',
   taggedFiles: 'Pliki z testami oznaczonymi @perf: {count}.',
   noTaggedMessage: 'Żaden test nie ma jeszcze tagu @perf; mierzone są wszystkie testy.',
   noTaggedHint:
@@ -234,8 +237,7 @@ const pl: Messages = {
   scopeAll: 'wszystkie',
   stepPasses: 'Przebiegi',
   passesLesson:
-    'Każda reguła potrzebuje minimalnej liczby próbek na endpoint (minSamples), a próbek jest: wywołania w teście × testy × przebiegi. Polecenie testów, z krokami przygotowania, wykonuje się raz na przebieg.',
-  passesQuestion: 'Ile przebiegów polecenia testów w pomiarze?',
+    'Polecenie testów, z krokami przygotowania, wykonuje się raz na przebieg. Pomiar ma 1 przebieg i do 2 przebiegów potwierdzających, gdy coś jest wolniejsze niż zwykle; run progów ma 5 przebiegów (run.passes.thresholds): więcej przebiegów zawęża zwykły zakres rzadko wołanych endpointów.',
   stepMeasure: 'Co mierzyć',
   measureApi:
     'api: czasy odpowiedzi requestów backendu wysyłanych przez strony i wywołań request w testach API, pogrupowane w klucze endpointów, np. "GET /api/users/:id".',
@@ -306,7 +308,8 @@ const pl: Messages = {
     'Progi wyznacza sama z Twoich runów, przy regresji wydajności kończy run błędem i zostawia raport HTML.',
   usageTitle: 'Jak uruchamiać:',
   usageCommandPlaceholder: '<twoje polecenie testów>',
-  usageThresholds: 'wykonuje testy kilka razy na 1 workerze i zapisuje pliki progów;',
+  usageThresholds:
+    'wykonuje testy 5 razy z workerami z konfiguracji Playwrighta i zapisuje pliki progów;',
   usageCommit: 'zacommituj pliki progów do repozytorium;',
   usageTest: 'mierzy ponownie i kończy się błędem przy regresji; używaj go lokalnie i w CI.',
   usageCommand:
@@ -315,7 +318,7 @@ const pl: Messages = {
   varCheck: 'szybkie sprawdzenie konfiguracji na kilku testach, bez plików progów',
   varMaxTests: 'liczba testów w sprawdzeniu (domyślnie 10)',
   varEnv: 'etykieta środowiska: osobne pliki progów dla każdego środowiska',
-  varPasses: 'liczba przebiegów polecenia testów w tym runie',
+  varPasses: 'liczba przebiegów runu progów (co najmniej 3)',
   varPrune: 'w runie progów: usuwa wpisy endpointów, których ten run nie widział',
   filesTitle: 'Pliki:',
   fileConfig: 'ustawienia paczki; commituj',
@@ -323,17 +326,18 @@ const pl: Messages = {
   fileReport: 'raport HTML i dane ostatniego runu; nie commituj (wpis w .gitignore)',
   oldScripts: 'Skrypty perf:* z wcześniejszej wersji kreatora ({names}) już nie działają; usuń je.',
   taggedSaved: '@perf trafia do {configFile} jako run.grep; polecenia zostają bez zmian.',
-  stepPreset: 'Zapas progów',
-  presetLesson: 'Progi to czasy z runu progów plus zapas. Preset ustala zapas wszystkich reguł:',
+  stepPreset: 'Czułość',
+  presetLesson:
+    'Paczka uczy się z runu progów zwykłego zakresu czasu każdego endpointu i kroku i alarmuje, gdy czas wyjdzie poza ten zakres w 3 przebiegach; preset decyduje, jak daleko poza zakres:',
   presetStrict:
-    'strict: mały zapas; łapie mniejsze regresje, częściej fałszywe alarmy na niestabilnym środowisku.',
+    'strict: wykrywa mniejsze spowolnienia, ale częściej alarmuje bez powodu (stabilne środowisko tylko dla testów).',
   presetNormal: 'normal: zalecany na start.',
   presetLoose:
-    'loose: duży zapas; tylko wyraźne regresje, dla współdzielonych lub zaszumionych środowisk.',
-  presetQuestion: 'Jaki zapas mają mieć wyznaczone progi? [strict/normal/loose]',
+    'loose: tylko wyraźne spowolnienia, najmniej fałszywych alarmów (współdzielone, hałaśliwe środowiska). Preset można zmienić później w thresholds.preset.',
+  presetQuestion: 'Jak czułe ma być wykrywanie spowolnień? [strict/normal/loose]',
   stepCheck: 'Sprawdzenie',
   checkLesson:
-    'Sprawdzenie uruchamia Twoje polecenie testów jak prawdziwe runy, tylko z 2 przebiegami: najpierw PW_PERF_MODE=thresholds, potem PW_PERF_MODE=test. Jego progi trafiają do katalogu tymczasowego, usuwanego na końcu; Twoje pliki progów zostają nietknięte.',
+    'Sprawdzenie uruchamia Twoje polecenie testów jak prawdziwe runy, tylko krócej: najpierw PW_PERF_MODE=thresholds z 3 przebiegami, potem PW_PERF_MODE=test z 1 przebiegiem, bez przebiegów potwierdzających. Jego progi trafiają do katalogu tymczasowego, usuwanego na końcu; Twoje pliki progów zostają nietknięte.',
   checkQuestion: 'Uruchomić sprawdzenie teraz?',
   checkManual: 'Uruchom je samodzielnie: {command}',
   checkExit: 'Sprawdzenie z PW_PERF_MODE={mode} zakończyło się kodem {code}.',
@@ -352,10 +356,12 @@ const pl: Messages = {
   runLesson: 'Pomiar to Twoje zwykłe polecenie testów z ustawionym PW_PERF_MODE.',
   importantTitle: 'WAŻNE',
   importantIntro: 'Co dalej, w tej kolejności:',
+  importantLegacy:
+    'Twoje pliki progów pochodzą z wersji 1.x ({files}). Wersja 2.0 porównuje z przybliżonym punktem odniesienia, dopóki nie wyznaczysz ich ponownie (krok 1 poniżej); zobacz docs/upgrading.md.',
   importantFixFirst:
     'Najpierw dodaj fixture perf (czerwona ramka wyżej): do tego czasu żaden endpoint nie jest mierzony.',
   importantThresholds:
-    'Wyznacz progi na CI, na tym środowisku, na którym będą uruchamiane testy (czasy z laptopa się nie przenoszą). Może to potrwać kilka godzin: polecenie testów wykonuje się kilka razy na 1 workerze.',
+    'Wyznacz progi na CI, na tym środowisku, na którym będą uruchamiane testy (czasy z laptopa się nie przenoszą). Przy dużym zestawie może to potrwać kilka godzin: polecenie testów wykonuje się 5 razy z rzędu.',
   importantDownload:
     'Ściągnij pliki progów z artefaktów CI: run progów kopiuje je też do folderu raportu {dir}. Przykłady dla CI: docs/ci.md.',
   importantCommit: 'Zacommituj je: {files}.',
@@ -408,7 +414,7 @@ const es: Messages = {
   noShort: 'n',
   stepTests: 'Qué tests',
   testsLesson:
-    'Una medición tarda lo que unas (tests × pasadas) ejecuciones de tests en 1 worker, así que mide los tests que llaman a los endpoints importantes del backend.',
+    'Una medición es 1 pasada de tu comando de tests, hasta 3 cuando algo va más lento de lo habitual; el cálculo de umbrales son 5 pasadas; ambos con los workers de tu configuración de Playwright. Mide los tests que llaman a los endpoints importantes del backend.',
   taggedFiles: 'Archivos con tests etiquetados @perf: {count}.',
   noTaggedMessage: 'Ningún test tiene aún la etiqueta @perf; se miden todos los tests.',
   noTaggedHint:
@@ -417,8 +423,7 @@ const es: Messages = {
   scopeAll: 'todos',
   stepPasses: 'Pasadas',
   passesLesson:
-    'Cada regla necesita un mínimo de muestras por endpoint (minSamples), y las muestras son llamadas por test × tests × pasadas. Tu comando de tests, con sus pasos de preparación, se ejecuta una vez por pasada.',
-  passesQuestion: '¿Cuántas pasadas del comando de tests por medición?',
+    'Tu comando de tests, con sus pasos de preparación, se ejecuta una vez por pasada. Una medición tiene 1 pasada y hasta 2 pasadas de confirmación cuando algo va más lento de lo habitual; el cálculo de umbrales tiene 5 pasadas (run.passes.thresholds): más pasadas estrechan el rango habitual de los endpoints que se llaman poco.',
   stepMeasure: 'Qué medir',
   measureApi:
     'api: tiempos de respuesta de las peticiones al backend que envían tus páginas y de las llamadas request en los tests de API, agrupados en claves de endpoint como "GET /api/users/:id".',
@@ -489,7 +494,8 @@ const es: Messages = {
     'Calcula los umbrales a partir de tus propias ejecuciones, hace fallar la ejecución ante una regresión de rendimiento y deja un informe HTML.',
   usageTitle: 'Cómo ejecutarlo:',
   usageCommandPlaceholder: '<tu comando de tests>',
-  usageThresholds: 'ejecuta tus tests varias veces en 1 worker y escribe los archivos de umbrales;',
+  usageThresholds:
+    'ejecuta tus tests 5 veces con los workers de tu configuración de Playwright y escribe los archivos de umbrales;',
   usageCommit: 'haz commit de los archivos de umbrales en el repositorio;',
   usageTest: 'vuelve a medir y falla ante una regresión; úsalo en local y en CI.',
   usageCommand:
@@ -499,7 +505,7 @@ const es: Messages = {
     'una comprobación rápida de la configuración con unos pocos tests, sin archivos de umbrales',
   varMaxTests: 'tests que ejecuta una comprobación (por defecto 10)',
   varEnv: 'etiqueta de entorno: archivos de umbrales separados para cada entorno',
-  varPasses: 'pasadas del comando de tests en esta ejecución',
+  varPasses: 'pasadas del cálculo de umbrales (al menos 3)',
   varPrune:
     'en una ejecución de umbrales: elimina las entradas de endpoints que esta ejecución no vio',
   filesTitle: 'Archivos:',
@@ -508,18 +514,19 @@ const es: Messages = {
   fileReport: 'informe HTML y datos de la última ejecución; no hagas commit (está en .gitignore)',
   oldScripts: 'Los scripts perf:* de un asistente anterior ({names}) ya no funcionan; elimínalos.',
   taggedSaved: '@perf se guarda como run.grep en {configFile}; tus comandos no cambian.',
-  stepPreset: 'Margen de los umbrales',
+  stepPreset: 'Sensibilidad',
   presetLesson:
-    'Los umbrales son los tiempos de una ejecución de umbrales más un margen. El preset fija el margen de todas las reglas:',
+    'El paquete aprende de la ejecución de umbrales el rango habitual del tiempo de cada endpoint y paso, y avisa cuando un tiempo sale de ese rango en 3 pasadas; el preset decide cuánto debe salir:',
   presetStrict:
-    'strict: margen pequeño; detecta regresiones menores, más falsas alarmas en un entorno inestable.',
+    'strict: detecta ralentizaciones menores, pero avisa más a menudo sin motivo (un entorno estable solo para pruebas).',
   presetNormal: 'normal: recomendado para empezar.',
   presetLoose:
-    'loose: margen grande; solo regresiones claras, para entornos compartidos o ruidosos.',
-  presetQuestion: '¿Cuánto margen deben tener los umbrales calculados? [strict/normal/loose]',
+    'loose: solo ralentizaciones claras, el menor número de falsas alarmas (entornos compartidos y ruidosos). Puedes cambiar el preset más tarde en thresholds.preset.',
+  presetQuestion:
+    '¿Qué sensibilidad debe tener la detección de ralentizaciones? [strict/normal/loose]',
   stepCheck: 'Comprobación',
   checkLesson:
-    'La comprobación ejecuta tu comando de tests como las ejecuciones reales, solo con 2 pasadas: primero PW_PERF_MODE=thresholds y luego PW_PERF_MODE=test. Sus umbrales van a una carpeta temporal que se borra al final; tus archivos de umbrales no se tocan.',
+    'La comprobación ejecuta tu comando de tests como las ejecuciones reales, solo que más corta: primero PW_PERF_MODE=thresholds con 3 pasadas y luego PW_PERF_MODE=test con 1 pasada, sin pasadas de confirmación. Sus umbrales van a una carpeta temporal que se borra al final; tus archivos de umbrales no se tocan.',
   checkQuestion: '¿Ejecutar la comprobación ahora?',
   checkManual: 'Ejecútala tú: {command}',
   checkExit: 'La comprobación con PW_PERF_MODE={mode} terminó con el código {code}.',
@@ -539,10 +546,12 @@ const es: Messages = {
   runLesson: 'Una medición es tu comando de tests habitual con PW_PERF_MODE.',
   importantTitle: 'IMPORTANTE',
   importantIntro: 'Qué hacer ahora, en este orden:',
+  importantLegacy:
+    'Tus archivos de umbrales vienen de la versión 1.x ({files}). La versión 2.0 compara con una referencia aproximada hasta que los vuelvas a calcular (paso 1 abajo); consulta docs/upgrading.md.',
   importantFixFirst:
     'Primero añade el fixture perf (recuadro rojo de arriba): hasta entonces no se mide ningún endpoint.',
   importantThresholds:
-    'Calcula los umbrales en CI, en el entorno donde se ejecutarán los tests (los tiempos medidos en un portátil no sirven). Puede tardar varias horas: tu comando de tests se ejecuta varias veces en 1 worker.',
+    'Calcula los umbrales en CI, en el entorno donde se ejecutarán los tests (los tiempos medidos en un portátil no sirven). Con una suite grande puede tardar varias horas: tu comando de tests se ejecuta 5 veces seguidas.',
   importantDownload:
     'Descarga los archivos de umbrales de los artefactos de CI: la ejecución de umbrales también los copia a la carpeta del informe {dir}. Ejemplos de CI: docs/ci.md.',
   importantCommit: 'Haz commit de ellos: {files}.',
@@ -596,7 +605,7 @@ const fr: Messages = {
   noShort: 'n',
   stepTests: 'Quels tests',
   testsLesson:
-    'Une mesure dure environ autant que (tests × passes) exécutions de tests sur 1 worker : mesurez donc les tests qui appellent les endpoints importants du backend.',
+    'Une mesure est 1 passe de votre commande de tests, jusqu’à 3 quand quelque chose est plus lent que d’habitude ; le calcul des seuils fait 5 passes ; les deux avec les workers de votre configuration Playwright. Mesurez les tests qui appellent les endpoints importants du backend.',
   taggedFiles: 'Fichiers avec des tests marqués @perf : {count}.',
   noTaggedMessage: 'Aucun test n’est encore marqué @perf ; tous les tests sont mesurés.',
   noTaggedHint:
@@ -605,8 +614,7 @@ const fr: Messages = {
   scopeAll: 'tous',
   stepPasses: 'Passes',
   passesLesson:
-    'Chaque règle demande un nombre minimal d’échantillons par endpoint (minSamples), et chaque endpoint en obtient : appels par test × tests × passes. Votre commande de tests, avec ses étapes de préparation, s’exécute une fois par passe.',
-  passesQuestion: 'Combien de passes de la commande de tests par mesure ?',
+    'Votre commande de tests, avec ses étapes de préparation, s’exécute une fois par passe. Une mesure a 1 passe et jusqu’à 2 passes de confirmation quand quelque chose est plus lent que d’habitude ; le calcul des seuils a 5 passes (run.passes.thresholds) : plus de passes resserrent la plage habituelle des endpoints peu appelés.',
   stepMeasure: 'Que mesurer',
   measureApi:
     'api : temps de réponse des requêtes backend envoyées par vos pages et des appels request dans les tests d’API, regroupés en clés d’endpoint comme "GET /api/users/:id".',
@@ -677,7 +685,8 @@ const fr: Messages = {
     'Il calcule les seuils à partir de vos propres exécutions, fait échouer l’exécution en cas de régression de performance et laisse un rapport HTML.',
   usageTitle: 'Comment le lancer :',
   usageCommandPlaceholder: '<votre commande de tests>',
-  usageThresholds: 'lance vos tests plusieurs fois sur 1 worker et écrit les fichiers de seuils ;',
+  usageThresholds:
+    'lance vos tests 5 fois avec les workers de votre configuration Playwright et écrit les fichiers de seuils ;',
   usageCommit: 'commitez les fichiers de seuils dans le dépôt ;',
   usageTest: 'mesure à nouveau et échoue en cas de régression ; à utiliser en local et en CI.',
   usageCommand:
@@ -687,7 +696,7 @@ const fr: Messages = {
     'une vérification rapide de la configuration sur quelques tests, sans fichiers de seuils',
   varMaxTests: 'tests lancés par une vérification (10 par défaut)',
   varEnv: 'étiquette d’environnement : des fichiers de seuils séparés pour chaque environnement',
-  varPasses: 'passes de la commande de tests dans cette exécution',
+  varPasses: 'passes du calcul des seuils (au moins 3)',
   varPrune:
     'dans une exécution de seuils : supprime les entrées des endpoints que cette exécution n’a pas vus',
   filesTitle: 'Fichiers :',
@@ -699,18 +708,19 @@ const fr: Messages = {
     'Les scripts perf:* d’un assistant précédent ({names}) ne fonctionnent plus ; supprimez-les.',
   taggedSaved:
     '@perf est enregistré comme run.grep dans {configFile} ; vos commandes restent les mêmes.',
-  stepPreset: 'Marge des seuils',
+  stepPreset: 'Sensibilité',
   presetLesson:
-    'Les seuils sont les temps d’une exécution de seuils plus une marge. Le preset fixe la marge de toutes les règles :',
+    'Le paquet apprend de l’exécution de seuils la plage habituelle du temps de chaque endpoint et de chaque étape, et alerte quand un temps en sort dans 3 passages ; le preset décide de combien il doit en sortir :',
   presetStrict:
-    'strict : petite marge ; détecte des régressions plus faibles, plus de fausses alertes sur un environnement instable.',
+    'strict : détecte des ralentissements plus faibles, mais alerte plus souvent sans raison (un environnement stable réservé aux tests).',
   presetNormal: 'normal : recommandé pour commencer.',
   presetLoose:
-    'loose : grande marge ; seulement les régressions nettes, pour des environnements partagés ou bruyants.',
-  presetQuestion: 'Quelle marge pour les seuils calculés ? [strict/normal/loose]',
+    'loose : seulement les ralentissements nets, le moins de fausses alertes (environnements partagés et bruyants). Vous pourrez changer le preset plus tard dans thresholds.preset.',
+  presetQuestion:
+    'Quelle sensibilité pour la détection des ralentissements ? [strict/normal/loose]',
   stepCheck: 'Vérification',
   checkLesson:
-    'La vérification lance votre commande de tests comme les vraies exécutions, mais avec 2 passes : d’abord PW_PERF_MODE=thresholds, puis PW_PERF_MODE=test. Ses seuils vont dans un dossier temporaire supprimé à la fin ; vos fichiers de seuils ne sont pas touchés.',
+    'La vérification lance votre commande de tests comme les vraies exécutions, en plus court : d’abord PW_PERF_MODE=thresholds avec 3 passes, puis PW_PERF_MODE=test avec 1 passe, sans passes de confirmation. Ses seuils vont dans un dossier temporaire supprimé à la fin ; vos fichiers de seuils ne sont pas touchés.',
   checkQuestion: 'Lancer la vérification maintenant ?',
   checkManual: 'Lancez-la vous-même : {command}',
   checkExit: 'La vérification avec PW_PERF_MODE={mode} s’est terminée avec le code {code}.',
@@ -730,10 +740,12 @@ const fr: Messages = {
   runLesson: 'Une mesure est votre commande de tests habituelle avec PW_PERF_MODE.',
   importantTitle: 'IMPORTANT',
   importantIntro: 'Que faire ensuite, dans cet ordre :',
+  importantLegacy:
+    'Vos fichiers de seuils viennent de la version 1.x ({files}). La version 2.0 compare avec une référence approximative jusqu’à ce que vous les recalculiez (étape 1 ci-dessous) ; voir docs/upgrading.md.',
   importantFixFirst:
     'Ajoutez d’abord la fixture perf (cadre rouge ci-dessus) : jusque-là, aucun endpoint n’est mesuré.',
   importantThresholds:
-    'Calculez les seuils en CI, sur l’environnement où les tests seront lancés (les temps mesurés sur un portable ne sont pas transposables). Cela peut prendre plusieurs heures : votre commande de tests s’exécute plusieurs fois sur 1 worker.',
+    'Calculez les seuils en CI, sur l’environnement où les tests seront lancés (les temps mesurés sur un portable ne sont pas transposables). Pour une grande suite, cela peut prendre plusieurs heures : votre commande de tests s’exécute 5 fois de suite.',
   importantDownload:
     'Téléchargez les fichiers de seuils depuis les artefacts de CI : l’exécution des seuils les copie aussi dans le dossier du rapport {dir}. Exemples de CI : docs/ci.md.',
   importantCommit: 'Commitez-les : {files}.',
@@ -787,7 +799,7 @@ const it: Messages = {
   noShort: 'n',
   stepTests: 'Quali test',
   testsLesson:
-    'Una misurazione richiede circa (test × passate) esecuzioni di test su 1 worker, quindi misura i test che chiamano gli endpoint importanti del backend.',
+    'Una misurazione è 1 passata del comando di test, fino a 3 quando qualcosa è più lento del solito; il calcolo delle soglie fa 5 passate; entrambi con i worker della configurazione di Playwright. Misura i test che chiamano gli endpoint importanti del backend.',
   taggedFiles: 'File con test contrassegnati @perf: {count}.',
   noTaggedMessage: 'Nessun test ha ancora il tag @perf; vengono misurati tutti i test.',
   noTaggedHint:
@@ -796,8 +808,7 @@ const it: Messages = {
   scopeAll: 'tutti',
   stepPasses: 'Passate',
   passesLesson:
-    'Ogni regola richiede un numero minimo di campioni per endpoint (minSamples), e i campioni sono chiamate per test × test × passate. Il comando di test, con i suoi passi di preparazione, viene eseguito una volta per passata.',
-  passesQuestion: 'Quante passate del comando di test per misurazione?',
+    'Il comando di test, con i suoi passi di preparazione, viene eseguito una volta per passata. Una misurazione ha 1 passata e fino a 2 passate di conferma quando qualcosa è più lento del solito; il calcolo delle soglie ha 5 passate (run.passes.thresholds): più passate restringono l’intervallo abituale degli endpoint chiamati di rado.',
   stepMeasure: 'Cosa misurare',
   measureApi:
     'api: tempi di risposta delle richieste al backend inviate dalle pagine e delle chiamate request nei test API, raggruppati in chiavi di endpoint come "GET /api/users/:id".',
@@ -868,7 +879,8 @@ const it: Messages = {
     'Calcola le soglie dalle tue esecuzioni, fa fallire l’esecuzione in caso di regressione delle prestazioni e lascia un report HTML.',
   usageTitle: 'Come eseguirlo:',
   usageCommandPlaceholder: '<il tuo comando di test>',
-  usageThresholds: 'esegue i test più volte su 1 worker e scrive i file delle soglie;',
+  usageThresholds:
+    'esegue i test 5 volte con i worker della configurazione di Playwright e scrive i file delle soglie;',
   usageCommit: 'fai commit dei file delle soglie nel repository;',
   usageTest: 'misura di nuovo e fallisce in caso di regressione; usalo in locale e in CI.',
   usageCommand:
@@ -877,7 +889,7 @@ const it: Messages = {
   varCheck: 'una verifica rapida della configurazione su pochi test, senza file delle soglie',
   varMaxTests: 'test eseguiti da una verifica (predefinito 10)',
   varEnv: 'etichetta di ambiente: file delle soglie separati per ogni ambiente',
-  varPasses: 'passate del comando di test in questa esecuzione',
+  varPasses: 'passate del calcolo delle soglie (almeno 3)',
   varPrune:
     'in un’esecuzione delle soglie: rimuove le voci degli endpoint che questa esecuzione non ha visto',
   filesTitle: 'File:',
@@ -887,18 +899,19 @@ const it: Messages = {
   oldScripts:
     'Gli script perf:* di una procedura guidata precedente ({names}) non funzionano più; rimuovili.',
   taggedSaved: '@perf viene salvato come run.grep in {configFile}; i tuoi comandi restano uguali.',
-  stepPreset: 'Margine delle soglie',
+  stepPreset: 'Sensibilità',
   presetLesson:
-    'Le soglie sono i tempi di un’esecuzione delle soglie più un margine. Il preset imposta il margine di tutte le regole:',
+    'Il pacchetto impara dall’esecuzione delle soglie l’intervallo abituale del tempo di ogni endpoint e passo, e segnala quando un tempo ne esce in 3 passaggi; il preset decide di quanto deve uscirne:',
   presetStrict:
-    'strict: margine piccolo; rileva regressioni minori, più falsi allarmi su un ambiente instabile.',
+    'strict: rileva rallentamenti minori, ma segnala più spesso senza motivo (un ambiente stabile usato solo per i test).',
   presetNormal: 'normal: consigliato per iniziare.',
   presetLoose:
-    'loose: margine ampio; solo regressioni evidenti, per ambienti condivisi o rumorosi.',
-  presetQuestion: 'Quanto margine devono avere le soglie calcolate? [strict/normal/loose]',
+    'loose: solo rallentamenti evidenti, il minor numero di falsi allarmi (ambienti condivisi e rumorosi). Puoi cambiare il preset più tardi in thresholds.preset.',
+  presetQuestion:
+    'Quanto deve essere sensibile il rilevamento dei rallentamenti? [strict/normal/loose]',
   stepCheck: 'Verifica',
   checkLesson:
-    'La verifica esegue il tuo comando di test come le esecuzioni reali, ma con 2 passate: prima PW_PERF_MODE=thresholds, poi PW_PERF_MODE=test. Le sue soglie vanno in una cartella temporanea eliminata alla fine; i tuoi file delle soglie non vengono toccati.',
+    'La verifica esegue il tuo comando di test come le esecuzioni reali, ma più breve: prima PW_PERF_MODE=thresholds con 3 passate, poi PW_PERF_MODE=test con 1 passata, senza passate di conferma. Le sue soglie vanno in una cartella temporanea eliminata alla fine; i tuoi file delle soglie non vengono toccati.',
   checkQuestion: 'Eseguire la verifica adesso?',
   checkManual: 'Eseguila tu: {command}',
   checkExit: 'La verifica con PW_PERF_MODE={mode} è terminata con il codice {code}.',
@@ -917,10 +930,12 @@ const it: Messages = {
   runLesson: 'Una misurazione è il tuo solito comando di test con PW_PERF_MODE.',
   importantTitle: 'IMPORTANTE',
   importantIntro: 'Cosa fare ora, in questo ordine:',
+  importantLegacy:
+    'I tuoi file delle soglie vengono dalla versione 1.x ({files}). La versione 2.0 confronta con un riferimento approssimato finché non li ricalcoli (passo 1 qui sotto); vedi docs/upgrading.md.',
   importantFixFirst:
     'Prima aggiungi la fixture perf (riquadro rosso sopra): fino ad allora nessun endpoint viene misurato.',
   importantThresholds:
-    'Calcola le soglie in CI, nell’ambiente in cui verranno eseguiti i test (i tempi misurati su un portatile non sono confrontabili). Può richiedere diverse ore: il tuo comando di test viene eseguito più volte su 1 worker.',
+    'Calcola le soglie in CI, nell’ambiente in cui verranno eseguiti i test (i tempi misurati su un portatile non sono confrontabili). Con una suite grande può richiedere diverse ore: il tuo comando di test viene eseguito 5 volte di seguito.',
   importantDownload:
     'Scarica i file delle soglie dagli artefatti di CI: l’esecuzione delle soglie li copia anche nella cartella del report {dir}. Esempi di CI: docs/ci.md.',
   importantCommit: 'Committali: {files}.',
@@ -974,7 +989,7 @@ const uk: Messages = {
   noShort: 'н',
   stepTests: 'Які тести',
   testsLesson:
-    'Вимірювання триває приблизно (тести × проходи) запусків тестів на 1 воркері, тож вимірюйте тести, що викликають важливі ендпоінти бекенду.',
+    'Вимірювання — це 1 прохід команди тестів, до 3, коли щось повільніше, ніж зазвичай; обчислення порогів — 5 проходів; обидва з воркерами з конфігурації Playwright. Вимірюйте тести, що викликають важливі ендпоінти бекенду.',
   taggedFiles: 'Файли з тестами з тегом @perf: {count}.',
   noTaggedMessage: 'Жоден тест ще не має тегу @perf; вимірюються всі тести.',
   noTaggedHint:
@@ -983,8 +998,7 @@ const uk: Messages = {
   scopeAll: 'усі',
   stepPasses: 'Проходи',
   passesLesson:
-    'Кожне правило потребує мінімальної кількості замірів на ендпоінт (minSamples), а замірів буде: виклики в тесті × тести × проходи. Команда тестів разом із кроками підготовки виконується один раз на прохід.',
-  passesQuestion: 'Скільки проходів команди тестів під час вимірювання?',
+    'Команда тестів разом із кроками підготовки виконується один раз на прохід. Вимірювання має 1 прохід і до 2 підтверджувальних проходів, коли щось повільніше, ніж зазвичай; обчислення порогів має 5 проходів (run.passes.thresholds): більше проходів звужує звичайний діапазон рідко викликаних ендпоінтів.',
   stepMeasure: 'Що вимірювати',
   measureApi:
     'api: час відповіді запитів до бекенду, які надсилають сторінки, і викликів request в API-тестах, згрупований у ключі ендпоінтів, наприклад "GET /api/users/:id".',
@@ -1054,7 +1068,8 @@ const uk: Messages = {
     'Пакет сам обчислює пороги з ваших запусків, завершує запуск помилкою при регресії продуктивності й залишає HTML-звіт.',
   usageTitle: 'Як запускати:',
   usageCommandPlaceholder: '<ваша команда тестів>',
-  usageThresholds: 'виконує тести кілька разів на 1 воркері й записує файли порогів;',
+  usageThresholds:
+    'виконує тести 5 разів із воркерами з конфігурації Playwright і записує файли порогів;',
   usageCommit: 'закомітьте файли порогів у репозиторій;',
   usageTest: 'вимірює знову й завершується помилкою при регресії; локально і в CI.',
   usageCommand:
@@ -1063,7 +1078,7 @@ const uk: Messages = {
   varCheck: 'швидка перевірка налаштування на кількох тестах, без файлів порогів',
   varMaxTests: 'кількість тестів у перевірці (типово 10)',
   varEnv: 'мітка середовища: окремі файли порогів для кожного середовища',
-  varPasses: 'кількість проходів команди тестів у цьому запуску',
+  varPasses: 'кількість проходів обчислення порогів (щонайменше 3)',
   varPrune: 'у запуску порогів: видаляє записи ендпоінтів, яких цей запуск не бачив',
   filesTitle: 'Файли:',
   fileConfig: 'налаштування пакета; комітьте',
@@ -1072,17 +1087,18 @@ const uk: Messages = {
   oldScripts:
     'Скрипти perf:* з попередньої версії майстра ({names}) більше не працюють; видаліть їх.',
   taggedSaved: '@perf зберігається як run.grep у {configFile}; ваші команди не змінюються.',
-  stepPreset: 'Запас порогів',
+  stepPreset: 'Чутливість',
   presetLesson:
-    'Пороги — це час із запуску порогів плюс запас. Пресет задає запас для всіх правил:',
+    'Пакет вивчає із запуску порогів звичайний діапазон часу кожного ендпоінта і кроку та сповіщає, коли час виходить за нього у 3 проходах; пресет визначає, наскільки далеко:',
   presetStrict:
-    'strict: малий запас; ловить менші регресії, частіше хибні тривоги в нестабільному середовищі.',
+    'strict: виявляє менші сповільнення, але частіше сповіщає без причини (стабільне середовище лише для тестів).',
   presetNormal: 'normal: рекомендовано для початку.',
-  presetLoose: 'loose: великий запас; лише явні регресії, для спільних або шумних середовищ.',
-  presetQuestion: 'Який запас мають мати обчислені пороги? [strict/normal/loose]',
+  presetLoose:
+    'loose: лише явні сповільнення, найменше хибних тривог (спільні, шумні середовища). Пресет можна змінити пізніше в thresholds.preset.',
+  presetQuestion: 'Наскільки чутливою має бути перевірка сповільнень? [strict/normal/loose]',
   stepCheck: 'Перевірка',
   checkLesson:
-    'Перевірка запускає вашу команду тестів як справжні запуски, лише з 2 проходами: спершу PW_PERF_MODE=thresholds, потім PW_PERF_MODE=test. Її пороги потрапляють у тимчасову папку, яку потім видаляють; ваші файли порогів не змінюються.',
+    'Перевірка запускає вашу команду тестів як справжні запуски, лише коротше: спершу PW_PERF_MODE=thresholds із 3 проходами, потім PW_PERF_MODE=test з 1 проходом, без підтверджувальних проходів. Її пороги потрапляють у тимчасову папку, яку потім видаляють; ваші файли порогів не змінюються.',
   checkQuestion: 'Запустити перевірку зараз?',
   checkManual: 'Запустіть її самі: {command}',
   checkExit: 'Перевірка з PW_PERF_MODE={mode} завершилася з кодом {code}.',
@@ -1101,10 +1117,12 @@ const uk: Messages = {
   runLesson: 'Вимірювання — це ваша звичайна команда тестів із PW_PERF_MODE.',
   importantTitle: 'ВАЖЛИВО',
   importantIntro: 'Що робити далі, у такому порядку:',
+  importantLegacy:
+    'Ваші файли порогів походять з версії 1.x ({files}). Версія 2.0 порівнює з приблизною точкою відліку, доки ви не обчислите їх знову (крок 1 нижче); див. docs/upgrading.md.',
   importantFixFirst:
     'Спершу додайте фікстуру perf (червона рамка вище): доти жоден ендпоінт не вимірюється.',
   importantThresholds:
-    'Обчисліть пороги в CI, у тому середовищі, де запускатимуться тести (час, виміряний на ноутбуці, не переноситься). Це може тривати кілька годин: ваша команда тестів виконується кілька разів на 1 воркері.',
+    'Обчисліть пороги в CI, у тому середовищі, де запускатимуться тести (час, виміряний на ноутбуці, не переноситься). Для великого набору тестів це може тривати кілька годин: ваша команда тестів виконується 5 разів поспіль.',
   importantDownload:
     'Завантажте файли порогів з артефактів CI: запуск порогів також копіює їх у папку звіту {dir}. Приклади для CI: docs/ci.md.',
   importantCommit: 'Закомітьте їх: {files}.',
@@ -1158,7 +1176,7 @@ const ru: Messages = {
   noShort: 'н',
   stepTests: 'Какие тесты',
   testsLesson:
-    'Измерение занимает примерно (тесты × проходы) запусков тестов на 1 воркере, поэтому измеряйте тесты, которые вызывают важные эндпоинты бэкенда.',
+    'Измерение — это 1 проход команды тестов, до 3, когда что-то медленнее обычного; вычисление порогов — 5 проходов; оба с воркерами из конфигурации Playwright. Измеряйте тесты, которые вызывают важные эндпоинты бэкенда.',
   taggedFiles: 'Файлы с тестами с тегом @perf: {count}.',
   noTaggedMessage: 'Ни у одного теста пока нет тега @perf; измеряются все тесты.',
   noTaggedHint:
@@ -1167,8 +1185,7 @@ const ru: Messages = {
   scopeAll: 'все',
   stepPasses: 'Проходы',
   passesLesson:
-    'Каждому правилу нужно минимальное число замеров на эндпоинт (minSamples), а замеров будет: вызовы в тесте × тесты × проходы. Команда тестов вместе с шагами подготовки выполняется один раз на проход.',
-  passesQuestion: 'Сколько проходов команды тестов при измерении?',
+    'Команда тестов вместе с шагами подготовки выполняется один раз на проход. Измерение имеет 1 проход и до 2 подтверждающих проходов, когда что-то медленнее обычного; вычисление порогов имеет 5 проходов (run.passes.thresholds): больше проходов сужает обычный диапазон редко вызываемых эндпоинтов.',
   stepMeasure: 'Что измерять',
   measureApi:
     'api: время ответа запросов к бэкенду, которые отправляют страницы, и вызовов request в API-тестах, сгруппированное в ключи эндпоинтов, например "GET /api/users/:id".',
@@ -1238,7 +1255,8 @@ const ru: Messages = {
     'Пакет сам вычисляет пороги по вашим запускам, завершает запуск с ошибкой при регрессии производительности и оставляет HTML-отчёт.',
   usageTitle: 'Как запускать:',
   usageCommandPlaceholder: '<ваша команда тестов>',
-  usageThresholds: 'выполняет тесты несколько раз на 1 воркере и записывает файлы порогов;',
+  usageThresholds:
+    'выполняет тесты 5 раз с воркерами из конфигурации Playwright и записывает файлы порогов;',
   usageCommit: 'закоммитьте файлы порогов в репозиторий;',
   usageTest: 'измеряет снова и завершается с ошибкой при регрессии; локально и в CI.',
   usageCommand:
@@ -1247,7 +1265,7 @@ const ru: Messages = {
   varCheck: 'быстрая проверка настройки на нескольких тестах, без файлов порогов',
   varMaxTests: 'число тестов в проверке (по умолчанию 10)',
   varEnv: 'метка окружения: отдельные файлы порогов для каждого окружения',
-  varPasses: 'число проходов команды тестов в этом запуске',
+  varPasses: 'число проходов вычисления порогов (не меньше 3)',
   varPrune: 'в запуске порогов: удаляет записи эндпоинтов, которых этот запуск не видел',
   filesTitle: 'Файлы:',
   fileConfig: 'настройки пакета; коммитьте',
@@ -1255,17 +1273,18 @@ const ru: Messages = {
   fileReport: 'HTML-отчёт и данные последнего запуска; не коммитьте (есть в .gitignore)',
   oldScripts: 'Скрипты perf:* из прежней версии мастера ({names}) больше не работают; удалите их.',
   taggedSaved: '@perf сохраняется как run.grep в {configFile}; ваши команды не меняются.',
-  stepPreset: 'Запас порогов',
+  stepPreset: 'Чувствительность',
   presetLesson:
-    'Пороги — это время из запуска порогов плюс запас. Пресет задаёт запас для всех правил:',
+    'Пакет изучает по запуску порогов обычный диапазон времени каждого эндпоинта и шага и сообщает, когда время выходит за него в 3 проходах; пресет определяет, насколько далеко:',
   presetStrict:
-    'strict: малый запас; ловит меньшие регрессии, чаще ложные тревоги в нестабильном окружении.',
+    'strict: находит меньшие замедления, но чаще срабатывает без причины (стабильное окружение только для тестов).',
   presetNormal: 'normal: рекомендуется для начала.',
-  presetLoose: 'loose: большой запас; только явные регрессии, для общих или шумных окружений.',
-  presetQuestion: 'Какой запас должен быть у вычисленных порогов? [strict/normal/loose]',
+  presetLoose:
+    'loose: только явные замедления, меньше всего ложных тревог (общие, шумные окружения). Пресет можно изменить позже в thresholds.preset.',
+  presetQuestion: 'Насколько чувствительной должна быть проверка замедлений? [strict/normal/loose]',
   stepCheck: 'Проверка',
   checkLesson:
-    'Проверка запускает вашу команду тестов как настоящие запуски, только с 2 проходами: сначала PW_PERF_MODE=thresholds, затем PW_PERF_MODE=test. Её пороги попадают во временную папку, которая затем удаляется; ваши файлы порогов не меняются.',
+    'Проверка запускает вашу команду тестов как настоящие запуски, только короче: сначала PW_PERF_MODE=thresholds с 3 проходами, затем PW_PERF_MODE=test с 1 проходом, без подтверждающих проходов. Её пороги попадают во временную папку, которая затем удаляется; ваши файлы порогов не меняются.',
   checkQuestion: 'Запустить проверку сейчас?',
   checkManual: 'Запустите её сами: {command}',
   checkExit: 'Проверка с PW_PERF_MODE={mode} завершилась с кодом {code}.',
@@ -1284,10 +1303,12 @@ const ru: Messages = {
   runLesson: 'Измерение — это ваша обычная команда тестов с PW_PERF_MODE.',
   importantTitle: 'ВАЖНО',
   importantIntro: 'Что делать дальше, в таком порядке:',
+  importantLegacy:
+    'Ваши файлы порогов из версии 1.x ({files}). Версия 2.0 сравнивает с приблизительной точкой отсчёта, пока вы не рассчитаете их заново (шаг 1 ниже); см. docs/upgrading.md.',
   importantFixFirst:
     'Сначала добавьте фикстуру perf (красная рамка выше): до этого ни один эндпоинт не измеряется.',
   importantThresholds:
-    'Вычислите пороги в CI, в том окружении, где будут запускаться тесты (время, измеренное на ноутбуке, не переносится). Это может занять несколько часов: ваша команда тестов выполняется несколько раз на 1 воркере.',
+    'Вычислите пороги в CI, в том окружении, где будут запускаться тесты (время, измеренное на ноутбуке, не переносится). Для большого набора тестов это может занять несколько часов: ваша команда тестов выполняется 5 раз подряд.',
   importantDownload:
     'Скачайте файлы порогов из артефактов CI: запуск порогов также копирует их в папку отчёта {dir}. Примеры для CI: docs/ci.md.',
   importantCommit: 'Закоммитьте их: {files}.',

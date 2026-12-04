@@ -6,9 +6,10 @@ import type { DefaultConfigJson } from '../types.ts';
 export const DEFAULT_CONFIG: DefaultConfigJson = {
   run: {
     env: null,
-    passes: { test: 5, thresholds: 10 },
+    passes: { thresholds: 5 },
     grep: null,
     keepReporters: [],
+    confirm: true,
     overrideSlowMo: false,
   },
   measure: {
@@ -61,69 +62,101 @@ export const DEFAULT_CONFIG: DefaultConfigJson = {
   },
   checks: {
     time: {
-      median: {
-        enabled: true,
-        minSamples: 5,
-        margin: { relative: 0.4, minMs: 100, smallSampleRelative: 0.8 },
-        limit: { api: 2000, step: 10000 },
-      },
-      percentile: {
-        enabled: true,
-        minSamples: 20,
-        level: 'p95',
-        limit: { api: 2000, step: 15000 },
-        margin: { relative: 0.4, minMs: 100, smallSampleRelative: 0.8 },
-      },
-      p99: {
-        enabled: true,
-        minSamples: 100,
-        margin: { relative: 0.2, minGapMs: 50, minGapRelative: 0.1 },
-        limit: { api: 4000, step: 30000 },
-      },
+      median: { enabled: true, limit: { api: 2000, step: 10000 } },
+      percentile: { level: 'p95' },
     },
     slowShare: {
       t: {
         api: { min: 500, max: 2000, medianFactor: 2 },
         step: { min: 1000, max: 10000, medianFactor: 2 },
       },
-      apdex: {
-        enabled: true,
-        minSamples: 20,
-        margin: { absolute: 0.05, smallSampleAbsolute: 0.1 },
-        limit: { api: 0.85, step: 0.85 },
-      },
-      wilson: {
-        enabled: true,
-        minSamples: 20,
-        margin: { factor: 1.5, add: 0.02, min: 0.03, max: 0.15, smallSampleMin: 0.1 },
-        limit: { api: 0.05, step: 0.05 },
-      },
     },
     errors: {
       enabled: true,
-      minSamples: 5,
       statuses: ['5xx', 'FAILED', 'PENDING'],
       limit: { api: 0.05, step: 0.05 },
       margin: { factor: 1.5, add: 0.02, min: 0.05 },
     },
     nonSuccess: {
       enabled: true,
-      minSamples: 5,
       limit: { api: null },
       margin: { factor: 1.5, add: 0.02, min: 0.05 },
     },
   },
-  gate: { tolerance: 0, hardLimitFactor: 2, defaultThresholds: 'block', maxFailedTestShare: 0.1 },
+  gate: { tolerance: 0, defaultThresholds: 'block', maxFailedTestShare: 0.1 },
   thresholds: {
     preset: 'normal',
     dir: '.',
     filePrefix: 'pw-perf-thresholds',
     update: 'all',
-    smallSampleN: 20,
-    hysteresis: { relative: 0.1, ratio: 0.01 },
+    method: {
+      z: 4,
+      minChangeFactor: 1.1,
+      minChangeMs: 50,
+      shrinkWeight: 4,
+      frequentMinSamplesPerPass: 3,
+      fallbackSpread: 0.2,
+      approximateSpread: 0.1,
+      confirmationPasses: 2,
+      environmentWarnFactor: 1.3,
+      lowSensitivityFactor: 2,
+      lowSensitivityShare: 0.5,
+      minSamples: 5,
+    },
+    hysteresis: { relative: 0.1, spread: 0.25, ratio: 0.01 },
     loosenWarnRelative: 0.5,
     workloadShift: { factor: 2 },
   },
-  report: { dir: 'reports/pw-perf', html: true, junit: true, rawUrls: false },
+  report: { dir: 'reports/pw-perf', html: true, junit: true, jobSummary: true, rawUrls: false },
   advanced: { maxSamplesPerKey: 5000, seed: 1 },
+};
+
+/** Values of the presets strict and loose that differ from the defaults (normal), by path (10-REQ-23). */
+export const PRESET_VALUES: Readonly<Record<'strict' | 'loose', Readonly<Record<string, number>>>> =
+  {
+    strict: {
+      'checks.errors.margin.factor': 1.25,
+      'checks.nonSuccess.margin.factor': 1.25,
+      'thresholds.method.z': 3.5,
+    },
+    loose: {
+      'checks.errors.margin.factor': 2,
+      'checks.nonSuccess.margin.factor': 2,
+      'thresholds.method.z': 5,
+    },
+  };
+
+/** Leaves of the internal options (03-REQ-33): set by the preset, or by the schema default. */
+export const INTERNAL_OPTIONS: Readonly<Record<string, 'preset' | 'schema'>> = {
+  'checks.slowShare.t.api.min': 'schema',
+  'checks.slowShare.t.api.max': 'schema',
+  'checks.slowShare.t.api.medianFactor': 'schema',
+  'checks.slowShare.t.step.min': 'schema',
+  'checks.slowShare.t.step.max': 'schema',
+  'checks.slowShare.t.step.medianFactor': 'schema',
+  'checks.errors.margin.factor': 'preset',
+  'checks.errors.margin.add': 'schema',
+  'checks.errors.margin.min': 'schema',
+  'checks.nonSuccess.margin.factor': 'preset',
+  'checks.nonSuccess.margin.add': 'schema',
+  'checks.nonSuccess.margin.min': 'schema',
+  'thresholds.method.z': 'preset',
+  'thresholds.method.minChangeFactor': 'preset',
+  'thresholds.method.minChangeMs': 'preset',
+  'thresholds.method.shrinkWeight': 'preset',
+  'thresholds.method.frequentMinSamplesPerPass': 'preset',
+  'thresholds.method.fallbackSpread': 'preset',
+  'thresholds.method.approximateSpread': 'preset',
+  'thresholds.method.confirmationPasses': 'preset',
+  'thresholds.method.environmentWarnFactor': 'preset',
+  'thresholds.method.lowSensitivityFactor': 'preset',
+  'thresholds.method.lowSensitivityShare': 'preset',
+  'thresholds.method.minSamples': 'preset',
+  'thresholds.hysteresis.relative': 'preset',
+  'thresholds.hysteresis.spread': 'preset',
+  'thresholds.hysteresis.ratio': 'preset',
+  'thresholds.loosenWarnRelative': 'schema',
+  'thresholds.workloadShift.factor': 'schema',
+  'advanced.maxSamplesPerKey': 'schema',
+  'advanced.seed': 'schema',
 };

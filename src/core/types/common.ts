@@ -19,21 +19,36 @@ export type IoIssue = Issue & { path: string };
 /**
  * Thrown by withPerf() for an invalid package config or mode environment; lists all issues.
  * Each issue message already starts with the option path (03-REQ-12), so the path is not
- * repeated; the hint follows on its own line.
+ * repeated; the hint follows on its own line. With `subject: 'thresholds'` it reports invalid
+ * thresholds files found before the tests (01-REQ-45): another first line and no link to the
+ * config options.
  */
 export class ConfigError extends Error {
   readonly issues: ConfigIssue[];
 
-  constructor(issues: ConfigIssue[]) {
+  /** `docs` gives the link to the section of a code (09-REQ-61), or null. */
+  constructor(
+    issues: ConfigIssue[],
+    docs: (code: string) => string | null = () => null,
+    subject: 'config' | 'thresholds' = 'config',
+  ) {
     const count = `${issues.length} ${issues.length === 1 ? 'problem' : 'problems'}`;
+    const title =
+      subject === 'thresholds'
+        ? `${PACKAGE_NAME}: invalid thresholds ${issues.length === 1 ? 'file' : 'files'} (${count}); no test was run`
+        : `${PACKAGE_NAME}: invalid configuration (${count})`;
     super(
       [
-        `${PACKAGE_NAME}: invalid configuration (${count})`,
-        ...issues.flatMap((issue) => [
-          `  - ${issue.message}`,
-          ...(issue.hint === undefined ? [] : [`    ${issue.hint}`]),
-        ]),
-        `See ${DOCS_CONFIG_URL} for all options.`,
+        title,
+        ...issues.flatMap((issue) => {
+          const url = docs(issue.code);
+          return [
+            `  - ${issue.message}`,
+            ...(issue.hint === undefined ? [] : [`    ${issue.hint}`]),
+            ...(url === null ? [] : [`    Docs: ${url}`]),
+          ];
+        }),
+        ...(subject === 'thresholds' ? [] : [`See ${DOCS_CONFIG_URL} for all options.`]),
       ].join('\n'),
     );
     this.name = 'ConfigError';

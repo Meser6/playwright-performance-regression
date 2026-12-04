@@ -9,6 +9,6 @@ export default definePerfConfig({
     // The test.step blocks of the page objects are measured by default (docs/steps.md).
     exclude: [...perfDefaults.measure.exclude, '/api/analytics'],
   },
-  // Derived thresholds with the recommended headroom (strict / normal / loose).
+  // How far from the usual time a slowdown must be (strict / normal / loose).
   thresholds: { preset: 'normal' },
 });

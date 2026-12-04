@@ -19,7 +19,6 @@
             "factor": 1.5,
             "min": 0.05
           },
-          "minSamples": 5,
           "statuses": [
             "5xx",
             "FAILED",
@@ -27,18 +26,6 @@
           ]
         },
         "slowShare": {
-          "apdex": {
-            "enabled": true,
-            "limit": {
-              "api": 0.85,
-              "step": 0.85
-            },
-            "margin": {
-              "absolute": 0.05,
-              "smallSampleAbsolute": 0.1
-            },
-            "minSamples": 20
-          },
           "t": {
             "api": {
               "max": 2000,
@@ -50,21 +37,6 @@
               "max": 10000,
               "medianFactor": 2
             }
-          },
-          "wilson": {
-            "enabled": true,
-            "limit": {
-              "api": 0.05,
-              "step": 0.05
-            },
-            "margin": {
-              "add": 0.02,
-              "factor": 1.5,
-              "max": 0.15,
-              "min": 0.03,
-              "smallSampleMin": 0.1
-            },
-            "minSamples": 20
           }
         },
         "time": {
@@ -73,45 +45,14 @@
             "limit": {
               "api": 2000,
               "step": 10000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 5
-          },
-          "p99": {
-            "enabled": true,
-            "limit": {
-              "api": 4000,
-              "step": 30000
-            },
-            "margin": {
-              "minGapMs": 50,
-              "minGapRelative": 0.1,
-              "relative": 0.2
-            },
-            "minSamples": 100
+            }
           },
           "percentile": {
-            "enabled": true,
-            "level": "p95",
-            "limit": {
-              "api": 2000,
-              "step": 15000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 20
+            "level": "p95"
           }
         },
         "nonSuccess": {
           "enabled": true,
-          "minSamples": 5,
           "limit": {
             "api": null
           },
@@ -124,7 +65,6 @@
       },
       "gate": {
         "defaultThresholds": "block",
-        "hardLimitFactor": 2,
         "maxFailedTestShare": 0.1,
         "tolerance": 0
       },
@@ -203,7 +143,6 @@
         "keepReporters": [],
         "grep": null,
         "passes": {
-          "test": 5,
           "thresholds": 10
         }
       },
@@ -216,7 +155,6 @@
           "relative": 0.1
         },
         "loosenWarnRelative": 0.5,
-        "smallSampleN": 20,
         "update": "all",
         "workloadShift": {
           "factor": 2
@@ -233,13 +171,29 @@
             {
               "actual": 120,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 2000,
               "n": 20,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.06
+              "rule": "maxMedian",
+              "usage": 0.06,
+              "pass": 1,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 120,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 20,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 120,
@@ -250,12 +204,12 @@
               "observed": null,
               "passed": true,
               "rule": "percentile",
-              "usage": 0.3
+              "usage": 0.3,
+              "legacy": true
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 20,
               "observed": 0,
@@ -265,20 +219,16 @@
             }
           ],
           "limits": {
+            "maxMedian": 2000,
             "maxErrorRate": 0.05,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 400,
-            "t": null,
             "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
           "result": "pass",
           "thresholdSource": "file",
-          "workload": null
+          "workload": null,
+          "baseline": null
         },
         "fromFailedTests": 0,
         "samples": {
@@ -341,7 +291,8 @@
         "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
-        "failedTimings": []
+        "failedTimings": [],
+        "perPass": []
       },
       "GET /api/users/:id": {
         "count": 5,
@@ -351,18 +302,33 @@
             {
               "actual": 90,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 2000,
               "n": 5,
               "observed": null,
               "passed": true,
-              "rule": "median",
-              "usage": 0.045
+              "rule": "maxMedian",
+              "usage": 0.045,
+              "pass": 1,
+              "confirmation": {
+                "status": "not-exceeded",
+                "required": 3,
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "pass": 1,
+                    "actual": 90,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 5,
+                    "exceeded": false
+                  }
+                ],
+                "shard": null
+              }
             },
             {
               "actual": 0,
               "blocking": false,
-              "hardLimitExceeded": false,
               "limit": 0.05,
               "n": 5,
               "observed": 0,
@@ -372,20 +338,16 @@
             }
           ],
           "limits": {
+            "maxMedian": 2000,
             "maxErrorRate": 0.05,
-            "maxWilson": null,
-            "median": 2000,
-            "minApdex": null,
-            "p99": 4000,
-            "percentile": 2000,
-            "t": null,
             "maxNonSuccessRate": null
           },
           "muted": null,
           "reason": null,
           "result": "pass",
           "thresholdSource": "file",
-          "workload": null
+          "workload": null,
+          "baseline": null
         },
         "fromFailedTests": 0,
         "samples": {
@@ -433,7 +395,8 @@
         "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
-        "failedTimings": []
+        "failedTimings": [],
+        "perPass": []
       }
     },
     "steps": {},
@@ -446,12 +409,14 @@
           "fromDefaults": 0,
           "fromFile": 2,
           "keys": 2,
-          "medianOnly": 1,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0,
+          "approximate": 0
         },
         "step": {
           "blockingViolations": 0,
@@ -459,16 +424,29 @@
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0,
+          "approximate": 0
         }
       },
       "gateEnabled": true,
-      "status": "passed"
+      "status": "passed",
+      "environment": [],
+      "confirmation": {
+        "mode": "extra-passes",
+        "maxPasses": 2,
+        "passes": [],
+        "exceededInMainPass": 0,
+        "confirmed": 0,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
     },
     "finishedAt": "2026-11-18T10:05:00.000Z",
     "host": {
@@ -508,7 +486,7 @@
       "workers": 1
     },
     "runId": "2026-11-18T10-00-00-a1b2",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "tests": {
       "expected": 10,
@@ -521,9 +499,10 @@
       {
         "generated": null,
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
+        "path": "pw-perf-thresholds.json",
         "status": "loaded",
-        "unseenKeys": []
+        "unseenKeys": [],
+        "legacy": null
       }
     ],
     "tool": {

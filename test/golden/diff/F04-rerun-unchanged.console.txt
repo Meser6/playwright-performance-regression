@@ -1,4 +1,5 @@
-Thresholds: pw-perf-thresholds.api.json (unchanged)
+Thresholds file pw-perf-thresholds.json (unchanged): 2 endpoints unchanged — nothing to commit.
+  Sensitivity: 0 of 2 endpoints detect only a slowdown of ×2 or more.
 
 The thresholds files are up to date.
 Diff: reports/pw-perf/thresholds-diff.md

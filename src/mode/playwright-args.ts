@@ -153,6 +153,19 @@ export function testArgsFromArgv(argv: readonly string[]): string[] {
   return at < 0 ? [] : argv.slice(at + 1);
 }
 
+/** --workers or -j in the arguments of Playwright (04-REQ-65, 09-REQ-45). */
+export function hasWorkersFlag(args: readonly string[]): boolean {
+  return scanPlaywrightArgs(args).options.some((o) => o.name === '--workers');
+}
+
+/** Value of the last -c / --config (01-REQ-44); null without it. */
+export function configArgument(args: readonly string[]): string | null {
+  const last = scanPlaywrightArgs(args)
+    .options.filter((o) => o.name === '--config')
+    .at(-1);
+  return last?.values[0] ?? null;
+}
+
 /** Values of the last --reporter (04-REQ-61); null without --reporter. */
 export function lastReporterValue(args: readonly string[]): string | null {
   const reporters = scanPlaywrightArgs(args).options.filter((o) => o.name === '--reporter');

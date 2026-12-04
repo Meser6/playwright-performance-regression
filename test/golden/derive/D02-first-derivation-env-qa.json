@@ -1,6 +1,6 @@
 {
   "name": "D02-first-derivation-env-qa",
-  "description": "First derivation with environment qa: every key with n ≥ checks.time.median.minSamples is added; keys with fewer successes get no entry; the file is created; browsers of measured projects only.",
+  "description": "First derivation with environment qa: every key with an evaluated sample is added (K = 1, spread null), the key without one is skipped; the file is created; browsers of measured projects only.",
   "input": {
     "config": {},
     "options": {"env":"qa"},
@@ -27,7 +27,7 @@
       {
         "kind": "api",
         "content": {
-          "schemaVersion": 3,
+          "schemaVersion": 4,
           "kind": "api",
           "generated": {
             "tool": {"name":"playwright-performance-regression","version":"0.1.0"},
@@ -35,66 +35,57 @@
             "sourceRunId": "run-1",
             "sourceRunStartedAt": "2026-11-18T10:00:00.000Z",
             "sourceSampleCount": 273,
-            "evaluatedPercentile": "p95",
             "derivation": {
-              "t": {"min":500,"max":2000,"medianFactor":2},
-              "smallSampleN": 20,
-              "margins": {
-                "median": {"relative":0.4,"minMs":100,"smallSampleRelative":0.8},
-                "percentile": {"relative":0.4,"minMs":100,"smallSampleRelative":0.8},
-                "p99": {"relative":0.2,"minGapMs":50,"minGapRelative":0.1},
-                "apdex": {"absolute":0.05,"smallSampleAbsolute":0.1},
-                "wilson": {"factor":1.5,"add":0.02,"min":0.03,"max":0.15,"smallSampleMin":0.1},
-                "errors": {"factor":1.5,"add":0.02,"min":0.05},
-                "nonSuccess": {"factor":1.5,"add":0.02,"min":0.05}
-              }
+              "preset": "normal",
+              "frequentMinSamplesPerPass": 3,
+              "fallbackSpread": 0.2,
+              "margins": {"errors":{"factor":1.5,"add":0.02,"min":0.05},"nonSuccess":{"factor":1.5,"add":0.02,"min":0.05}}
             },
             "browsers": ["chromium","webkit"],
             "playwrightVersion": "1.57.0",
             "host": {"platform":"linux","arch":"x64","ci":true,"cpuCount":4,"cpuModel":"AMD EPYC 7763"},
             "normalization": "0a3f9c21d47b6e",
             "coldSamples": 1,
-            "sourcePasses": 10
+            "sourcePasses": 10,
+            "workers": 1,
+            "shards": 1
           },
+          "typicalSpread": {"frequent":{"value":0.2,"keys":0},"rare":{"value":0.2,"keys":0}},
           "entries": {
-            "GET /api/search?q": {
-              "t": 500,
-              "median": 196,
-              "percentile": 854,
-              "p99": 940,
-              "minApdex": 0.9,
-              "maxWilson": 0.15,
+            "GET /api/rare": {
+              "baseline": {"center":200,"passMedians":[200],"seenInPasses":1,"samples":3,"class":"frequent","spread":null},
               "maxErrorRate": 0.05,
               "maxNonSuccessRate": 0.05,
-              "source": {"count":20,"successCount":20,"passes":10,"share":0.0689}
+              "source": {"count":3,"successCount":3,"passes":10,"share":0.0103,"workers":1}
+            },
+            "GET /api/search?q": {
+              "baseline": {"center":95.5,"passMedians":[95.5],"seenInPasses":1,"samples":20,"class":"frequent","spread":null},
+              "maxErrorRate": 0.05,
+              "maxNonSuccessRate": 0.05,
+              "source": {"count":20,"successCount":20,"passes":10,"share":0.0689,"workers":1}
             },
             "GET /api/tickets": {
-              "t": 500,
-              "median": 280,
-              "percentile": 376,
-              "p99": 510,
-              "minApdex": 0.945,
-              "maxWilson": 0.035,
+              "baseline": {"center":180,"passMedians":[180],"seenInPasses":1,"samples":200,"class":"frequent","spread":null},
               "maxErrorRate": 0.05,
               "maxNonSuccessRate": 0.05,
-              "source": {"count":200,"successCount":200,"passes":10,"share":0.6896}
+              "source": {"count":200,"successCount":200,"passes":10,"share":0.6896,"workers":1}
             },
             "POST /api/orders": {
-              "t": 868,
-              "median": 896,
-              "percentile": 1820,
-              "p99": 2002,
-              "minApdex": 0.9,
-              "maxWilson": 0.15,
+              "baseline": {"center":640,"passMedians":[640],"seenInPasses":1,"samples":50,"class":"frequent","spread":null},
               "maxErrorRate": 0.075,
               "maxNonSuccessRate": 0.157,
-              "source": {"count":55,"successCount":50,"passes":10,"share":0.1896}
+              "source": {"count":55,"successCount":50,"passes":10,"share":0.1896,"workers":1}
             }
           }
         },
         "changed": true
       }
     ],
-    "warnings": []
+    "warnings": [
+      {
+        "code": "THRESHOLDS_LOW_SENSITIVITY",
+        "message": "4 of 4 endpoints detect only a slowdown of ×2 or more: their usual range in the thresholds run is wide (endpoints called once per pass, or a noisy environment)."
+      }
+    ]
   }
 }

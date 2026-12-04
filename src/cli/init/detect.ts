@@ -34,8 +34,40 @@ export interface ProjectInfo {
     wrappedTest: boolean;
     scripts: string[];
   };
+  /**
+   * Thresholds files of 1.x with entries next to the Playwright config (04-REQ-78): names with the
+   * default prefix, schemaVersion 1–3, sorted.
+   */
+  legacyThresholds: string[];
   /** The files detection read (the input map); the change plan works on their text. */
   files: ReadonlyMap<string, string>;
+}
+
+/** Thresholds file names the wizard looks at (default thresholds.filePrefix, 04-REQ-78). */
+export const THRESHOLDS_FILE_PATTERN = /^pw-perf-thresholds(?:\.[^/]*)?\.json$/u;
+
+/**
+ * Thresholds files of 1.x with at least one entry (04-REQ-78): JSON.parse without validation,
+ * an unreadable file is left out.
+ */
+export function legacyThresholdsFiles(files: ReadonlyMap<string, string>): string[] {
+  return [...files.keys()]
+    .filter((path) => THRESHOLDS_FILE_PATTERN.test(path))
+    .filter((path) => {
+      const json = parseJson(files.get(path));
+      const version = json?.['schemaVersion'];
+      const entries = json?.['entries'];
+      return (
+        typeof version === 'number' &&
+        Number.isInteger(version) &&
+        version >= 1 &&
+        version <= 3 &&
+        typeof entries === 'object' &&
+        entries !== null &&
+        Object.keys(entries).length > 0
+      );
+    })
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /** playwright.config file names, in the order they are looked up. */
@@ -208,6 +240,7 @@ export function detectProject(files: ReadonlyMap<string, string>): ProjectInfo {
       wrappedTest: sources.some((p) => WRAPPED_TEST.test(text(p))),
       scripts: typeof scripts === 'object' && scripts !== null ? Object.keys(scripts).sort() : [],
     },
+    legacyThresholds: legacyThresholdsFiles(files),
     files,
   };
 }

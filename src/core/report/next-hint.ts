@@ -1,5 +1,9 @@
 // The `Next:` hint after a run (09-REQ-32) and the commands it names (D-35, 04-REQ-55). Pure:
 // the reporter reads the environment and the files and passes them in.
+import { nextStep } from '../describe/next.ts';
+import type { NextReport } from '../describe/next.ts';
+import { noMark } from '../describe/text.ts';
+import type { Mark } from '../describe/text.ts';
 import type { RunReport } from '../types/index.ts';
 
 export type PerfMode = 'test' | 'thresholds' | 'check';
@@ -159,60 +163,27 @@ export interface WrittenFile {
 }
 
 export interface NextHintInput {
-  report: Pick<
-    RunReport,
-    'mode' | 'toolErrors' | 'warnings' | 'endpoints' | 'steps' | 'ci' | 'evaluation'
-  >;
+  report: NextReport & Pick<RunReport, 'ci'>;
   commands: Record<PerfMode, string>;
   /** Thresholds files written in this run (thresholds mode). */
   written: readonly WrittenFile[];
   /** The thresholds files are temporary: the wizard's check (04-REQ-58, 09-REQ-32 row 5). */
   temporary?: boolean;
-}
-
-/** Every blocking check of the run is a nonSuccess or errors check (09-REQ-32, row 7). */
-function onlyStatusRulesBlock(report: NextHintInput['report']): boolean {
-  let blocking = 0;
-  for (const aggregates of [report.endpoints, report.steps]) {
-    for (const aggregate of Object.values(aggregates)) {
-      for (const check of aggregate.evaluation.checks) {
-        if (!check.blocking) continue;
-        if (check.rule !== 'nonSuccess' && check.rule !== 'errors') return false;
-        blocking += 1;
-      }
-    }
-  }
-  return blocking > 0;
+  /** Marks keys, commands and file names as code, for summary.md (19-REQ-07). */
+  mark?: Mark;
 }
 
 /** Text after `Next: `, or null when there is no hint (09-REQ-32, rows 1–8). */
 export function nextHint(input: NextHintInput): string | null {
-  const { report, commands, written } = input;
-  if (report.toolErrors.length > 0) return null;
-  const measured = Object.keys(report.endpoints).length > 0 || Object.keys(report.steps).length > 0;
-  if (!measured) {
-    return `nothing was measured: check use.baseURL and the projects of the test command, then run ${commands.check}`;
-  }
-  if (report.mode === 'thresholds') {
-    if (written.length === 0 || input.temporary === true) return null;
-    const files = written
-      .map((f) => `${f.name} (${String(f.entries)} ${f.entries === 1 ? 'key' : 'keys'})`)
-      .join(' and ');
-    const local =
-      report.ci === null ? '; for CI, derive them on the CI machines (docs/thresholds.md)' : '';
-    return `commit ${files}${local}`;
-  }
-  if (
-    report.warnings.some(
-      (w) => w.code === 'THRESHOLDS_FILE_MISSING' || w.code === 'THRESHOLDS_FILE_EMPTY',
-    )
-  ) {
-    return `derive thresholds: ${commands.thresholds}`;
-  }
-  if (report.evaluation.status === 'failed') {
-    // Only nonSuccess or errors checks block: the responses changed, not the timings.
-    const what = onlyStatusRulesBlock(report) ? 'the new response statuses are' : 'the slowdown is';
-    return `open the report; if ${what} intended, derive thresholds again: ${commands.thresholds}`;
-  }
-  return null;
+  const { report, commands, written, mark = noMark } = input;
+  const next = nextStep(report, commands, mark);
+  if (next !== null || report.toolErrors.length > 0 || report.mode !== 'thresholds') return next;
+  // Row 5: the report does not know the written files.
+  if (written.length === 0 || input.temporary === true) return null;
+  const files = written
+    .map((f) => `${mark(f.name)} (${String(f.entries)} ${f.entries === 1 ? 'key' : 'keys'})`)
+    .join(' and ');
+  const local =
+    report.ci === null ? '; for CI, derive them on the CI machines (docs/thresholds.md)' : '';
+  return `commit ${files}${local}`;
 }

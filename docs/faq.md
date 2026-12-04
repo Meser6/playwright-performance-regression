@@ -2,30 +2,35 @@
 
 ## Why does the run take so long?
 
-A measurement run executes every measured test several times (5 by default, 10 in a thresholds
-run) in a single worker, so tests do not compete for the backend and the timings are comparable.
+A thresholds run executes every measured test several times (5 passes by default), and a
+measurement run repeats a slower one up to twice to confirm it; both use the same number of
+workers, so the load on the backend and the timings are comparable. Why the passes are needed:
+[Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes).
 Measure a representative subset: tag tests with `@perf` and run
-`PW_PERF_MODE=test npx playwright test --grep @perf`, or select projects with `--project`. See [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure).
+`PW_PERF_MODE=test npx playwright test --grep @perf`, or select projects with `--project`. See [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure)
+and [The run takes 3 passes](troubleshooting.md#the-run-takes-3-passes).
 
 ## Where do false alarms come from?
 
-Most often from a noisy environment: shared CI runners, a QA environment used by other pipelines
-at the same time, or thresholds derived on a different machine than the one running the gate.
-Derive thresholds on the CI runners ([Thresholds](thresholds.md#deriving-thresholds-the-recommended-flow)),
-isolate the run ([CI](ci.md#isolation-of-the-environment-and-the-runner)), choose the
-`loose` headroom preset on a noisy environment (`thresholds: { preset: 'loose' }`), and keep the
-measurement job non-blocking (`continue-on-error`) for the first weeks. The p95 and p99 checks need enough samples to be stable; the
-checks on Apdex, slow share and error rate compare confidence bounds rather than raw values, so a
-single slow sample does not fail them. The checks table in the key details of the HTML report shows
-both: Raw is the share measured in the run, Bound is the 95% confidence bound compared with the
-limit (in the console the bound comes first and the raw share follows in parentheses).
+With hundreds of endpoints, almost every run has one that is twice as slow for no reason in one
+pass. Version 2.0 fails a run only when an endpoint is slower than usual in all 3 passes of the run,
+so such jumps end as "not confirmed (probably chance)"; see
+[Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes)
+and [Why a run can pass with a suspicious endpoint](performance-testing-101.md#why-a-run-can-pass-with-a-suspicious-endpoint).
+Alarms that remain usually come from thresholds derived on a different machine than the one running
+the gate, or from an environment shared with other pipelines. Derive thresholds on the CI runners
+([Thresholds](thresholds.md#deriving-thresholds-the-recommended-flow)), isolate the run
+([CI](ci.md#isolation-of-the-environment-and-the-runner)), choose `thresholds: { preset: 'loose' }`
+on a noisy environment, and keep the measurement job non-blocking (`continue-on-error`) for the
+first weeks.
 
 ## Exit code 2: what now?
 
 At least one endpoint key broke a limit in a way that blocks. Open
-`reports/pw-perf/report.html` (or read the summary in the log): the violations table lists each key,
-the check, the measured value, the limit and how far over it is; the details show the slowest
-samples and the tests that made the requests. Then:
+`reports/pw-perf/report.html` (or read the summary in the log): "What got slower" lists each
+endpoint and step with its usual time, its limit and the time of this run. Click one: "How this was
+decided" shows every pass, and "Measurements" the slowest samples and the tests that made the
+requests. Then:
 
 - a real regression: fix it, or, if the slowdown is accepted, re-derive the thresholds in that pull
   request so the reviewers see the change ([Thresholds](thresholds.md#when-to-derive));
@@ -33,31 +38,38 @@ samples and the tests that made the requests. Then:
   ([Muting](thresholds.md#muting-a-flaky-key));
 - noise: see the previous question.
 
+Step by step for someone new to this:
+[What to do when the run fails](performance-testing-101.md#what-to-do-when-the-run-fails) and
+[The run is red](troubleshooting.md#the-run-is-red-exit-code-2).
+
 Exit code 3 is different: the measurement itself did not work. The summary lists the tool errors;
-each code is explained in [Troubleshooting](troubleshooting.md).
+see [The run ended with an error](troubleshooting.md#the-run-ended-with-an-error-exit-code-3), and
+each code is explained in [Troubleshooting](troubleshooting.md#codes).
 
 ## My endpoint got faster but the app is broken
 
 Usually the endpoint now fails fast: a 401 or 500 in a few milliseconds instead of a 200 in
-120 ms. Failed responses are not timed, so the time rules see nothing to compare. Since 1.1.0 the
-`nonSuccess` rule fails such a key once its thresholds entry has `maxNonSuccessRate` (written by a
-thresholds run of 1.1.0 or later), and `THRESHOLDS_ENTRY_NOT_TIMED` warns about it. A real run,
+120 ms. Failed responses are not timed, so the time rules see nothing to compare. The `nonSuccess`
+rule fails such a key when its thresholds entry has `maxNonSuccessRate` (every thresholds run since
+1.1.0 writes it) and the main pass has at least 5 responses of the endpoint, and
+`THRESHOLDS_ENTRY_NOT_TIMED` warns about it. A real run,
 step by step: [Fast failures and workload changes](thresholds.md#fast-failures-and-workload-changes).
 
-## Why do most keys have too few samples, or are evaluated by median only?
+## Why does this endpoint detect only big slowdowns?
 
-Each check needs a minimum number of successful samples per key: 5 for the median and the error
-rate, 20 for p95, Apdex and the slow share, 100 for p99. Endpoints called once by one test get
-only as many samples as passes. Keys below a minimum are not failed; the summary counts them
-as "checked by median only (few samples)" or "skipped (too few samples)". To get more checks on important endpoints, measure more tests
-that call them or raise the passes (`run.passes`, `PW_PERF_PASSES`). The arithmetic is in
-[Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure).
+An endpoint called rarely, or one whose time varies a lot, has a wide usual range, and a smaller
+slowdown is lost in that noise: an endpoint called 1–2 times per pass is watched only from about
+×2.4–×3. The key details in the HTML report show "detects a slowdown of ×… or more" for each
+endpoint. How to make it more sensitive:
+[Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns)
+and [An endpoint detects only big slowdowns](troubleshooting.md#an-endpoint-detects-only-big-slowdowns).
 
 ## My mocked routes show up as endpoints
 
 Requests answered with `page.route()` and `route.fulfill()` are still requests of the page, so they
-are measured. Exclude their URLs with `measure.exclude`, or leave tests that rely on mocks out of
-the measured subset. See [Mocked routes](adoption.md#mocked-routes).
+are measured; the run names them with the warning `COLLECTOR_RESPONSES_MOCKED`. Exclude their URLs
+with `measure.exclude`, or leave tests that rely on mocks out of the measured subset. See
+[Mocked routes](adoption.md#mocked-routes).
 
 ## Can I measure Firefox or WebKit?
 

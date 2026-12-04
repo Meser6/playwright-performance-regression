@@ -6,15 +6,26 @@ import type {
   OutcomeFile,
   Result,
   RunReport,
+  LegacyThresholds,
   SampleBatch,
   ThresholdsFile,
 } from '../types/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
 import { expandSteps } from '../config/steps.ts';
+import { REMOVED_OPTIONS_20 } from '../config/validate.ts';
+import { MAX_PASS_MEDIANS } from '../stats/baseline.ts';
 import { compileStatusMatcher } from '../stats/classification.ts';
 import { child, isRecord, Sink } from './dsl.ts';
 import type { Problem, Schema } from './dsl.ts';
-import { outcomeFile, runReport, sampleBatch, thresholdsFile } from './formats.ts';
+import {
+  outcomeFile,
+  runReport,
+  sampleBatch,
+  thresholdsFile,
+  thresholdsFileV3,
+} from './formats.ts';
+import { convertLegacyThresholds } from './legacy.ts';
+import type { LegacyEntryInfo } from './legacy.ts';
 
 export type SchemaIssueCode =
   | 'SCHEMA_INVALID_JSON'
@@ -42,12 +53,13 @@ export const MAX_PROBLEMS = 5;
  * report went to version 2 (02-REQ-30); removing custom measurements (D-32) moved the sample
  * batch to 2, the thresholds file to 2 and the run report to 3 (02-REQ-33); APIRequestContext
  * calls moved the sample batch to 3 (02-REQ-40); 1.1.0 moves the run report to 5, the
- * thresholds file to 3 and the sample batch to 4 (02-REQ-43).
+ * thresholds file to 3 and the sample batch to 4 (02-REQ-43); 2.0.0 moves the run report to 6
+ * and the thresholds file to 4 (02-REQ-44).
  */
 export const SCHEMA_VERSIONS = {
   samples: 4,
-  runReport: 5,
-  thresholds: 3,
+  runReport: 6,
+  thresholds: 4,
   outcome: 1,
 } as const;
 
@@ -67,6 +79,12 @@ export interface VersionedFormat {
   schema: Schema;
   /** Checks the schema cannot express; run only on a document that passed `schema`. */
   extraChecks?: (document: JsonObject, sink: Sink) => void;
+  /**
+   * Older versions read with their own format instead of migrated step by step (thresholds files
+   * of 1.x, 02-REQ-47): versions up to `format.current` are migrated and validated by `format`;
+   * the caller converts the result (`legacy: true`).
+   */
+  legacy?: { format: VersionedFormat };
 }
 
 const HINTS: Record<SchemaIssueCode, string> = {
@@ -164,6 +182,8 @@ export interface ParsedDocument {
   document: JsonObject;
   /** Original schemaVersion when the document was migrated, otherwise null. */
   migratedFrom: number | null;
+  /** The document is in the legacy format (VersionedFormat.legacy), not converted yet. */
+  legacy?: true;
 }
 
 /**
@@ -222,6 +242,16 @@ export function parseVersioned(
     );
   }
 
+  const legacy = format.legacy;
+  if (legacy !== undefined && version <= legacy.format.current) {
+    const old =
+      version < legacy.format.current
+        ? migrate(document, version, legacy.format.current, legacy.format.migrations)
+        : document;
+    const invalidOld = validate(old, source, legacy.format);
+    if (invalidOld !== null) return failure(invalidOld);
+    return { ok: true, value: { document: old, migratedFrom: version, legacy: true } };
+  }
   const current =
     version < format.current
       ? migrate(document, version, format.current, format.migrations)
@@ -593,6 +623,129 @@ export function migrateRunReportV4(document: JsonObject): JsonObject {
   };
 }
 
+/** Rules of 1.x that 2.0.0 keeps only as legacy checks of a migrated report (02-REQ-44). */
+const LEGACY_RULES: ReadonlySet<unknown> = new Set(['percentile', 'p99', 'apdex', 'wilson']);
+
+/** A check of a v5 report in the form of version 6 (02-REQ-44). */
+function v6Check(check: unknown): unknown {
+  if (!isRecord(check)) return check;
+  if (LEGACY_RULES.has(check.rule)) return { ...check, legacy: true };
+  const { hardLimitExceeded: _hard, ...rest } = check;
+  // The 1.x median limit had its headroom built in: an absolute limit (maxMedian), evaluated in
+  // one pass without confirmation (02-REQ-48).
+  if (check.rule !== 'median') return rest;
+  const exceeded = check.passed === false;
+  return {
+    ...rest,
+    rule: 'maxMedian',
+    pass: 1,
+    confirmation: {
+      status: exceeded ? 'single-pass' : 'not-exceeded',
+      required: 1,
+      exceeded: exceeded ? 1 : 0,
+      passes: [
+        { pass: 1, actual: check.actual, limit: check.limit, factor: null, n: check.n, exceeded },
+      ],
+      shard: null,
+    },
+  };
+}
+
+/** evaluation.confirmation of a migrated v5 report: 1.x had no confirmation (02-REQ-48). */
+const V5_CONFIRMATION = {
+  mode: 'off',
+  maxPasses: 0,
+  passes: [],
+  exceededInMainPass: 0,
+  confirmed: 0,
+  notConfirmed: 0,
+  unresolved: 0,
+  singlePass: 0,
+};
+
+/** Evaluation of one aggregate of a v5 report in the form of version 6 (02-REQ-44). */
+function withV6AggregateFields(aggregate: unknown): unknown {
+  if (!isRecord(aggregate)) return aggregate;
+  const evaluation = aggregate.evaluation;
+  if (!isRecord(evaluation)) return { ...aggregate, perPass: [] };
+  const limits = isRecord(evaluation.limits) ? evaluation.limits : {};
+  return {
+    ...aggregate,
+    perPass: [],
+    evaluation: {
+      ...evaluation,
+      limits: {
+        maxMedian: limits.median,
+        maxErrorRate: limits.maxErrorRate,
+        maxNonSuccessRate: limits.maxNonSuccessRate,
+      },
+      baseline: null,
+      checks: Array.isArray(evaluation.checks) ? evaluation.checks.map(v6Check) : evaluation.checks,
+    },
+  };
+}
+
+/** evaluation.counts.<kind> of a v5 report in the form of version 6 (09-REQ-17). */
+function v6Counts(counts: unknown): unknown {
+  if (!isRecord(counts)) return counts;
+  const { medianOnly: _medianOnly, ...rest } = counts;
+  return { ...rest, withBaseline: 0, lowSensitivity: 0, approximate: 0 };
+}
+
+/**
+ * The config snapshot without the options removed in 2.0 (03-REQ-32, D-61, D-63; 02, ch. 7.2e):
+ * dropped without a warning, as the config schema of 2.0 does not know them.
+ */
+function withoutRemovedOptions(config: unknown, prefix = ''): unknown {
+  if (!isRecord(config)) return config;
+  return Object.fromEntries(
+    Object.entries(config)
+      .filter(([name]) => !REMOVED_OPTIONS_20.has(`${prefix}${name}`))
+      .map(([name, value]) => [name, withoutRemovedOptions(value, `${prefix}${name}.`)]),
+  );
+}
+
+/** report.jobSummary off (19-REQ-15): old runs appended nothing to a job summary. */
+function withJobSummaryOff(config: unknown): unknown {
+  return isRecord(config) && isRecord(config.report)
+    ? { ...config, report: { ...config.report, jobSummary: false } }
+    : config;
+}
+
+/**
+ * Run report v5 → v6 (02-REQ-44, 02-AC-27), a pure change of format: aggregates get perPass []
+ * and baseline null; the median check of 1.x becomes a maxMedian check with the same actual and
+ * limit (its limit had the headroom built in) and limits.median becomes limits.maxMedian; the
+ * checks percentile, p99, apdex and wilson stay with legacy: true and their hardLimitExceeded,
+ * so result, blocking, the counts and the status stay consistent with the keys (02-REQ-15); the
+ * counts lose medianOnly and get withBaseline, lowSensitivity and approximate 0;
+ * evaluation.environment is []. The maxMedian check gets a confirmation of one pass and
+ * evaluation.confirmation mode off (02-REQ-48); thresholdFiles get legacy null (02-REQ-49); the
+ * config snapshot gets report.jobSummary false (19-REQ-15).
+ */
+export function migrateRunReportV5(document: JsonObject): JsonObject {
+  const evaluation = document.evaluation;
+  return {
+    ...document,
+    config: withJobSummaryOff(withoutRemovedOptions(document.config)),
+    evaluation: isRecord(evaluation)
+      ? {
+          ...evaluation,
+          counts: mapValues(evaluation.counts, v6Counts),
+          environment: [],
+          confirmation: structuredClone(V5_CONFIRMATION),
+        }
+      : evaluation,
+    thresholdFiles: Array.isArray(document.thresholdFiles)
+      ? document.thresholdFiles.map((file: unknown) =>
+          isRecord(file) ? { ...file, legacy: null } : file,
+        )
+      : document.thresholdFiles,
+    endpoints: mapValues(document.endpoints, withV6AggregateFields),
+    steps: mapValues(document.steps, withV6AggregateFields),
+  };
+}
+
 export const RUN_REPORT_FORMAT: VersionedFormat = {
   name: 'run report',
   schemaFile: 'run-report.schema.json',
@@ -602,27 +755,71 @@ export const RUN_REPORT_FORMAT: VersionedFormat = {
     2: migrateRunReportV2,
     3: migrateRunReportV3,
     4: migrateRunReportV4,
+    5: migrateRunReportV5,
   },
   schema: runReport,
   extraChecks: checkRunReport,
+};
+
+/** `until` of every entry is a calendar date (02-REQ-29); the schema checks only the format. */
+function checkUntil(document: JsonObject, sink: Sink): void {
+  const entries = document.entries as Record<string, Record<string, unknown>>;
+  for (const [name, entry] of Object.entries(entries)) {
+    if (typeof entry.until === 'string' && !isCalendarDate(entry.until)) {
+      sink.add(child(child('/entries', name), 'until'), 'must be an existing calendar date');
+    }
+  }
+}
+
+/**
+ * Checks of a version 4 baseline the schema cannot express (02-REQ-45): passMedians has
+ * min(seenInPasses, 20) items, spread is null exactly when seenInPasses is 1, samples is at
+ * least seenInPasses.
+ */
+function checkBaselines(document: JsonObject, sink: Sink): void {
+  const entries = document.entries as Record<string, Record<string, unknown>>;
+  for (const [name, entry] of Object.entries(entries)) {
+    const baseline = entry.baseline as
+      | { passMedians: unknown[]; seenInPasses: number; samples: number; spread: unknown }
+      | undefined;
+    // An approximate baseline (D-62) has none of these fields.
+    if (baseline === undefined || 'approximate' in baseline) continue;
+    const pointer = child(child('/entries', name), 'baseline');
+    const k = baseline.seenInPasses;
+    if (baseline.passMedians.length !== Math.min(k, MAX_PASS_MEDIANS)) {
+      sink.add(child(pointer, 'passMedians'), 'must have min(seenInPasses, 20) items');
+    }
+    if ((baseline.spread === null) !== (k === 1)) {
+      sink.add(child(pointer, 'spread'), 'must be null exactly when seenInPasses is 1');
+    }
+    if (baseline.samples < k) sink.add(child(pointer, 'samples'), 'must be >= seenInPasses');
+  }
+}
+
+/** Thresholds files of 1.x: versions 1–3 (02-REQ-47). */
+export const THRESHOLDS_V3_FORMAT: VersionedFormat = {
+  name: 'thresholds file',
+  schemaFile: 'thresholds-v3.schema.json',
+  current: 3,
+  // v1 → v2 changes no content (02-REQ-33): a v1 file of kind custom fails validation after it.
+  // v2 → v3 changes no content either: the fields of 1.1.0 are optional (02-REQ-43).
+  migrations: { 1: (document) => document, 2: (document) => document },
+  schema: thresholdsFileV3,
+  extraChecks: checkUntil,
 };
 
 export const THRESHOLDS_FORMAT: VersionedFormat = {
   name: 'thresholds file',
   schemaFile: 'thresholds.schema.json',
   current: SCHEMA_VERSIONS.thresholds,
-  // v1 → v2 changes no content (02-REQ-33): a v1 file of kind custom fails validation after it.
-  // v2 → v3 changes no content either: the fields of 1.1.0 are optional (02-REQ-43).
-  migrations: { 1: (document) => document, 2: (document) => document },
+  // Version 4 holds baselines instead of limits: files of 1.x are converted (02-REQ-47).
+  migrations: {},
   schema: thresholdsFile,
   extraChecks(document, sink) {
-    const entries = document.entries as Record<string, Record<string, unknown>>;
-    for (const [name, entry] of Object.entries(entries)) {
-      if (typeof entry.until === 'string' && !isCalendarDate(entry.until)) {
-        sink.add(child(child('/entries', name), 'until'), 'must be an existing calendar date');
-      }
-    }
+    checkUntil(document, sink);
+    checkBaselines(document, sink);
   },
+  legacy: { format: THRESHOLDS_V3_FORMAT },
 };
 
 export const OUTCOME_FORMAT: VersionedFormat = {
@@ -645,18 +842,34 @@ export function parseRunReport(text: string, source: string): Result<RunReport, 
   return parsed.ok ? { ok: true, value: parsed.value.document as unknown as RunReport } : parsed;
 }
 
+/** A thresholds file as read (02, chapter 9.1). */
+export interface ParsedThresholds {
+  file: ThresholdsFile;
+  /** Original schemaVersion of a migrated file, otherwise null. */
+  migratedFrom: number | null;
+  /** 1.x file (schemaVersion 1–3) converted in memory by convertLegacyThresholds (D-62). */
+  legacy: LegacyThresholds | null;
+  /** Rows of 10-REQ-31 per key of a 1.x file (in memory only); null for version 4. */
+  rows: Record<string, LegacyEntryInfo> | null;
+}
+
 /**
- * 02-REQ-10, 02-REQ-12, 02-REQ-22, 02-REQ-29. migratedFrom: original schemaVersion when the
- * file was migrated (the caller warns THRESHOLDS_FILE_OUTDATED).
+ * 02-REQ-10, 02-REQ-12, 02-REQ-22, 02-REQ-29, 02-REQ-47: a 1.x file (versions 1–3) is migrated to
+ * version 3, validated by it and converted to version 4 in memory (10-REQ-31, 10-REQ-32).
  */
 export function parseThresholdsFile(
   text: string,
   source: string,
   expectedKind: Kind,
-): Result<{ file: ThresholdsFile; migratedFrom: number | null }, SchemaIssue> {
+): Result<ParsedThresholds, SchemaIssue> {
   const parsed = parseVersioned(text, source, THRESHOLDS_FORMAT);
   if (!parsed.ok) return parsed;
-  const file = parsed.value.document as unknown as ThresholdsFile;
+  const { document, migratedFrom } = parsed.value;
+  const converted =
+    parsed.value.legacy === true && migratedFrom !== null
+      ? convertLegacyThresholds(document, migratedFrom)
+      : null;
+  const file = converted?.file ?? (document as unknown as ThresholdsFile);
   if (file.kind !== expectedKind) {
     return failure(
       issueOf(
@@ -667,7 +880,15 @@ export function parseThresholdsFile(
       ),
     );
   }
-  return { ok: true, value: { file, migratedFrom: parsed.value.migratedFrom } };
+  return {
+    ok: true,
+    value: {
+      file,
+      migratedFrom,
+      legacy: converted?.legacy ?? null,
+      rows: converted?.rows ?? null,
+    },
+  };
 }
 
 /** Reader side of 02-REQ-26 (tests and CI tooling). */

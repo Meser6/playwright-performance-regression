@@ -11,7 +11,7 @@
       "reportHtml": null,
       "reportJson": "/p/report.json",
       "thresholds": [
-        "/p/pw-perf-thresholds.api.json"
+        "/p/pw-perf-thresholds.json"
       ],
       "thresholdsDiff": "/p/reports/pw-perf/thresholds-diff.md"
     },

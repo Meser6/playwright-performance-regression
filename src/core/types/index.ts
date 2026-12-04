@@ -15,6 +15,9 @@ export { ConfigError } from './common.ts';
 
 import type {
   Aggregate,
+  ApproximateBaselineEvaluation,
+  MeasuredBaseline,
+  MeasuredBaselineEvaluation,
   StepAggregate,
   Check,
   Entry,
@@ -35,11 +38,17 @@ export type AggregateStats = Omit<Aggregate, 'evaluation' | 'hints'>;
 /** Step aggregate without 'evaluation' and 'hints', like AggregateStats (06-REQ-28). */
 export type StepAggregateStats = Omit<StepAggregate, 'evaluation' | 'hints'>;
 export type RunReportStepAggregate = StepAggregate;
+/** Omit that keeps a union a union (each member loses the keys). */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /** A check as the evaluation produces it; buildRunReport adds `usage` (11-REQ-30). */
-export type EvaluatedCheck = Omit<Check, 'usage'>;
+export type EvaluatedCheck = DistributiveOmit<Check, 'usage'>;
 /** Evaluation of one key as the evaluation produces it (09), checks without `usage`. */
 export type EvaluatedKey = Omit<KeyEvaluation, 'checks'> & { checks: EvaluatedCheck[] };
 export type ThresholdsEntry = Entry;
+/** A measured baseline of a thresholds file entry (02-REQ-45). */
+export type Baseline = MeasuredBaseline;
+/** Baseline values of a key in the report (09-REQ-48): measured or approximate (D-62). */
+export type BaselineEvaluation = MeasuredBaselineEvaluation | ApproximateBaselineEvaluation;
 export type RawRequestSample = RequestSample;
 export type RawApiRequestSample = ApiRequestSample;
 /** Kinds of keys, in the order of every list and file (06-REQ-15). */
@@ -47,29 +56,35 @@ export type Kind = 'api' | 'step';
 export const KINDS: readonly Kind[] = ['api', 'step'];
 export {
   DIFF_CATEGORIES,
-  LIMIT_NAMES,
   DIFF_LIMIT_NAMES,
   LISTED_CATEGORIES,
-  diffChangeText,
   diffCountsText,
   diffMarker,
   diffValuesText,
   limitLabel,
   limitValueText,
+  sensitivityText,
   skippedReasonText,
+  typicalSpreadText,
+  workersChangeText,
+  migrationText,
 } from './thresholds.ts';
 export type {
-  CompleteEntry,
   DeriveOptions,
   DerivedFile,
   DerivedThresholds,
   DiffCategory,
   EntryLimits,
+  FileSensitivity,
+  GeneratedEntry,
   KeyDiff,
   LimitChange,
   LimitName,
   SkippedSamples,
   ThresholdsDiff,
+  ThresholdsMigration,
+  UsualTime,
+  TypicalSpreads,
 } from './thresholds.ts';
 export {
   ABORT_FAILURE_TEXTS,
@@ -81,6 +96,7 @@ export {
   PACKAGE_NAME,
   PRUNE_COMMAND,
   REPOSITORY_URL,
+  upgradingUrl,
   REQUEST_KEY_PREFIX,
   SAMPLES_ATTACHMENT_NAME,
   THRESHOLDS_COMMAND,

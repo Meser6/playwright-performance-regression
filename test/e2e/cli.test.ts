@@ -146,14 +146,11 @@ describe('environment mode runs', () => {
     async () => {
       const cwd = join(scratch, 'monorepo root');
       mkdirSync(cwd);
-      const run = await runMode('test', ['-c', join(project, 'playwright.config.ts')], {
-        cwd,
-        env: { PW_PERF_PASSES: '2' },
-      });
+      const run = await runMode('test', ['-c', join(project, 'playwright.config.ts')], { cwd });
       expect(run.status, run.output).toBe(0);
       expect(outcomeCode(run)).toBe(0);
       // The start banner of the reporter shows the runs and the subset tip (04-REQ-65).
-      expect(run.stdout).toContain('4 tests × 2 passes = 8 test runs');
+      expect(run.stdout).toContain('4 tests × 1 pass (up to 3 if something is slower)');
       expect(run.stdout).toContain('Tip      │ measure a subset');
       // One absolute Report line at the end of the summary (09-REQ-30).
       const html = join(dirname(reportPath(run)), 'report.html');
@@ -179,9 +176,8 @@ describe('environment mode runs', () => {
       };
       content.entries['GET /api/cart'] = {
         ...content.entries['GET /api/cart'],
-        median: 1,
-        percentile: 2,
-        p99: 3,
+        // Below every possible time: a local server can answer within 1 ms.
+        maxMedian: 0.01,
       };
       writeFileSync(file, JSON.stringify(content));
       const run = await runMode('test', [], { env: { THRESHOLDS_DIR: tight } });
@@ -231,8 +227,9 @@ describe('environment mode runs', () => {
     { skip: !POSIX, timeout: RUN_TIMEOUT },
     async () => {
       let sent = false;
-      const run = await runMode('test', [], {
-        env: { PW_PERF_PASSES: '10' },
+      // A thresholds run: 10 passes keep it running until the signal (D-61).
+      const run = await runMode('thresholds', [], {
+        env: { PW_PERF_PASSES: '10', THRESHOLDS_DIR: join(scratch, 'sigterm thresholds') },
         onOutput: (child, output) => {
           if (!sent && afterBanner(output).includes('·')) {
             sent = true;

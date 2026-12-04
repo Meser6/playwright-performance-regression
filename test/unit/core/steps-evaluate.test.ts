@@ -1,10 +1,11 @@
 // Evaluation and thresholds derivation of step keys (09-REQ-31, 10-REQ-22).
 import { describe, expect, test } from 'vitest';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import { deriveThresholds, diffThresholds } from '../../../src/core/thresholds/index.ts';
 import type { AggregateStats, StepAggregateStats } from '../../../src/core/types/index.ts';
 import {
   aggregates,
+  baseline,
   config,
   files,
   invalid,
@@ -53,7 +54,7 @@ describe('09-AC-25 step keys', () => {
     );
     const missingFor = e.warnings.filter((w) => w.code === 'THRESHOLDS_FILE_MISSING');
     expect(missingFor.map((w) => w.message)).toEqual([
-      'Thresholds file pw-perf-thresholds.steps.json not found; step keys are evaluated with default thresholds.',
+      'Thresholds file pw-perf-thresholds.steps.json not found; steps are checked with the default limit.',
     ]);
     const login = e.perKey.step['login › submit'];
     expect(login?.thresholdSource).toBe('default');
@@ -64,7 +65,10 @@ describe('09-AC-25 step keys', () => {
   test('a step entry with an exceeded median blocks', () => {
     const e = evaluate(
       { endpoints: API, steps: STEP },
-      files(loaded('api'), loaded('step', { 'login › submit': { median: 1000 } })),
+      files(
+        loaded('api'),
+        loaded('step', { 'login › submit': { baseline: baseline(1000), maxErrorRate: 0.05 } }),
+      ),
       STEPS_ON,
       options(),
     );
@@ -127,20 +131,16 @@ describe('10-AC-19 step thresholds file', () => {
     stepNormalization: '0123456789abcd',
   });
 
-  test('derives pw-perf-thresholds.steps.json with T from t.step and the step fingerprint', () => {
+  test('derives pw-perf-thresholds.steps.json with step baselines and the step fingerprint', () => {
     const result = deriveThresholds(report, STEPS_ON, existing(), deriveOptions());
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     const step = result.value.files.find((f) => f.kind === 'step');
     expect(step?.changed).toBe(true);
     expect(step?.content?.kind).toBe('step');
     expect(step?.content?.generated?.normalization).toBe('0123456789abcd');
-    expect(step?.content?.generated?.derivation.t).toEqual({
-      min: 1000,
-      max: 10000,
-      medianFactor: 2,
-    });
+    expect(step?.content?.generated?.derivation.margins).not.toHaveProperty('nonSuccess');
     const entry = step?.content?.entries['login › submit'];
-    expect(entry?.t).toBeGreaterThanOrEqual(1000);
+    expect(entry?.baseline?.center).toBe(3000);
 
     // Self-consistency: the same report with the derived file passes (10-REQ-05).
     if (step?.content == null) throw new Error('no content');
@@ -160,10 +160,11 @@ describe('10-AC-19 step thresholds file', () => {
     const before = existing(
       undefined,
       loadedFile({
-        schemaVersion: 3,
+        schemaVersion: 4,
         kind: 'step',
         generated: null,
-        entries: { pay: { median: 900 } },
+        typicalSpread: null,
+        entries: { pay: { maxMedian: 900 } },
       }),
     );
     const result = deriveThresholds(empty, STEPS_ON, before, deriveOptions());
@@ -194,13 +195,13 @@ describe('09-AC-35 empty thresholds files (04-REQ-75)', () => {
     expect(e.warnings[0]).toEqual({
       code: 'THRESHOLDS_FILE_EMPTY',
       message:
-        'Thresholds file pw-perf-thresholds.json has no entries; endpoint keys are evaluated with default thresholds.',
+        'Thresholds file pw-perf-thresholds.json has no entries; endpoints are checked with the default limit.',
       hint: 'Derive thresholds with `PW_PERF_MODE=thresholds <your test command>`.',
     });
     expect(e.perKey.api['GET /api/a']?.thresholdSource).toBe('default');
     // A kind without keys in the run needs no thresholds yet (09-D-17).
     expect(run('test', {}).warnings.map((w) => w.message)).toEqual([
-      'Thresholds file pw-perf-thresholds.json has no entries; endpoint keys are evaluated with default thresholds.',
+      'Thresholds file pw-perf-thresholds.json has no entries; endpoints are checked with the default limit.',
     ]);
     expect(run('thresholds').warnings.map((w) => w.code)).not.toContain('THRESHOLDS_FILE_EMPTY');
   });
@@ -209,7 +210,7 @@ describe('09-AC-35 empty thresholds files (04-REQ-75)', () => {
 describe('10-AC-22 derivation over the empty files of the wizard', () => {
   const report = runReport({ endpoints: { 'GET /api/a': { durations: [[30, 100]] } } });
   const empty = (kind: 'api' | 'step') =>
-    loadedFile({ schemaVersion: 3, kind, generated: null, entries: {} });
+    loadedFile({ schemaVersion: 4, kind, generated: null, typicalSpread: null, entries: {} });
 
   test('writes the same entries as a first derivation, updated, without THRESHOLDS_MANUAL_FILE', () => {
     const first = deriveThresholds(report, STEPS_ON, existing(), deriveOptions());
@@ -236,7 +237,7 @@ describe('09-AC-36 keys without an entry on default thresholds (09-REQ-36)', () 
     'GET /api/slow': { durations: [[30, 3000]] },
     'GET /api/rare': { durations: [[2, 100]] },
   }).endpoints;
-  const withEntry = () => loaded('api', { 'GET /api/entry': { median: 500 } });
+  const withEntry = () => loaded('api', { 'GET /api/entry': { maxMedian: 500 } });
   const run = (
     api: ReturnType<typeof loaded>,
     mode: 'test' | 'thresholds' = 'test',
@@ -257,13 +258,14 @@ describe('09-AC-36 keys without an entry on default thresholds (09-REQ-36)', () 
       {
         code: 'THRESHOLDS_KEYS_ON_DEFAULTS',
         message:
-          '4 endpoint keys have no entry in pw-perf-thresholds.json and are evaluated with default thresholds: GET /api/a, GET /api/b, GET /api/c and 1 other key.',
-        hint: 'New endpoints or steps, or keys renamed by a code or normalization change, get the default thresholds. Add entries with `PW_PERF_MODE=thresholds <your test command>`; locked entries are kept.',
+          '5 endpoints have no entry in pw-perf-thresholds.json and are checked with the default limit: GET /api/a, GET /api/b, GET /api/c and 2 others.',
+        hint: 'New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries with `PW_PERF_MODE=thresholds <your test command>`; locked entries are kept.',
       },
     ]);
-    // The key with too few samples took no limit and is not counted.
-    expect(e.perKey.api['GET /api/rare']?.result).toBe('not-evaluated');
-    expect(e.counts.api.fromDefaults).toBe(4);
+    // From 2.0.0 maxMedian needs one evaluated sample in the main pass (09-REQ-07, D-59): the
+    // rare key is evaluated with the default limit too.
+    expect(e.perKey.api['GET /api/rare']?.result).toBe('pass');
+    expect(e.counts.api.fromDefaults).toBe(5);
     // The warning does not change the evaluation: the default-limit violation still blocks.
     expect(e.status).toBe('failed');
     expect(onDefaults(run(withEntry(), 'test', 'qa'))[0]?.hint).toContain(
@@ -282,8 +284,8 @@ describe('09-AC-36 keys without an entry on default thresholds (09-REQ-36)', () 
       options(),
     );
     expect(onDefaults(one).map((w) => w.message)).toEqual([
-      '1 endpoint key has no entry in pw-perf-thresholds.json and is evaluated with default thresholds: GET /api/a.',
-      '1 step key has no entry in pw-perf-thresholds.steps.json and is evaluated with default thresholds: login › submit.',
+      '1 endpoint has no entry in pw-perf-thresholds.json and is checked with the default limit: GET /api/a.',
+      '1 step has no entry in pw-perf-thresholds.steps.json and is checked with the default limit: login › submit.',
     ]);
   });
 
@@ -304,7 +306,7 @@ describe('09-AC-36 keys without an entry on default thresholds (09-REQ-36)', () 
     expect(e.perKey.api['request GET /api/missing']?.thresholdSource).toBe('default');
     expect(e.perKey.api['request GET /api/missing']?.result).toBe('pass');
     expect(onDefaults(e).map((w) => w.message)).toEqual([
-      '1 endpoint key has no entry in pw-perf-thresholds.json and is evaluated with default thresholds: GET /api/a.',
+      '1 endpoint has no entry in pw-perf-thresholds.json and is checked with the default limit: GET /api/a.',
     ]);
   });
 

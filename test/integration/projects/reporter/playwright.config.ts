@@ -11,6 +11,8 @@ export default withPerf(
     testDir: 'tests',
     outputDir: `${out}/test-results`,
     timeout: 20_000,
+    // Perf mode keeps the workers of the config (D-61); INTEGRATION_WORKERS changes them.
+    workers: Number(process.env.INTEGRATION_WORKERS ?? 1),
     reporter: [['list']],
     use: { baseURL: process.env.DEMO_URL },
     projects: [

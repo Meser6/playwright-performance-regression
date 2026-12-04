@@ -1,8 +1,10 @@
 // File I/O and process metadata for the reporter and the wizard (01, chapter 4.7).
 export {
+  appendText,
   directoryOf,
   emptyDirSync,
   fileExists,
+  fileSize,
   homeDir,
   isDirectorySync,
   listDirSync,
@@ -13,7 +15,7 @@ export {
   removeFileSync,
   resolvePath,
   scanDirSync,
-  tempPath,
+  removeTempDirSync,
 } from './files.ts';
 export { writeJsonStable, writeTextAtomic } from './json.ts';
 export { readProcessTable, runPass } from './process.ts';

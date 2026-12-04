@@ -1,16 +1,19 @@
-// What every part of the page needs: the report, the embedded data, the evaluated percentile,
-// the default order of the keys and their positions (11-REQ-09, 11-REQ-37).
-import type { Check, KeyEvaluation, RunReport } from '../core/types/index.ts';
+// What every part of the page needs: the report, the embedded data, the informational percentile,
+// the texts of every key (core/describe), the default order of the keys and their positions
+// (11-REQ-09, 11-REQ-37).
+import { describeKey, slowerRows } from '../core/describe/index.ts';
+import type { KeyDescription, KeyRow } from '../core/describe/index.ts';
+import type { RunReport } from '../core/types/index.ts';
 import { toHtmlReportData } from './data.ts';
 import type { HtmlAggregate, HtmlReportData } from './data.ts';
 import { html } from './escape.ts';
 import type { HtmlValue, SafeHtml } from './escape.ts';
 import { keyView } from './keyview.ts';
 
-/** Evaluated percentile when the config snapshot omits it: the schema default (03). */
+/** Informational percentile when the config snapshot omits it: the schema default (03). */
 const DEFAULT_PERCENTILE = 'p95';
 
-/** Kind of a key in links and deep links (11-REQ-38); `request` is reserved for 15. */
+/** Kind of a key in links and deep links (11-REQ-38). */
 export type LinkKind = 'api' | 'step';
 export const LINK_KINDS: readonly LinkKind[] = ['api', 'step'];
 /** Order of the kinds in rankings and ties (11-REQ-31); 1 is reserved for `request`. */
@@ -18,13 +21,10 @@ export const KIND_ORDER: Record<LinkKind, number> = { api: 0, step: 2 };
 export const KIND_LABEL: Record<LinkKind, string> = { api: 'endpoint', step: 'step' };
 /** Tab of each kind (11-REQ-26, 11-REQ-47). */
 export const KIND_TAB: Record<LinkKind, string> = { api: 'endpoints', step: 'steps' };
-/** Name of each kind in filter chips and table columns. */
+/** Name of each kind in filter chips, links and table columns. */
 export const KIND_NAME: Record<LinkKind, string> = { api: 'Endpoints', step: 'Steps' };
-export const KIND_COLUMN: Record<LinkKind, string> = { api: 'API', step: 'Steps' };
 
 export const DASH = '—';
-
-type KeyFacts = Pick<HtmlAggregate, 'stats' | 'evaluation'>;
 
 /** Concatenates template parts; lets long markup be written one piece per line. */
 export function join(...parts: HtmlValue[]): SafeHtml {
@@ -36,87 +36,39 @@ export function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-export function isBlocking(evaluation: Pick<KeyEvaluation, 'result' | 'checks'>): boolean {
-  return evaluation.result === 'fail' && evaluation.checks.some((c) => c.blocking);
-}
+/** Status class of a key (11-REQ-54). */
+export type RowClass =
+  'blocking' | 'violation' | 'muted' | 'unconfirmed' | 'pass' | 'not-evaluated';
 
-/** 0 blocking violation, 1 other violation, 2 pass, 3 not evaluated (11-REQ-09). */
-export function rowGroup(evaluation: KeyEvaluation): 0 | 1 | 2 | 3 {
-  if (evaluation.result === 'fail') return isBlocking(evaluation) ? 0 : 1;
-  return evaluation.result === 'pass' ? 2 : 3;
-}
+/** Filter group of a class (11-REQ-13), also the order of the Result column. */
+export const ROW_GROUP: Record<RowClass, 0 | 1 | 2 | 3 | 4> = {
+  blocking: 0,
+  violation: 1,
+  muted: 1,
+  unconfirmed: 2,
+  pass: 3,
+  'not-evaluated': 4,
+};
 
-/** Evaluated percentile divided by its limit; -Infinity without a value (11-REQ-09). */
-export function limitRatio(agg: KeyFacts, level: string): number {
-  const value = agg.stats?.percentiles[level];
-  if (value === undefined) return -Infinity;
-  const limit = agg.evaluation.limits.percentile;
-  if (limit === 0) return value === 0 ? 0 : Infinity;
-  return value / limit;
-}
-
-/** Keys in the default order (11-REQ-09): group, then the ratio descending, then the key. */
-export function defaultOrder(
-  aggregates: Readonly<Record<string, KeyFacts>>,
-  level: string,
-): string[] {
-  const rows = Object.keys(aggregates).map((key) => {
-    const agg = aggregates[key] as KeyFacts;
-    return { key, group: rowGroup(agg.evaluation), ratio: limitRatio(agg, level) };
-  });
-  rows.sort((a, b) => {
-    if (a.group !== b.group) return a.group - b.group;
-    if (a.ratio !== b.ratio) return a.ratio > b.ratio ? -1 : 1;
-    return compareText(a.key, b.key);
-  });
-  return rows.map((r) => r.key);
-}
-
-/**
- * The check with the largest usage of a key (11-REQ-30), null counting as infinity; on equal
- * usage the first check. Undefined for a key without checks.
- */
-export function topCheck(checks: readonly Check[]): Check | undefined {
-  let top: Check | undefined;
-  for (const check of checks) {
-    const usage = check.usage ?? Infinity;
-    if (top === undefined || usage > (top.usage ?? Infinity)) top = check;
+/** The class of a key from its checks (11-REQ-54). */
+export function rowClass({ evaluation }: Pick<HtmlAggregate, 'evaluation'>): RowClass {
+  const { checks, muted, result } = evaluation;
+  if (checks.some((c) => c.blocking)) return 'blocking';
+  if (checks.some((c) => !c.passed)) {
+    return muted !== null && !muted.expired ? 'muted' : 'violation';
   }
-  return top;
-}
-
-const RULE_ORDER: readonly Check['rule'][] = [
-  'median',
-  'percentile',
-  'p99',
-  'apdex',
-  'wilson',
-  'errors',
-  'nonSuccess',
-];
-
-/**
- * The check that decided a failed key (11-REQ-52, 11-D-27): a blocking check over the hard
- * limit (the first time rule, as HINT_HARD_LIMIT), then the blocking check with the highest
- * usage, then any failed check with the highest usage; ties in the order of the rules.
- */
-export function decidingCheck(checks: readonly Check[]): Check | undefined {
-  const failed = [...checks]
-    .filter((c) => !c.passed)
-    .sort((a, b) => RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule));
-  return (
-    failed.find((c) => c.blocking && c.hardLimitExceeded) ??
-    topCheck(failed.filter((c) => c.blocking)) ??
-    topCheck(failed)
+  const open = checks.some(
+    (c) =>
+      (c.rule === 'median' || c.rule === 'maxMedian') &&
+      (c.confirmation.status === 'not-confirmed' || c.confirmation.status === 'unresolved'),
   );
+  if (open) return 'unconfirmed';
+  return result === 'not-evaluated' ? 'not-evaluated' : 'pass';
 }
 
-/**
- * The check a key is summed up by, in the violation card and the Limit used column alike
- * (11-REQ-52, chapter 6.4): the deciding check of a failed key, else the highest usage.
- */
-export function keyCheck(checks: readonly Check[]): Check | undefined {
-  return decidingCheck(checks) ?? topCheck(checks);
+/** Median of the main pass (11, chapter 6.4); p50 in a migrated report without pass data. */
+export function mainMedian(agg: Pick<HtmlAggregate, 'perPass' | 'stats'>): number | null {
+  return agg.perPass.find((p) => p.pass === 1)?.median ?? agg.stats?.percentiles['p50'] ?? null;
 }
 
 export interface Ctx {
@@ -125,6 +77,10 @@ export interface Ctx {
   level: string;
   /** Report migrated from format version 1 (11-REQ-44). */
   migrated: boolean;
+  /** Rows of "What got slower" (11-REQ-66), the same as in summary.md. */
+  slower: KeyRow[];
+  /** Texts of every key (11-REQ-65). */
+  text: Record<LinkKind, Map<string, KeyDescription>>;
   /** Keys of each kind in the default order. */
   order: Record<LinkKind, string[]>;
   /** Key → position in the default order, from 1 (11-REQ-37). */
@@ -132,28 +88,55 @@ export interface Ctx {
 }
 
 export function aggregatesOf(data: HtmlReportData, kind: LinkKind): Record<string, HtmlAggregate> {
-  const byKind: Record<LinkKind, Record<string, HtmlAggregate>> = {
-    api: data.endpoints,
-    step: data.steps,
-  };
-  return byKind[kind];
+  return kind === 'api' ? data.endpoints : data.steps;
+}
+
+/**
+ * Keys in the default order (11-REQ-09): the rows of "What got slower" in their order, then the
+ * passed and the not checked keys by the median of the main pass, largest first.
+ */
+export function defaultOrder(
+  aggregates: Readonly<Record<string, HtmlAggregate>>,
+  slower: readonly string[],
+): string[] {
+  const first = new Set(slower);
+  const rest = Object.entries(aggregates)
+    .filter(([key]) => !first.has(key))
+    .map(([key, agg]) => ({
+      key,
+      group: ROW_GROUP[rowClass(agg)],
+      median: mainMedian(agg) ?? -1,
+    }))
+    .sort((a, b) => a.group - b.group || b.median - a.median || compareText(a.key, b.key));
+  return [...slower, ...rest.map((r) => r.key)];
 }
 
 export function context(report: RunReport): Ctx {
   const data = toHtmlReportData(report);
-  const level = report.config.checks?.time?.percentile?.level ?? DEFAULT_PERCENTILE;
-  const order = {
-    api: defaultOrder(data.endpoints, level),
-    step: defaultOrder(data.steps, level),
-  };
+  const slower = slowerRows(report);
+  const order = (kind: LinkKind): string[] =>
+    defaultOrder(
+      aggregatesOf(data, kind),
+      slower.filter((r) => r.kind === kind).map((r) => r.key),
+    );
+  const texts = (kind: LinkKind) =>
+    new Map(
+      Object.entries(aggregatesOf(data, kind)).map(([key, agg]) => [
+        key,
+        describeKey(kind, agg, report, key),
+      ]),
+    );
+  const orders = { api: order('api'), step: order('step') };
   const positions = (keys: string[]) => new Map(keys.map((key, i) => [key, i + 1]));
   return {
     report,
     data,
-    level,
+    level: report.config.checks?.time?.percentile?.level ?? DEFAULT_PERCENTILE,
     migrated: report.testBreakdown === null,
-    order,
-    position: { api: positions(order.api), step: positions(order.step) },
+    slower,
+    text: { api: texts('api'), step: texts('step') },
+    order: orders,
+    position: { api: positions(orders.api), step: positions(orders.step) },
   };
 }
 
@@ -169,7 +152,7 @@ export const KEY_COLUMN_MAX = 80;
 /**
  * Link to the details of a key with the key view of 11-REQ-53, shortened to `max` code points;
  * the view without a link when the key is not in the report. `full` puts the full key in `title`
- * even when it is not shortened (cards, 11-REQ-53).
+ * even when it is not shortened (rankings, 11-REQ-53).
  */
 export function keyLink(
   ctx: Ctx,
@@ -183,4 +166,14 @@ export function keyLink(
   return anchor === null
     ? html`<span class="kl">${view}</span>`
     : html`<a class="kl" href="#${anchor}">${view}</a>`;
+}
+
+/** A text with commands between backticks as <code>; everything else stays text (11-REQ-27). */
+export function withCode(text: string): SafeHtml {
+  return html`${text.split(/`([^`]+)`/u).map((part, i) => (i % 2 === 1 ? html`<code>${part}</code>` : part))}`;
+}
+
+/** An `<svg>` status is never alone: its text for screen readers (11-REQ-16). */
+export function sr(text: string): SafeHtml {
+  return html`<span class="sr">${text}</span>`;
 }

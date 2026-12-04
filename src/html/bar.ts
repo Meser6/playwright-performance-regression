@@ -1,7 +1,7 @@
 // Static SVG percentile bar of one key (11-REQ-11, 11-D-03): an axis from 0 to the larger of max
 // and the p99 limit, markers for p50, p90, p95, p99 and max, and the limit lines. Every mark has a
 // text label; there is no histogram, because the page holds no raw samples.
-import type { KeyEvaluation, Stats } from '../core/types/index.ts';
+import type { Check, KeyEvaluation, Stats } from '../core/types/index.ts';
 import { html } from './escape.ts';
 import type { SafeHtml } from './escape.ts';
 import { formatMs } from './format.ts';
@@ -64,6 +64,7 @@ export function percentileBar(
   stats: Stats | null,
   limits: KeyEvaluation['limits'],
   level: string,
+  legacy: readonly Pick<Check, 'rule' | 'limit'>[] = [],
 ): SafeHtml | null {
   if (stats === null) return null;
   const p = stats.percentiles;
@@ -73,12 +74,18 @@ export function percentileBar(
     if (value !== undefined) markers.push({ label: name, value });
   }
   markers.push({ label: 'max', value: stats.max });
+  // The bar is drawn for migrated 1.x reports only (11-REQ-11): their legacy checks carry the
+  // percentile limits; the median limit of 1.x is maxMedian after the migration (02-REQ-44).
   const lines: Mark[] = [];
-  if (limits.t !== null) lines.push({ label: 'T', value: limits.t });
-  lines.push({ label: 'median limit', value: limits.median });
-  lines.push({ label: `${level} limit`, value: limits.percentile });
-  lines.push({ label: 'p99 limit', value: limits.p99 });
-  const axisMax = Math.max(stats.max, limits.p99) > 0 ? Math.max(stats.max, limits.p99) : 1;
+  if (limits.maxMedian !== null) lines.push({ label: 'median limit', value: limits.maxMedian });
+  for (const check of legacy) {
+    const label = check.rule === 'percentile' ? `${level} limit` : `${check.rule} limit`;
+    if (check.rule === 'percentile' || check.rule === 'p99') {
+      lines.push({ label, value: check.limit });
+    }
+  }
+  const highest = Math.max(stats.max, ...lines.map((l) => l.value));
+  const axisMax = highest > 0 ? highest : 1;
 
   const top = place(merge(markers), axisMax);
   const bottom = place(merge(lines), axisMax);

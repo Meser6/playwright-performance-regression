@@ -14,10 +14,12 @@ import {
   buildJunitXml,
   truncateEnd,
 } from '../../../src/core/report/index.ts';
+import { describeKey, describeRun } from '../../../src/core/describe/index.ts';
 import type { Aggregate, Check, Issue, RunReport } from '../../../src/core/types/index.ts';
 import { GOLDEN_DIR } from '../../contract/golden.ts';
 import { fullRun, stepsRun } from '../html/fixtures.ts';
 import { junitReferenceReport, warnedReport } from './junit-fixtures.ts';
+import { legacyReport } from './legacy-fixtures.ts';
 
 const DIR = join(GOLDEN_DIR, 'junit');
 const XSD = join(DIR, 'junit-10.xsd');
@@ -250,15 +252,15 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
     expect(attr(root, 'time')).toBe(seconds.toFixed(3));
   });
 
-  test('16-AC-03 a warned report has no failure; both keys say "not blocking" with the tolerance', () => {
+  test('16-AC-03 a warned report has no failure; both keys say why they do not fail the run', () => {
     const report = warnedReport();
     expect(report.evaluation.status).toBe('warned');
     const xml = buildJunitXml(report);
     expect(countTag(xml, 'failure')).toBe(0);
     for (const key of ['GET /api/tickets', 'POST /api/orders']) {
       const c = testCases(xml).find((t) => t.name === key);
-      expect(c?.body, key).toMatch(/^\s*<system-out>[\s\S]*\(not blocking\)/u);
-      expect(c?.body, key).toContain('not blocking: within gate.tolerance (2)');
+      expect(c?.body, key).toMatch(/^\s*<system-out>[\s\S]*\(within tolerance\)/u);
+      expect(c?.body, key).toContain('\ndoes not fail: within gate.tolerance (2)');
     }
   });
 
@@ -269,7 +271,7 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
     const key = 'GET /api/tickets/:id';
     const aggregate = report.endpoints[key] as Aggregate;
     const checks: Check[] = aggregate.evaluation.checks.map((c) =>
-      c.rule === 'median' ? { ...c, passed: false, blocking: false, actual: c.limit * 1.5 } : c,
+      c.rule === 'maxMedian' ? { ...c, passed: false, blocking: false, actual: c.limit * 1.5 } : c,
     );
     const changed: RunReport = {
       ...report,
@@ -290,24 +292,24 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
       gate: { ...warnDefaults.config.gate, defaultThresholds: 'warn' },
     };
     expect(failingKey({ muted: null, thresholdSource: 'default' }, warnDefaults)).toContain(
-      'not blocking: default thresholds only warn (gate.defaultThresholds: warn)',
+      'does not fail: new endpoints only warn (gate.defaultThresholds: warn)',
     );
     const gateOff = fullRun();
     gateOff.evaluation = { ...gateOff.evaluation, gateEnabled: false };
     expect(failingKey({ muted: null, thresholdSource: 'file' }, gateOff)).toContain(
-      'not blocking: the gate is off',
+      'informational: a thresholds run does not fail',
     );
     expect(failingKey({ muted: null, thresholdSource: 'file' })).toMatch(
-      /not blocking: within gate\.tolerance \(\d+(\.\d+)?\)/u,
+      /does not fail: within gate\.tolerance \(\d+(\.\d+)?\)/u,
     );
   });
 
-  test('16-REQ-06 an actively muted failing key is skipped with the mute and the first violation', () => {
+  test('16-REQ-06 an actively muted failing key is skipped with the mute and the description', () => {
     const body = failingKey({
       muted: { until: '2026-12-31', note: 'Known slow', expired: false },
     });
     expect(body).toMatch(
-      /^\s*<skipped message="muted until 2026-12-31: Known slow; median \d+ ms &gt; limit \d+ ms \(\+50%\), \d+ samples, (thresholds file|default thresholds)">/u,
+      /^\s*<skipped message="muted until 2026-12-31: &quot;Known slow&quot;; median: limit \d+ ms \(manual\) → \d+ ms \([^"]*\)">/u,
     );
     expect(body).not.toContain('<failure');
   });
@@ -317,7 +319,7 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
     const key = 'GET /api/tickets/:id';
     const aggregate = report.endpoints[key] as Aggregate;
     const checks = aggregate.evaluation.checks.map((c) =>
-      c.rule === 'median' ? { ...c, passed: false, blocking: true, actual: c.limit * 1.5 } : c,
+      c.rule === 'maxMedian' ? { ...c, passed: false, blocking: true, actual: c.limit * 1.5 } : c,
     );
     report.endpoints = {
       [key]: {
@@ -331,7 +333,9 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
       },
     };
     const body = testCases(buildJunitXml(report)).find((c) => c.name === key)?.body ?? '';
-    expect(body).toMatch(/<failure type="median" message="[^"]*, muting expired on 2026-01-31"/u);
+    expect(body).toMatch(
+      /<failure type="maxMedian" message="[^"]*; muting expired on 2026-01-31"/u,
+    );
   });
 
   test('16-REQ-06 a passing muted key has a system-out with the mute; a passing key has no children', () => {
@@ -340,23 +344,23 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
       '<system-out>muted until 2026-12-31: Known slow</system-out>',
     );
     const users = testCases(buildJunitXml(inputOf('console', 'failed-run.json'))).find(
-      (c) => c.name === 'GET /api/users',
+      (c) => c.name === 'GET /api/users/:id',
     );
     expect(users?.body).toBe('');
   });
 
-  test('16-REQ-06 not evaluated: too few samples names the mildest enabled rule; invalid file; no rule', () => {
+  test('16-REQ-06 not evaluated: too few responses, invalid file, no rule', () => {
     const tooFew = testCases(buildJunitXml(inputOf('console', 'failed-run.json'))).find(
-      (c) => c.name === 'GET /api/rare',
+      (c) => c.name === 'GET /api/version',
     );
     expect(tooFew?.body.trim()).toBe(
-      '<skipped message="not evaluated: too few samples (2, the median rule needs 5)"/>',
+      '<skipped message="not checked: only 0 responses, 5 needed"/>',
     );
     const invalid = testCases(buildJunitXml(inputOf('console', 'tool-error.json'))).find(
       (c) => c.name === 'GET /api/users',
     );
     expect(invalid?.body).toContain(
-      'not evaluated: thresholds file pw-perf-thresholds.api.json is invalid',
+      'not checked: thresholds file pw-perf-thresholds.json is invalid',
     );
     const report = fullRun();
     const aggregate = report.endpoints['POST /api/orders'] as Aggregate;
@@ -371,30 +375,50 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
         },
       },
     };
-    expect(buildJunitXml(report)).toContain(
-      '<skipped message="not evaluated: no enabled rule applies"/>',
-    );
+    expect(buildJunitXml(report)).toContain('<skipped message="not checked: no rule is enabled"/>');
   });
 });
 
 describe('junit.xml texts (16-REQ-08, 16-REQ-09)', () => {
-  test('16-REQ-09 failure: type of the first blocking rule, one-line message, body with every failed check, limits, samples, slowest, details', () => {
+  test('16-REQ-09 failure: type of the first blocking rule, the description, one line per phrase, usual, slowest, details', () => {
     const c = testCases(buildJunitXml(inputOf('console', 'failed-run.json'))).find(
-      (t) => t.name === 'GET /api/search',
+      (t) => t.name === 'GET /api/orders/:id',
     );
     const body = unescape(c?.body ?? '');
-    const head =
-      '<failure type="wilson" message="wilson 0.309 (0.400) > limit 0.100 (+21 pp), 100 samples, thresholds file">';
+    const phrase = 'median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes)';
+    const head = `<failure type="median" message="${phrase}; other endpoints ×1.07">`;
     expect(body).toContain(head);
     const text = body.slice(body.indexOf(head) + head.length, body.indexOf('</failure>'));
     expect(text.split('\n')).toEqual([
-      'wilson 0.309 (0.400) > limit 0.100 (+21 pp), 100 samples, thresholds file (blocking)',
-      'apdex 0.781 (0.700) < limit 0.900 (+12 pp), 100 samples, thresholds file (blocking)',
-      'Limits: median 500 ms, p95 2000 ms, p99 4000 ms, errors <= 0.050, T 300 ms, apdex >= 0.900, wilson <= 0.100',
-      'Samples: 100, errors 0',
-      'Slowest: 1500 ms in "search › full text" (tests/search.spec.ts:8)',
-      'Details: report.html (key "GET /api/search")',
+      `${phrase} (fails the run)`,
+      expect.stringMatching(
+        /^Usual: usually 200 ms \(±\d+% between passes\); detects a slowdown of ×1\.\d\d or more$/u,
+      ),
+      'Slowest: 1240 ms in "orders › open order" (tests/orders.spec.ts:42)',
+      'Details: report.html (key "GET /api/orders/:id")',
     ]);
+  });
+
+  test('16-AC-12 the texts of the console and nothing of the statistics of 1.x', () => {
+    const report = inputOf('console', 'failed-run.json');
+    const xml = buildJunitXml(report);
+    const cases = testCases(xml);
+    for (const [key, aggregate] of Object.entries(report.endpoints)) {
+      const message = /<failure type="[a-zA-Z]+" message="([^"]*)"/u.exec(
+        cases.find((c) => c.name === key)?.body ?? '',
+      )?.[1];
+      if (message === undefined) continue;
+      expect(unescape(message)).toBe(describeKey('api', aggregate, report).description);
+    }
+    expect(countTag(xml, 'failure')).toBe(2);
+    expect(xml).not.toMatch(/HARD limit|apdex|wilson|p99|pp\)|\d\.\d{3} \(\d\.\d{3}\)/u);
+    const out = unescape(cases[0]?.body ?? '');
+    expect(out).toContain(`\nFAILED ${describeRun(report).reason}\nChecked: 10 endpoints: `);
+    expect(out).toMatch(
+      /\nRequires action:\nTHRESHOLDS_KEYS_ON_DEFAULTS: .*\nhint: .*\ndocs: https:.*#thresholds_keys_on_defaults\nInformation:\nCOLLECTOR_REQUESTS_PENDING ×10, e\.g\.: .*\nhint: .*\ndocs: https:.*#collector_requests_pending\nEVAL_NOT_CONFIRMED: /u,
+    );
+    const entries = out.match(/^[A-Z_]+(?: ×\d+, e\.g\.)?: /gmu) ?? [];
+    expect(out.match(/^docs: /gmu)).toHaveLength(entries.length);
   });
 
   test('16-REQ-09 Details points to report.json when report.html is false', () => {
@@ -402,15 +426,6 @@ describe('junit.xml texts (16-REQ-08, 16-REQ-09)', () => {
     report.config = { ...report.config, report: { ...report.config.report, html: false } };
     expect(buildJunitXml(report)).toContain(
       'Details: report.json (key &quot;POST /api/orders&quot;)',
-    );
-  });
-
-  test('16-REQ-09 HARD limit and >999% as in the console table', () => {
-    const c = testCases(buildJunitXml(inputOf('console', 'failed-run.json'))).find(
-      (t) => t.name === 'GET /api/health',
-    );
-    expect(unescape(c?.body ?? '')).toContain(
-      'message="median 50 ms > limit 1 ms (>999%), 20 samples, thresholds file, HARD limit"',
     );
   });
 
@@ -424,28 +439,45 @@ describe('junit.xml texts (16-REQ-08, 16-REQ-09)', () => {
     const first = report.toolErrors[0] as Issue;
     expect(run.body).toContain(`<error type="${first.code}" message="`);
     const body = unescape(run.body);
-    expect(body).toContain(`${first.code}: ${first.message}\nhint: ${String(first.hint)}`);
+    expect(body).toContain(
+      `${first.code}: ${first.message}\nhint: ${String(first.hint)}\ndocs: https://`,
+    );
     expect(body).toContain('RUN_INCOMPLETE: The run was interrupted.');
     const suite = suiteHeads(xml)[0] ?? '';
     expect(attr(suite, 'errors')).toBe('1');
   });
 
-  test('16-REQ-08 run system-out: mode, tests and passes, verdict, exit code, at most 50 warnings', () => {
+  test('16-REQ-08 run system-out: mode, tests and passes, verdict, exit code, at most 50 entries', () => {
     const report = fullRun();
     report.passes = { planned: 3, completed: 3, failed: [] };
     report.warnings = Array.from({ length: JUNIT_MAX_WARNINGS + 3 }, (_, i) => ({
-      code: 'TESTS_FAILED',
+      code: `X_${String(i)}`,
       message: `warning ${String(i)}`,
     }));
     const xml = buildJunitXml(report);
     const out = unescape(testCases(xml)[0]?.body ?? '');
     expect(out).toContain('Mode: test (env qa)\n');
     expect(out).toContain('; passes 3/3\n');
-    expect(out).toContain('Evaluation: failed (exit code 2)\n');
-    expect(out).toContain(`TESTS_FAILED: warning ${String(JUNIT_MAX_WARNINGS - 1)}\n`);
+    expect(out).toContain('Exit code: 2\nRequires action:\nX_0: warning 0\n');
+    expect(out).toContain(`: warning ${String(JUNIT_MAX_WARNINGS - 1)}\n`);
     expect(out).not.toContain(`warning ${String(JUNIT_MAX_WARNINGS)}\n`);
     expect(out).toContain('… and 3 more warnings (see report.json)</system-out>');
     expect(xml).toContain('<property name="pw-perf.passes" value="3/3"/>');
+  });
+
+  test('16-REQ-08 16-REQ-13 the planned passes and the confirmation passes are separate numbers', () => {
+    const confirmed = inputOf('console', 'failed-run.json');
+    expect(confirmed.passes).toEqual({ planned: 1, completed: 3, failed: [] });
+    const xml = buildJunitXml(confirmed);
+    expect(xml).toContain('<property name="pw-perf.passes" value="1/1"/>');
+    expect(xml).toContain('<property name="pw-perf.confirmationPasses" value="2"/>');
+    expect(xml).toContain('; passes 1/1, confirmation passes 2\n');
+    // Pass 3 of a run with two confirmation passes failed.
+    confirmed.passes = { planned: 1, completed: 2, failed: [3] };
+    expect(buildJunitXml(confirmed)).toContain('; passes 1/1, confirmation passes 1\n');
+    const broken = inputOf('console', 'thresholds-mode.json');
+    broken.passes = { planned: 5, completed: 4, failed: [2] };
+    expect(buildJunitXml(broken)).toContain('; passes 4/5\n');
   });
 
   test('16-REQ-13 run properties from the report; empty text for null', () => {
@@ -462,6 +494,7 @@ describe('junit.xml texts (16-REQ-08, 16-REQ-09)', () => {
       'pw-perf.evaluation',
       'pw-perf.exitCode',
       'pw-perf.passes',
+      'pw-perf.confirmationPasses',
       'pw-perf.shards',
       'pw-perf.commit',
       'pw-perf.branch',
@@ -541,23 +574,58 @@ describe('junit.xml escaping and limits (16-REQ-10, 16-REQ-12)', () => {
 });
 
 describe('1.1.0 in junit.xml (16-REQ-21)', () => {
-  test('16-REQ-21 a nonSuccess failure has its type and the statuses; nonSuccess in the limits', () => {
+  test('16-REQ-21 a nonSuccess failure has its type and the statuses in plain language', () => {
     const xml = buildJunitXml(inputOf('run-report', 'valid', 'fast-failure.json'));
     expect(xml).toContain(
-      '<failure type="nonSuccess" message="nonSuccess 0.839 (1.000) &gt; limit 0.050 (+79 pp), 20 samples: 20 × 401, thresholds file">',
-    );
-    expect(xml).toContain(
-      'errors &lt;= 0.050, T 500 ms, apdex &gt;= 0.900, wilson &lt;= 0.100, nonSuccess &lt;= 0.050',
+      '<failure type="nonSuccess" message="100% of responses were 401 (6 of 6; was 0%, limit 5%)',
     );
   });
 
   test('16-REQ-21 system-out has the workload of a key with a source block and the cold start of a key', () => {
     const shift = buildJunitXml(inputOf('run-report', 'valid', 'workload-shift.json'));
-    expect(shift).toContain('workload: 40 → 6 samples (per pass 4.0 → 1.2)');
+    expect(shift).toContain('workload: called 1 time per pass instead of 4');
+    // The same number of calls: no line.
+    expect(buildJunitXml(inputOf('console', 'failed-run.json'))).not.toContain('workload:');
     const cold = buildJunitXml(inputOf('run-report', 'valid', 'cold.json'));
-    // Cold samples of 5 passes (08-REQ-41): the slowest of them.
-    expect(cold).toContain('cold start: slowest of 5 first calls 1840 ms, warm p50 120 ms');
+    // The cold sample of the main pass (08-REQ-41).
+    expect(cold).toContain('cold start: first call 1840 ms, warm p50 120 ms');
+    // One cold sample per shard (17-REQ-15): the slowest of them.
+    expect(buildJunitXml(inputOf('run-report', 'valid', 'merged.json'))).toContain(
+      'cold start: slowest of 2 first calls 1400 ms, warm p50 118 ms',
+    );
     // A cold sample kept in the statistics (too few samples) gives no line.
     expect(cold).not.toContain('first call 900 ms');
+  });
+
+  test('16-AC-11 a run with a 1.x file: THRESHOLDS_METHOD_OUTDATED first with its hint, also among 60 other warnings', () => {
+    const report = legacyReport();
+    const many: RunReport = {
+      ...report,
+      warnings: [
+        ...Array.from({ length: 60 }, (_, i) => ({
+          code: 'RUN_EXAMPLE',
+          message: `Other warning ${String(i)}.`,
+        })),
+        ...report.warnings,
+      ],
+    };
+    for (const r of [report, many]) {
+      const xml = buildJunitXml(r);
+      if (xmllint) expect(xsdErrors(xml)).toBeNull();
+      const run = testCases(xml)[0];
+      expect(run?.name).toBe('measurement run');
+      const lines = unescape(run?.body ?? '').split('\n');
+      const first = lines.findIndex((l) => /^[A-Z_]+: /u.test(l));
+      expect(lines[first]).toMatch(/^THRESHOLDS_METHOD_OUTDATED: Version 2\.0 learns/u);
+      expect(lines[first + 1]).toMatch(/^hint: Derive the thresholds again: /u);
+      expect(lines[first + 1]).toContain('docs/upgrading.md#from-1x-to-20');
+      expect(lines[first + 2]).toMatch(/^docs: .*#thresholds_method_outdated$/u);
+    }
+    const status = testCases(buildJunitXml(report)).find(
+      (c) => c.name === 'GET /api/orders?status',
+    );
+    expect(unescape(status?.body ?? '')).toContain(
+      'Usual: usually ≈500 ms (approximate, from the 1.x median limit 700 ms); detects a slowdown of ×',
+    );
   });
 });

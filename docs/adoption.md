@@ -10,7 +10,7 @@ for you.
 - [What the guided setup changes by itself](#what-the-guided-setup-changes-by-itself)
 - [Choosing the tests to measure](#choosing-the-tests-to-measure)
 - [Start without blocking builds](#start-without-blocking-builds)
-- [Threshold headroom](#threshold-headroom)
+- [Sensitivity](#sensitivity)
 - [Settings in test files win](#settings-in-test-files-win)
 - [Long polling, streaming and server-sent events](#long-polling-streaming-and-server-sent-events)
 - [Tests that create data](#tests-that-create-data)
@@ -24,9 +24,9 @@ for you.
 The package needs two things in your project:
 
 1. `playwright.config` is wrapped in `withPerf()`. Outside a measurement run this returns your
-   config object unchanged; inside one it switches to one worker, runs every test once per pass
-   (`repeatEach: 1`; the reporter runs your test command once per pass) and adds the package
-   reporter.
+   config object unchanged; inside one it runs every test once per pass (`repeatEach: 1`; the
+   reporter runs your test command once per pass), takes the number of workers of the thresholds
+   run ([Workers](cli.md#workers)) and adds the package reporter.
 2. The `test` object your browser tests use is wrapped in `withPerfFixtures()` (or the tests
    import the ready `test` from `playwright-performance-regression/test`). Outside a measurement
    run this only adds the `perf` fixture; Playwright's `page` and `context` are left alone.
@@ -130,8 +130,8 @@ your test command in it. Running `init` again changes nothing that is already se
 
 ## Choosing the tests to measure
 
-A measurement run executes every measured test several times in one worker, so it is much slower
-than your normal suite. `init` measures all tests by default; to measure a subset, tag a few representative tests with
+A thresholds run executes every measured test several times (passes), and a measurement run may
+repeat it up to twice to confirm a slowdown, so perf runs are slower than your normal suite. `init` measures all tests by default; to measure a subset, tag a few representative tests with
 `@perf` and set `run: { grep: '@perf' }` in `pw-perf.config.ts` (answering `@perf` in `init` does
 this); it applies only in perf mode, to the measured projects, so setup projects still run in
 full. You can also select projects with `--project` in the measurement command: setup and
@@ -139,34 +139,35 @@ teardown projects are never measured. Good candidates load the main
 pages and call the endpoints you care about; tests that mostly wait for timers or animations add
 time without useful samples.
 
-The number of samples per endpoint decides which checks run. For each endpoint key:
+What counts is how often each endpoint key is called in one pass:
 
 ```text
-samples = calls per test × tests that call it × repetitions
+calls per pass = calls per test × tests that call it
 ```
 
-| Check             | Minimum successful samples (default)               |
-| ----------------- | -------------------------------------------------- |
-| median            | 5                                                  |
-| error rate        | 5                                                  |
-| non-success share | 5 (all samples; an entry with `maxNonSuccessRate`) |
-| percentile (p95)  | 20                                                 |
-| apdex, slow share | 20 (and an entry with `t` in the thresholds file)  |
-| p99               | 100                                                |
+| Calls per pass | What it means                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1–2            | a rare key: a wide usual range, only big slowdowns are detected (from about ×2.4–×3)                       |
+| 3 or more      | a frequent key: a narrow usual range, smaller slowdowns are detected                                       |
+| 5 or more      | also needed for the error and failing-response checks, which judge the main pass of a measurement run only |
 
-Example: an endpoint called once by 2 tests with the default 5 passes has 10 samples, so the
-median and error-rate checks run and the p95 check is skipped. With 2 tests and
-`PW_PERF_PASSES=10` it reaches 20 samples and p95 is checked too. A key below a check's minimum is reported as "median
-only" or "not evaluated" instead of failing; see [FAQ](faq.md#why-do-most-keys-have-too-few-samples-or-are-evaluated-by-median-only).
+The time of every key is checked from its first sample: a slowdown fails the run only when it
+repeats in 3 of 3 passes, so a rare key is not failed by one slow call. To make an important endpoint
+more sensitive, measure more tests that call it. The HTML report shows "detects a slowdown of ×… or
+more" for each key; see
+[Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns)
+and [FAQ](faq.md#why-does-this-endpoint-detect-only-big-slowdowns).
 Since 1.1.0 the first sample of each key in each pass is cold (`measure.coldSamples: 1`): the
 cold samples are left out of the evaluated statistics when at least 5 warm samples remain, so a key
-called once per pass keeps all its samples, and a key called twice per pass is evaluated on the
-second calls ([Cold samples](thresholds.md#5-cold-samples-the-first-call-is-set-apart)).
+called up to 5 times per pass keeps all its samples
+([Cold samples](thresholds.md#5-cold-samples-the-first-call-is-set-apart)).
 
-Rough run time: `passes × (measured tests × average test time + setup)`: the setup projects and
-the steps of your test script run once per pass. With 20 tests of 6 s and 5 passes that is about
-10 minutes on one worker. A thresholds run uses 10 passes by default (`run.passes.thresholds`),
-so it takes about twice as long. The start banner of every run shows an estimate.
+Rough run time: `passes × (measured tests × average test time / workers + setup)`: the setup
+projects and the steps of your test script run once per pass. Both runs use your usual workers; a
+measurement run uses the number of workers of the thresholds run. With 20 tests of 6 s on 2
+workers a measurement run (1 pass) takes about 1 minute, up to about 3 with both confirmation
+passes. A thresholds run uses 5 passes by default (`run.passes.thresholds`), so it takes about 5
+minutes. The start banner of every run shows an estimate.
 
 ## Start without blocking builds
 
@@ -178,18 +179,19 @@ package, `gate.tolerance` (a number of keys or a share like `"5%"`) and
 `gate.defaultThresholds: 'warn'` soften the gate for good; a single key can be muted in the
 thresholds file (`gate: "warn"` with `note` and `until`, see [Thresholds](thresholds.md)).
 
-## Threshold headroom
+## Sensitivity
 
-Derived thresholds are the times of a thresholds run plus headroom. `thresholds.preset` sets the
-headroom of every rule at once:
+The package learns the usual range of every endpoint and step from the thresholds run.
+`thresholds.preset` sets how far outside it a time must be to count as a slowdown:
 
-| Preset   | Headroom of median and percentile limits | For                                                         |
-| -------- | ---------------------------------------- | ----------------------------------------------------------- |
-| `strict` | +25%, at least 50 ms                     | stable, dedicated environments; catches smaller regressions |
-| `normal` | +40%, at least 100 ms (default)          | a good start                                                |
-| `loose`  | +60%, at least 200 ms                    | shared or noisy environments; only clear regressions        |
+| Preset   | For                                                                                   |
+| -------- | ------------------------------------------------------------------------------------- |
+| `strict` | catches smaller slowdowns, but alarms more often; a stable environment only for tests |
+| `normal` | recommended to start with (default)                                                   |
+| `loose`  | only clear slowdowns, the fewest false alarms; shared, noisy environments             |
 
-Fields set in `checks.*.margin` win over the preset. See [Configuration](configuration.md).
+A changed preset applies to the time checks from the next measurement run, and to the error limits
+after the next thresholds run. See [Configuration](configuration.md).
 
 ## Settings in test files win
 
@@ -213,7 +215,9 @@ measured project.
 At the end of each test the collector waits up to `measure.pendingTimeoutMs` (2 s by default) for
 requests still in flight. A long poll or a streamed response that never ends uses that whole wait
 in every test and is then recorded as `PENDING`, which counts as an error by default, and the run
-warns with `COLLECTOR_REQUESTS_PENDING`. The default `measure.exclude` already skips the HTTP
+warns with `COLLECTOR_REQUESTS_PENDING`. An endpoint pending in at least half of its calls gets
+[`COLLECTOR_LONG_POLLING`](troubleshooting.md#collector_long_polling) in `PW_PERF_MODE=check`, test
+and thresholds runs. The default `measure.exclude` already skips the HTTP
 transports of socket.io, SockJS, SignalR and Blazor Server. Exclude your own such endpoints:
 
 ```ts
@@ -242,9 +246,14 @@ default) the run ends with `TESTS_FAILED_TOO_MANY` because the numbers cannot be
 
 ## Mocked routes
 
-Requests answered by `page.route()` with `route.fulfill()` never reach your backend, but the
-browser still reports them, so they appear as endpoint keys with near-zero times. Exclude their
-URLs with `measure.exclude`, or keep tests that rely on mocks out of the measured subset.
+Requests answered by `page.route()` with `route.fulfill()`, `routeFromHAR` or `route.fetch()`
+followed by `route.fulfill()` never reach your backend (or not only it), but the browser still
+reports them, so they appear as endpoint keys with near-zero times; a HAR replay in one test mixes
+with real calls of the same endpoint in other tests. `PW_PERF_MODE=check`, test and thresholds
+runs name such endpoints with
+[`COLLECTOR_RESPONSES_MOCKED`](troubleshooting.md#collector_responses_mocked) (Chromium and
+WebKit). Exclude their URLs with `measure.exclude`, or keep tests that rely on mocks out of the
+measured subset.
 
 ## Monorepos
 

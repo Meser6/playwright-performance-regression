@@ -1,11 +1,16 @@
 // Types of the evaluation (09, chapter 10).
-import type { SchemaIssue } from '../schema/index.ts';
+import type { WorkersCause } from './workers.ts';
+import type { LegacyEntryInfo, SchemaIssue } from '../schema/index.ts';
+import type { ConfirmationOptions, ShardTimeChecks } from './confirmation.ts';
 import type {
+  ConfirmationSummary,
+  EnvironmentFactor,
   EvaluationCounts,
   HostFingerprint,
   Issue,
   EvaluatedKey,
   Kind,
+  LegacyThresholds,
   RunReport,
   ThresholdFileInfo,
   ThresholdsFile,
@@ -16,7 +21,17 @@ import type {
  * gets the result. `path` is relative to configDir, with forward slashes.
  */
 export type LoadedThresholdsFile =
-  | { status: 'loaded'; kind: Kind; path: string; file: ThresholdsFile; migratedFrom?: number }
+  | {
+      status: 'loaded';
+      kind: Kind;
+      path: string;
+      file: ThresholdsFile;
+      migratedFrom?: number;
+      /** A 1.x file converted in memory (02-REQ-47, 02-REQ-49). */
+      legacy?: LegacyThresholds;
+      /** Rows of 10-REQ-31 per key of a 1.x file (in memory only). */
+      rows?: Readonly<Record<string, LegacyEntryInfo>>;
+    }
   | {
       status: 'missing';
       kind: Kind;
@@ -40,6 +55,8 @@ export interface RunSource {
   stepNormalization: string | null;
   /** measure.coldSamples of the run (08-REQ-41); undefined: not compared. */
   coldSamples?: number;
+  /** Shards of the run: 1 without shards, shards.total after a merge (17-REQ-30); default 1. */
+  shards?: number;
 }
 
 /** The source as seen by the thresholds file of one kind: its own fingerprint (09-REQ-31). */
@@ -60,6 +77,20 @@ export interface EvaluateOptions {
   passes?: number;
   /** Effective workers of the run (09-REQ-40); default 1. */
   workers?: number;
+  /** Why the workers may differ from the baseline (09-REQ-45, 01-REQ-44); default: no cause known. */
+  workersCause?: WorkersCause;
+  /**
+   * 09-REQ-49, 09-REQ-52: run.confirm and the passes used as confirmation (the extra passes of a
+   * test run, passes 2 and 3 of a thresholds run, 09-REQ-15).
+   */
+  confirmation: ConfirmationOptions;
+  /**
+   * 17-REQ-29: merge of a sharded test run — time checks and factors decided in the shards; split
+   * keys (checks of a rule in ≥ 2 shards) are evaluated again on the merged main pass.
+   */
+  shardTimeChecks?: ShardTimeChecks[];
+  /** Version of this package, for the docs link of THRESHOLDS_METHOD_OUTDATED (09-REQ-55). */
+  toolVersion?: string;
 }
 
 export type EvaluationStatus = RunReport['evaluation']['status'];
@@ -72,6 +103,10 @@ export interface Evaluation {
   status: EvaluationStatus;
   gateEnabled: boolean;
   counts: Record<Kind, EvaluationCounts>;
+  /** Environment factor of every evaluated pass per kind with a baseline (09-REQ-45). */
+  environment: EnvironmentFactor[];
+  /** 09-REQ-50. */
+  confirmation: ConfirmationSummary;
   perKey: Record<Kind, Record<string, EvaluatedKey>>;
   thresholdFiles: ThresholdFileInfo[];
   warnings: Issue[];

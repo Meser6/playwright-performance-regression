@@ -7,6 +7,206 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Work towards 2.0.0 (new comparison method); not released yet.
+
+### Added
+
+- **Per-key tolerance (groundwork).** The statistics core computes, per key and pass, the median
+  of the evaluated samples, and from the passes of a thresholds run a baseline per key: the center,
+  the spread of pass medians, the typical spread of frequent and rare keys, the tolerance and the
+  smallest slowdown each key can detect. A test run compares the median of a pass with this
+  baseline after an environment factor (the median slowdown of all keys, never below ×1), with the
+  new warnings `EVAL_ENVIRONMENT_SLOW` and `THRESHOLDS_LOW_SENSITIVITY`. Logarithms and
+  exponentials use the package's own implementation, so results are byte-identical on every
+  platform. The evaluation switches to this method together with the new thresholds file format.
+- **Baseline in the thresholds file (format 4).** A thresholds run writes per key a `baseline`
+  (center, pass medians, passes seen, samples, class, spread) and per file the `typicalSpread` of
+  frequent and rare keys; an entry without a baseline may set an absolute `maxMedian`. A test run
+  compares the median of its main pass with the baseline (the `median` check with its tolerance)
+  and reports the baseline of each key, the environment factor and the number of keys with a
+  baseline and with low sensitivity (run report format 6). The diff of a thresholds run shows the
+  usual time and range of each key. Files are kept unchanged when the new baseline lies within
+  the hysteresis of the old one.
+- **Confirmation in this run.** When a measurement run finds an endpoint or
+  step slower than usual, it runs the whole test command again (at most twice, with the same npm
+  script and its setup steps) and fails only on a slowdown seen in all 3 passes. Every time check
+  in the report has a `confirmation` (status, passes, observations) and the evaluation a summary
+  of the confirmation passes; the console names the confirmation pass that runs and its result.
+  New option `run.confirm` and variable `PW_PERF_CONFIRM=0|1` (off: one pass, a slowdown is a
+  warning); new codes `EVAL_NOT_CONFIRMED`, `EVAL_CONFIRMATION_OFF`,
+  `EVAL_CONFIRMATION_INCOMPLETE` (exit code 3) and `TESTS_FAILED_IN_CONFIRMATION`. In a sharded
+  run each shard confirms its own keys and the merge combines the results. A thresholds run shows
+  the same confirmation from its passes 2 and 3 for information.
+- **Workers from the baseline.** Perf mode no longer forces one worker. A measurement run and a
+  check use the number of workers of the thresholds run (`generated.workers` of the endpoints
+  file, else the steps file), capped at the CPU cores of the machine; without thresholds files the
+  workers of the Playwright config. Thresholds from 1.x give 1 worker. The start banner has a
+  `Workers` row that names where the number comes from, and the estimates divide by the workers.
+  New warning `EVAL_WORKERS_DIFFER` when a measurement run uses another number of workers than the
+  thresholds run, with a hint on the cause (`--workers`, fewer CPU cores, endpoints and steps
+  files from different runs, a change after `withPerf()`). The thresholds diff shows
+  `Workers: 3 → 6` when a thresholds run changes the number.
+- **Thresholds from 1.x keep working until you derive them again.** A thresholds file of 1.x
+  (format 1–3) is read and converted in memory: from the old median limit and its margin the
+  package reconstructs an approximate usual time per endpoint, compared with a wider tolerance
+  (about ×1.5 with the `normal` preset); locked and hand-written entries keep their median limit
+  as `maxMedian`. Every measurement run shows the new warning `THRESHOLDS_METHOD_OUTDATED` first
+  (console, last box, HTML verdict card, `junit.xml`) with the thresholds command and a link to
+  [docs/upgrading.md](docs/upgrading.md#from-1x-to-20). The first thresholds run writes format 4
+  and shows one `Migration from 1.x: …` line instead of a list of changes, with a collapsed table
+  in `thresholds-diff.md`; endpoints it did not see keep their approximate usual time until
+  `PW_PERF_PRUNE=1`. The run report has `thresholdFiles[].legacy`, `evaluation.counts.*.approximate`
+  and approximate baselines. A check names a 1.x file (`N entries (from 1.x: derive them
+again)`), and the setup wizard leaves 1.x files alone and adds a point about them to its
+  IMPORTANT box.
+- **Markdown summary for CI.** Every `test` and `thresholds` run writes `reports/pw-perf/summary.md`:
+  the verdict, the next step, what got slower, new endpoints, warnings that need action and what was
+  checked, with the sentences of the console; a thresholds run lists the changes of its files. On
+  GitHub Actions the run appends it to the job summary by itself (off with `report.jobSummary: false`
+  or `PW_PERF_JOB_SUMMARY=0`); with shards the merge job does. [CI](docs/ci.md#markdown-summary) has
+  recipes for one updated comment in a GitHub pull request or GitLab merge request, and the Azure
+  recipe shows it on the run page. A failed write is the warning `REPORT_SUMMARY_WRITE_FAILED`.
+- **Performance testing 101 for QA.** A new page,
+  [docs/performance-testing-101.md](docs/performance-testing-101.md), explains the method for
+  someone new to performance testing: the usual time of an endpoint, why a slowdown must repeat in
+  3 passes, why some endpoints detect only big slowdowns, the environment factor, how to read the
+  result and what to do when a run fails, with a glossary of the words of the output. When something
+  was slower than usual, the console prints a `Glossary:` link under the table, and `summary.md` and
+  the HTML report (verdict card, "What got slower", the `Confirmation:` and `Environment:` labels)
+  link to it; the key details of the report have "What is this?" links next to "Usual time", "How
+  this was decided" and an approximate usual time. `docs/configuration.md` links each internal
+  option to the section that explains it, and the FAQ points to the page.
+- **Troubleshooting by symptom.** [docs/troubleshooting.md](docs/troubleshooting.md) starts with
+  13 symptoms as a QA sees them ("The run is red (exit code 2)", "A slowdown was not confirmed",
+  "Everything got slower", "Tests fail only in a confirmation pass", "Nothing was measured", …),
+  each with what you see, why it happens, what to check and links to its codes. The code sections
+  follow in alphabetical order, with a `Symptom:` link back; their anchors, used by the `Docs:`
+  links, are unchanged. The FAQ and the 101 page link to the symptoms.
+- **Warnings for mocked responses and long polling.** Responses answered by `page.route()`
+  (`route.fulfill()`, `routeFromHAR`, `route.fetch()` followed by `route.fulfill()`) are recognised
+  by their browser timing (no request was sent; Chromium and WebKit) and named with
+  `COLLECTOR_RESPONSES_MOCKED`, with the number of mocked responses per endpoint, so a HAR replay
+  that mixes with real calls of the same endpoint shows up. An endpoint pending at the end of the
+  test in at least half of its calls gets `COLLECTOR_LONG_POLLING`. Both require action (exclude
+  the URL with `measure.exclude`), appear in `PW_PERF_MODE=check`, test and thresholds runs, and
+  change no result, entry or file format; troubleshooting has a new symptom "A mocked or
+  never-ending endpoint is measured".
+
+### Changed
+
+- **Calmer HTML report.** The verdict card uses the words of the console: the verdict, its reason, the
+  next step, and what was checked, confirmed and muted. Overview starts with "What got slower" (the
+  table of `summary.md`) and the new endpoints; rankings and the most expensive tests are collapsed
+  under "More from this run". The details of an endpoint or step show first "How this was decided",
+  every pass with its median and limit, and its usual time; numbers and charts are collapsed under
+  "Measurements". Key tables have the columns Median, Usual and Limit, and labels for approximate
+  usual times and limits from 1.x. Red now marks only what fails the run and orange only what
+  requires action. The KPI strip, violation cards, the "Muted keys" section, "Limit used" meters and
+  the "Closest to limit" ranking are gone. Run & config also shows the confirmation passes, the
+  environment per pass and where the number of workers comes from.
+- The run report stores only the hint `HINT_FAILED_TESTS` in `hints`; the other hints repeated what the
+  checks and the new descriptions say. Reports of earlier versions still open.
+- **BREAKING:** one mode of work. A measurement run has 1 pass and up to 2 confirmation passes;
+  `run.passes.test` is removed (`CONFIG_UNKNOWN_OPTION` with a hint) and `PW_PERF_PASSES` in a
+  measurement run is `MODE_INVALID_VALUE`. `run.passes.thresholds` defaults to 5 (was 10) and
+  must be at least 3. Workers are no longer a run condition (`RUN_CONDITIONS_CHANGED`).
+- The setup wizard no longer asks for the passes; its check runs a thresholds run with 3 passes and
+  a measurement run without confirmation, without the internal `PW_PERF_MIN_SAMPLES` (removed).
+- A check with several workers selects its tests through marker files in a temporary directory,
+  so the limit of `PW_PERF_MAX_TESTS` holds across workers and worker restarts.
+- **BREAKING:** the thresholds file format is 4: `median`, `percentile`, `p99`, `t`, `minApdex`
+  and `maxWilson` of an entry are gone. The run report format is 6: the checks `percentile`,
+  `p99`, `apdex` and `wilson`, the hard limit and its hint are gone; an older report is read and
+  marked as legacy. Files of format 1–3 are converted when read (see above).
+- `maxMedian` checks a key from one evaluated sample.
+- A slowdown of the `median` rule seen in one pass only (`run.confirm: false`) no longer fails the
+  run; `maxMedian` without confirmation needs `thresholds.method.minSamples` samples.
+- **Cold samples with several workers.** The cold sample of a key is the one that started first in
+  the pass, no longer the first result to arrive, and whether cold samples stay out of the
+  statistics is decided in each pass for the aggregate too. A key called up to 5 times per pass
+  keeps its first call in a thresholds run as in a measurement run, so both sides describe the
+  same samples.
+- A thresholds run leaves out of its baseline the samples that tests passing in pass 1 recorded in
+  a later pass where they failed (usually data not prepared for a repeat);
+  `THRESHOLDS_SOURCE_TESTS_FAILED` names these tests.
+- Thresholds files record the number of shards of the thresholds run (`generated.shards`); a
+  measurement split into another number of shards gets `EVAL_WORKERS_DIFFER`, and the thresholds
+  diff shows `Workers: 3 → 3 × 4 shards`.
+- **The console in plain language.** The summary of a measurement run says what changed instead of
+  rule names and statistics: `median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes)`
+  and `80% of responses were 401 (16 of 20; was 0%, limit 5%)`, whether it fails the run, and lines
+  `Checked:`, `Confirmation:` and `Environment:` instead of the counters table. `Next:` names the
+  endpoint and the likely cause, also when there is nothing to do. The HTML report (verdict card,
+  violations, key details) and `junit.xml` use the same sentences. The thresholds diff is one
+  sentence per file with the 10 biggest changes; `thresholds-diff.md` keeps every row.
+- **Warnings in two groups.** `Requires action` shows each warning with its hint and a `Docs:` link
+  to its section in `docs/troubleshooting.md` of the installed version; `Information` is one line
+  of codes in the console, with the full text in the report. Repeated warnings are one entry
+  (`COLLECTOR_REQUESTS_PENDING ×10, e.g.: …`). Configuration errors and the messages of the setup
+  wizard have the same link. The HTML report no longer says `PASSED WITH WARNINGS` for a run that
+  only has warnings: the verdict is the one of the console.
+- `junit.xml`: the property `pw-perf.passes` counts the planned passes (`1/1`, was `3/1` with
+  confirmation), and the new `pw-perf.confirmationPasses` the confirmation passes.
+- The workload comparison of a run with confirmation passes no longer divides by them.
+- `CONFIG_SLOW_MO` is information: the same `slowMo` in both runs gives no false alarms; it only
+  makes step timings less sensitive.
+- **BREAKING:** configuration options after the new method. The options of the removed rules and
+  margins (`checks.time.p99`, `checks.slowShare.apdex`, `checks.slowShare.wilson`, the `margin`,
+  `minSamples` and `enabled`/`limit` of `checks.time.percentile`, `thresholds.smallSampleN`,
+  `gate.hardLimitFactor`) are `CONFIG_UNKNOWN_OPTION` with a hint to
+  [docs/upgrading.md](docs/upgrading.md#removed-options-20); `CONFIG_PERCENTILE_IS_P99` is gone.
+  A run report of format 5 drops them from its config snapshot when read.
+- `thresholds.preset` sets the sensitivity: `strict`, `normal` and `loose` differ only in
+  `thresholds.method.z` (3.5 / 4 / 5) and the factor of the errors and nonSuccess margins (1.25 /
+  1.5 / 2). The values of the method are configurable internal options (`thresholds.method.*`,
+  `thresholds.hysteresis.spread` and others); setting one gives `CONFIG_INTERNAL_OPTION`.
+  `docs/configuration.md` lists them in an "Internals" appendix, and the generated config and the
+  setup wizard no longer show them; step 5 of the wizard is "Sensitivity".
+- The npm package no longer contains `CHANGELOG.md` (about 6% of the download). The whole file stays
+  on [GitHub](https://github.com/Meser6/playwright-performance-regression/blob/main/CHANGELOG.md);
+  the README links to it.
+- `docs/configuration.md` starts with "Basics": the 11 options teams change, in four groups (what
+  to measure, environments and endpoint names, sensitivity and confirmation, CI), each with an
+  example. Every option is still described under "Advanced reference", with the same anchors as
+  before, and the internal options stay in the "Internals" appendix. The schema marks the options of
+  "Basics" with the annotation `x-basics`; no behaviour changes.
+- README: "How it works" describes the new method in four steps (usual time from a thresholds run,
+  comparison of the median, confirmation in 3 passes), Quick start comes right after it, and
+  Install is four lines; the guided setup and the manual setup are described in
+  [docs/cli.md](docs/cli.md#manual-setup). A note at the top links
+  [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20). The screenshot is the new report layout, taken
+  by the demo script (`docs/img/report.png`).
+- The demo reports come from runs of the new method: `slow-endpoint.html` has a slowdown confirmed
+  in 3 of 3 passes and one not confirmed (probably chance), each with its decision trail; the demo
+  server starts in every pass with the example's `webServer` and slows one endpoint only in the main
+  pass. `examples/with-setup` calls `GET /api/products` and `GET api/api/prices` 6 times per pass.
+  The "Fast failures and workload changes" section of `docs/thresholds.md` and the 101 page show
+  these runs.
+- `docs/thresholds.md`, `docs/adoption.md` and `docs/faq.md` describe 2.0: an entry with its
+  `baseline` (usual time and noise) instead of limits with margins, `maxMedian` for locked and
+  hand-written entries, the environment file names `pw-perf-thresholds.<env>.json`, and the number
+  of calls per pass instead of the minimum samples of the removed rules. Golden test data has only
+  texts of the current code (no `--prune`, `--repeat`, `run.repeat` or `pw-perf-thresholds.api.*`
+  hints), so they cannot reach the documentation or the demo.
+- **Thresholds files are checked before the tests.** A measurement or thresholds run (also a shard)
+  reads and validates its thresholds files while Playwright loads the config; an invalid file or
+  one written by a newer package version (`SCHEMA_VERSION_TOO_NEW`, `SCHEMA_*`,
+  `THRESHOLDS_KIND_MISMATCH`) stops the run before the first test with `invalid thresholds file
+…; no test was run`, Playwright exit code 1 and no `outcome.json` (like a config error), instead
+  of after all passes with exit code 3. A missing file and a file from 1.x still run;
+  `PW_PERF_MODE=check` and the merge of shards report the file as before. The reporter uses the
+  files read before the tests, so each file is read once per run.
+- **A merge with a missing shard leaves out the warnings that the missing data causes.**
+  `THRESHOLDS_UNSEEN_ENTRIES`, `THRESHOLDS_WORKLOAD_SHIFT` and `THRESHOLDS_ENTRIES_NOT_EVALUATED`
+  only repeated that a shard was missing; the run still ends with `MERGE_SHARD_MISSING` and exit
+  code 3, whose message now says that these warnings are left out (the report data stays). The
+  hints of `MERGE_SHARD_MISSING` and `MERGE_NO_SHARD_FILES` name a shard job that stopped before its
+  tests, e.g. on an invalid thresholds file, as a cause of a missing shard file.
+
+### Fixed
+
+- HTML report: a step key in the table "What got slower" no longer wraps after every letter.
+
 ## [1.1.1] - 2026-11-28
 
 ### Changed

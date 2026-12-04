@@ -1,20 +1,24 @@
 // Evaluation of 1.1.0: the nonSuccess rule (09, chapter 5.5), the workload of a key (09,
 // chapter 7a) and coldSamples in THRESHOLDS_SOURCE_MISMATCH (09-REQ-04).
 import { describe, expect, test } from 'vitest';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate } from './evaluate-helpers.ts';
 import type { AggregateStats, ThresholdsEntry } from '../../../src/core/types/index.ts';
-import { aggregate, config, files, loaded, missing, options, SOURCE } from './evaluate-helpers.ts';
+import {
+  aggregate,
+  baseline,
+  config,
+  files,
+  loaded,
+  missing,
+  options,
+  SOURCE,
+} from './evaluate-helpers.ts';
 import type { AggregateSpec } from './evaluate-helpers.ts';
 import { generated } from './thresholds-helpers.ts';
 
 const KEY = 'GET /api/me';
 const ENTRY: ThresholdsEntry = {
-  t: 500,
-  median: 220,
-  percentile: 364,
-  p99: 492,
-  minApdex: 0.9,
-  maxWilson: 0.1,
+  baseline: baseline(150),
   maxErrorRate: 0.05,
   maxNonSuccessRate: 0.05,
 };
@@ -49,7 +53,6 @@ describe('rule nonSuccess (09-REQ-38, 09-REQ-39)', () => {
       limit: 0.05,
       passed: false,
       blocking: true,
-      hardLimitExceeded: false,
     });
     expect(key?.checks.find((c) => c.rule === 'errors')?.passed).toBe(true);
     expect(e.status).toBe('failed');
@@ -108,9 +111,13 @@ describe('rule nonSuccess (09-REQ-38, 09-REQ-39)', () => {
       'THRESHOLDS_ENTRY_NOT_TIMED',
     );
     // Mixed statuses, most samples first.
-    const mixed = run({ durations: [[3, 100]], other: 12, otherStatus: '403' });
+    const mixed = run({ errors: 3, other: 12, otherStatus: '403' });
     expect(mixed.warnings.find((w) => w.code === 'THRESHOLDS_ENTRY_NOT_TIMED')?.message).toContain(
-      `${KEY} (12 × 403, 3 × 200)`,
+      `${KEY} (12 × 403, 3 × 500)`,
+    );
+    // From 2.0.0 a key with an evaluated sample in the main pass is timed (09-REQ-39).
+    expect(codes(run({ durations: [[3, 100]], other: 12, otherStatus: '403' }))).not.toContain(
+      'THRESHOLDS_ENTRY_NOT_TIMED',
     );
   });
 });
@@ -118,7 +125,7 @@ describe('rule nonSuccess (09-REQ-38, 09-REQ-39)', () => {
 describe('workload (09-REQ-40, 09-REQ-41)', () => {
   const sourced: ThresholdsEntry = {
     ...ENTRY,
-    source: { count: 40, successCount: 40, passes: 10, share: 0.5 },
+    source: { count: 40, successCount: 40, passes: 10, share: 0.5, workers: 1 },
   };
 
   test('09-AC-40 12 samples in 5 passes vs 40 in 10: ×0.6, not shifted; 2 samples: ×0.1, shifted and warned', () => {

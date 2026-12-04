@@ -121,7 +121,7 @@ function aggregate(run, cfg, slowKey = null) {
     evaluatedPercentile: cfg.checks.time.percentile.level,
     rawUrls: false,
     coldSamples: cfg.measure.coldSamples,
-    minSamples: cfg.checks.time.median.minSamples,
+    minSamples: cfg.thresholds.method.minSamples,
   });
   const entries =
     slowKey === null
@@ -173,6 +173,8 @@ function reportOf(run, resolved, aggregates, thresholds, mode) {
     startedAt: run.report.startedAt,
     passes: run.passes,
     workers: run.report.runConditions.workers,
+    // The campaign runs had no confirmation passes: the main pass decides (09-REQ-52).
+    confirmation: { enabled: false, passes: [] },
   });
   const report = buildRunReport({
     meta: run.report,

@@ -9,6 +9,7 @@
       <property name="pw-perf.evaluation" value="failed"/>
       <property name="pw-perf.exitCode" value="2"/>
       <property name="pw-perf.passes" value="1/1"/>
+      <property name="pw-perf.confirmationPasses" value="0"/>
       <property name="pw-perf.shards" value="0"/>
       <property name="pw-perf.commit" value="abc123"/>
       <property name="pw-perf.branch" value="main"/>
@@ -17,9 +18,14 @@
     <testcase classname="pw-perf.run" name="measurement run" time="0">
       <system-out>Mode: test (env qa)
 Tests: 3 passed, 0 failed, 0 flaky, 0 skipped; passes 1/1
-Evaluation: failed (exit code 2)
-Warnings: 1
-THRESHOLDS_MUTED: 1 key is muted.</system-out>
+FAILED 1 endpoint with failing responses
+Checked: 2 endpoints: 1 checked against its limits only, 1 new with the default limit 2000 ms.
+Confirmation: not needed: nothing was slower than usual in the main pass.
+Exit code: 2
+Information:
+THRESHOLDS_MUTED: 1 key is muted; its slowdowns do not fail the run.
+hint: Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#thresholds_muted</system-out>
     </testcase>
   </testsuite>
   <testsuite name="pw-perf endpoints" tests="2" failures="1" errors="0" skipped="0" time="0.180" timestamp="2026-11-18T10:00:00.000Z">
@@ -27,9 +33,7 @@ THRESHOLDS_MUTED: 1 key is muted.</system-out>
       <system-out>muted until 2026-12-31: Known slow</system-out>
     </testcase>
     <testcase classname="pw-perf.endpoints" name="POST /api/orders" time="0">
-      <failure type="errors" message="errors 0.600 (1.000) &gt; limit 0.010 (+59 pp), 5 samples, default thresholds">errors 0.600 (1.000) &gt; limit 0.010 (+59 pp), 5 samples, default thresholds (blocking)
-Limits: median 900 ms, p95 1400 ms, p99 2100 ms, errors &lt;= 0.050
-Samples: 5, errors 5
+      <failure type="errors" message="100% of responses were errors (5 × network error; 5 of 5; limit 1%)">100% of responses were errors (5 × network error; 5 of 5; limit 1%) (fails the run)
 Details: report.html (key &quot;POST /api/orders&quot;)</failure>
     </testcase>
   </testsuite>

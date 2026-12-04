@@ -7,6 +7,7 @@ import { COLD_WARN_RATIO, REQUEST_KEY_PREFIX } from '../types/index.ts';
 import type {
   AggregateStats,
   Issue,
+  Kind,
   RawApiRequestSample,
   RunReport,
   SlowSample,
@@ -14,6 +15,7 @@ import type {
 } from '../types/index.ts';
 import { compileStatusMatcher, requestStatusLabel } from './classification.ts';
 import { sampleId } from './identity.ts';
+import { isRoutedSample } from './traffic.ts';
 import type {
   EnrichedRequestSample,
   EnrichedStepSample,
@@ -22,6 +24,7 @@ import type {
 } from './identity.ts';
 import { histogram } from './histogram.ts';
 import { percentile, percentileNames } from './percentile.ts';
+import type { KeyPasses, PassData } from './baseline.ts';
 import { BottomK } from './sampling.ts';
 import { TestBreakdownBuilder } from './test-breakdown.ts';
 import type { TestBreakdownStats } from './test-breakdown.ts';
@@ -44,7 +47,7 @@ export interface AggregatorOptions {
   rawUrls: boolean;
   /** measure.coldSamples (08-REQ-41); default 0: no cold samples. */
   coldSamples?: number;
-  /** checks.time.median.minSamples, for the exclusion of cold samples (08-REQ-42); default 5. */
+  /** thresholds.method.minSamples, for the exclusion of cold samples (08-REQ-42); default 5. */
   minSamples?: number;
 }
 
@@ -69,6 +72,63 @@ export interface Aggregates {
    * instead of violatedKeys, which buildRunReport adds from the evaluation.
    */
   testBreakdown: TestBreakdownStats;
+  /**
+   * Per-pass data of every key with timed samples (08-REQ-48) and its pooled evaluated samples
+   * for the baseline (08-REQ-50). The run report has the per-pass data as `perPass` of each
+   * aggregate (02-REQ-44).
+   */
+  passes: Record<Kind, Record<string, KeyPasses>>;
+  /**
+   * Endpoint keys with responses answered by a route (05-REQ-41) and their number; outside the
+   * run report (09-REQ-66).
+   */
+  routed: Record<string, number>;
+}
+
+/** Kind of an input segment (08-REQ-48): a planned pass or a confirmation pass of a test run (D-59). */
+export type SegmentKind = 'pass' | 'confirmation';
+
+/** Per-pass data of a closed pass by kind and key (09, chapter 10: PassTable). */
+export type PassKeys = Record<'api' | 'step', Record<string, PassData>>;
+
+/** A test that passed in the main pass and failed in a confirmation pass (09-REQ-51). */
+export interface ConfirmationFailedTest {
+  project: string;
+  file: string;
+  title: string;
+}
+
+/** A timed sample of a confirmation pass, kept until the pass is closed (08-REQ-58). */
+interface ConfirmationSample {
+  kind: 'api' | 'step';
+  key: string;
+  /** Index of the test identity in the confirmation tests of the pass. */
+  test: number;
+  tenths: number;
+  /** Start time and identity, for the choice of cold samples (08-REQ-41). */
+  startedAt: number;
+  resultId: string;
+  ordinal: number;
+}
+
+/**
+ * A timed sample of a later pass of a thresholds run, kept until the pass is closed: its test
+ * decides whether it belongs to the evaluated samples of the pass (08-REQ-48, 08-D-30).
+ */
+interface LaterPassSample {
+  state: KeyState;
+  test: TestMeta;
+  result: number;
+  ordinal: number;
+  startedAt: number;
+}
+
+/** Order of cold-sample candidates: earliest start first, ties by sampleId (08-REQ-41). */
+function compareStart(
+  a: { startedAt: number; id: () => string },
+  b: { startedAt: number; id: () => string },
+): number {
+  return a.startedAt - b.startedAt || compareText(a.id(), b.id());
 }
 
 /** Number of slowest samples and top tests per key (08-REQ-18, 08-REQ-33). */
@@ -137,6 +197,10 @@ function compareTopTests(a: TopTest, b: TopTest): number {
 }
 
 interface TimedSample {
+  /** Pass of the sample (08-REQ-48). */
+  pass: number;
+  /** Input segment of the sample (08-REQ-41). */
+  segment: number;
   test: TestMeta;
   ordinal: number;
   time: { duration: number; ttfb: number | null; startedAt: number; url?: string };
@@ -148,16 +212,29 @@ class KeyState {
   successCount = 0;
   /** Timed samples seen, cold ones included (08-REQ-41). */
   timed = 0;
-  /** The first measure.coldSamples timed samples, in input order (08-REQ-41), per segment. */
+  /** Timed samples seen per pass, cold ones included (08-REQ-48). */
+  readonly timedByPass = new Map<number, number>();
+  /**
+   * Cold samples (08-REQ-41): per segment the measure.coldSamples timed samples with the earliest
+   * start; the candidates of the current segment are cold[coldFrom…], earliest first.
+   */
   readonly cold: TimedSample[] = [];
-  /** Segment of the last cold sample and the cold samples taken in it (17-REQ-15). */
+  /** Segment of the current candidates and their first index in cold (17-REQ-15). */
   coldSegment = 0;
-  coldInSegment = 0;
+  coldFrom = 0;
+  /**
+   * Thresholds run (08-REQ-48, 08-D-30): per segment of a later pass with samples of tests that
+   * passed in pass 1 and failed there, the number of such samples and the cold samples of the
+   * pass data chosen without them (ids `pass:result:ordinal`).
+   */
+  readonly laterPass = new Map<number, { pass: number; excluded: number; cold: string[] }>();
   /** Endpoints: samples with an HTTP status outside successStatuses (08-REQ-46). */
   nonSuccessCount = 0;
   /** Endpoints: timed non-success samples per HTTP status (08-REQ-47). */
   readonly failed = new Map<number, { count: number; sample: BottomK }>();
   errorCount = 0;
+  /** Endpoints: responses answered by a route (05-REQ-41, 09-REQ-66). */
+  routed = 0;
   fromFailedTests = 0;
   browser = 0;
   node = 0;
@@ -209,11 +286,37 @@ class KeyState {
   }
 }
 
+/** Records the outcome of a test result: the last attempt of each repetition counts (08-REQ-07). */
+function recordOutcome(map: Map<string, Map<number, [number, boolean]>>, meta: TestMeta): void {
+  let repetitions = map.get(meta.identity);
+  if (repetitions === undefined) {
+    repetitions = new Map();
+    map.set(meta.identity, repetitions);
+  }
+  const last = repetitions.get(meta.repeatEachIndex);
+  if (last === undefined || meta.retry >= last[0]) {
+    repetitions.set(meta.repeatEachIndex, [meta.retry, meta.failed]);
+  }
+}
+
+/** A test failed in a pass when the last attempt of one of its repetitions failed. */
+function anyFailed(repetitions: Map<number, [number, boolean]>): boolean {
+  for (const [, failed] of repetitions.values()) if (failed) return true;
+  return false;
+}
+
+/** perPass element of a confirmation pass from its evaluated samples in tenths (08-REQ-48). */
+function confirmationPassData(pass: number, tenths: readonly number[]): PassData | null {
+  if (tenths.length === 0) return null;
+  const sorted = [...tenths].sort((a, b) => a - b).map((t) => t / 10);
+  const median = percentile(sorted, 50);
+  return median === null ? null : { pass, n: sorted.length, median: roundMs(median) };
+}
+
 /**
  * Aggregates the samples of one run per key (08). The result of finalize() does not depend on
- * the order of addRequest() calls (08-REQ-26), except for the choice of cold samples, which are
- * the first timed samples of a key in input order (08-REQ-41). Not thread-safe; finalize() may be
- * called once.
+ * the order of addRequest() calls within a segment (08-REQ-26); cold samples are those with the
+ * earliest start (08-REQ-41). Not thread-safe; finalize() may be called once.
  */
 export class Aggregator {
   private readonly opts: AggregatorOptions;
@@ -237,6 +340,43 @@ export class Aggregator {
   private finalized = false;
   /** Input segment: every shard of a merge starts one, so its first samples are cold (17-REQ-15). */
   private segment = 0;
+  /** Pass of the samples being added (08-REQ-48); the first segment is pass 1. */
+  private pass = 1;
+  /** Per-pass data of the keys, filled by finalize() (08-REQ-48). */
+  private readonly passes: Aggregates['passes'] = { api: {}, step: {} };
+  /** Kind of the current segment (08-REQ-48). */
+  private segmentKind: SegmentKind = 'pass';
+  /** The current segment was closed by closeSegment() (08-REQ-48). */
+  private segmentClosed = false;
+  /**
+   * Final outcome per test of the main pass of the current shard: identity → repetition → [retry,
+   * failed] of the last attempt seen (09-REQ-51). A test passed when no repetition failed.
+   */
+  private mainOutcome = new Map<string, Map<number, [number, boolean]>>();
+  /** The same for the open confirmation pass. */
+  private confirmationOutcome = new Map<string, Map<number, [number, boolean]>>();
+  /** Tests of the open confirmation pass: identity → index, and their references. */
+  private readonly confirmationTests = new Map<string, number>();
+  private readonly confirmationRefs: ConfirmationFailedTest[] = [];
+  private confirmationSamples: ConfirmationSample[] = [];
+  /**
+   * Evaluated samples of the closed confirmation passes, pass → kind → key → tenths; several
+   * shards add to the same pass (17-REQ-29).
+   */
+  private readonly confirmationData = new Map<
+    number,
+    Record<'api' | 'step', Map<string, number[]>>
+  >();
+  /** Tests passed in the main pass and failed in a confirmation pass, per pass (09-REQ-51). */
+  private readonly confirmationFailed = new Map<number, ConfirmationFailedTest[]>();
+  /** Thresholds run: outcomes and failed tests of the open later pass (08-REQ-48, 08-D-30). */
+  private laterOutcome = new Map<string, Map<number, [number, boolean]>>();
+  private readonly laterRefs = new Map<string, ConfirmationFailedTest>();
+  private laterSamples: LaterPassSample[] = [];
+  /** Tests passed in pass 1 and failed in a later pass of a thresholds run (10-REQ-15). */
+  private readonly laterFailed = new Map<string, ConfirmationFailedTest>();
+  /** Test results whose samples are left out of the per-pass data (08-REQ-48, 08-D-30), `pass:result`. */
+  private readonly excludedResults = new Set<string>();
 
   constructor(opts: AggregatorOptions) {
     this.opts = opts;
@@ -250,10 +390,96 @@ export class Aggregator {
    * again from zero, as each pass (a new Playwright process, with webServer a new start of the
    * application) and each shard machine starts the application again. The caller starts one
    * before every pass after the first and before every shard; without it the whole input is one
-   * segment.
+   * segment. Closes the previous segment (closeSegment()).
+   *
+   * `pass` is the number of the pass whose data follows (08-REQ-48): the next pass when omitted
+   * (a pass boundary replayed from a pass or shard file), 1 at the start of a shard. A
+   * `confirmation` segment (D-59) feeds only the per-pass data, without the samples of tests that
+   * passed in the main pass and failed in this one (08-REQ-48, 09-REQ-51, 09-REQ-54).
    */
-  startSegment(): void {
+  newSegment(pass?: number, kind: SegmentKind = 'pass'): void {
+    this.closeSegment();
     this.segment += 1;
+    this.pass = pass ?? this.pass + 1;
+    this.segmentKind = kind;
+    this.segmentClosed = false;
+    // Every shard starts with its own main pass (17-REQ-29).
+    if (kind === 'pass' && this.pass === 1) this.mainOutcome = new Map();
+  }
+
+  /**
+   * Closes the current segment without starting another (08-REQ-48): pass 1 of a test run before
+   * the decision on confirmation passes. A confirmation pass leaves only its per-pass data.
+   */
+  closeSegment(): void {
+    if (this.segmentClosed) return;
+    this.segmentClosed = true;
+    if (this.segmentKind === 'confirmation') this.closeConfirmation();
+    else if (this.pass > 1) this.closeLaterPass();
+  }
+
+  /** A later pass of a thresholds run: a planned pass after pass 1 (08-REQ-48). */
+  private get inLaterPass(): boolean {
+    return this.segmentKind === 'pass' && this.pass > 1;
+  }
+
+  /** The kind of the current segment and its pass (08-REQ-48). */
+  get currentSegment(): { pass: number; kind: SegmentKind } {
+    return { pass: this.pass, kind: this.segmentKind };
+  }
+
+  /**
+   * perPass elements of a pass by kind and key (08-REQ-48, 09-REQ-49): a closed confirmation pass
+   * or a planned pass of the input so far. Keys without an evaluated sample in the pass are left
+   * out.
+   */
+  passData(pass: number): PassKeys {
+    const out: PassKeys = { api: {}, step: {} };
+    const confirmation = this.confirmationData.get(pass);
+    if (confirmation !== undefined) {
+      for (const kind of ['api', 'step'] as const) {
+        for (const [key, tenths] of [...confirmation[kind]].sort((a, b) =>
+          compareText(a[0], b[0]),
+        )) {
+          const data = confirmationPassData(pass, tenths);
+          if (data !== null) out[kind][key] = data;
+        }
+      }
+      return out;
+    }
+    for (const [states, kind] of [
+      [this.endpoints, 'api'],
+      [this.steps, 'step'],
+    ] as const) {
+      for (const key of [...states.keys()].sort(compareText)) {
+        const state = states.get(key);
+        if (state === undefined || state.timed === 0) continue;
+        const data = this.keyPasses(state).perPass.find((p) => p.pass === pass);
+        if (data !== undefined) out[kind][key] = { ...data };
+      }
+    }
+    return out;
+  }
+
+  /** Tests that passed in the main pass and failed in confirmation pass `pass` (09-REQ-51). */
+  failedInConfirmation(pass: number): ConfirmationFailedTest[] {
+    return (this.confirmationFailed.get(pass) ?? []).map((t) => ({ ...t }));
+  }
+
+  /**
+   * Tests that passed in pass 1 of a thresholds run and failed in a later pass: their samples of
+   * those passes are left out of the per-pass data (08-REQ-48, 10-REQ-15). Sorted by file, title
+   * and project.
+   */
+  failedInLaterPasses(): ConfirmationFailedTest[] {
+    return [...this.laterFailed.values()]
+      .map((t) => ({ ...t }))
+      .sort(
+        (a, b) =>
+          compareText(a.file, b.file) ||
+          compareText(a.title, b.title) ||
+          compareText(a.project, b.project),
+      );
   }
 
   /**
@@ -269,6 +495,26 @@ export class Aggregator {
     browserName: string | null,
   ): void {
     if (!this.accept(sample.test)) return;
+    if (this.segmentKind === 'confirmation') {
+      const statusLabel = requestStatusLabel(sample);
+      const successful = typeof sample.status === 'number' && this.isSuccess(statusLabel);
+      const usable =
+        successful &&
+        (sample.timeSource === 'browser' || sample.apiCall === true) &&
+        !sample.fromServiceWorker &&
+        sample.duration !== null;
+      if (usable && sample.duration !== null) {
+        this.addConfirmation(
+          'api',
+          key,
+          sample.test,
+          sample.ordinal,
+          sample.duration,
+          sample.startTime,
+        );
+      }
+      return;
+    }
     if (browserName !== null) this.browsers.add(browserName);
     if (origin !== null) {
       const entry = this.origins.get(origin);
@@ -287,6 +533,7 @@ export class Aggregator {
     state.countSample(statusLabel, sample.test, isError);
     if (sample.timeSource === 'node') state.node += 1;
     else state.browser += 1;
+    if (isRoutedSample(sample)) state.routed += 1;
 
     // FAILED and PENDING are never successful (08-REQ-01).
     const successful = typeof sample.status === 'number' && this.isSuccess(statusLabel);
@@ -333,6 +580,19 @@ export class Aggregator {
    */
   addStep(sample: EnrichedStepSample): void {
     if (!this.accept(sample.test)) return;
+    if (this.segmentKind === 'confirmation') {
+      if (sample.outcome === 'ok' && sample.duration !== null && sample.endTime !== null) {
+        this.addConfirmation(
+          'step',
+          sample.key,
+          sample.test,
+          sample.ordinal,
+          sample.duration,
+          Math.round(sample.endTime - sample.duration),
+        );
+      }
+      return;
+    }
     const state = this.state(this.steps, 'step', sample.key);
     const failedError = sample.outcome !== 'ok' && sample.test.failed;
     state.countSample(sample.outcome, sample.test, sample.outcome !== 'ok' && !failedError);
@@ -362,16 +622,43 @@ export class Aggregator {
   endResult(meta: TestMeta): void {
     if (this.finalized) throw new Error('Aggregator: endResult() after finalize().');
     if (!this.opts.measuredProjects.has(meta.project)) return;
+    if (this.segmentKind === 'confirmation') {
+      this.confirmationTest(meta);
+      recordOutcome(this.confirmationOutcome, meta);
+      return;
+    }
+    if (this.pass === 1) recordOutcome(this.mainOutcome, meta);
+    else if (this.inLaterPass) {
+      recordOutcome(this.laterOutcome, meta);
+      if (meta.failed && !this.laterRefs.has(meta.identity)) {
+        this.laterRefs.set(meta.identity, {
+          project: meta.project,
+          file: meta.file,
+          title: meta.title,
+        });
+      }
+    }
     this.testBreakdown.endResult(meta);
   }
 
   /** Builds the aggregates; may be called once. */
   finalize(): Aggregates {
     if (this.finalized) throw new Error('Aggregator.finalize() may be called once.');
+    this.closeSegment();
     this.finalized = true;
+    const endpoints = this.build(this.endpoints);
+    const steps = this.buildSteps();
+    this.addConfirmationPasses(endpoints, steps);
     return {
-      endpoints: this.build(this.endpoints),
-      steps: this.buildSteps(),
+      endpoints,
+      steps,
+      passes: this.passes,
+      routed: Object.fromEntries(
+        [...this.endpoints.keys()].sort(compareText).flatMap((key) => {
+          const routed = this.endpoints.get(key)?.routed ?? 0;
+          return routed > 0 ? [[key, routed] as const] : [];
+        }),
+      ),
       origins: [...this.origins.keys()].sort(compareText).map((origin) => {
         const entry = this.origins.get(origin) ?? { label: '', requestCount: 0 };
         return { origin, label: entry.label, requestCount: entry.requestCount };
@@ -379,6 +666,184 @@ export class Aggregator {
       issues: this.issues(),
       testBreakdown: this.testBreakdown.build(),
     };
+  }
+
+  /** Index of the test of a confirmation sample; the reference is kept for the warning (09-REQ-51). */
+  private confirmationTest(test: TestMeta): number {
+    let index = this.confirmationTests.get(test.identity);
+    if (index === undefined) {
+      index = this.confirmationRefs.length;
+      this.confirmationTests.set(test.identity, index);
+      this.confirmationRefs.push({ project: test.project, file: test.file, title: test.title });
+    }
+    return index;
+  }
+
+  /** A timed sample of a confirmation pass, kept until the pass is closed (08-REQ-58). */
+  private addConfirmation(
+    kind: 'api' | 'step',
+    key: string,
+    test: TestMeta,
+    ordinal: number,
+    duration: number,
+    startedAt: number,
+  ): void {
+    this.confirmationSamples.push({
+      kind,
+      key,
+      test: this.confirmationTest(test),
+      tenths: toTenths(duration),
+      startedAt,
+      resultId: test.resultId,
+      ordinal,
+    });
+  }
+
+  /**
+   * Closes a later pass of a thresholds run (08-REQ-48, 08-D-30): the samples of tests that passed
+   * in pass 1 and failed in this pass leave the per-pass data (not the aggregate), and the cold
+   * samples of the pass data are chosen from the samples that are left (08-REQ-41).
+   */
+  private closeLaterPass(): void {
+    const failed = new Set<string>();
+    for (const [identity, here] of this.laterOutcome) {
+      const main = this.mainOutcome.get(identity);
+      if (main === undefined || !anyFailed(here) || anyFailed(main)) continue;
+      failed.add(identity);
+      const ref = this.laterRefs.get(identity);
+      if (ref !== undefined && !this.laterFailed.has(identity)) this.laterFailed.set(identity, ref);
+    }
+    if (failed.size > 0) {
+      const byKey = new Map<KeyState, { kept: LaterPassSample[]; excluded: number }>();
+      for (const sample of this.laterSamples) {
+        let entry = byKey.get(sample.state);
+        if (entry === undefined) {
+          entry = { kept: [], excluded: 0 };
+          byKey.set(sample.state, entry);
+        }
+        if (failed.has(sample.test.identity)) {
+          entry.excluded += 1;
+          this.excludedResults.add(`${String(this.pass)}:${String(sample.result)}`);
+        } else {
+          entry.kept.push(sample);
+        }
+      }
+      const coldSamples = this.opts.coldSamples ?? 0;
+      for (const [state, { kept, excluded }] of byKey) {
+        if (excluded === 0) continue;
+        const withId = kept.map((s) => ({
+          startedAt: s.startedAt,
+          key: `${String(this.pass)}:${String(s.result)}:${String(s.ordinal)}`,
+          id: () => sampleId(s.test.resultId, state.kind, s.ordinal),
+        }));
+        const cold = withId
+          .sort(compareStart)
+          .slice(0, coldSamples)
+          .map((s) => s.key);
+        state.laterPass.set(this.segment, { pass: this.pass, excluded, cold });
+      }
+    }
+    this.laterOutcome = new Map();
+    this.laterRefs.clear();
+    this.laterSamples = [];
+  }
+
+  /**
+   * Closes a confirmation pass (08-REQ-48): drops the samples of tests that passed in the main
+   * pass and failed in this one (09-REQ-51), then the cold samples of the pass when enough warm
+   * ones are left (08-REQ-42, on the samples that are left); keeps the evaluated samples per key.
+   */
+  private closeConfirmation(): void {
+    const failedHere = new Set<number>();
+    const failedTests: ConfirmationFailedTest[] = [];
+    for (const [identity, index] of this.confirmationTests) {
+      const here = this.confirmationOutcome.get(identity);
+      const main = this.mainOutcome.get(identity);
+      if (here === undefined || main === undefined) continue;
+      if (anyFailed(here) && !anyFailed(main)) {
+        failedHere.add(index);
+        const ref = this.confirmationRefs[index];
+        if (ref !== undefined) failedTests.push(ref);
+      }
+    }
+    const byKey = new Map<
+      string,
+      { kind: 'api' | 'step'; key: string; samples: ConfirmationSample[] }
+    >();
+    for (const sample of this.confirmationSamples) {
+      if (failedHere.has(sample.test)) continue;
+      const id = `${sample.kind}\u0000${sample.key}`;
+      let entry = byKey.get(id);
+      if (entry === undefined) {
+        entry = { kind: sample.kind, key: sample.key, samples: [] };
+        byKey.set(id, entry);
+      }
+      entry.samples.push(sample);
+    }
+    let data = this.confirmationData.get(this.pass);
+    if (data === undefined) {
+      data = { api: new Map(), step: new Map() };
+      this.confirmationData.set(this.pass, data);
+    }
+    const coldSamples = this.opts.coldSamples ?? 0;
+    const minSamples = this.opts.minSamples ?? 5;
+    for (const { kind, key, samples } of byKey.values()) {
+      // The samples with the earliest start are cold (08-REQ-41), as in the other passes.
+      const sampleKind: SampleKind = kind === 'api' ? 'request' : 'step';
+      const ordered = samples
+        .map((s) => ({
+          startedAt: s.startedAt,
+          tenths: s.tenths,
+          id: () => sampleId(s.resultId, sampleKind, s.ordinal),
+        }))
+        .sort(compareStart);
+      const cold = Math.min(coldSamples, ordered.length);
+      const kept = ordered.length - cold >= minSamples ? ordered.slice(cold) : ordered;
+      const list = data[kind].get(key) ?? [];
+      list.push(...kept.map((s) => s.tenths));
+      data[kind].set(key, list);
+    }
+    const previous = this.confirmationFailed.get(this.pass) ?? [];
+    this.confirmationFailed.set(
+      this.pass,
+      [...previous, ...failedTests].sort(
+        (a, b) =>
+          compareText(a.file, b.file) ||
+          compareText(a.title, b.title) ||
+          compareText(a.project, b.project),
+      ),
+    );
+    this.confirmationSamples = [];
+    this.confirmationTests.clear();
+    this.confirmationRefs.length = 0;
+    this.confirmationOutcome = new Map();
+  }
+
+  /**
+   * Adds the per-pass data of the confirmation passes to the aggregates of the keys (08-REQ-48);
+   * a key seen only in a confirmation pass has no aggregate and is left out (09-REQ-54).
+   */
+  private addConfirmationPasses(
+    endpoints: Record<string, AggregateStats>,
+    steps: Record<string, StepAggregateStats>,
+  ): void {
+    for (const pass of [...this.confirmationData.keys()].sort((a, b) => a - b)) {
+      const data = this.passData(pass);
+      for (const [kind, aggregates] of [
+        ['api', endpoints],
+        ['step', steps],
+      ] as const) {
+        for (const [key, element] of Object.entries(data[kind])) {
+          const aggregate = Object.hasOwn(aggregates, key) ? aggregates[key] : undefined;
+          if (aggregate === undefined) continue;
+          aggregate.perPass = [...aggregate.perPass, element].sort((a, b) => a.pass - b.pass);
+          const passes = this.passes[kind][key];
+          if (passes !== undefined) {
+            passes.perPass = [...passes.perPass, element].sort((a, b) => a.pass - b.pass);
+          }
+        }
+      }
+    }
   }
 
   /** False for samples of projects that are not measured (08-REQ-31). */
@@ -414,18 +879,52 @@ export class Aggregator {
     time: TimedSample['time'],
   ): void {
     state.timed += 1;
-    // The first timed samples of the key in each segment wait until finalize() decides on them
-    // (08-REQ-42, 17-REQ-15).
-    if (state.coldSegment !== this.segment) {
-      state.coldSegment = this.segment;
-      state.coldInSegment = 0;
+    state.timedByPass.set(this.pass, (state.timedByPass.get(this.pass) ?? 0) + 1);
+    if (this.inLaterPass) {
+      this.laterSamples.push({
+        state,
+        test,
+        result: this.resultIndexOf(test.resultId),
+        ordinal,
+        startedAt: time.startedAt,
+      });
     }
-    if (state.coldInSegment < (this.opts.coldSamples ?? 0)) {
-      state.coldInSegment += 1;
-      state.cold.push({ test, ordinal, time });
+    const coldSamples = this.opts.coldSamples ?? 0;
+    if (coldSamples === 0) {
+      this.addWarm(state, key, test, ordinal, time, this.pass);
       return;
     }
-    this.addWarm(state, key, test, ordinal, time);
+    // The timed samples of the key with the earliest start in each segment are cold candidates
+    // until finalize() decides on them (08-REQ-41, 08-REQ-42, 17-REQ-15); a candidate displaced
+    // by an earlier sample becomes warm and never returns.
+    if (state.coldSegment !== this.segment) {
+      state.coldSegment = this.segment;
+      state.coldFrom = state.cold.length;
+    }
+    const sample: TimedSample = { pass: this.pass, segment: this.segment, test, ordinal, time };
+    const kind = state.kind;
+    const order = (s: TimedSample) => ({
+      startedAt: s.time.startedAt,
+      id: () => sampleId(s.test.resultId, kind, s.ordinal),
+    });
+    const list = state.cold;
+    if (list.length - state.coldFrom >= coldSamples) {
+      const latest = list[list.length - 1] as TimedSample;
+      if (compareStart(order(sample), order(latest)) >= 0) {
+        this.addWarm(state, key, test, ordinal, time, this.pass);
+        return;
+      }
+      list.pop();
+      this.addWarm(state, key, latest.test, latest.ordinal, latest.time, latest.pass);
+    }
+    let i = list.length;
+    while (
+      i > state.coldFrom &&
+      compareStart(order(sample), order(list[i - 1] as TimedSample)) < 0
+    ) {
+      i -= 1;
+    }
+    list.splice(i, 0, sample);
   }
 
   /** Adds a timed sample to the time statistics (08-REQ-02). */
@@ -435,6 +934,7 @@ export class Aggregator {
     test: TestMeta,
     ordinal: number,
     time: TimedSample['time'],
+    pass: number,
   ): void {
     const tenths = toTenths(time.duration);
     state.successCount += 1;
@@ -446,7 +946,14 @@ export class Aggregator {
     const id = sampleId(test.resultId, state.kind, ordinal);
     // Priority from the key, the sample identity and the seed only (08-REQ-12, 08-REQ-13).
     const priority = hash53(`${key}\u0000${id}`, this.opts.advanced.seed);
-    state.sample.add(priority, tenths, time.ttfb === null ? -1 : toTenths(time.ttfb), r, ordinal);
+    state.sample.add(
+      priority,
+      tenths,
+      time.ttfb === null ? -1 : toTenths(time.ttfb),
+      r,
+      ordinal,
+      pass,
+    );
     state.addSlow({
       tenths,
       startedAt: time.startedAt,
@@ -496,14 +1003,31 @@ export class Aggregator {
   }
 
   /**
-   * Decides on the cold samples of a key (08-REQ-42): when at least minSamples warm samples are
-   * left they stay out of the statistics, otherwise they are added to them. Returns the
-   * cold block (08-REQ-43); warmP50 is the p50 of the warm samples alone.
+   * Decides on the cold samples of a key in each pass (08-REQ-42, 08-D-28): when at least
+   * minSamples warm samples of the pass are left they stay out of the statistics, otherwise they
+   * are added to them. Returns the cold block (08-REQ-43); warmP50 is the p50 of the warm samples
+   * alone.
    */
   private settleCold(state: KeyState, key: string): AggregateStats['cold'] {
     if (state.cold.length === 0) return null;
     const minSamples = this.opts.minSamples ?? 5;
-    const excluded = state.timed >= state.cold.length + minSamples;
+    const kind = state.kind;
+    // In the order of passes, within a pass by start (08-REQ-43).
+    const all = [...state.cold].sort(
+      (a, b) =>
+        a.pass - b.pass ||
+        compareStart(
+          { startedAt: a.time.startedAt, id: () => sampleId(a.test.resultId, kind, a.ordinal) },
+          { startedAt: b.time.startedAt, id: () => sampleId(b.test.resultId, kind, b.ordinal) },
+        ),
+    );
+    const coldByPass = new Map<number, number>();
+    for (const c of all) coldByPass.set(c.pass, (coldByPass.get(c.pass) ?? 0) + 1);
+    const kept = new Set<number>();
+    for (const [pass, n] of coldByPass) {
+      if ((state.timedByPass.get(pass) ?? 0) - n < minSamples) kept.add(pass);
+    }
+    const excluded = kept.size === 0;
     // Computed like stats.percentiles.p50, so that both are equal when the cold samples are excluded.
     const p50 = (): number | null => {
       const all = state.sample.durations().map((t) => t / 10);
@@ -511,20 +1035,22 @@ export class Aggregator {
     };
     let warmP50 = p50();
     if (!excluded) {
-      for (const c of state.cold) this.addWarm(state, key, c.test, c.ordinal, c.time);
+      for (const c of all) {
+        if (kept.has(c.pass)) this.addWarm(state, key, c.test, c.ordinal, c.time, c.pass);
+      }
       // Only cold samples (a key called once per pass): the p50 of all of them (08-REQ-43).
       if (warmP50 === null) warmP50 = p50();
     }
-    const durations = state.cold.slice(0, COLD_KEPT).map((c) => toTenths(c.time.duration) / 10);
-    const max = Math.max(...state.cold.map((c) => toTenths(c.time.duration))) / 10;
-    const first = state.cold[0] as TimedSample;
+    const durations = all.slice(0, COLD_KEPT).map((c) => toTenths(c.time.duration) / 10);
+    const max = Math.max(...all.map((c) => toTenths(c.time.duration))) / 10;
+    const first = all[0] as TimedSample;
     const ratio =
       warmP50 === null || warmP50 === 0 ? null : Math.round((max / warmP50) * 100) / 100;
     if (ratio !== null && warmP50 !== null && ratio >= COLD_WARN_RATIO) {
       if (max - warmP50 >= COLD_WARN_GAP_MS) this.coldSlow.push({ key, max, warmP50, ratio });
     }
     return {
-      count: state.cold.length,
+      count: all.length,
       excluded,
       reason: excluded ? null : 'too-few-samples',
       durations,
@@ -558,7 +1084,80 @@ export class Aggregator {
     return result;
   }
 
+  /**
+   * Per-pass data of a key (08-REQ-48), before settleCold() moves cold samples into the heap.
+   * The cold samples of pass k are evaluated only when fewer than minSamples warm samples of the
+   * key are left in pass k (08-REQ-42 applied per pass, 08-D-25). In a later pass of a thresholds
+   * run the samples of tests that passed in pass 1 and failed there are left out first, and the
+   * cold samples are chosen from the others (08-D-30). Medians come from the retained samples of
+   * the pass (08-REQ-12), n from all its evaluated samples.
+   */
+  private keyPasses(state: KeyState): KeyPasses {
+    const minSamples = this.opts.minSamples ?? 5;
+    const idOf = (pass: number, result: number, ordinal: number): string =>
+      `${String(pass)}:${String(result)}:${String(ordinal)}`;
+    // Cold samples of each pass: those of the aggregate, or of the later-pass data of a segment.
+    const coldIds = new Map<number, string[]>();
+    const leftOut = new Map<number, number>();
+    const push = (pass: number, ids: string[]): void => {
+      coldIds.set(pass, [...(coldIds.get(pass) ?? []), ...ids]);
+    };
+    for (const [, later] of state.laterPass) {
+      push(later.pass, later.cold);
+      leftOut.set(later.pass, (leftOut.get(later.pass) ?? 0) + later.excluded);
+    }
+    const left = this.excludedResults;
+    const isLeftOut = (pass: number, result: number): boolean =>
+      left.size > 0 && left.has(`${String(pass)}:${String(result)}`);
+    const coldSamples = new Map<number, { id: string; result: number; tenths: number }[]>();
+    for (const c of state.cold) {
+      const result = this.resultIndexOf(c.test.resultId);
+      const id = idOf(c.pass, result, c.ordinal);
+      if (!state.laterPass.has(c.segment)) push(c.pass, [id]);
+      const list = coldSamples.get(c.pass) ?? [];
+      list.push({ id, result, tenths: toTenths(c.time.duration) });
+      coldSamples.set(c.pass, list);
+    }
+    const passes = [...state.timedByPass.keys()].sort((a, b) => a - b);
+    const excludeCold = new Map<number, boolean>();
+    const removed = new Set<string>();
+    for (const pass of passes) {
+      const ids = coldIds.get(pass) ?? [];
+      const warm = (state.timedByPass.get(pass) ?? 0) - (leftOut.get(pass) ?? 0) - ids.length;
+      excludeCold.set(pass, warm >= minSamples);
+      if (warm >= minSamples) for (const id of ids) removed.add(id);
+    }
+    const warm = state.sample.durationsByPass(
+      left.size === 0 && state.laterPass.size === 0
+        ? undefined
+        : (pass, result, ordinal) =>
+            isLeftOut(pass, result) || removed.has(idOf(pass, result, ordinal)),
+    );
+    const perPass: PassData[] = [];
+    const pooled: number[] = [];
+    for (const pass of passes) {
+      const excluded = excludeCold.get(pass) === true;
+      const cold = (coldSamples.get(pass) ?? [])
+        .filter((c) => !isLeftOut(pass, c.result) && !(excluded && removed.has(c.id)))
+        .map((c) => c.tenths);
+      const retained = [...(warm.get(pass) ?? []), ...cold]
+        .sort((a, b) => a - b)
+        .map((t) => t / 10);
+      const n =
+        (state.timedByPass.get(pass) ?? 0) -
+        (leftOut.get(pass) ?? 0) -
+        (excluded ? (coldIds.get(pass) ?? []).length : 0);
+      const median = percentile(retained, 50);
+      if (n <= 0 || median === null) continue;
+      perPass.push({ pass, n, median: roundMs(median) });
+      pooled.push(...retained);
+    }
+    return { perPass, pooled: pooled.sort((a, b) => a - b) };
+  }
+
   private aggregate(state: KeyState, key: string): AggregateStats {
+    const passes = state.timed > 0 ? this.keyPasses(state) : null;
+    if (passes !== null) this.passes[state.kind === 'step' ? 'step' : 'api'][key] = passes;
     const cold = this.settleCold(state, key);
     const durations = state.sample.durations().map((t) => t / 10);
     const ttfbs = state.sample.ttfbs().map((t) => t / 10);
@@ -616,6 +1215,8 @@ export class Aggregator {
       cold,
       nonSuccessCount: state.kind === 'step' ? null : state.nonSuccessCount,
       failedTimings: this.failedTimings(state),
+      // Per-pass data (08-REQ-48): passes with an evaluated sample, ascending.
+      perPass: passes === null ? [] : passes.perPass.map((p) => ({ ...p })),
     } as AggregateStats;
   }
 
@@ -680,7 +1281,8 @@ export class Aggregator {
         message:
           `${plural(n, 'key')} ${n === 1 ? 'is' : 'are'} much slower on the first call (cold start): ` +
           `${top.join(', ')}${n > COLD_WARN_KEYS ? ', …' : ''}.`,
-        hint: 'The first calls in each pass stay out of the evaluated statistics when a key has enough warm samples (checks.time.median.minSamples). To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.',
+        // 08-REQ-44: the number of samples, without the name of the internal option (03-REQ-33).
+        hint: `The first calls in each pass stay out of the evaluated statistics when a key has at least ${String(this.opts.minSamples ?? 5)} warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.`,
       });
     }
     return issues;

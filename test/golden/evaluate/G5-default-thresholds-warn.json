@@ -1,6 +1,6 @@
 {
   "name": "G5-default-thresholds-warn",
-  "description": "G5: defaultThresholds warn; one key on default thresholds, p95 4500 at limit 2000 (above 2x): not qualified for blocking; warned.",
+  "description": "G5: defaultThresholds warn; one key without an entry, 8 samples, median 2400 ms at checks.time.median.limit.api 2000 (maxMedian): not qualified for blocking; warned.",
   "input": {
     "config": {"gate":{"defaultThresholds":"warn"}},
     "options": {},
@@ -8,13 +8,13 @@
       "api": {
         "status": "loaded",
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
-        "file": {"schemaVersion":2,"kind":"api","generated":null,"entries":{}}
+        "path": "pw-perf-thresholds.json",
+        "file": {"schemaVersion":4,"kind":"api","generated":null,"typicalSpread":null,"entries":{}}
       }
     },
     "aggregates": {
       "endpoints": {
-        "GET /api/reports": {"durations":[[15,1000],[5,4500]]},
+        "GET /api/reports": {"durations":[[8,2400]]},
         "GET /api/filler-01": {"durations":[[20,300]]},
         "GET /api/filler-02": {"durations":[[20,300]]},
         "GET /api/filler-03": {"durations":[[20,300]]},
@@ -68,7 +68,9 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
+        "approximate": 0,
         "unseenThresholdEntries": 0,
         "violations": 1,
         "blockingViolations": 0,
@@ -81,14 +83,16 @@
         "notEvaluated": 0,
         "tooFewSamples": 0,
         "fileEntriesNotEvaluated": 0,
-        "medianOnly": 0,
+        "withBaseline": 0,
+        "lowSensitivity": 0,
+        "approximate": 0,
         "unseenThresholdEntries": 0,
         "violations": 0,
         "blockingViolations": 0,
         "muted": 0
       }
     },
-    "violations": [{"kind":"api","key":"GET /api/reports","rule":"percentile","actual":4500,"limit":2000,"hardLimitExceeded":true,"blocking":false}],
+    "violations": [{"kind":"api","key":"GET /api/reports","rule":"maxMedian","actual":2400,"limit":2000,"blocking":false}],
     "notEvaluated": [],
     "warnings": ["THRESHOLDS_FILE_EMPTY"],
     "toolErrors": []

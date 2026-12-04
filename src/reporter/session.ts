@@ -4,8 +4,28 @@
 // Node and Playwright imports: files, clock and terminal come from the ReporterHost.
 import { DEFAULT_CONFIG, resolveConfig } from '../core/config/index.ts';
 import type { ResolvedConfig, ResolvedConfigJson } from '../core/config/index.ts';
-import { assessRun, buildOutcome, evaluate } from '../core/evaluate/index.ts';
-import type { LoadedThresholds, RunSource } from '../core/evaluate/index.ts';
+import {
+  assessRun,
+  buildOutcome,
+  confirmationLabel,
+  dueChecks,
+  evaluate,
+  failedInConfirmationWarning,
+} from '../core/evaluate/index.ts';
+import {
+  confirmationNoDataText,
+  confirmationResultText,
+  confirmationStartText,
+  countPhrase,
+} from '../core/describe/index.ts';
+import type {
+  ConfirmationPassInput,
+  DueCheck,
+  LoadedThresholds,
+  PassTable,
+  RunSource,
+  ShardTimeCheck,
+} from '../core/evaluate/index.ts';
 import {
   compileHostPatterns,
   coveredByOrigins,
@@ -19,17 +39,25 @@ import {
 import type { KeySample, KeyResult } from '../core/normalize/index.ts';
 import {
   buildRunReport,
+  buildSummaryMarkdown,
   collapseIssues,
+  markCode,
   nextHint,
   packageManager,
   scriptCommand,
   suggestCommand,
   userCommand,
 } from '../core/report/index.ts';
-import { estimateText, msPerTest, randomHostIssue, startEstimate } from '../core/check/index.ts';
+import {
+  estimateText,
+  randomHostIssue,
+  scaledMsPerTest,
+  startEstimate,
+} from '../core/check/index.ts';
 import type { CommandContext, PerfMode, WrittenFile } from '../core/report/index.ts';
 import { StepRecorder } from './steps.ts';
 import { writeJunitFile } from './junit.ts';
+import { JOB_SUMMARY_ENV, writeSummaryFile } from './summary.ts';
 import type { JunitBuilder } from './junit.ts';
 import type { RunReportInput } from '../core/report/index.ts';
 import {
@@ -38,7 +66,12 @@ import {
   parseSampleBatch,
   schemaIssueToIssue,
 } from '../core/schema/index.ts';
-import { addKeyedApiRequest, addKeyedRequest, resultId } from '../core/stats/index.ts';
+import {
+  addKeyedApiRequest,
+  addKeyedRequest,
+  resultId,
+  trafficIssues,
+} from '../core/stats/index.ts';
 import type { TestMeta } from '../core/stats/index.ts';
 import type { Aggregates } from '../core/stats/index.ts';
 import {
@@ -55,22 +88,25 @@ import {
 } from '../core/types/index.ts';
 import type { Issue, Outcome, RawRequestSample, RunReport } from '../core/types/index.ts';
 import { stringifyStable } from '../core/format/index.ts';
-import { colorEnabled } from '../console/color.ts';
+import { colorEnabled, paint } from '../console/color.ts';
 import { nextLine, outcomeLine } from '../console/outcome-line.ts';
 import { formatCheckSummary } from '../console/check-summary.ts';
 import { asciiTerminal } from '../console/box.ts';
-import { formatStartBanner } from '../console/start-banner.ts';
+import { outcomeWriteFailed, stderrIssue } from '../console/issues.ts';
+import { formatStartBanner, workersRow } from '../console/start-banner.ts';
 import { formatSummary } from '../console/summary.ts';
 import { formatThresholdsDiff } from '../console/thresholds-diff.ts';
 import { renderHtmlReport } from '../html/index.ts';
 import {
   DEFAULT_MAX_TESTS,
-  checkStateFileName,
+  checkStateDirName,
   generateRunId,
   passCommand,
+  passesOverride,
   readModeState,
   runShape,
   scriptEnv,
+  hasWorkersFlag,
   testArgsFromArgv,
   testFilters,
   writeModeState,
@@ -128,6 +164,15 @@ const LONG_RUN_MS = 2 * 60 * 60 * 1000;
 const MERGE_COMMAND = 'PW_PERF_MODE=merge npx pw-perf';
 /** Folder of the merge: the default report.dir, relative to the working directory (17-REQ-13). */
 export const MERGE_DIR = DEFAULT_CONFIG.report.dir;
+/**
+ * Warnings that only the missing data causes in a merge with a missing shard; the merge leaves
+ * them out of the report, its data stays (17-REQ-32, 17-D-15).
+ */
+export const MISSING_SHARD_WARNINGS: ReadonlySet<string> = new Set([
+  'THRESHOLDS_UNSEEN_ENTRIES',
+  'THRESHOLDS_WORKLOAD_SHIFT',
+  'THRESHOLDS_ENTRIES_NOT_EVALUATED',
+]);
 
 /** What a merge gives the session (17-REQ-15, 17-REQ-16): the valid shard files, sorted. */
 export interface MergeInput {
@@ -163,6 +208,10 @@ export interface RunSettings {
   toolErrors: Issue[];
   /** withPerf() got the package config; false checks for CONFIG_FILE_NOT_PASSED (03-REQ-29). */
   perfConfigPassed?: boolean;
+  /** Workers from the baseline found by withPerf() (01-REQ-44); absent without it. */
+  workers?: RegisteredState['workers'];
+  /** Thresholds files read by withPerf() before the tests (01-REQ-45); absent: read them here. */
+  thresholds?: RegisteredState['thresholds'];
 }
 
 /**
@@ -187,6 +236,8 @@ export function runSettings(
       warnings: [...registered.warnings],
       toolErrors: [],
       perfConfigPassed: registered.perfConfigPassed ?? true,
+      ...(registered.workers === undefined ? {} : { workers: registered.workers }),
+      ...(registered.thresholds === undefined ? {} : { thresholds: registered.thresholds }),
     };
   }
   const read = readModeState(env);
@@ -194,16 +245,10 @@ export function runSettings(
   const mode: PerfModeState = read.ok && read.value !== null ? read.value : { mode: 'test' };
   const resolved = resolveConfig(undefined, {
     mode: mode.mode === 'check' ? 'test' : mode.mode,
-    ...(mode.mode === 'check'
-      ? {}
-      : mode.pass !== undefined
-        ? { passes: mode.pass.total }
-        : mode.passes === undefined
-          ? {}
-          : { passes: mode.passes }),
+    ...passesOverride(mode),
+    ...(mode.confirm === undefined ? {} : { confirm: mode.confirm }),
     ...(mode.env === undefined ? {} : { env: mode.env }),
     ...(mode.thresholdsDir === undefined ? {} : { thresholdsDir: mode.thresholdsDir }),
-    ...(mode.minSamples === undefined ? {} : { minSamples: mode.minSamples }),
   });
   if (!resolved.ok) throw new Error('the default package config is not valid');
   return {
@@ -236,9 +281,30 @@ function plural(n: number, word: string, many = `${word}s`): string {
   return `${n} ${n === 1 ? word : many}`;
 }
 
+/**
+ * COLLECTOR_REQUESTS_PENDING: requests still pending at the end of a test, per key; null without
+ * any. Exported for the golden data check (12-AC-08).
+ */
+export function requestsPendingWarning(pending: ReadonlyMap<string, number>): Issue | null {
+  if (pending.size === 0) return null;
+  let total = 0;
+  for (const n of pending.values()) total += n;
+  const top = [...pending]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .slice(0, PENDING_TOP_KEYS)
+    .map(([key, n]) => `${key} (${n})`);
+  return {
+    code: 'COLLECTOR_REQUESTS_PENDING',
+    message: `${plural(total, 'request was', 'requests were')} still pending at the end of a test; most in: ${top.join(', ')}.`,
+    hint: 'Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.',
+  };
+}
+
 export interface SessionOptions {
   /** Renders report.html from the run report (11); renderHtmlReport by default. */
   renderHtml?: ((report: RunReport) => string) | undefined;
+  /** Builds summary.md (19); buildSummaryMarkdown by default. */
+  buildSummary?: typeof buildSummaryMarkdown;
   /** Builds junit.xml from the run report (16); buildJunitXml by default. */
   buildJunit?: JunitBuilder | undefined;
 }
@@ -276,6 +342,10 @@ export class RunSession {
   /** Passes merged into the report and passes without data (02-REQ-37). */
   private completedPasses = 1;
   private readonly failedPasses: number[] = [];
+  /** Passes used as confirmation (09-REQ-50): extra passes of a test run, passes 2–3 otherwise. */
+  private readonly confirmationPasses: ConfirmationPassInput[] = [];
+  /** Thresholds files read once per run (09-REQ-01): for the confirmation and the evaluation. */
+  private loadedThresholds: LoadedThresholds | null = null;
   /** Warnings and tool errors before onBegin ended: the same in every pass. */
   private beginWarnings = 0;
   private beginToolErrors = 0;
@@ -348,10 +418,33 @@ export class RunSession {
     return this.settings.mode.mode === 'check';
   }
 
-  /** Passes of the run (D-39): one in a check, N of PW_PERF_PASS=k/N in passes 2…N. */
+  /**
+   * Passes of the run (D-39): one in a check, N of PW_PERF_PASS=k/N in passes 2…N; a thresholds
+   * run has run.passes.thresholds, a test run one planned pass (D-61) and, in a confirmation pass,
+   * the main pass plus the confirmation passes.
+   */
   private get passes(): number {
     if (this.check) return 1;
-    return this.settings.mode.pass?.total ?? this.settings.config.run.passes[this.mode];
+    const planned = this.mode === 'thresholds' ? this.settings.config.run.passes.thresholds : 1;
+    return this.settings.mode.pass?.total ?? planned;
+  }
+
+  /** thresholds.method.confirmationPasses of the preset (10-REQ-23). */
+  private get maxConfirmationPasses(): number {
+    return this.settings.config.thresholds.method.confirmationPasses;
+  }
+
+  /**
+   * A test run with run.confirm: exceedances of the main pass start confirmation passes
+   * (04-REQ-76, 09-REQ-49).
+   */
+  private get confirmsInExtraPasses(): boolean {
+    return !this.check && this.mode === 'test' && this.settings.config.run.confirm;
+  }
+
+  /** This process is a confirmation pass of a test run (04-REQ-76): every pass after the main one. */
+  private get isConfirmationPass(): boolean {
+    return !this.check && this.mode === 'test' && this.settings.mode.pass !== undefined;
   }
 
   /** Number of this pass, from 1 (04-REQ-64). */
@@ -370,7 +463,7 @@ export class RunSession {
       evaluatedPercentile: cfg.checks.time.percentile.level,
       rawUrls: cfg.report.rawUrls,
       coldSamples: cfg.measure.coldSamples,
-      minSamples: cfg.checks.time.median.minSamples,
+      minSamples: cfg.thresholds.method.minSamples,
     });
   }
 
@@ -467,7 +560,15 @@ export class RunSession {
     this.beginToolErrors = this.toolErrors.length;
     this.passTests = measuredTestCount(suite.allTests(), this.measured);
     // A shard keeps the inputs of all its passes for the shard file (17-REQ-10).
-    if (this.passes > 1 || this.sharded) this.aggregator.journal = [];
+    if (this.passes > 1 || this.sharded || this.confirmsInExtraPasses) {
+      this.aggregator.journal = [];
+    }
+    if (this.isConfirmationPass) {
+      this.info(
+        `${confirmationLabel(this.passIndex, this.passes - 1)} started: repeating the tests for ${this.dueText()} (perf mode "${this.mode}")`,
+      );
+      return;
+    }
     if (this.passIndex > 1) {
       this.info(`pass ${String(this.passIndex)}/${String(this.passes)} (perf mode "${this.mode}")`);
       return;
@@ -475,6 +576,25 @@ export class RunSession {
     const overridden = overriddenLine(this.settings.runConditions);
     if (overridden !== null) this.info(overridden);
     this.host.stdout.write(this.startBanner(suite));
+  }
+
+  /**
+   * "3 endpoints": the checks due in this confirmation pass, from the file of pass 1 (04-REQ-76);
+   * "the slower endpoints" when it cannot be read.
+   */
+  private dueText(): string {
+    const text = this.host.io.readTextFileSync(this.passPath(1));
+    if (text !== null) {
+      try {
+        const due = (JSON.parse(text) as { due?: { api?: number; step?: number } }).due;
+        if (due !== undefined && ((due.api ?? 0) > 0 || (due.step ?? 0) > 0)) {
+          return countPhrase(due);
+        }
+      } catch {
+        // The fallback below.
+      }
+    }
+    return 'the slower endpoints';
   }
 
   /** report.dir as an absolute path. */
@@ -505,7 +625,7 @@ export class RunSession {
     const text = this.host.io.readTextFileSync(path);
     if (text === null) return null;
     const parsed = parseRunReport(text, path);
-    return parsed.ok ? msPerTest(parsed.value) : null;
+    return parsed.ok ? scaledMsPerTest(parsed.value, this.conditions.workers) : null;
   }
 
   /** The start banner (04-REQ-65). */
@@ -531,16 +651,44 @@ export class RunSession {
           .map((p) => p.name),
         tests,
         passes: this.passes,
+        ...(this.confirmsInExtraPasses
+          ? { confirmation: 1 + this.maxConfirmationPasses }
+          : this.mode === 'test' && !this.check && this.passes === 1
+            ? { confirmation: 'off' as const }
+            : {}),
         maxTests: this.settings.mode.maxTests ?? DEFAULT_MAX_TESTS,
+        workers: workersRow({
+          mode: this.settings.mode.mode,
+          workers: this.conditions.workers,
+          ...(this.settings.workers === undefined
+            ? {}
+            : {
+                baseline: this.settings.workers.baseline,
+                legacy: this.settings.workers.legacy,
+                cores: this.settings.workers.cores,
+              }),
+          flag: hasWorkersFlag(testArgsFromArgv(this.host.argv)),
+        }),
         estimate: this.check
           ? null
-          : startEstimate({ tests, passes: this.passes, msPerTest: lastMs }),
-        // 17-REQ-25: a run without shards estimated above 2 hours could be split.
+          : startEstimate({
+              tests,
+              passes: this.passes,
+              msPerTest: lastMs,
+              ...(this.confirmsInExtraPasses
+                ? { confirmationPasses: this.maxConfirmationPasses }
+                : {}),
+            }),
+        // 17-REQ-25: a run without shards estimated above 2 hours could be split; with
+        // confirmation the time with every confirmation pass counts (D-61).
         long:
           !this.check &&
           this.shard === null &&
           lastMs !== null &&
-          tests * this.passes * lastMs > LONG_RUN_MS,
+          tests *
+            (this.confirmsInExtraPasses ? 1 + this.maxConfirmationPasses : this.passes) *
+            lastMs >
+            LONG_RUN_MS,
         shard: this.shard,
         report: this.check
           ? null
@@ -702,18 +850,7 @@ export class RunSession {
   }
 
   private pendingWarning(): Issue | null {
-    if (this.pending.size === 0) return null;
-    let total = 0;
-    for (const n of this.pending.values()) total += n;
-    const top = [...this.pending]
-      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-      .slice(0, PENDING_TOP_KEYS)
-      .map(([key, n]) => `${key} (${n})`);
-    return {
-      code: 'COLLECTOR_REQUESTS_PENDING',
-      message: `${plural(total, 'request was', 'requests were')} still pending at the end of a test; most in: ${top.join(', ')}.`,
-      hint: 'Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.',
-    };
+    return requestsPendingWarning(this.pending);
   }
 
   /** Test counts of this pass only. */
@@ -757,6 +894,8 @@ export class RunSession {
       normalization: this.normalization,
       stepNormalization: this.steps.fingerprint(),
       coldSamples: this.settings.config.measure.coldSamples,
+      // 17-REQ-30: the shards of a merged run, compared with generated.shards.
+      shards: this.merging?.input.total ?? 1,
     };
   }
 
@@ -854,13 +993,14 @@ export class RunSession {
     let outcome: Outcome;
     try {
       if (this.passes > 1) status = await this.runPasses(result);
+      if (this.confirmsInExtraPasses) await this.runConfirmation(status);
       outcome = this.sharded ? await this.finishShard({ status }) : await this.finish({ status });
     } catch (error) {
       this.recordInternalError('onEnd', error);
       outcome = this.fallbackOutcome({ status });
       if (this.sharded) outcome.evaluation.gateEnabled = false;
       for (const issue of outcome.toolErrors) {
-        this.host.stderr.write(`${PACKAGE_NAME}: ${issue.code}: ${issue.message}\n`);
+        this.host.stderr.write(stderrIssue(issue, this.settings.packageVersion));
       }
     }
     const written = await this.writeOutcome(outcome);
@@ -871,7 +1011,7 @@ export class RunSession {
     }
     // The last line of the output (09-REQ-32).
     if (this.next !== null) {
-      this.host.stdout.write(nextLine(this.next, this.terminal().color));
+      this.host.stdout.write(nextLine(this.next, this.terminal()));
     }
     // A failed test in a later pass fails the command like in one run (04-REQ-64).
     const testsFailed = status === 'failed' && result.status === 'passed';
@@ -914,7 +1054,9 @@ export class RunSession {
   private async endLaterPass(
     result: FullResultLike,
   ): Promise<{ status?: FullResultLike['status'] } | undefined> {
-    const label = `pass ${String(this.passIndex)}/${String(this.passes)}`;
+    const label = this.isConfirmationPass
+      ? confirmationLabel(this.passIndex, this.passes - 1)
+      : `pass ${String(this.passIndex)}/${String(this.passes)}`;
     const file = this.passFile(result.status, this.host.now());
     const path = this.passPath(this.passIndex);
     try {
@@ -930,23 +1072,9 @@ export class RunSession {
     return undefined;
   }
 
-  /**
-   * Passes 2…N of the first pass (04-REQ-63, 04-REQ-64): writes pass-1.json, runs every further
-   * pass with the same command and merges its pass file. Returns the status of the run.
-   */
-  private async runPasses(result: FullResultLike): Promise<FullResultLike['status']> {
-    let status = result.status;
-    if (status !== 'passed' && status !== 'failed') return status;
-    const io = this.host.io;
-    try {
-      await io.writeJsonStable(this.passPath(1), this.passFile(status, this.host.now()));
-    } catch {
-      // The data of pass 1 stay in memory; the file is only for diagnosis.
-    }
-    // A shard keeps recording: the replayed passes go to the shard file too (17-REQ-10).
-    if (!this.sharded) this.aggregator.journal = null;
-    const total = this.passes;
-    const info = io.readPackageInfo(this.host.cwd);
+  /** The command of the next passes and its form as the user types it (04-REQ-63, 04-REQ-64). */
+  private passCommandOf(): { command: ReturnType<typeof passCommand>; shown: string } {
+    const info = this.host.io.readPackageInfo(this.host.cwd);
     const passInput = {
       execPath: this.host.execPath,
       argv: this.host.argv,
@@ -960,66 +1088,304 @@ export class RunSession {
       userAgent: this.host.env['npm_config_user_agent'] ?? null,
       lockFiles: info.lockFiles,
     });
-    const shown = userCommand(pm, shape.script?.event ?? null, shape.tail);
+    return { command, shown: userCommand(pm, shape.script?.event ?? null, shape.tail) };
+  }
+
+  /**
+   * Runs pass `index` of `total` with the command of the run and reads its pass file (04-REQ-64).
+   * Adds RUN_PASS_SPAWN_FAILED, RUN_PASS_INTERRUPTED or RUN_PASS_FAILED; `rest` names the passes
+   * that do not run after an interruption.
+   */
+  private async runOnePass(
+    command: ReturnType<typeof passCommand>,
+    index: number,
+    total: number,
+    label: string,
+    rest: string,
+  ): Promise<{
+    status: ConfirmationPassInput['status'];
+    file: PassFile | null;
+    exitCode: number | null;
+    startedAt: string;
+    finishedAt: string;
+  }> {
+    const io = this.host.io;
+    const startedAt = this.host.now().toISOString();
+    const env = {
+      ...this.host.env,
+      ...writeModeState({ ...this.settings.mode, runId: this.runId, pass: { index, total } }),
+    };
+    const exit = await this.host.runPass(command, env);
+    const finishedAt = this.host.now().toISOString();
+    if (exit.error !== undefined) {
+      this.toolErrors.push({
+        code: 'RUN_PASS_SPAWN_FAILED',
+        message: `${label} could not be started (${[command.file, ...command.args].join(' ')}): ${exit.error}`,
+        hint: 'Check that the test command runs on its own; set run.passes to 1 to measure in one pass.',
+      });
+      return { status: 'spawn-failed', file: null, exitCode: null, startedAt, finishedAt };
+    }
+    if (exit.signal !== null || exit.code === 130 || exit.code === 143) {
+      this.toolErrors.push({
+        code: 'RUN_PASS_INTERRUPTED',
+        message: `${label} was interrupted (${exit.signal ?? `exit code ${String(exit.code)}`}); ${rest}.`,
+        hint: 'Run the measurement again; the evaluation of the completed passes is in the report.',
+      });
+      return { status: 'interrupted', file: null, exitCode: exit.code, startedAt, finishedAt };
+    }
+    const path = this.passPath(index);
+    let text: string | null;
+    try {
+      text = await io.readTextFile(path);
+    } catch {
+      text = null;
+    }
+    const parsed =
+      text === null
+        ? { ok: false as const, reason: 'no pass file was written' }
+        : parsePassFile(text, {
+            toolVersion: this.settings.packageVersion,
+            runId: this.runId,
+            index,
+            total,
+          });
+    if (!parsed.ok) {
+      this.failedPasses.push(index);
+      this.warnings.push({
+        code: 'RUN_PASS_FAILED',
+        message: `${label} produced no results (exit code ${String(exit.code)}: ${parsed.reason}), e.g. a setup step of the test script failed.`,
+        hint: 'The evaluation uses the other passes; check the output of that pass above.',
+      });
+      return { status: 'no-data', file: null, exitCode: exit.code, startedAt, finishedAt };
+    }
+    return { status: 'completed', file: parsed.value, exitCode: exit.code, startedAt, finishedAt };
+  }
+
+  /** pass-1.json of the first pass, for diagnosis and the confirmation passes (02-REQ-36). */
+  private async writeFirstPassFile(
+    status: FullResultLike['status'],
+    due: DueCheck[] | null,
+  ): Promise<void> {
+    const file: PassFile & { due?: { api: number; step: number } } = this.passFile(
+      status,
+      this.host.now(),
+    );
+    if (due !== null) {
+      const keys = (kind: 'api' | 'step'): number =>
+        new Set(due.filter((d) => d.kind === kind).map((d) => d.key)).size;
+      file.due = { api: keys('api'), step: keys('step') };
+    }
+    try {
+      await this.host.io.writeJsonStable(this.passPath(1), file);
+    } catch {
+      // The data of pass 1 stay in memory; the file is only for diagnosis.
+    }
+  }
+
+  /**
+   * Passes 2…N of the first pass (04-REQ-63, 04-REQ-64): writes pass-1.json, runs every further
+   * pass with the same command and merges its pass file. Returns the status of the run. Passes
+   * 2 … min(N, 1 + confirmationPasses) also confirm the main pass (09-REQ-15).
+   */
+  private async runPasses(result: FullResultLike): Promise<FullResultLike['status']> {
+    let status = result.status;
+    if (status !== 'passed' && status !== 'failed') return status;
+    await this.writeFirstPassFile(status, null);
+    // A shard keeps recording: the replayed passes go to the shard file too (17-REQ-10).
+    if (!this.sharded) this.aggregator.journal = null;
+    const total = this.passes;
+    const { command, shown } = this.passCommandOf();
+    const confirming = Math.min(total, 1 + this.maxConfirmationPasses);
     for (let index = 2; index <= total; index += 1) {
       const label = `pass ${String(index)}/${String(total)}`;
       this.info(`${label}: ${shown}`);
-      const env = {
-        ...this.host.env,
-        ...writeModeState({ ...this.settings.mode, runId: this.runId, pass: { index, total } }),
-      };
-      const exit = await this.host.runPass(command, env);
-      if (exit.error !== undefined) {
-        this.toolErrors.push({
-          code: 'RUN_PASS_SPAWN_FAILED',
-          message: `${label} could not be started (${[command.file, ...command.args].join(' ')}): ${exit.error}`,
-          hint: 'Check that the test command runs on its own; set run.passes to 1 to measure in one pass.',
+      const rest =
+        index < total
+          ? `passes ${String(index + 1)}–${String(total)} did not run`
+          : 'it was the last pass';
+      const ran = await this.runOnePass(command, index, total, label, rest);
+      if (index <= confirming) {
+        this.confirmationPasses.push({
+          pass: index,
+          shard: null,
+          extra: false,
+          status: ran.status,
+          tests: ran.file === null ? null : { ...ran.file.tests },
+          failedOnlyHere: 0,
+          startedAt: ran.startedAt,
+          finishedAt: ran.finishedAt,
+          exitCode: ran.exitCode,
         });
-        break;
       }
-      if (exit.signal !== null || exit.code === 130 || exit.code === 143) {
-        const rest =
-          index < total
-            ? `passes ${String(index + 1)}–${String(total)} did not run`
-            : 'it was the last pass';
-        this.toolErrors.push({
-          code: 'RUN_PASS_INTERRUPTED',
-          message: `${label} was interrupted (${exit.signal ?? `exit code ${String(exit.code)}`}); ${rest}.`,
-          hint: 'Run the measurement again; the evaluation of the completed passes is in the report.',
-        });
-        break;
-      }
-      const path = this.passPath(index);
-      let text: string | null;
-      try {
-        text = await io.readTextFile(path);
-      } catch {
-        text = null;
-      }
-      const parsed =
-        text === null
-          ? { ok: false as const, reason: 'no pass file was written' }
-          : parsePassFile(text, {
-              toolVersion: this.settings.packageVersion,
-              runId: this.runId,
-              index,
-              total,
-            });
-      if (!parsed.ok) {
-        this.failedPasses.push(index);
-        this.warnings.push({
-          code: 'RUN_PASS_FAILED',
-          message: `${label} produced no results (exit code ${String(exit.code)}: ${parsed.reason}), e.g. a setup step of the test script failed.`,
-          hint: 'The evaluation uses the other passes; check the output of that pass above.',
-        });
-        continue;
-      }
-      // Each pass starts the application again: its first calls are cold (08-REQ-41).
-      this.aggregator.startSegment();
-      this.mergePass(parsed.value);
-      status = worseStatus(status, parsed.value.status);
+      if (ran.status === 'spawn-failed' || ran.status === 'interrupted') break;
+      if (ran.file === null) continue;
+      // Each pass starts the application again: its first calls are cold (08-REQ-41); its
+      // samples belong to pass `index` (08-REQ-48).
+      this.aggregator.newSegment(index);
+      this.mergePass(ran.file);
+      status = worseStatus(status, ran.file.status);
     }
     return status;
+  }
+
+  /**
+   * Thresholds files of the run, read once (09-REQ-01): those withPerf() read and checked before
+   * the tests (01-REQ-45) when their paths are relative to the same config directory, else read
+   * now.
+   */
+  private async thresholds(): Promise<LoadedThresholds> {
+    if (this.loadedThresholds !== null) return this.loadedThresholds;
+    const early = this.settings.thresholds;
+    if (early !== undefined && early.configDir === this.configDir) {
+      this.loadedThresholds = early.files;
+      return this.loadedThresholds;
+    }
+    const cfg = this.settings.config;
+    this.loadedThresholds = await this.host.io.loadThresholds({
+      configDir: this.configDir,
+      dir: cfg.thresholds.dir,
+      filePrefix: cfg.thresholds.filePrefix,
+      env: cfg.run.env,
+      steps: cfg.measure.steps.enabled,
+      api: cfg.measure.api,
+    });
+    return this.loadedThresholds;
+  }
+
+  /** Options of dueChecks for this run (09-REQ-49). */
+  private dueOptions(): Parameters<typeof dueChecks>[3] {
+    return {
+      mode: this.mode,
+      startedAt: this.startedAt.toISOString(),
+      fatalToolError: this.fatal,
+      workers: this.conditions.workers,
+      confirmation: { enabled: this.settings.config.run.confirm, passes: [] },
+    };
+  }
+
+  /**
+   * Confirmation passes of a test run (04-REQ-76, 09-REQ-49): after the main pass, while time
+   * checks that may block are exceeded in every pass so far, the whole test command runs again,
+   * at most thresholds.method.confirmationPasses times. Each pass feeds a confirmation segment of
+   * the aggregator; the evaluation at the end decides on all passes.
+   */
+  private async runConfirmation(status: FullResultLike['status']): Promise<void> {
+    if (status !== 'passed' && status !== 'failed') return;
+    this.aggregator.closeSegment();
+    // A main pass that is not trustworthy is not confirmed (09-REQ-51): its result is code 3.
+    const main = assessRun(
+      { tests: this.testsResult(status), maxFailures: this.maxFailures },
+      this.settings.config.gate,
+    );
+    if (main.toolErrors.length > 0 || this.toolErrors.length > 0 || this.fatal) return;
+    const thresholds = await this.thresholds();
+    const table: PassTable = { 1: this.aggregator.passData(1) };
+    let due = dueChecks(table, thresholds, this.settings.config, this.dueOptions());
+    if (due.checks.length === 0) return;
+    const max = this.maxConfirmationPasses;
+    const total = 1 + max;
+    const { command, shown } = this.passCommandOf();
+    // The main pass in memory is not journaled any more; its file is only for diagnosis.
+    await this.writeFirstPassFile(status, due.checks);
+    if (!this.sharded) this.aggregator.journal = null;
+    const color = this.terminal().color;
+    this.info(confirmationStartText(this.sortedKeys(due.checks), confirmationLabel(2, max), shown));
+    for (let index = 2; index <= total; index += 1) {
+      const label = confirmationLabel(index, max);
+      const rest =
+        index < total
+          ? `${confirmationLabel(index + 1, max)} did not run`
+          : 'it was the last confirmation pass';
+      const before = due.checks;
+      const ran = await this.runOnePass(command, index, total, label, rest);
+      const record: ConfirmationPassInput = {
+        pass: index,
+        shard: this.shard?.current ?? null,
+        extra: true,
+        status: ran.status,
+        tests: ran.file === null ? null : { ...ran.file.tests },
+        failedOnlyHere: 0,
+        startedAt: ran.startedAt,
+        finishedAt: ran.finishedAt,
+        exitCode: ran.exitCode,
+      };
+      this.confirmationPasses.push(record);
+      if (ran.file === null) {
+        if (ran.status === 'no-data') {
+          this.info(confirmationNoDataText(label, ran.exitCode, uniqueDue(before)));
+        }
+        return;
+      }
+      this.aggregator.newSegment(index, 'confirmation');
+      this.mergeConfirmation(ran.file);
+      this.aggregator.closeSegment();
+      const failed = this.aggregator.failedInConfirmation(index);
+      record.failedOnlyHere = failed.length;
+      const warning = failedInConfirmationWarning(index, max, failed, this.shard?.current ?? null);
+      if (warning !== null) this.warnings.push(warning);
+      table[index] = this.aggregator.passData(index);
+      due = dueChecks(table, thresholds, this.settings.config, this.dueOptions());
+      this.info(this.confirmationLine(label, index, total, before, due.pending, table, color));
+      if (due.checks.length === 0) return;
+      await this.writeFirstPassFile(status, due.checks);
+    }
+  }
+
+  /** Keys of the checks by actual / limit descending (04-REQ-76). */
+  private sortedKeys(checks: readonly DueCheck[]): DueCheck[] {
+    // A key with two exceeded rules is ordered by the larger ratio.
+    const ratio = (check: DueCheck): number =>
+      Math.max(
+        ...checks.filter((c) => c.kind === check.kind && c.key === check.key).map((c) => c.ratio),
+      );
+    return uniqueDue(checks).sort((a, b) => ratio(b) - ratio(a) || compareKeys(a, b));
+  }
+
+  /** The line after confirmation pass `index` (04-REQ-76, point 4). */
+  private confirmationLine(
+    label: string,
+    index: number,
+    total: number,
+    before: readonly DueCheck[],
+    pending: readonly DueCheck[],
+    table: PassTable,
+    color: boolean,
+  ): string {
+    const still = uniqueDue(pending);
+    const isStill = (k: DueCheck): boolean =>
+      still.some((s) => s.kind === k.kind && s.key === k.key);
+    const dropped = uniqueDue(before).filter((k) => !isStill(k));
+    return confirmationResultText(
+      {
+        label,
+        still,
+        back: dropped.filter((k) => table[index]?.[k.kind][k.key] !== undefined),
+        noData: dropped.filter((k) => table[index]?.[k.kind][k.key] === undefined),
+        next:
+          index < total
+            ? {
+                label: confirmationLabel(index + 1, total - 1),
+                command: this.passCommandOf().shown,
+              }
+            : null,
+        total,
+      },
+      (text, style) => paint(text, style, color),
+    );
+  }
+
+  /**
+   * Adds the data of a confirmation pass (04-REQ-76): its samples feed only the per-pass data;
+   * the counters of the end-of-run warnings and its issues are merged, its test counts are not
+   * (02-REQ-37, 09-REQ-54).
+   */
+  private mergeConfirmation(file: PassFile): void {
+    const tests = { ...this.mergedTests };
+    const started = this.testsStarted;
+    this.mergeData(file);
+    Object.assign(this.mergedTests, tests);
+    this.testsStarted = started;
+    this.completedPasses += 1;
   }
 
   /** Adds the data of a later pass to this run (04-REQ-64). */
@@ -1067,6 +1433,8 @@ export class RunSession {
     );
     const pending = this.pendingWarning();
     if (pending !== null) warnings.push(pending);
+    // Mocked responses and long polling, right after the pending requests (09-REQ-66).
+    warnings.push(...trafficIssues(aggregates.endpoints, aggregates.routed));
     const tests = this.testsResult(result.status);
     const assessment = assessRun({ tests, maxFailures: this.maxFailures }, cfg.gate);
     warnings.push(...assessment.warnings);
@@ -1096,17 +1464,39 @@ export class RunSession {
       steps: cfg.measure.steps.enabled,
       api: cfg.measure.api,
     };
-    const loaded = await io.loadThresholds(location);
+    const loaded = await this.thresholds();
     const evaluation = evaluate(aggregates, loaded, cfg, {
       mode: this.mode,
       env: cfg.run.env,
       fatalToolError: this.fatal,
       source: this.source(),
       startedAt: this.startedAt.toISOString(),
-      passes: this.completedPasses,
+      // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
+      passes: this.mode === 'test' ? 1 : this.completedPasses,
       workers: this.conditions.workers,
+      toolVersion: this.settings.packageVersion,
+      workersCause: {
+        flag: hasWorkersFlag(testArgsFromArgv(this.host.argv)),
+        cores: this.settings.workers?.cores ?? null,
+      },
+      confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
+      ...(this.merging !== null && this.mode === 'test'
+        ? {
+            shardTimeChecks: this.merging.input.shards.map((shard) => ({
+              shard: shard.shard.current,
+              timeChecks: shard.timeChecks,
+              environment: shard.environment,
+              confirmation: shard.confirmation,
+            })),
+          }
+        : {}),
     });
-    warnings.push(...evaluation.warnings);
+    const missingShard = (this.merging?.input.missing.length ?? 0) > 0;
+    warnings.push(
+      ...evaluation.warnings.filter(
+        (issue) => !missingShard || !MISSING_SHARD_WARNINGS.has(issue.code),
+      ),
+    );
     toolErrors.push(...evaluation.toolErrors);
     const build = (): RunReport =>
       buildRunReport(
@@ -1176,9 +1566,34 @@ export class RunSession {
       }
     }
 
-    const { width, color } = this.terminal();
     // Thresholds of the wizard's check go to a temporary folder (04-REQ-58).
     const temporary = this.settings.mode.thresholdsDir !== undefined;
+    const commands = this.commands();
+    const hint = { report, commands, written: this.written, temporary };
+    // summary.md after the other reports, so its verdict has their errors (19-REQ-02).
+    const summaryIssues = await writeSummaryFile(
+      io,
+      () =>
+        (this.options.buildSummary ?? buildSummaryMarkdown)({
+          report,
+          next: nextHint({ ...hint, mark: markCode }),
+          thresholdsCommand: commands.thresholds,
+          files: diffs.map((diff) => ({ path: loaded[diff.kind].path, diff })),
+          html: paths.reportHtml !== null,
+          diffFile: paths.thresholdsDiff !== null,
+          setupCheck: temporary,
+        }),
+      reportDir,
+      this.jobSummaryPath(temporary),
+    );
+    if (summaryIssues.length > 0) {
+      // A warning in report.json and the console; the exit code stays (19-REQ-13).
+      warnings.push(...summaryIssues);
+      report = build();
+      if (paths.reportJson !== null) await writeJson();
+    }
+
+    const { width, color } = this.terminal();
     this.host.stdout.write(
       formatSummary(report, {
         width,
@@ -1186,6 +1601,7 @@ export class RunSession {
         ascii: asciiTerminal(this.host.env),
         html: paths.reportHtml !== null,
         reportDir,
+        thresholdsCommand: commands.thresholds,
       }),
     );
     const noSteps = this.steps.noStepsLine(Object.keys(aggregates.steps));
@@ -1206,13 +1622,82 @@ export class RunSession {
         }),
       );
     }
-    this.next = nextHint({
-      report,
-      commands: this.commands(),
-      written: this.written,
-      temporary,
-    });
+    this.next = nextHint({ ...hint, report });
     return buildOutcome(report, paths);
+  }
+
+  /**
+   * The file of the GitHub Actions job summary, or null: not set, turned off with
+   * report.jobSummary or PW_PERF_JOB_SUMMARY (19-REQ-12), or the wizard's check (19-REQ-10).
+   */
+  private jobSummaryPath(setupCheck: boolean): string | null {
+    const enabled = this.settings.mode.jobSummary ?? this.settings.config.report.jobSummary;
+    const path = this.host.env[JOB_SUMMARY_ENV] ?? '';
+    return enabled && !setupCheck && path !== '' ? path : null;
+  }
+
+  /**
+   * Passes used as confirmation in the evaluation (09-REQ-50): of this run, or in a merge the
+   * confirmation passes of all shards, by shard and pass (17-REQ-29).
+   */
+  private passesForEvaluation(): ConfirmationPassInput[] {
+    if (this.merging === null || this.mode !== 'test') return [...this.confirmationPasses];
+    return this.merging.input.shards
+      .flatMap((shard) =>
+        shard.confirmation.map((pass) => ({ ...pass, shard: shard.shard.current })),
+      )
+      .sort((a, b) => (a.shard ?? 0) - (b.shard ?? 0) || a.pass - b.pass);
+  }
+
+  /**
+   * Time checks of the keys of this shard with their confirmation (17-REQ-28): evaluated on the
+   * data of the shard like a run without shards; empty in a thresholds run.
+   */
+  private async shardTimeChecks(
+    shard: number,
+  ): Promise<Pick<ShardFile, 'timeChecks' | 'environment' | 'confirmation'>> {
+    const empty = { timeChecks: { api: {}, step: {} }, environment: [], confirmation: [] };
+    if (this.mode !== 'test') return empty;
+    const cfg = this.settings.config;
+    const loaded = await this.thresholds();
+    // An invalid thresholds file: the shard does not evaluate; the merge reports it (09-REQ-02).
+    if (loaded.api.status === 'invalid' || loaded.step.status === 'invalid') return empty;
+    const evaluation = evaluate(this.aggregator.finalize(), loaded, cfg, {
+      mode: this.mode,
+      env: cfg.run.env,
+      fatalToolError: this.fatal,
+      source: this.source(),
+      startedAt: this.startedAt.toISOString(),
+      // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
+      passes: this.mode === 'test' ? 1 : this.completedPasses,
+      workers: this.conditions.workers,
+      confirmation: { enabled: cfg.run.confirm, passes: [...this.confirmationPasses] },
+    });
+    const timeChecks: ShardFile['timeChecks'] = { api: {}, step: {} };
+    for (const kind of ['api', 'step'] as const) {
+      for (const [key, evaluated] of Object.entries(evaluation.perKey[kind])) {
+        const checks = evaluated.checks.flatMap((check): ShardTimeCheck[] => {
+          if (check.rule !== 'median' && check.rule !== 'maxMedian') return [];
+          const { blocking: _blocking, confirmation, ...rest } = check;
+          const time = { ...rest, observed: null } as Omit<ShardTimeCheck, 'confirmation'>;
+          return [
+            {
+              ...time,
+              confirmation: {
+                ...confirmation,
+                shard: confirmation.shard === null ? null : shard,
+              },
+            },
+          ];
+        });
+        if (checks.length > 0) timeChecks[kind][key] = checks;
+      }
+    }
+    return {
+      timeChecks,
+      environment: evaluation.environment.map((factor) => ({ ...factor, shard })),
+      confirmation: evaluation.confirmation.passes.map((pass) => ({ ...pass, shard })),
+    };
   }
 
   /** Data of this shard for the merge (17-REQ-10). */
@@ -1220,6 +1705,7 @@ export class RunSession {
     status: FullResultLike['status'],
     finishedAt: Date,
     shard: { current: number; total: number },
+    checks: Pick<ShardFile, 'timeChecks' | 'environment' | 'confirmation'>,
   ): ShardFile {
     const io = this.host.io;
     const cwd = this.host.cwd;
@@ -1279,6 +1765,7 @@ export class RunSession {
       // The step redactions stay in this process; their warning travels with the file (06-REQ-37).
       warnings: [...this.warnings.slice(this.beginWarnings), ...this.steps.issues([])],
       toolErrors: this.toolErrors.slice(this.beginToolErrors),
+      ...checks,
       entries: this.aggregator.journal ?? [],
     };
   }
@@ -1291,7 +1778,12 @@ export class RunSession {
     const shard = this.shard as { current: number; total: number };
     const io = this.host.io;
     const finishedAt = this.host.now();
-    const file = this.shardFile(result.status, finishedAt, shard);
+    const file = this.shardFile(
+      result.status,
+      finishedAt,
+      shard,
+      await this.shardTimeChecks(shard.current),
+    );
     const toolErrors = [...this.toolErrors];
     // The merge reports RUN_INCOMPLETE from the shard status; here it only sets exit code 3.
     toolErrors.push(
@@ -1321,6 +1813,7 @@ export class RunSession {
       formatShardSummary(
         {
           packageName: 'pw-perf',
+          toolVersion: this.settings.packageVersion,
           shard,
           tests: this.passTests,
           passes: this.passes,
@@ -1407,7 +1900,8 @@ export class RunSession {
     let status: FullResultLike['status'] = 'passed';
     const failed = new Set<number>();
     for (const shard of input.shards) {
-      this.aggregator.startSegment();
+      // Every shard starts with its pass 1; its pass boundaries follow in its entries (08-REQ-48).
+      this.aggregator.newSegment(1);
       this.mergeData(shard);
       for (const n of shard.passes.failed) failed.add(n);
       status = worseStatus(status, shard.status);
@@ -1427,12 +1921,12 @@ export class RunSession {
       });
       outcome = { ...this.fallbackOutcome({ status }) };
       for (const issue of outcome.toolErrors) {
-        this.host.stderr.write(`${PACKAGE_NAME}: ${issue.code}: ${issue.message}\n`);
+        this.host.stderr.write(stderrIssue(issue, this.settings.packageVersion));
       }
     }
     const written = await this.writeOutcome(outcome);
     if (written !== null) this.host.stdout.write(mergeOutcomeLine(outcome, written));
-    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal().color));
+    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal()));
     return outcome.exitCode;
   }
 
@@ -1470,17 +1964,15 @@ export class RunSession {
         evaluation: { status: 'error', gateEnabled: false },
       };
     }
-    // The state file of the test selection (04-REQ-49).
+    // The state directory of the test selection (04-REQ-49).
     if (this.settings.mode.runId !== undefined) {
       try {
-        this.host.io.removeFileSync(
-          this.host.io.tempPath(checkStateFileName(this.settings.mode.runId)),
-        );
+        this.host.io.removeTempDirSync(checkStateDirName(this.settings.mode.runId));
       } catch {
         // A left-over file in the temporary directory is harmless.
       }
     }
-    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal().color));
+    if (this.next !== null) this.host.stdout.write(nextLine(this.next, this.terminal()));
     return outcome.exitCode === 0 ? undefined : { status: 'failed' };
   }
 
@@ -1507,6 +1999,8 @@ export class RunSession {
       ...aggregates.issues,
       ...detectKeyExplosion(Object.keys(aggregates.endpoints)),
       ...this.steps.issues(Object.keys(aggregates.steps)),
+      // A check is where mocks and long polling show up first (04-REQ-52, 09-REQ-66).
+      ...trafficIssues(aggregates.endpoints, aggregates.routed),
     ];
     // An unset baseURL is reported only by a check (03-REQ-21).
     const unset = baseUrls
@@ -1607,20 +2101,26 @@ export class RunSession {
       .map((kind) => {
         const file = loaded[kind];
         if (!kindOn[kind]) return { kind, name: file.path, state: 'not used' };
+        const entries = file.status === 'loaded' ? Object.keys(file.file.entries).length : 0;
+        // A 1.x file with entries needs a thresholds run (04-REQ-50 point 6, D-62).
+        const legacy = file.status === 'loaded' && file.legacy !== undefined && entries > 0;
         const state =
           file.status === 'loaded'
-            ? `${String(Object.keys(file.file.entries).length)} entries`
+            ? `${String(entries)} entries${legacy ? ' (from 1.x: derive them again)' : ''}`
             : file.status === 'missing'
               ? 'missing'
               : `invalid (${file.issues[0]?.code ?? 'SCHEMA_VALIDATION_FAILED'})`;
         return { kind, name: file.path, state };
       });
-    // A file without entries (the wizard's empty file, 04-REQ-75) still needs a thresholds run.
+    // A file without entries (the wizard's empty file, 04-REQ-75) or a 1.x file (09-REQ-32 row 3)
+    // still needs a thresholds run.
     const missingFile = (['api', 'step'] as const).some((kind) => {
       const file = loaded[kind];
       return (
         kindsWithKeys[kind] &&
-        (file.status !== 'loaded' || Object.keys(file.file.entries).length === 0)
+        (file.status !== 'loaded' ||
+          Object.keys(file.file.entries).length === 0 ||
+          file.legacy !== undefined)
       );
     });
 
@@ -1637,6 +2137,7 @@ export class RunSession {
       formatCheckSummary(
         {
           packageName: 'pw-perf',
+          toolVersion: this.settings.packageVersion,
           ran: c.ran,
           selected: c.selected,
           passed: c.passed,
@@ -1666,7 +2167,8 @@ export class RunSession {
           toolErrors: collapseIssues(toolErrors),
           estimate: estimateText({
             tests: c.selected,
-            passesTest: this.settings.mode.passes ?? cfg.run.passes.test,
+            workers: this.conditions.workers,
+            confirmationPasses: cfg.run.confirm ? this.maxConfirmationPasses : null,
             passesThresholds: cfg.run.passes.thresholds,
             meanMs,
             setupMs: c.setupMs,
@@ -1832,6 +2334,7 @@ export class RunSession {
       env: cfg.run.env,
       prune: this.prune(warnings),
       toolVersion: this.settings.packageVersion,
+      failedInLaterPasses: this.aggregator.failedInLaterPasses(),
     });
     if (!derived.ok) {
       toolErrors.push(...derived.issues);
@@ -1978,7 +2481,7 @@ export class RunSession {
       return file;
     } catch (error) {
       this.host.stderr.write(
-        `${PACKAGE_NAME}: OUTCOME_WRITE_FAILED: the outcome file could not be written to ${file}: ${error instanceof Error ? error.message : String(error)}\n`,
+        stderrIssue(outcomeWriteFailed(file, error), this.settings.packageVersion),
       );
       return null;
     }
@@ -2037,4 +2540,22 @@ function emptyBaseUrlWarning(
     message: `Measured ${names.length === 1 ? 'project' : 'projects'} ${names.join(', ')} ${names.length === 1 ? 'has' : 'have'} an empty use.baseURL.`,
     hint,
   };
+}
+
+/** Distinct keys of due checks, api before step, then by key. */
+function uniqueDue(checks: readonly DueCheck[]): DueCheck[] {
+  const seen = new Set<string>();
+  const out: DueCheck[] = [];
+  for (const check of checks) {
+    const id = `${check.kind}\u0000${check.key}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(check);
+  }
+  return out.sort(compareKeys);
+}
+
+function compareKeys(a: DueCheck, b: DueCheck): number {
+  if (a.kind !== b.kind) return a.kind === 'api' ? -1 : 1;
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
 }

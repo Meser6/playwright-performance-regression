@@ -2,8 +2,10 @@
 // processes. Used by the reporter in the Playwright process and by the shard merge of the binary
 // (17-REQ-12).
 import {
+  appendText,
   directoryOf,
   emptyDirSync,
+  fileSize,
   homeDir,
   isDirectorySync,
   listDirSync,
@@ -20,7 +22,7 @@ import {
   readProcessTable,
   runPass,
   scanDirSync,
-  tempPath,
+  removeTempDirSync,
   writeJsonStable,
   writeTextAtomic,
 } from '../io/index.ts';
@@ -43,7 +45,7 @@ export function processHost(): ReporterHost {
       removeFileSync,
       readPackageInfo,
       readSuite,
-      tempPath,
+      removeTempDirSync,
       readTextFile,
       readTextFileSync,
       listDirSync,
@@ -52,6 +54,8 @@ export function processHost(): ReporterHost {
       homeDir,
       scanDirSync,
       emptyDirSync,
+      fileSize,
+      appendText,
     },
     stdout: process.stdout,
     stderr: process.stderr,

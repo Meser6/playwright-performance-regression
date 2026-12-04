@@ -8,9 +8,11 @@ import { chromium, expect as pw } from '@playwright/test';
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { RunReport } from '../../src/core/types/index.ts';
+import { slowerRows } from '../../src/core/describe/index.ts';
 import { renderHtmlReport, toHtmlReportData } from '../../src/html/index.ts';
 import { defaultOrder } from '../../src/html/render.ts';
 import {
+  consoleCase,
   fullRun,
   largeReport,
   longNamesRun,
@@ -102,7 +104,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     const { page, requests, console } = await open(markupCase());
     await page.getByRole('button', { name: /Download JSON/u }).click();
     await page.getByRole('tab', { name: /Endpoints/u }).click();
-    await page.getByRole('button', { name: 'Max' }).first().click();
+    await page.getByRole('button', { name: 'Median' }).first().click();
     await page.locator('#table-api a[href^="#key-"]').first().click();
     await page.waitForTimeout(200);
     expect(requests).toEqual([URL]);
@@ -176,16 +178,22 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
       await pw(page.locator(`#tab-${tab}`)).toBeVisible();
       await pw(page.locator(`.tabs a[href="#tab-${tab}"]`)).toBeVisible();
     }
-    await pw(page.locator('.subst dd')).toHaveText([
-      'failed 1 blocking · 1 muted',
-      'passed 3 test runs',
-      'none',
-    ]);
+    await pw(page.locator('.vmeta')).toContainText(
+      'Tests: passed (3 test runs) · Performance: failed',
+    );
     const data = toHtmlReportData(report);
-    expect(await rowKeys(page, 'api')).toEqual(defaultOrder(data.endpoints, 'p95'));
-    await pw(page.locator('#table-api details')).toHaveCount(Object.keys(report.endpoints).length);
+    expect(await rowKeys(page, 'api')).toEqual(
+      defaultOrder(
+        data.endpoints,
+        slowerRows(report).map((r) => r.key),
+      ),
+    );
+    await pw(page.locator('#table-api details[id]')).toHaveCount(
+      Object.keys(report.endpoints).length,
+    );
     const timed = page.locator('#table-api > tbody').nth(1);
-    await timed.locator('summary').click();
+    await timed.locator('summary').first().click();
+    await timed.locator('details.more > summary').click();
     await pw(timed.getByRole('table', { name: 'Checks' })).toBeVisible();
     await pw(timed.locator('svg.hist')).toBeVisible();
     await pw(page.locator('#table-tests')).toBeVisible();
@@ -213,7 +221,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     expect(await visible()).toEqual(['overview']);
     await pw(page.getByRole('tablist')).toBeVisible();
     await pw(page.getByRole('tab', { name: 'Endpoints 2' })).toBeVisible();
-    await pw(page.getByRole('tab', { name: 'Warnings 1' })).toBeVisible();
+    await pw(page.getByRole('tab', { name: 'Warnings 0' })).toBeVisible();
     await page.getByRole('tab', { name: 'Overview' }).focus();
     await page.keyboard.press('ArrowRight');
     expect(await visible()).toEqual(['endpoints']);
@@ -239,11 +247,11 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     await plain.page.context().close();
   });
 
-  test('11-AC-16 dialog: open from table, ranking, violations and Tests; focus, #key= link, Esc, deep links', async () => {
+  test('11-AC-16 dialog: open from table, ranking, What got slower and Tests; focus, #key= link, Esc, deep links', async () => {
     const report = fullRun();
     const { page } = await open(report);
-    // From the violations list in Overview; the tab under the dialog does not change.
-    const fromList = page.locator('section[aria-labelledby="viol-h"] a[href^="#key-"]').first();
+    // From "What got slower" in Overview; the tab under the dialog does not change.
+    const fromList = page.locator('section[aria-labelledby="slow-h"] a[href^="#key-"]').first();
     await fromList.click();
     await pw(dialog(page)).toBeVisible();
     expect(await dialog(page).evaluate((d) => d.matches(':modal'))).toBe(true);
@@ -263,6 +271,9 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
       ).toBe(true);
     }
     expect(page.url()).toBe(`${URL}#key=api:${encodeURIComponent('POST /api/orders')}`);
+    // "Measurements" stay collapsed in the dialog (11-AC-51).
+    await pw(dialog(page).getByRole('table', { name: 'Checks' })).toBeHidden();
+    await dialog(page).locator('details.more > summary').click();
     await pw(dialog(page).getByRole('table', { name: 'Checks' })).toBeVisible();
     await page.keyboard.press('Escape');
     await pw(dialog(page)).toBeHidden();
@@ -271,6 +282,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     await pw(page.locator('#table-api details .kd')).toHaveCount(2);
     // From a ranking, the table and the Tests tab.
     await page.getByRole('tab', { name: 'Overview' }).click();
+    await page.locator('#tab-overview details.more > summary').click();
     await page.locator('ol[data-rank="called"] a').first().click();
     await pw(title(page)).toHaveText('GET /api/tickets/:id');
     // A click on the backdrop closes the dialog too.
@@ -316,7 +328,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     // Next key walks only over the visible rows of a filtered table.
     const big = await open(largeReport(30, 10), {}, '#tab=endpoints');
     const tools = big.page.locator('[data-for="table-api"]');
-    await tools.getByRole('button', { name: 'pass', exact: true }).click();
+    await tools.getByRole('button', { name: 'Passed' }).click();
     const passing = await rowKeys(big.page, 'api');
     await big.page.locator('#table-api > tbody:visible a[href^="#key-"]').first().click();
     await big.page.getByRole('button', { name: 'Next key' }).click();
@@ -376,7 +388,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
   });
 
   test('11-AC-17 filters: result chips are or-ed, groups and text and-ed; counter; reset; ranking kinds', async () => {
-    const report = largeReport(40, 10);
+    const report = largeReport(160, 10);
     const { page } = await open(report, {}, '#tab=endpoints');
     const tools = page.locator('[data-for="table-api"]');
     const count = tools.getByRole('status');
@@ -384,13 +396,13 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     const groupOf = (key: string): number => {
       const ev = data.endpoints[key]?.evaluation;
       if (ev?.result === 'fail') return ev.checks.some((c) => c.blocking) ? 0 : 1;
-      return ev?.result === 'pass' ? 2 : 3;
+      return ev?.result === 'pass' ? 3 : 4;
     };
     const keys = Object.keys(data.endpoints);
     await pw(count).toHaveText(`showing ${keys.length} of ${keys.length}`);
-    await tools.getByRole('button', { name: 'blocking' }).click();
-    await tools.getByRole('button', { name: 'pass', exact: true }).click();
-    const either = keys.filter((k) => [0, 2].includes(groupOf(k)));
+    await tools.getByRole('button', { name: 'Fails the run' }).click();
+    await tools.getByRole('button', { name: 'Passed' }).click();
+    const either = keys.filter((k) => [0, 3].includes(groupOf(k)));
     expect((await rowKeys(page, 'api')).sort()).toEqual(either.sort());
     await pw(count).toHaveText(`showing ${either.length} of ${keys.length}`);
     await tools.getByRole('button', { name: 'default' }).click();
@@ -404,25 +416,46 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     await pw(count).toHaveText(`showing ${text.length} of ${keys.length}`);
     await tools.locator('.toolbar').getByRole('button', { name: 'Reset' }).click();
     await pw(count).toHaveText(`showing ${keys.length} of ${keys.length}`);
-    // "All N violations" sets the violation chips.
+    // "All N in the Endpoints table" sets the three chips of slower keys (11-AC-48).
     await page.getByRole('tab', { name: 'Overview' }).click();
-    await page.locator('a[data-show-violations]').click();
-    await pw(tools.getByRole('button', { name: 'blocking' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await pw(tools.getByRole('button', { name: 'violation' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect((await rowKeys(page, 'api')).sort()).toEqual(keys.filter((k) => groupOf(k) <= 1).sort());
+    await page.getByRole('link', { name: / in the Endpoints table →/u }).click();
+    for (const name of ['Fails the run', 'Slower, does not fail', 'Not confirmed']) {
+      await pw(tools.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    }
+    const slower = keys.filter((k) => groupOf(k) <= 1);
+    expect(slower.length).toBeGreaterThan(0);
+    expect((await rowKeys(page, 'api')).sort()).toEqual(slower.sort());
+    await page.context().close();
+  });
+
+  test('11-AC-17 Not confirmed shows the keys with an information row; muted keys from the verdict card', async () => {
+    const report = consoleCase('failed-run');
+    const { page } = await open(report);
+    const unconfirmed = await page
+      .locator('section[aria-labelledby="slow-h"] tr.unconfirmed .kl')
+      .allTextContents();
+    expect(unconfirmed).toHaveLength(2);
+    await page.getByRole('tab', { name: /Endpoints/u }).click();
+    const tools = page.locator('[data-for="table-api"]');
+    await tools.getByRole('button', { name: 'Not confirmed' }).click();
+    expect(await rowKeys(page, 'api')).toEqual(unconfirmed.map((t) => t.trim()));
+    await page.context().close();
+  });
+
+  test('11-REQ-29 a code of "Information" opens its entry in the Warnings tab', async () => {
+    const { page } = await open(consoleCase('failed-run'));
+    await page.getByRole('link', { name: 'EVAL_NOT_CONFIRMED' }).click();
+    await pw(page.locator('#tab-warnings')).toBeVisible();
+    const entry = page.locator('#tab-warnings li', { hasText: 'EVAL_NOT_CONFIRMED' });
+    await pw(entry).toBeVisible();
+    await pw(entry).toBeFocused();
     await page.context().close();
   });
 
   test('11-REQ-12 11-AC-23 sorting key and Tests tables by a header, reversed by a second click', async () => {
     const report = largeReport(20, 10);
     const { page } = await open(report, {}, '#tab=endpoints');
-    const header = page.locator('#table-api th[data-sort="max"]');
+    const header = page.locator('#table-api th[data-sort="median"]');
     const p95 = page.locator('#table-api th[data-sort="percentile"]');
     const value = (key: string) => report.endpoints[key]?.stats?.percentiles['p95'] ?? -1;
     await p95.getByRole('button').click();
@@ -438,6 +471,10 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     await pw(p95).toHaveAttribute('aria-sort', 'ascending');
     await header.getByRole('button').click();
     await pw(p95).not.toHaveAttribute('aria-sort', /.*/u);
+    const medians = (
+      await page.locator('#table-api > tbody > tr:first-child > td:nth-child(4)').allTextContents()
+    ).map(Number);
+    expect(medians).toEqual([...medians].sort((a, b) => b - a));
     const keyHeader = page.locator('#table-api th[data-sort="key"]');
     await keyHeader.getByRole('button').click();
     keys = await rowKeys(page, 'api');
@@ -500,9 +537,10 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     for (const selector of ['.tabs', '.toolbar', '#download', '#key-dialog']) {
       await pw(page.locator(selector).first()).toBeHidden();
     }
+    await pw(page.locator('ol[data-rank="slowest"]')).toBeVisible();
     const violation = page.locator('#table-api > tbody[data-g="0"]').first();
     await pw(violation.getByRole('table', { name: 'Checks' })).toBeVisible();
-    const passing = page.locator('#table-api > tbody[data-g="2"]').first();
+    const passing = page.locator('#table-api > tbody[data-g="3"]').first();
     await pw(passing.getByRole('table', { name: 'Checks' })).toBeHidden();
     await pw(page.locator('svg.wf')).toBeVisible();
     const background = await page.evaluate(
@@ -512,7 +550,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     await page.context().close();
   });
 
-  test('11-REQ-53 waterfall labels: monospace method in its colour, left of the separator', async () => {
+  test('11-REQ-53 waterfall labels: monospace, left of the separator', async () => {
     const { page } = await open(fullRun());
     await page.evaluate(`location.hash = '#tab=tests'`);
     const labels = page.locator('svg.wf use');
@@ -594,12 +632,13 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     const failures: string[] = [];
     for (const colorScheme of ['light', 'dark'] as const) {
       for (const width of [360, 1280]) {
-        for (const report of [fullRun(), markupCase()]) {
+        for (const report of [consoleCase('failed-run'), consoleCase('legacy-1x'), markupCase()]) {
           const { page } = await open(report, { colorScheme, viewport: { width, height: 900 } });
           for (const tab of TABS) {
             if ((await page.locator(`[data-tab="${tab}"]`).count()) === 0) continue;
             await page.evaluate(`location.hash = '#tab=${tab}'`);
             await pw(page.locator(`#tab-${tab}`)).toBeVisible();
+            await openAllDetails(page);
             for (const v of await axe(page)) failures.push(`${colorScheme} ${width} ${tab}: ${v}`);
           }
           await page.evaluate(`location.hash = '#key-api-1'`);
@@ -621,7 +660,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
   test('11-AC-05 the reference report loads; tabs, dialog and filters work on 500 rows', async () => {
     const { page } = await open(referenceReport(), {}, '#tab=endpoints');
     expect(await page.locator('#table-api > tbody').count()).toBe(500);
-    await page.locator('#table-api th[data-sort="max"] button').click();
+    await page.locator('#table-api th[data-sort="median"] button').click();
     expect((await rowKeys(page, 'api')).length).toBe(500);
     await page.locator('[data-for="table-api"]').getByRole('searchbox').fill('resource-00');
     expect((await rowKeys(page, 'api')).length).toBe(100);
@@ -630,7 +669,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     await page.context().close();
   });
 
-  test('11-AC-34 sticky tabs after scrolling 2000 px; one ranking kind at a time; row classes and meters', async () => {
+  test('11-AC-34 sticky tabs after scrolling 2000 px; one ranking kind at a time', async () => {
     const { page } = await open(referenceReport(10), { viewport: { width: 1280, height: 700 } });
     await page.getByRole('tab', { name: /Endpoints/u }).click();
     await page.evaluate('window.scrollTo(0, 2000)');
@@ -640,6 +679,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     await page.context().close();
 
     const steps = await open(stepsRun());
+    await steps.page.locator('#tab-overview details.more > summary').click();
     const kinds = steps.page.getByRole('group', { name: 'Key kind in the rankings' });
     await pw(kinds.getByRole('button', { name: 'Endpoints' })).toHaveAttribute(
       'aria-pressed',
@@ -774,14 +814,15 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
           expect(c.right, `${kind} ${String(width)}`).toBeLessThanOrEqual(n.left + 0.5);
         }
       }
-      // Cards: violations, rankings and muted keys; the key never leaves its card and carries the
-      // full key in title.
+      // "What got slower" and the rankings: the key never leaves its card; a shortened one carries
+      // the full key in title.
       await page.evaluate(`location.hash = '#tab=overview'`);
+      await openAllDetails(page);
       const cards = await page.locator('#tab-overview .card .key').evaluateAll((els) =>
         els
           .filter((e) => e.getClientRects().length > 0)
           .map((e) => ({
-            title: e.getAttribute('title'),
+            title: e.getAttribute('title') ?? e.closest('.kl')?.textContent?.trim() ?? '',
             right: e.getBoundingClientRect().right,
             cardRight: e.closest('.card')?.getBoundingClientRect().right ?? NaN,
           })),
@@ -812,6 +853,67 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
         expect(fit.right, hash).toBeLessThanOrEqual(fit.dialogRight);
       }
       await page.context().close();
+    }
+  });
+
+  test('11-AC-50 colours: red only for what fails the run, orange for what needs action, nothing in a passed run', async () => {
+    /** Elements with a status colour, as "token: path", in every tab with all details open. */
+    const coloured = async (page: Page): Promise<string[]> =>
+      (await page.evaluate(`(() => {
+        const root = getComputedStyle(document.documentElement);
+        const rgb = (hex) => {
+          const n = (i) => parseInt(hex.trim().slice(i, i + 2), 16);
+          return 'rgb(' + n(1) + ', ' + n(3) + ', ' + n(5) + ')';
+        };
+        const tokens = {};
+        for (const t of ['bad', 'warn', 'ok'])
+          for (const s of ['', '-mark', '-soft']) tokens[rgb(root.getPropertyValue('--' + t + s))] = t;
+        const found = [];
+        for (const e of document.querySelectorAll('body *')) {
+          if (e.closest('.sprite, script, defs') || e.getClientRects().length === 0) continue;
+          const s = getComputedStyle(e);
+          const svg = e.closest('svg') !== null;
+          const borders = ['Top', 'Right', 'Bottom', 'Left'].flatMap((b) =>
+            parseFloat(s['border' + b + 'Width']) > 0 ? [s['border' + b + 'Color']] : []);
+          const colours = [s.color, s.backgroundColor, ...borders, ...(svg ? [s.fill, s.stroke] : [])];
+          const shadow = /rgb\\([^)]*\\)/.exec(s.boxShadow);
+          if (shadow) colours.push(shadow[0]);
+          const token = colours.map((c) => tokens[c]).find(Boolean);
+          if (!token) continue;
+          const allowed = {
+            ok: '.hero .status > .i',
+            warn: '.hero .act, .hero .status > .i, .wl .i, tr.violation, tr.muted, .rt .st, .trail .i, .wf .ww, .s-warn, .ck .i',
+            bad: '.hero.failed, tr.blocking, .n.bad, .wf .we, .s-bad',
+          }[token];
+          // The details of a key: only of one that fails the run.
+          const details = e.closest('.kd');
+          const blocking = token === 'bad' && details !== null &&
+            e.closest('tbody')?.dataset.g === '0' && e.closest('.res .i, .trail .i') !== null;
+          const own = token === 'warn' && details !== null && e.closest('.res .i') !== null;
+          if (e.closest(allowed) === null && !blocking && !own) {
+            found.push(token + ': ' + e.tagName + '.' + (e.getAttribute('class') ?? '') + ' in ' + (e.parentElement?.getAttribute('class') ?? ''));
+          }
+          if (token !== 'ok') (window.__used ??= new Set()).add(token);
+        }
+        return found;
+      })()`)) as string[];
+    for (const colorScheme of ['light', 'dark'] as const) {
+      for (const name of ['passed', 'failed-run', 'full-run'] as const) {
+        const report = name === 'full-run' ? fullRun() : consoleCase(name);
+        const { page } = await open(report, { colorScheme });
+        for (const tab of TABS) {
+          await page.evaluate(`location.hash = '#tab=${tab}'`);
+          await pw(page.locator(`#tab-${tab}`)).toBeVisible();
+          await openAllDetails(page);
+          // The details rows are hidden with the script; show them for the check.
+          await page.evaluate(`document.documentElement.classList.remove('js')`);
+          expect(await coloured(page), `${colorScheme} ${name} ${tab}`).toEqual([]);
+          await page.evaluate(`document.documentElement.classList.add('js')`);
+        }
+        const used = await page.evaluate('[...(window.__used ?? [])].sort()');
+        expect(used, `${colorScheme} ${name}`).toEqual(name === 'passed' ? [] : ['bad', 'warn']);
+        await page.context().close();
+      }
     }
   });
 });

@@ -1,5 +1,5 @@
 // The check mode with real Playwright (04, chapter 4.11).
-import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -14,10 +14,9 @@ afterAll(async () => {
   await harness?.close();
 });
 
-const stateFiles = (): string[] =>
-  readdirSync(tmpdir()).filter(
-    (f) => f.startsWith('playwright-performance-regression-') && f.endsWith('.check.json'),
-  );
+// Other test files run checks at the same time, so the state directory is found by its own run id.
+const stateDir = (runId: string): string =>
+  join(tmpdir(), `playwright-performance-regression-${runId}.check`);
 
 describe('check', () => {
   let shared = '';
@@ -29,9 +28,9 @@ describe('check', () => {
     '04-AC-34 04-AC-37 16-AC-05 PW_PERF_MAX_TESTS=2 runs 2 tests, skips 10, runs setup, writes nothing, exit code 0',
     async () => {
       const dir = shared;
-      const before = stateFiles();
+      const runId = `check-it-${String(process.pid)}-${String(Date.now())}`;
       const run = await harness.run(dir, {
-        env: { PW_PERF_MODE: 'check', PW_PERF_MAX_TESTS: '2' },
+        env: { PW_PERF_MODE: 'check', PW_PERF_MAX_TESTS: '2', PW_PERF_RUN_ID: runId },
       });
       expect(run.status, run.output).toBe(0);
       expect(run.output).toContain(
@@ -45,9 +44,10 @@ describe('check', () => {
       expect(existsSync(join(dir, 'reports/pw-perf', 'report.json'))).toBe(false);
       // 16-AC-05: a check writes no junit.xml.
       expect(existsSync(join(dir, 'reports/pw-perf', 'junit.xml'))).toBe(false);
+      expect(existsSync(join(dir, 'reports/pw-perf', 'summary.md'))).toBe(false);
       expect(readdirSync(dir).filter((f) => f.startsWith('pw-perf-thresholds'))).toEqual([]);
       expect(existsSync(join(dir, 'reports/pw-perf', 'outcome.json'))).toBe(false);
-      expect(stateFiles()).toEqual(before);
+      expect(existsSync(stateDir(runId))).toBe(false);
     },
     RUN_TIMEOUT,
   );
@@ -76,7 +76,29 @@ describe('check', () => {
   );
 
   test(
-    '04-AC-34 04-AC-37 environment mode: a failed first test still runs 2 tests; exit code of Playwright 1, no outcome.json',
+    '04-AC-76 a 1.x thresholds file with entries: N entries (from 1.x: derive them again) and the derive hint',
+    async () => {
+      const dir = shared;
+      const name = join(dir, 'pw-perf-thresholds.json');
+      copyFileSync(
+        join(import.meta.dirname, '../golden/thresholds/v3/legacy-golden-1.1.x.json'),
+        name,
+      );
+      const run = await harness.run(dir, {
+        env: { PW_PERF_MODE: 'check', PW_PERF_MAX_TESTS: '2' },
+      });
+      rmSync(name);
+      expect(run.status, run.output).toBe(0);
+      expect(run.output).toContain('6 entries (from 1.x: derive them again)');
+      expect(run.output).toMatch(
+        /Next: derive thresholds on the CI machines: (?:npx cross-env )?PW_PERF_MODE=thresholds /u,
+      );
+    },
+    RUN_TIMEOUT,
+  );
+
+  test(
+    '04-AC-34 04-AC-37 environment mode: failed first tests still run 2 tests; exit code of Playwright 1, no outcome.json',
     async () => {
       const dir = shared;
       rmSync(join(dir, 'reports/pw-perf'), { recursive: true, force: true });
@@ -84,7 +106,8 @@ describe('check', () => {
         env: { PW_PERF_MODE: 'check', PW_PERF_MAX_TESTS: '2', CHECK_FAIL_FIRST: '1' },
       });
       expect(run.status, run.output).toBe(1);
-      expect(run.output).toContain('2 of 12 tests run (1 passed, 1 failed)');
+      // Each file fails its first test: with several workers any two files take the slots.
+      expect(run.output).toContain('2 of 12 tests run (0 passed, 2 failed)');
       expect(run.output).toContain('CHECKED');
       expect(existsSync(join(dir, 'reports/pw-perf', 'outcome.json'))).toBe(false);
     },

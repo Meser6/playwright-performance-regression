@@ -1,23 +1,27 @@
-Thresholds: pw-perf-thresholds.api.json (updated)
-  1 added · 2 loosened · 2 tightened · 1 mixed · 2 unchanged (2 within hysteresis, 2 +new fields) · 3 locked (2 incomplete entries) · 2 unseen · 2 skipped
+Thresholds file pw-perf-thresholds.json (updated): 3 endpoints slower, 3 faster, 1 new, 1 unchanged, 3 locked, 2 not
+  seen in this run, 2 not measured — review the diff before you commit.
+  Sensitivity: 0 of 10 endpoints detect only a slowdown of ×2 or more.
 
-┌────┬────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│    │ key                            │ change                                                                                                  │
-├────┼────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ ↑  │ GET /api/loosened              │ p99 400 → 492                                                                                           │
-│ ↑! │ GET /api/loosened-much         │ median 120 → 220  p95 200 → 364  p99 300 → 492                                                          │
-│ ±  │ GET /api/mixed                 │ median 150 → 220  errors 0.200 → 0.050                                                                  │
-│ ↓  │ GET /api/muted-expired         │ median 400 → 220                                                                                        │
-│ +  │ GET /api/new                   │ apdex T 500 ms  median 220  p95 364  p99 492  apdex 0.947  wilson 0.030  errors 0.050  nonSuccess 0.050 │
-│ ↓  │ GET /api/tightened             │ p95 600 → 364  p99 800 → 492                                                                            │
-└────┴────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+Biggest changes:
+┌────┬────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────┐
+│    │ endpoint               │ change                                                                                 │
+├────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────┤
+│ ↑! │ GET /api/loosened-much │ usually 70 → 120 ms (×1.71), limit 120 → 170 ms                                        │
+│ ↓  │ GET /api/muted-active  │ usually 200 → 120 ms (×0.60), limit 250 → 170 ms (muted until 2026-12-01)              │
+│ ↓  │ GET /api/muted-expired │ usually 200 → 120 ms (×0.60), limit 250 → 170 ms                                       │
+│ ↓  │ GET /api/tightened     │ usually 200 → 120 ms (×0.60), limit 250 → 170 ms                                       │
+│ ↑  │ GET /api/loosened      │ usually 100 → 120 ms (×1.20), limit 150 → 170 ms                                       │
+│ ±  │ GET /api/mixed         │ usually 100 → 120 ms (×1.20), limit 150 → 170 ms; failing responses allowed up to 20%  │
+│    │                        │ → 5%                                                                                   │
+│ +  │ GET /api/new           │ new: usually 120 ms, limit 170 ms                                                      │
+└────┴────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────────────────┬────────────────────────────────┐
-│ skipped                        │ reason                         │
-├────────────────────────────────┼────────────────────────────────┤
-│ GET /api/new-small-n           │ 2 successful samples, 5 needed │
-│ GET /api/small-n               │ 3 successful samples, 5 needed │
-└────────────────────────────────┴────────────────────────────────┘
+┌────────────────────────────────┬───────────────────────────────────┐
+│ skipped                        │ reason                            │
+├────────────────────────────────┼───────────────────────────────────┤
+│ GET /api/new-small-n           │ no successful responses (2 × 404) │
+│ GET /api/small-n               │ no successful responses (3 × 500) │
+└────────────────────────────────┴───────────────────────────────────┘
 
   ! GET /api/muted-expired muted (expired 2026-11-15)
 

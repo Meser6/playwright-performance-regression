@@ -3,7 +3,7 @@
 // package (dist/). Needs the Chromium of the installed Playwright.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { parseOutcome, parseRunReport } from '../../src/core/schema/index.ts';
@@ -116,27 +116,29 @@ describe('reporter with real Playwright', () => {
       const report = run.report;
       if (report === null) throw new Error(run.output);
       expect(report).toMatchObject({ mode: 'test', configDir: project });
+      // One pass: a measurement run has no number of passes (D-61).
       expect(report.tests).toEqual({
         status: 'passed',
-        expected: 20,
+        expected: 4,
         unexpected: 0,
         flaky: 0,
         skipped: 0,
       });
-      expect(report.endpoints['GET /api/cart']?.count).toBe(15);
+      expect(report.endpoints['GET /api/cart']?.count).toBe(3);
       expect(report.endpoints['GET /api/items/:id']?.testCount).toBe(3);
-      expect(report.endpoints['GET /api/orders']?.count).toBe(5);
+      expect(report.endpoints['GET /api/orders']?.count).toBe(1);
       expect(report.runConditions).toMatchObject({
         workers: 1,
         projects: [{ name: 'chromium', role: 'measured', repeatEach: 1, retries: 0 }],
       });
-      expect(report.passes).toEqual({ planned: 5, completed: 5, failed: [] });
+      expect(report.passes).toEqual({ planned: 1, completed: 1, failed: [] });
       expect(codes(report.warnings)).toEqual(expect.arrayContaining(['THRESHOLDS_FILE_MISSING']));
       expect(report.toolErrors).toEqual([]);
       expect(run.outcome).toMatchObject({ runId: report.runId, exitCode: 0 });
       expect(run.outcome?.paths.reportJson).toBe(join(run.out, 'reports/pw-perf', 'report.json'));
-      expect(run.output).toContain('Tests    │ 4 tests × 5 passes = 20 test runs');
-      expect(run.output).toContain('playwright-performance-regression: pass 5/5 done: 4 tests');
+      expect(run.output).toContain('Tests    │ 4 tests × 1 pass (up to 3 if something is slower)');
+      expect(run.output).toContain('Workers  │ 1 (Playwright config; no thresholds yet)');
+      expect(run.output).not.toContain('pass 2/');
       expect(run.output).toContain('PASSED');
     },
     RUN_TIMEOUT,
@@ -148,11 +150,13 @@ describe('reporter with real Playwright', () => {
       const dir = join(scratch, 'thresholds');
       const derived = await runPlaywright({ PW_PERF_MODE: 'thresholds', THRESHOLDS_DIR: dir });
       expect(derived.status, derived.output).toBe(0);
+      expect(derived.report?.passes).toEqual({ planned: 5, completed: 5, failed: [] });
+      expect(derived.output).toContain('Workers  │ 1 (Playwright config)');
       expect(readdirSync(dir).sort()).toEqual(['pw-perf-thresholds.json']);
       expect(derived.outcome?.paths.thresholds).toEqual([join(dir, 'pw-perf-thresholds.json')]);
       const diff = derived.outcome?.paths.thresholdsDiff ?? '';
       expect(readFileSync(diff, 'utf8')).toContain('# Thresholds diff');
-      expect(derived.output.indexOf('Thresholds: ')).toBeGreaterThan(
+      expect(derived.output.indexOf('Thresholds file')).toBeGreaterThan(
         derived.output.indexOf('PASSED'),
       );
 
@@ -164,6 +168,9 @@ describe('reporter with real Playwright', () => {
         GATE_WARN_ONLY: '1',
       });
       expect(evaluated.status, evaluated.output).toBe(0);
+      // 04-AC-74: the workers of the thresholds run (01-REQ-44, D-61).
+      expect(evaluated.output).toContain('Workers  │ 1 (as in the thresholds run)');
+      expect(codes(evaluated.report?.warnings ?? [])).not.toContain('EVAL_WORKERS_DIFFER');
       // Steps are measured by default; this project has none, so no step file (06-REQ-29).
       expect(evaluated.report?.thresholdFiles.map((f) => [f.kind, f.status])).toEqual([
         ['api', 'loaded'],
@@ -179,6 +186,39 @@ describe('reporter with real Playwright', () => {
   );
 
   test(
+    '04-AC-74 a measurement run takes the workers of the thresholds run; --workers wins with EVAL_WORKERS_DIFFER',
+    async (context) => {
+      if (availableParallelism() < 2) context.skip();
+      const dir = join(scratch, 'workers');
+      const derived = await runPlaywright({
+        PW_PERF_MODE: 'thresholds',
+        PW_PERF_PASSES: '3',
+        THRESHOLDS_DIR: dir,
+        INTEGRATION_WORKERS: '2',
+      });
+      expect(derived.status, derived.output).toBe(0);
+      expect(derived.output).toContain('Workers  │ 2 (Playwright config)');
+      const file = JSON.parse(readFileSync(join(dir, 'pw-perf-thresholds.json'), 'utf8')) as {
+        generated: { workers: number };
+      };
+      expect(file.generated.workers).toBe(2);
+
+      // The config now says 1 worker: the measurement run keeps the 2 of the thresholds run.
+      const env = { PW_PERF_MODE: 'test', THRESHOLDS_DIR: dir, GATE_WARN_ONLY: '1' };
+      const same = await runPlaywright(env);
+      expect(same.output).toContain('Workers  │ 2 (as in the thresholds run)');
+      expect(same.report?.runConditions.workers).toBe(2);
+      expect(codes(same.report?.warnings ?? [])).not.toContain('EVAL_WORKERS_DIFFER');
+
+      const flag = await runPlaywright(env, ['--workers=1']);
+      expect(flag.output).toContain('Workers  │ 1 (--workers; thresholds run: 2)');
+      const differ = flag.report?.warnings.find((w) => w.code === 'EVAL_WORKERS_DIFFER');
+      expect(differ?.hint, flag.output).toContain('Remove --workers from the measurement command');
+    },
+    RUN_TIMEOUT,
+  );
+
+  test(
     "the wizard's check (PW_PERF_THRESHOLDS_DIR): absolute path, no commit hints (04-REQ-58)",
     async () => {
       const dir = join(scratch, 'check-thresholds');
@@ -188,8 +228,9 @@ describe('reporter with real Playwright', () => {
       });
       expect(run.status, run.output).toBe(0);
       expect(readdirSync(dir)).toContain('pw-perf-thresholds.json');
-      expect(run.output).toContain(`Thresholds: ${join(dir, 'pw-perf-thresholds.json')} (`);
-      expect(run.output).toContain('there is nothing to commit');
+      const output = run.output.replace(/\n {2}/gu, ' ');
+      expect(output).toContain(`Thresholds file ${join(dir, 'pw-perf-thresholds.json')} (`);
+      expect(output).toContain('temporary, nothing to commit');
       expect(run.output).not.toContain('commit the thresholds files');
       expect(run.output).not.toContain('Next: commit');
     },
@@ -215,14 +256,23 @@ describe('reporter with real Playwright', () => {
   test(
     '04-AC-11 failed tests within the share give exit code 0, above it 3',
     async () => {
-      const few = await runPlaywright({ PW_PERF_MODE: 'test', FAIL_REPEATS: '1' });
+      // 1 failed test of 4 in the one pass of the measurement run (D-61).
+      const few = await runPlaywright({
+        PW_PERF_MODE: 'test',
+        FAIL_REPEATS: '1',
+        FAILED_SHARE: '0.3',
+      });
       expect(few.outcome?.exitCode, few.output).toBe(0);
       expect(codes(few.report?.warnings ?? [])).toContain('TESTS_FAILED');
       expect(few.report?.tests.unexpected).toBe(1);
       // Playwright keeps its own status (01-REQ-17): the CLI reads the outcome file.
       expect(few.status).toBe(1);
 
-      const many = await runPlaywright({ PW_PERF_MODE: 'test', FAIL_REPEATS: '3' });
+      const many = await runPlaywright({
+        PW_PERF_MODE: 'test',
+        FAIL_REPEATS: '1',
+        FAILED_SHARE: '0.2',
+      });
       expect(many.outcome?.exitCode, many.output).toBe(3);
       expect(codes(many.outcome?.toolErrors ?? [])).toEqual(['TESTS_FAILED_TOO_MANY']);
       expect(many.status).toBe(1);
@@ -234,11 +284,11 @@ describe('reporter with real Playwright', () => {
     '04-AC-16 retries of the Playwright config stay; both attempts are measured and the test is flaky',
     async () => {
       const run = await runPlaywright({ PW_PERF_MODE: 'test', INTEGRATION_RETRIES: '1' });
-      expect(run.report?.tests, run.output).toMatchObject({ flaky: 5, unexpected: 0 });
+      expect(run.report?.tests, run.output).toMatchObject({ flaky: 1, unexpected: 0 });
       expect(run.report?.runConditions.projects[0]?.retries).toBe(1);
-      // One call per attempt, two attempts in each of the 5 passes.
-      expect(run.report?.endpoints['GET /api/cart']?.count).toBe(10);
-      expect(run.report?.endpoints['GET /api/cart']?.fromFailedTests).toBe(5);
+      // One call per attempt, two attempts in the one pass.
+      expect(run.report?.endpoints['GET /api/cart']?.count).toBe(2);
+      expect(run.report?.endpoints['GET /api/cart']?.fromFailedTests).toBe(1);
       const warnings = codes(run.report?.warnings ?? []);
       expect(warnings).not.toContain('RUN_CONDITIONS_CHANGED');
       expect(warnings).not.toContain('TESTS_FAILED');
@@ -270,7 +320,11 @@ describe('environment mode with real Playwright (04-REQ-60 – 04-REQ-62)', () =
   test(
     '04-AC-39 a failed test without violations: Playwright 1, outcome exit code 0',
     async () => {
-      const run = await runPlaywright({ PW_PERF_MODE: 'test', FAIL_REPEATS: '1' });
+      const run = await runPlaywright({
+        PW_PERF_MODE: 'test',
+        FAIL_REPEATS: '1',
+        FAILED_SHARE: '0.3',
+      });
       expect(run.status, run.output).toBe(1);
       expect(run.outcome?.exitCode).toBe(0);
       expect(codes(run.report?.warnings ?? [])).toContain('TESTS_FAILED');

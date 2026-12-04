@@ -1,0 +1,5 @@
+{
+  "name": "gate.hardLimitFactor is removed in 2.0 (03-REQ-32, D-63)",
+  "input": { "gate": { "hardLimitFactor": 2 } },
+  "expected": { "code": "CONFIG_UNKNOWN_OPTION", "paths": ["gate.hardLimitFactor"] }
+}

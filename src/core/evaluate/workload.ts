@@ -46,7 +46,8 @@ export function keyWorkload(
     count: source.count,
     successCount: source.successCount,
     passes: source.passes,
-    workers: 1,
+    // Workers of the thresholds run; null in an entry without them (09-REQ-40).
+    workers: source.workers ?? null,
     share: source.share,
   };
   const now = {
@@ -126,8 +127,8 @@ function statusesText(statuses: Record<string, number>): string {
 
 /**
  * THRESHOLDS_ENTRY_NOT_TIMED (09-REQ-39), test mode only: keys with an entry that were called at
- * least checks.time.median.minSamples times but have fewer timed samples because their responses
- * were not successful. One warning per kind; null when there is no such key.
+ * least thresholds.method.minSamples times but got no time check, with responses that were not
+ * successful. One warning per kind; null when there is no such key.
  */
 export function entryNotTimedWarning(
   kind: Kind,
@@ -142,7 +143,7 @@ export function entryNotTimedWarning(
         stats !== undefined &&
         perKey[key]?.thresholdSource === 'file' &&
         stats.count >= minSamples &&
-        stats.successCount < minSamples &&
+        !(perKey[key]?.checks ?? []).some((c) => c.rule === 'median' || c.rule === 'maxMedian') &&
         (stats.nonSuccessCount ?? 0) > 0
       );
     })

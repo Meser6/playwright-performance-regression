@@ -5,14 +5,10 @@ import type { ProjectInfo } from './detect.ts';
 import { defaultTestCommand } from './commands.ts';
 import type { InitAnswers } from './perf-config.ts';
 
-/** Default of the passes step: the default of run.passes.test. */
-export const DEFAULT_ANSWERS_PASSES: number = DEFAULT_CONFIG.run.passes.test;
-
 export function defaultAnswers(info: ProjectInfo): InitAnswers {
   return {
     // All tests, also when some tests are tagged @perf.
     scope: 'all',
-    passesTest: DEFAULT_ANSWERS_PASSES,
     // Endpoints and steps, also without test.step calls (04-REQ-47).
     measure: 'all',
     preset: DEFAULT_CONFIG.thresholds.preset,

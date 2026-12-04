@@ -23,6 +23,8 @@ export interface ImportantBoxInput {
   fixFirst: boolean;
   /** win32: the PowerShell and cmd forms are in docs/cli.md. */
   windows: boolean;
+  /** Thresholds files of 1.x with entries (04-REQ-78); default none. */
+  legacy?: readonly string[];
 }
 
 export interface ImportantBoxOptions {
@@ -42,6 +44,7 @@ export function importantBoxWidth(columns: number | undefined): number {
 /** The IMPORTANT box; every line ends with a newline. */
 export function importantBox(input: ImportantBoxInput, opts: ImportantBoxOptions): string {
   const { t, commands, reportDir } = input;
+  const legacy = input.legacy ?? [];
   const point = (n: number, text: string): BoxLine => ({ text: `${n}. ${text}`, indent: INDENT });
   const command = (text: string): BoxLine => ({
     text: `${' '.repeat(INDENT)}${text}`,
@@ -55,13 +58,19 @@ export function importantBox(input: ImportantBoxInput, opts: ImportantBoxOptions
   const lines: BoxLine[] = [
     { text: t('importantIntro'), style: 'bold' },
     ...(input.fixFirst ? [{ text: t('importantFixFirst'), style: 'red' } as const] : []),
+    ...(legacy.length > 0
+      ? [
+          { text: '' },
+          { text: t('importantLegacy', { files: legacy.join(', ') }), style: 'yellow' } as const,
+        ]
+      : []),
     { text: '' },
     point(1, t('importantThresholds')),
     command(commands.thresholds),
     { text: '' },
     point(2, t('importantDownload', { dir: reportDir })),
     { text: '' },
-    point(3, t('importantCommit', { files: input.files.join(', ') })),
+    point(3, t('importantCommit', { files: [...new Set([...input.files, ...legacy])].join(', ') })),
     { text: '' },
     point(4, t('importantTest')),
     command(commands.test),

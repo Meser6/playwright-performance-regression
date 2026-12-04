@@ -9,13 +9,13 @@
       "api": {
         "status": "invalid",
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
+        "path": "pw-perf-thresholds.json",
         "issues": [
           {
             "code": "SCHEMA_VALIDATION_FAILED",
-            "source": "pw-perf-thresholds.api.json",
-            "message": "pw-perf-thresholds.api.json: /entries/GET ~1api~1tickets/median must be an integer",
-            "problems": [{"pointer":"/entries/GET ~1api~1tickets/median","message":"must be an integer"}]
+            "source": "pw-perf-thresholds.json",
+            "message": "pw-perf-thresholds.json: thresholds file does not match the format: /entries/GET ~1api~1tickets/maxMedian must be number",
+            "problems": [{"pointer":"/entries/GET ~1api~1tickets/maxMedian","message":"must be number"}]
           }
         ]
       }
@@ -23,6 +23,6 @@
   },
   "expected": {
     "ok": false,
-    "issues": [{"code":"SCHEMA_VALIDATION_FAILED","message":"pw-perf-thresholds.api.json: /entries/GET ~1api~1tickets/median must be an integer"}]
+    "issues": [{"code":"SCHEMA_VALIDATION_FAILED","message":"pw-perf-thresholds.json: thresholds file does not match the format: /entries/GET ~1api~1tickets/maxMedian must be number"}]
   }
 }

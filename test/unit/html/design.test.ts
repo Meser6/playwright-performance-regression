@@ -46,23 +46,11 @@ const TABLE: Record<string, [string, string]> = {
   '--bad': ['#b42318', '#f97066'],
   '--bad-mark': ['#d92d20', '#f04438'],
   '--bad-soft': ['#fef3f2', '#2d1214'],
-  '--bad-solid': ['#b42318', '#d92d20'],
   '--mute': ['#5d6979', '#98a2b3'],
   '--mute-soft': ['#eef0f3', '#1c212b'],
   '--mute-mark': ['#7a8494', '#667085'],
   '--bar': ['#848ea0', '#6b7589'],
-  '--bar-hi': ['#5162e8', '#8b93ff'],
   '--track': ['#eceef2', '#1f2430'],
-  '--get': ['#175cd3', '#84adff'],
-  '--get-bg': ['#e9f1fe', '#14223f'],
-  '--post': ['#067647', '#47cd89'],
-  '--post-bg': ['#e6f6ee', '#0f2a1f'],
-  '--put': ['#a14c05', '#fdb022'],
-  '--put-bg': ['#fef4e4', '#2e2210'],
-  '--patch': ['#6938ef', '#bdb4fe'],
-  '--patch-bg': ['#f1edfe', '#231b45'],
-  '--del': ['#b42318', '#f97066'],
-  '--del-bg': ['#fef3f2', '#2d1214'],
 };
 
 /** Relative luminance of a #rrggbb colour (WCAG 2.1). */
@@ -95,7 +83,7 @@ describe('tokens and contrast (11-REQ-48)', () => {
     ] as const) {
       const v = (name: string) => t[name] ?? LIGHT[name] ?? '';
       const check = (fg: string, bg: string, min: number) => {
-        const ratio = contrast(fg.startsWith('#') ? fg : v(fg), v(bg));
+        const ratio = contrast(v(fg), v(bg));
         if (ratio < min) failures.push(`${theme} ${fg} on ${bg}: ${ratio.toFixed(2)}`);
       };
       for (const text of ['--bad', '--fg-2', '--fg-3', '--ok', '--warn', '--accent']) {
@@ -107,20 +95,21 @@ describe('tokens and contrast (11-REQ-48)', () => {
       check('--warn', '--warn-soft', 4.5);
       check('--accent', '--accent-soft', 4.5);
       check('--mute', '--mute-soft', 4.5);
-      check('#ffffff', '--bad-solid', 4.5);
       for (const mark of ['--bad-mark', '--ok-mark', '--warn-mark', '--mute-mark', '--bar']) {
         check(mark, '--surface', 3);
       }
-      for (const m of ['get', 'post', 'put', 'patch', 'del']) check(`--${m}`, `--${m}-bg`, 4.5);
+      // Chips, tokens and method badges; table heads; a selected row (11-REQ-51, 11-REQ-54).
+      check('--fg-2', '--sunken', 4.5);
+      check('--fg-3', '--sunken', 4.5);
+      for (const text of ['--fg-2', '--fg-3']) check(text, '--hover', 4.5);
+      check('--fg-3', '--accent-soft', 4.5);
+      check('--fg-2', '--line', 4.5);
     }
     expect(failures).toEqual([]);
   });
 
   test('11-AC-33 the stylesheet has no colour values outside the token definitions', () => {
-    // Without the token blocks, comments and the white text of the solid pill.
-    const rules = CSS.replace(/\/\*.*?\*\//gsu, '')
-      .replace(/:root \{[^}]*\}/gu, '')
-      .replace('.pill.fb {\n  background: var(--bad-solid);\n  color: #ffffff;', '');
+    const rules = CSS.replace(/\/\*.*?\*\//gsu, '').replace(/:root \{[^}]*\}/gu, '');
     expect(rules.match(/#[0-9a-f]{3,8}\b/giu) ?? []).toEqual([]);
     // Only translucent shades (the backdrop of the dialog) besides tokens.
     for (const m of rules.matchAll(/(?:rgba?|hsla?)\([^)]*\)/gu)) {
@@ -129,10 +118,41 @@ describe('tokens and contrast (11-REQ-48)', () => {
   });
 });
 
+describe('colour rules (11-REQ-70)', () => {
+  const rules = CSS.replace(/\/\*.*?\*\//gsu, '');
+
+  test('11-AC-50 no gradients, no card shadows, no method colours, no pills in the stylesheet', () => {
+    expect(rules).not.toMatch(/linear-gradient|radial-gradient/u);
+    expect(/(?:^|\})\s*\.card \{[^}]*\}/u.exec(rules)?.[0]).not.toContain('box-shadow');
+    expect(rules).not.toMatch(/\.(?:GET|POST|PUT|PATCH|DELETE|pill|kpi|vio|meter)\b/u);
+    expect(rules).not.toMatch(/\bmeter\b/u);
+  });
+
+  test('11-AC-50 the status colours are used only by the elements of the table', () => {
+    const users = (token: string): string[] =>
+      [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
+        .filter((m) => (m[2] ?? '').includes(`var(${token}`))
+        .map((m) => (m[1] ?? '').trim().replace(/\s+/gu, ' '));
+    expect(users('--bad')).toEqual([
+      '.c-bad',
+      '.hero.failed',
+      '.failed .status',
+      '.n.bad',
+      'tr.blocking > :first-child',
+      '.s-bad',
+      '.wf .we rect, .wf g path',
+      '.rt tr.blocking',
+    ]);
+    expect(users('--warn')).toEqual(['.c-warn', '.act', '.s-warn', '.wf .ww rect']);
+    expect(users('--ok')).toEqual(['.c-ok']);
+    for (const soft of ['--ok-soft', '--warn-soft', '--mute-soft']) expect(users(soft)).toEqual([]);
+  });
+});
+
 describe('layout (11-REQ-49 – 11-REQ-55)', () => {
   const page = readFileSync(join(HTML_PAGE, 'full-run.html'), 'utf8');
 
-  test('11-AC-34 app bar chips, verdict card with three results, KPI fields', () => {
+  test('11-AC-34 app bar chips, the verdict card and its meta line, no KPI strip', () => {
     const bar = /<header class="appbar">.*?<\/header>/su.exec(page)?.[0] ?? '';
     for (const icon of ['env', 'play', 'clock', 'branch']) {
       expect(bar, icon).toContain(`<use href="#i-${icon}"/>`);
@@ -141,36 +161,39 @@ describe('layout (11-REQ-49 – 11-REQ-55)', () => {
     expect(bar).toContain('mode <b>test</b>');
     expect(bar).toContain('<b>main</b> @ abc123');
     expect(bar).toContain('<span class="sr">Run ID </span>run-1</span>');
-    expect(page).toMatch(/<section class="hero t-bad" aria-labelledby="vh">/u);
-    expect(page.match(/<div class="ss"><dt>/gu)).toHaveLength(3);
-    const fields = [...page.matchAll(/<div class="kpi[^"]*"><dt>(.*?)<\/dt>/gu)].map((m) => m[1]);
-    expect(fields).toEqual([
-      'Endpoints',
-      'Test runs',
-      'Violations',
-      'Error rate',
-      'Duration',
-      'Passes',
-    ]);
-    const steps = renderHtmlReport(stepsRun());
-    expect([...steps.matchAll(/<div class="kpi[^"]*"><dt>(.*?)<\/dt>/gu)].map((m) => m[1])[1]).toBe(
-      'Steps',
-    );
+    expect(page).toContain('<section class="card hero failed" aria-labelledby="vh">');
+    for (const part of ['<h1 class="status"', '<p class="reason">', '<p class="next">']) {
+      expect(page, part).toContain(part);
+    }
+    expect(page).toContain('<dl class="vl"><dt>Checked:</dt>');
+    expect(page).toContain('<p class="vmeta">Tests: ');
+    expect(page).not.toMatch(/class="kpi|<article|<meter/u);
   });
 
-  test('11-AC-34 violation cards, ranking switch, row classes, table footer, meters and width classes', () => {
-    expect(page).toContain('<article class="card vio">');
+  test('11-AC-34 sections of Overview, ranking switch, row classes, table footer and width classes', () => {
+    const failed = readFileSync(join(HTML_PAGE, 'failed-run.html'), 'utf8');
+    const parts = [
+      'What got slower (5)',
+      'New endpoints (1)',
+      'Requires action (1)',
+      'Information (3)',
+      '<summary>More from this run',
+      'data-rank="slowest"',
+    ].map((t) => failed.indexOf(t));
+    expect(parts).not.toContain(-1);
+    expect([...parts].sort((a, b) => a - b)).toEqual(parts);
+    expect(failed).toContain('<tr class="unconfirmed"><th scope="row" class="k">');
     const steps = renderHtmlReport(stepsRun());
     expect(steps).toMatch(
       /<div class="toggle js-only" role="group" aria-label="Key kind in the rankings" data-kinds="" hidden><button type="button" aria-pressed="true" data-k="api">Endpoints<\/button><button type="button" aria-pressed="false" data-k="step">Steps<\/button><\/div>/u,
     );
     expect(page).toContain('<tr class="blocking"><th scope="row" class="k">');
-    expect(page).toContain('<p class="tfoot">All times in ms · ');
+    expect(page).toContain(
+      '<p class="tfoot">All times in ms. Median: main pass. p95 is for information only.</p>',
+    );
     // Time cells of key tables are whole ms without a unit.
     const row = /<tr class="pass">(.*?)<\/tr>/su.exec(page)?.[1] ?? '';
     expect(row).not.toMatch(/\d ms</u);
-    expect(page).not.toContain('low="0.8"');
-    expect(page).toContain('<meter max="1.25" low="0.9" high="1" optimum="0"');
     expect(page).toMatch(/class="(?:s-\w+ )?w-\d{1,3}"/u);
     for (const m of page.matchAll(/\bw-(\d+)\b/gu)) expect(Number(m[1]) % 5).toBe(0);
     expect(page.replace(/"[^"]*"/gu, '""')).not.toMatch(/<[a-z]+\s[^>]*\sstyle=/u);
@@ -227,7 +250,7 @@ describe('empty states and warnings (11-REQ-45, 11-REQ-58)', () => {
   test('11-AC-36 the empty run has the empty-state block; filters have their empty state', () => {
     const page = readFileSync(join(HTML_PAGE, 'empty-run.html'), 'utf8');
     expect(page).toContain(
-      '<div class="card empty"><span class="ei"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg></span><h3>No requests or steps were recorded</h3>',
+      '<div class="empty"><span class="ei"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg></span><h3>No requests or steps were recorded</h3>',
     );
     expect(readFileSync(join(HTML_PAGE, 'full-run.html'), 'utf8')).toContain(
       '<div class="empty sm" data-none hidden><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><p>No keys match the filters</p><button type="button" class="btn sm" data-reset>Reset</button></div>',
@@ -241,20 +264,17 @@ describe('empty states and warnings (11-REQ-45, 11-REQ-58)', () => {
     report.warnings = [{ code: 'W_ONE', message: 'warn msg', hint: 'warn hint', count: 3 }];
     report.toolErrors = [{ code: 'E_ONE', message: 'error msg', hint: 'error hint' }];
     const page = renderHtmlReport(report);
-    const panel =
-      /<section class="panel" id="tab-warnings".*?<\/section><\/section>/su.exec(page)?.[0] ?? '';
-    const cards = [...panel.matchAll(/<article class="card wn( err)?">(.*?)<\/article>/gsu)].map(
-      (m) => [
-        m[1] === undefined ? 'warning' : 'error',
-        (m[2] ?? '').replace(/<[^>]+>/gu, '|').replace(/\|+/gu, '|'),
-      ],
+    const start = page.indexOf('<section class="panel" id="tab-warnings"');
+    const panel = page.slice(start, page.indexOf('<section class="panel"', start + 1));
+    const entries = [...panel.matchAll(/<li>(.*?)<\/li>/gsu)].map((m) =>
+      (m[1] ?? '').replace(/<[^>]+>/gu, '|').replace(/\|+/gu, '|'),
     );
-    expect(cards).toEqual([
-      ['error', '|E_ONE|×1|Tool error: |error msg|error hint|'],
-      ['warning', '|W_ONE|×3|Warning: |warn msg|warn hint|'],
+    expect(entries).toEqual([
+      '|Error: |E_ONE|error msg|Hint:| error hint |',
+      '|Requires action: |W_ONE| ×3|warn msg|Hint:| warn hint |',
     ]);
-    expect(panel).toContain('<p>1 tool error.</p>');
     const none = fullRun();
-    expect(renderHtmlReport(none)).toContain('<p>No tool errors.</p>');
+    none.warnings = [];
+    expect(renderHtmlReport(none)).toContain('<h3>No warnings</h3>');
   });
 });

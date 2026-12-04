@@ -98,10 +98,8 @@ export function runCommands(command: string, platform: string): RunCommands {
   };
 }
 
-/** Passes of each run of the wizard's check (04-REQ-58, v4 D4b). */
-export const CHECK_PASSES = 2;
-/** Cap of checks.time.median.minSamples in the wizard's check, so 2 passes derive (04-D-46). */
-export const CHECK_MIN_SAMPLES = 2;
+/** Passes of the thresholds run of the wizard's check: the minimum (04-REQ-58, 03-REQ-23). */
+export const CHECK_PASSES = 3;
 
 /** One run of the wizard's check (04-REQ-58). */
 export interface CheckRun {
@@ -113,24 +111,25 @@ export interface CheckRun {
 }
 
 /**
- * The two runs of the wizard's check (04-REQ-58, v4 D4b): C with PW_PERF_MODE=thresholds, then
- * with PW_PERF_MODE=test, both with PW_PERF_PASSES=2 and the internal PW_PERF_THRESHOLDS_DIR, so
- * the thresholds of the check stay in a temporary directory, and the internal
- * PW_PERF_MIN_SAMPLES=2, so a small suite derives thresholds (04-D-46). Internal variables are not shown.
+ * The two runs of the wizard's check (04-REQ-58, v4 D4b, 04-D-60): C with PW_PERF_MODE=thresholds
+ * and PW_PERF_PASSES=3, then with PW_PERF_MODE=test and PW_PERF_CONFIRM=0 (one pass, no
+ * confirmation), both with the internal PW_PERF_THRESHOLDS_DIR, so the thresholds of the check stay
+ * in a temporary directory. Internal variables are not shown.
  */
 export function checkRuns(command: string, platform: string, thresholdsDir: string): CheckRun[] {
   const prefix = platform === 'win32' ? 'npx cross-env ' : '';
-  const passes = String(CHECK_PASSES);
-  return (['thresholds', 'test'] as const).map((mode) => ({
-    mode,
-    env: writeModeState({
-      mode,
-      passes: CHECK_PASSES,
-      thresholdsDir,
-      minSamples: CHECK_MIN_SAMPLES,
-    }),
-    shown: `${prefix}PW_PERF_MODE=${mode} PW_PERF_PASSES=${passes} ${command}`,
-  }));
+  return [
+    {
+      mode: 'thresholds',
+      env: writeModeState({ mode: 'thresholds', passes: CHECK_PASSES, thresholdsDir }),
+      shown: `${prefix}PW_PERF_MODE=thresholds PW_PERF_PASSES=${String(CHECK_PASSES)} ${command}`,
+    },
+    {
+      mode: 'test',
+      env: writeModeState({ mode: 'test', confirm: false, thresholdsDir }),
+      shown: `${prefix}PW_PERF_MODE=test PW_PERF_CONFIRM=0 ${command}`,
+    },
+  ];
 }
 
 /** Why an answer of step 6 is not taken, or null (04-REQ-55): the wizard adds PW_PERF_MODE. */

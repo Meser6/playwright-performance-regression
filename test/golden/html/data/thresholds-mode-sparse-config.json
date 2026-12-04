@@ -12,8 +12,7 @@
             "add": 0.02,
             "factor": 1.5,
             "min": 0.05
-          },
-          "minSamples": 5
+          }
         }
       },
       "keys": {
@@ -39,34 +38,49 @@
     "endpoints": {},
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 0,
+        "mode": "run-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [],
       "gateEnabled": false,
       "status": "passed"
     },
@@ -104,7 +118,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,
@@ -142,8 +156,7 @@
             "add": 0.02,
             "factor": 1.5,
             "min": 0.05
-          },
-          "minSamples": 5
+          }
         }
       },
       "keys": {
@@ -169,34 +182,49 @@
     "endpoints": {},
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 0,
+        "mode": "run-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [],
       "gateEnabled": false,
       "status": "passed"
     },
@@ -234,7 +262,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,

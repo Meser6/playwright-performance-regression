@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { readTextFile, relativeSlashPath } from '../../../src/io/files.ts';
 import {
+  cachedThresholdsIo,
   loadThresholds,
+  loadThresholdsSync,
   thresholdsFileName,
   thresholdsFilePaths,
 } from '../../../src/io/thresholds.ts';
@@ -168,5 +170,51 @@ describe('thresholds files (09-REQ-01 – 09-REQ-03)', () => {
     expect(await readTextFile(join(dir, 'none.json'))).toBeNull();
     expect(relativeSlashPath(dir, join(dir, 'a', 'b.json'))).toBe('a/b.json');
     expect(relativeSlashPath(dir, dir)).toBe('.');
+  });
+});
+
+describe('loadThresholdsSync for withPerf() (01-REQ-45)', () => {
+  test('01-AC-10 gives the same states, paths and issues as loadThresholds', async () => {
+    const location = {
+      configDir: dir,
+      dir: 'perf',
+      filePrefix: 'p',
+      env: 'qa',
+      steps: true,
+    };
+    mkdirSync(join(dir, 'perf'));
+    const cases: [string, string | null][] = [
+      ['p.qa.json', file('api')],
+      ['p.qa.json', '{'],
+      ['p.qa.json', JSON.stringify({ schemaVersion: 99, kind: 'api', entries: {} })],
+      ['p.steps.qa.json', file('api')],
+      ['p.json', file('api')],
+      ['p.qa.json', null],
+    ];
+    for (const [name, text] of cases) {
+      for (const other of ['p.qa.json', 'p.steps.qa.json', 'p.json']) {
+        rmSync(join(dir, 'perf', other), { force: true, recursive: true });
+      }
+      if (text === null) mkdirSync(join(dir, 'perf', name));
+      else writeFileSync(join(dir, 'perf', name), text);
+      expect(loadThresholdsSync(location)).toEqual(await loadThresholds(location));
+    }
+    expect(loadThresholdsSync(location).api.status).toBe('invalid');
+  });
+
+  test('01-AC-10 cachedThresholdsIo reads each file once', () => {
+    const reads: string[] = [];
+    const io = cachedThresholdsIo({
+      readText: (path) => {
+        reads.push(path);
+        return path.endsWith('p.json') ? file('api') : null;
+      },
+      exists: () => false,
+    });
+    const location = { configDir: dir, dir: '.', filePrefix: 'p', env: null, steps: true };
+    expect(loadThresholdsSync(location, io).api.status).toBe('loaded');
+    expect(io.readText(join(dir, 'p.json'))).toBe(file('api'));
+    expect(io.readText(join(dir, 'p.steps.json'))).toBeNull();
+    expect(reads).toEqual([join(dir, 'p.json'), join(dir, 'p.steps.json')]);
   });
 });

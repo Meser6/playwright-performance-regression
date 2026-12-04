@@ -23,7 +23,6 @@
             "factor": 1.5,
             "min": 0.05
           },
-          "minSamples": 5,
           "statuses": [
             "5xx",
             "FAILED",
@@ -39,22 +38,9 @@
             "add": 0.02,
             "factor": 1.5,
             "min": 0.05
-          },
-          "minSamples": 5
+          }
         },
         "slowShare": {
-          "apdex": {
-            "enabled": true,
-            "limit": {
-              "api": 0.85,
-              "step": 0.85
-            },
-            "margin": {
-              "absolute": 0.05,
-              "smallSampleAbsolute": 0.1
-            },
-            "minSamples": 20
-          },
           "t": {
             "api": {
               "max": 2000,
@@ -66,21 +52,6 @@
               "medianFactor": 2,
               "min": 1000
             }
-          },
-          "wilson": {
-            "enabled": true,
-            "limit": {
-              "api": 0.05,
-              "step": 0.05
-            },
-            "margin": {
-              "add": 0.02,
-              "factor": 1.5,
-              "max": 0.15,
-              "min": 0.03,
-              "smallSampleMin": 0.1
-            },
-            "minSamples": 20
           }
         },
         "time": {
@@ -89,46 +60,15 @@
             "limit": {
               "api": 2000,
               "step": 10000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 5
-          },
-          "p99": {
-            "enabled": true,
-            "limit": {
-              "api": 4000,
-              "step": 30000
-            },
-            "margin": {
-              "minGapMs": 50,
-              "minGapRelative": 0.1,
-              "relative": 0.2
-            },
-            "minSamples": 100
+            }
           },
           "percentile": {
-            "enabled": true,
-            "level": "p95",
-            "limit": {
-              "api": 2000,
-              "step": 15000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 20
+            "level": "p95"
           }
         }
       },
       "gate": {
         "defaultThresholds": "block",
-        "hardLimitFactor": 2,
         "maxFailedTestShare": 0.1,
         "tolerance": 0
       },
@@ -207,17 +147,18 @@
       "report": {
         "dir": "reports/pw-perf",
         "html": true,
+        "jobSummary": true,
         "junit": true,
         "rawUrls": false
       },
       "run": {
+        "confirm": true,
         "env": null,
         "grep": null,
         "keepReporters": [],
         "overrideSlowMo": false,
         "passes": {
-          "test": 5,
-          "thresholds": 10
+          "thresholds": 5
         }
       },
       "thresholds": {
@@ -225,11 +166,25 @@
         "filePrefix": "pw-perf-thresholds",
         "hysteresis": {
           "ratio": 0.01,
-          "relative": 0.1
+          "relative": 0.1,
+          "spread": 0.25
         },
         "loosenWarnRelative": 0.5,
+        "method": {
+          "approximateSpread": 0.1,
+          "confirmationPasses": 2,
+          "environmentWarnFactor": 1.3,
+          "fallbackSpread": 0.2,
+          "frequentMinSamplesPerPass": 3,
+          "lowSensitivityFactor": 2,
+          "lowSensitivityShare": 0.5,
+          "minChangeFactor": 1.1,
+          "minChangeMs": 50,
+          "minSamples": 5,
+          "shrinkWeight": 4,
+          "z": 4
+        },
         "preset": "normal",
-        "smallSampleN": 20,
         "update": "all",
         "workloadShift": {
           "factor": 2
@@ -240,18 +195,14 @@
     "endpoints": {
       "GET /api/cart": {
         "cold": {
-          "count": 10,
+          "count": 1,
           "durations": [
-            116,
-            122,
-            118,
-            125,
-            122
+            116
           ],
-          "excluded": true,
-          "max": 125,
-          "ratio": 1.06,
-          "reason": null,
+          "excluded": false,
+          "max": 116,
+          "ratio": 1,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
@@ -259,55 +210,67 @@
             "repeatEachIndex": 0,
             "title": "account › shows the profile"
           },
-          "warmP50": 118
+          "warmP50": 116
         },
-        "count": 20,
+        "count": 2,
         "errorCount": 0,
         "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 120,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
             {
-              "actual": 118,
+              "actual": 116,
               "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 220,
-              "n": 7,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 116,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 170,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 170,
+              "n": 1,
               "observed": null,
+              "pass": 1,
               "passed": true,
               "rule": "median",
-              "usage": 0.5364
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0.0524,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.395,
-              "n": 20,
-              "observed": 0.15,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0.1327
+              "tolerance": {
+                "deltaMs": -4,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": -0.0339,
+                "normalized": 116,
+                "normalizedRatio": 0.97,
+                "ratio": 0.97
+              },
+              "usage": 0.6824
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.395,
-            "maxWilson": 0.1,
-            "median": 220,
-            "minApdex": 0.9,
-            "p99": 492,
-            "percentile": 364,
-            "t": 500
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.395
           },
           "muted": null,
           "reason": null,
@@ -317,308 +280,15 @@
             "base": {
               "count": 20,
               "passes": 10,
-              "share": 0.3333,
+              "share": 0.2,
               "successCount": 15,
               "workers": 1
             },
             "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 7,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          }
-        },
-        "failedTimings": [
-          {
-            "count": 3,
-            "p50": 6,
-            "p95": 6,
-            "status": 403
-          }
-        ],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": {
-          "counts": [
-            3,
-            3,
-            1
-          ],
-          "edges": [
-            110.1,
-            115.5,
-            121.2,
-            127.1
-          ]
-        },
-        "nonSuccessCount": 3,
-        "samples": {
-          "retained": 7,
-          "sampled": false
-        },
-        "slowest": [
-          {
-            "duration": 123,
-            "startedAt": "2026-11-26T10:01:03.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 1,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 121,
-            "startedAt": "2026-11-26T10:07:03.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 7,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 119,
-            "startedAt": "2026-11-26T10:02:03.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "account › shows the profile"
-            }
-          }
-        ],
-        "stats": {
-          "avg": 117.6,
-          "max": 123,
-          "min": 113,
-          "percentiles": {
-            "p50": 118,
-            "p90": 121.8,
-            "p95": 122.4,
-            "p99": 122.9
-          }
-        },
-        "statuses": {
-          "200": 17,
-          "403": 3
-        },
-        "successCount": 7,
-        "testCount": 1,
-        "timeSources": {
-          "browser": 20,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/app.spec.ts",
-            "line": 12,
-            "project": "chromium",
-            "sampleCount": 20,
-            "title": "account › shows the profile"
-          }
-        ],
-        "ttfb": {
-          "otherP50": 47.2,
-          "p50": 70.8,
-          "p95": 73.4
-        }
-      },
-      "GET /api/me": {
-        "cold": null,
-        "count": 20,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 0,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0.8389,
-              "blocking": true,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 1,
-              "passed": false,
-              "rule": "nonSuccess",
-              "usage": 16.778
-            }
-          ],
-          "limits": {
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 160,
-            "minApdex": 0.9,
-            "p99": 300,
-            "percentile": 240,
-            "t": 500
-          },
-          "muted": null,
-          "reason": null,
-          "result": "fail",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 20,
-              "workers": 1
-            },
-            "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 0,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          }
-        },
-        "failedTimings": [
-          {
-            "count": 20,
-            "p50": 8,
-            "p95": 12.1,
-            "status": 401
-          }
-        ],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": null,
-        "nonSuccessCount": 20,
-        "samples": {
-          "retained": 0,
-          "sampled": false
-        },
-        "slowest": [],
-        "stats": null,
-        "statuses": {
-          "401": 20
-        },
-        "successCount": 0,
-        "testCount": 1,
-        "timeSources": {
-          "browser": 20,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/app.spec.ts",
-            "line": 12,
-            "project": "chromium",
-            "sampleCount": 20,
-            "title": "account › shows the profile"
-          }
-        ],
-        "ttfb": null
-      },
-      "POST /api/orders": {
-        "cold": {
-          "count": 10,
-          "durations": [
-            235,
-            242,
-            238,
-            236,
-            241
-          ],
-          "excluded": true,
-          "max": 244,
-          "ratio": 1.04,
-          "reason": null,
-          "test": {
-            "file": "tests/app.spec.ts",
-            "line": 12,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "account › shows the profile"
-          },
-          "warmP50": 235
-        },
-        "count": 20,
-        "errorCount": 1,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 235,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 340,
-              "n": 9,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.6912
-            },
-            {
-              "actual": 0.0089,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0.05,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0.178
-            },
-            {
-              "actual": 0.0089,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0.05,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0.178
-            }
-          ],
-          "limits": {
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 340,
-            "minApdex": 0.9,
-            "p99": 600,
-            "percentile": 476,
-            "t": 500
-          },
-          "muted": null,
-          "reason": null,
-          "result": "pass",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 20,
-              "workers": 1
-            },
-            "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 9,
+              "count": 2,
+              "passes": 1,
+              "share": 0.2,
+              "successCount": 1,
               "workers": 1
             },
             "perPassRatio": 1,
@@ -628,83 +298,66 @@
         "failedTimings": [
           {
             "count": 1,
-            "p50": 245,
-            "p95": 245,
-            "status": 500
+            "p50": 6,
+            "p95": 6,
+            "status": 403
           }
         ],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            6,
-            3
+            1
           ],
           "edges": [
-            226,
-            237.1,
-            248.8
+            115.5,
+            121.2
           ]
         },
         "nonSuccessCount": 1,
+        "perPass": [
+          {
+            "median": 116,
+            "n": 1,
+            "pass": 1
+          }
+        ],
         "samples": {
-          "retained": 9,
+          "retained": 1,
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 240,
-            "startedAt": "2026-11-26T10:02:05.000Z",
+            "duration": 116,
+            "startedAt": "2026-11-26T10:00:07.000Z",
             "test": {
               "file": "tests/app.spec.ts",
               "line": 12,
               "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 239,
-            "startedAt": "2026-11-26T10:05:05.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 5,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 238,
-            "startedAt": "2026-11-26T10:08:05.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 8,
+              "repeatEachIndex": 0,
               "title": "account › shows the profile"
             }
           }
         ],
         "stats": {
-          "avg": 235.4,
-          "max": 240,
-          "min": 231,
+          "avg": 116,
+          "max": 116,
+          "min": 116,
           "percentiles": {
-            "p50": 235,
-            "p90": 239.2,
-            "p95": 239.6,
-            "p99": 239.9
+            "p50": 116,
+            "p90": 116,
+            "p95": 116,
+            "p99": 116
           }
         },
         "statuses": {
-          "200": 19,
-          "500": 1
+          "200": 1,
+          "403": 1
         },
-        "successCount": 9,
+        "successCount": 1,
         "testCount": 1,
         "timeSources": {
-          "browser": 20,
+          "browser": 2,
           "node": 0
         },
         "topTests": [
@@ -712,47 +365,368 @@
             "file": "tests/app.spec.ts",
             "line": 12,
             "project": "chromium",
-            "sampleCount": 20,
+            "sampleCount": 2,
             "title": "account › shows the profile"
           }
         ],
         "ttfb": {
-          "otherP50": 94,
-          "p50": 141,
-          "p95": 143.8
+          "otherP50": 46.4,
+          "p50": 69.6,
+          "p95": 69.6
+        }
+      },
+      "GET /api/me": {
+        "cold": null,
+        "count": 6,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 120,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
+          "checks": [
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 0,
+              "passed": true,
+              "rule": "errors",
+              "usage": 0
+            },
+            {
+              "actual": 0.6097,
+              "blocking": true,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 1,
+              "passed": false,
+              "rule": "nonSuccess",
+              "usage": 12.194
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "fail",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 60,
+              "passes": 10,
+              "share": 0.6,
+              "successCount": 60,
+              "workers": 1
+            },
+            "now": {
+              "count": 6,
+              "passes": 1,
+              "share": 0.6,
+              "successCount": 0,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [
+          {
+            "count": 6,
+            "p50": 7.5,
+            "p95": 12.3,
+            "status": 401
+          }
+        ],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": null,
+        "nonSuccessCount": 6,
+        "perPass": [],
+        "samples": {
+          "retained": 0,
+          "sampled": false
+        },
+        "slowest": [],
+        "stats": null,
+        "statuses": {
+          "401": 6
+        },
+        "successCount": 0,
+        "testCount": 1,
+        "timeSources": {
+          "browser": 6,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/app.spec.ts",
+            "line": 12,
+            "project": "chromium",
+            "sampleCount": 6,
+            "title": "account › shows the profile"
+          }
+        ],
+        "ttfb": null
+      },
+      "POST /api/orders": {
+        "cold": {
+          "count": 1,
+          "durations": [
+            237
+          ],
+          "excluded": false,
+          "max": 237,
+          "ratio": 1,
+          "reason": "too-few-samples",
+          "test": {
+            "file": "tests/app.spec.ts",
+            "line": 12,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "account › shows the profile"
+          },
+          "warmP50": 237
+        },
+        "count": 2,
+        "errorCount": 1,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 240,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
+          "checks": [
+            {
+              "actual": 237,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 237,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 290,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 290,
+              "n": 1,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": -3,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": -0.0126,
+                "normalized": 237,
+                "normalizedRatio": 0.99,
+                "ratio": 0.99
+              },
+              "usage": 0.8172
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "pass",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 20,
+              "passes": 10,
+              "share": 0.2,
+              "successCount": 20,
+              "workers": 1
+            },
+            "now": {
+              "count": 2,
+              "passes": 1,
+              "share": 0.2,
+              "successCount": 1,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [
+          {
+            "count": 1,
+            "p50": 235,
+            "p95": 235,
+            "status": 500
+          }
+        ],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": {
+          "counts": [
+            1
+          ],
+          "edges": [
+            226,
+            237.1
+          ]
+        },
+        "nonSuccessCount": 1,
+        "perPass": [
+          {
+            "median": 237,
+            "n": 1,
+            "pass": 1
+          }
+        ],
+        "samples": {
+          "retained": 1,
+          "sampled": false
+        },
+        "slowest": [
+          {
+            "duration": 237,
+            "startedAt": "2026-11-26T10:00:09.000Z",
+            "test": {
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "account › shows the profile"
+            }
+          }
+        ],
+        "stats": {
+          "avg": 237,
+          "max": 237,
+          "min": 237,
+          "percentiles": {
+            "p50": 237,
+            "p90": 237,
+            "p95": 237,
+            "p99": 237
+          }
+        },
+        "statuses": {
+          "200": 1,
+          "500": 1
+        },
+        "successCount": 1,
+        "testCount": 1,
+        "timeSources": {
+          "browser": 2,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/app.spec.ts",
+            "line": 12,
+            "project": "chromium",
+            "sampleCount": 2,
+            "title": "account › shows the profile"
+          }
+        ],
+        "ttfb": {
+          "otherP50": 94.8,
+          "p50": 142.2,
+          "p95": 142.2
         }
       }
     },
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 1,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 3,
           "keys": 3,
-          "medianOnly": 2,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 1
+          "violations": 1,
+          "withBaseline": 2
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": -0.0232,
+          "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        }
+      ],
       "gateEnabled": true,
       "status": "failed"
     },
@@ -771,13 +745,13 @@
       {
         "label": "",
         "origin": "https://app.example",
-        "requestCount": 60
+        "requestCount": 10
       }
     ],
     "passes": {
-      "completed": 10,
+      "completed": 1,
       "failed": [],
-      "planned": 10
+      "planned": 1
     },
     "playwright": {
       "version": "1.57.0"
@@ -796,7 +770,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,
@@ -806,32 +780,32 @@
       "tests": [
         {
           "errorCount": 1,
-          "executions": 10,
+          "executions": 1,
           "file": "tests/app.spec.ts",
           "keyCount": 3,
           "line": 12,
-          "maxRequestMs": 244,
+          "maxRequestMs": 237,
           "project": "chromium",
-          "requestCount": 60,
+          "requestCount": 10,
           "title": "account › shows the profile",
           "topKeys": [
             {
-              "count": 20,
+              "count": 2,
               "key": "POST /api/orders",
-              "totalMs": 4511
+              "totalMs": 237
             },
             {
-              "count": 20,
+              "count": 2,
               "key": "GET /api/cart",
-              "totalMs": 2027
+              "totalMs": 116
             },
             {
-              "count": 20,
+              "count": 6,
               "key": "GET /api/me",
               "totalMs": 0
             }
           ],
-          "totalMs": 6538,
+          "totalMs": 353,
           "violatedKeyCount": 1,
           "violatedKeys": [
             "GET /api/me"
@@ -841,7 +815,7 @@
       "waterfalls": [
         {
           "omitted": 0,
-          "requestCount": 6,
+          "requestCount": 10,
           "requests": [
             {
               "duration": null,
@@ -856,44 +830,68 @@
               "status": "401"
             },
             {
-              "duration": 122,
-              "key": "GET /api/cart",
+              "duration": null,
+              "key": "GET /api/me",
               "offset": 2000,
-              "status": "200"
+              "status": "401"
             },
             {
-              "duration": 123,
-              "key": "GET /api/cart",
+              "duration": null,
+              "key": "GET /api/me",
               "offset": 3000,
-              "status": "200"
+              "status": "401"
             },
             {
-              "duration": 242,
-              "key": "POST /api/orders",
+              "duration": null,
+              "key": "GET /api/me",
               "offset": 4000,
+              "status": "401"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/me",
+              "offset": 5000,
+              "status": "401"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/cart",
+              "offset": 6000,
+              "status": "403"
+            },
+            {
+              "duration": 116,
+              "key": "GET /api/cart",
+              "offset": 7000,
               "status": "200"
             },
             {
-              "duration": 233,
+              "duration": null,
               "key": "POST /api/orders",
-              "offset": 5000,
+              "offset": 8000,
+              "status": "500"
+            },
+            {
+              "duration": 237,
+              "key": "POST /api/orders",
+              "offset": 9000,
               "status": "200"
             }
           ],
-          "spanMs": 5233,
+          "spanMs": 9237,
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
             "project": "chromium",
-            "repeatEachIndex": 1,
+            "repeatEachIndex": 0,
             "title": "account › shows the profile"
           },
-          "totalMs": 720
+          "totalMs": 353
         }
       ]
     },
     "tests": {
-      "expected": 10,
+      "expected": 1,
       "flaky": 0,
       "skipped": 0,
       "status": "passed",
@@ -907,53 +905,23 @@
           ],
           "coldSamples": 1,
           "derivation": {
+            "fallbackSpread": 0.2,
+            "frequentMinSamplesPerPass": 3,
             "margins": {
-              "apdex": {
-                "absolute": 0.05,
-                "smallSampleAbsolute": 0.1
-              },
               "errors": {
                 "add": 0.02,
                 "factor": 1.5,
                 "min": 0.05
               },
-              "median": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
               "nonSuccess": {
                 "add": 0.02,
                 "factor": 1.5,
                 "min": 0.05
-              },
-              "p99": {
-                "minGapMs": 50,
-                "minGapRelative": 0.1,
-                "relative": 0.2
-              },
-              "percentile": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
-              "wilson": {
-                "add": 0.02,
-                "factor": 1.5,
-                "max": 0.15,
-                "min": 0.03,
-                "smallSampleMin": 0.1
               }
             },
-            "smallSampleN": 20,
-            "t": {
-              "max": 2000,
-              "medianFactor": 2,
-              "min": 500
-            }
+            "preset": "normal"
           },
           "env": null,
-          "evaluatedPercentile": "p95",
           "host": {
             "arch": "x64",
             "ci": true,
@@ -963,6 +931,7 @@
           },
           "normalization": "0123456789abcd",
           "playwrightVersion": "1.57.0",
+          "shards": 1,
           "sourcePasses": 10,
           "sourceRunId": "run-0",
           "sourceRunStartedAt": "2026-11-17T10:00:00.000Z",
@@ -970,9 +939,11 @@
           "tool": {
             "name": "playwright-performance-regression",
             "version": "0.1.0"
-          }
+          },
+          "workers": 1
         },
         "kind": "api",
+        "legacy": null,
         "path": "pw-perf-thresholds.json",
         "status": "loaded",
         "unseenKeys": []
@@ -980,6 +951,7 @@
       {
         "generated": null,
         "kind": "step",
+        "legacy": null,
         "path": "pw-perf-thresholds.steps.json",
         "status": "missing",
         "unseenKeys": []
@@ -994,7 +966,7 @@
       {
         "code": "THRESHOLDS_ENTRY_NOT_TIMED",
         "hint": "Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key when its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later).",
-        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/me (20 × 401)."
+        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/me (6 × 401)."
       }
     ]
   },
@@ -1022,7 +994,6 @@
             "factor": 1.5,
             "min": 0.05
           },
-          "minSamples": 5,
           "statuses": [
             "5xx",
             "FAILED",
@@ -1038,22 +1009,9 @@
             "add": 0.02,
             "factor": 1.5,
             "min": 0.05
-          },
-          "minSamples": 5
+          }
         },
         "slowShare": {
-          "apdex": {
-            "enabled": true,
-            "limit": {
-              "api": 0.85,
-              "step": 0.85
-            },
-            "margin": {
-              "absolute": 0.05,
-              "smallSampleAbsolute": 0.1
-            },
-            "minSamples": 20
-          },
           "t": {
             "api": {
               "max": 2000,
@@ -1065,21 +1023,6 @@
               "medianFactor": 2,
               "min": 1000
             }
-          },
-          "wilson": {
-            "enabled": true,
-            "limit": {
-              "api": 0.05,
-              "step": 0.05
-            },
-            "margin": {
-              "add": 0.02,
-              "factor": 1.5,
-              "max": 0.15,
-              "min": 0.03,
-              "smallSampleMin": 0.1
-            },
-            "minSamples": 20
           }
         },
         "time": {
@@ -1088,46 +1031,15 @@
             "limit": {
               "api": 2000,
               "step": 10000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 5
-          },
-          "p99": {
-            "enabled": true,
-            "limit": {
-              "api": 4000,
-              "step": 30000
-            },
-            "margin": {
-              "minGapMs": 50,
-              "minGapRelative": 0.1,
-              "relative": 0.2
-            },
-            "minSamples": 100
+            }
           },
           "percentile": {
-            "enabled": true,
-            "level": "p95",
-            "limit": {
-              "api": 2000,
-              "step": 15000
-            },
-            "margin": {
-              "minMs": 100,
-              "relative": 0.4,
-              "smallSampleRelative": 0.8
-            },
-            "minSamples": 20
+            "level": "p95"
           }
         }
       },
       "gate": {
         "defaultThresholds": "block",
-        "hardLimitFactor": 2,
         "maxFailedTestShare": 0.1,
         "tolerance": 0
       },
@@ -1206,17 +1118,18 @@
       "report": {
         "dir": "reports/pw-perf",
         "html": true,
+        "jobSummary": true,
         "junit": true,
         "rawUrls": false
       },
       "run": {
+        "confirm": true,
         "env": null,
         "grep": null,
         "keepReporters": [],
         "overrideSlowMo": false,
         "passes": {
-          "test": 5,
-          "thresholds": 10
+          "thresholds": 5
         }
       },
       "thresholds": {
@@ -1224,11 +1137,25 @@
         "filePrefix": "pw-perf-thresholds",
         "hysteresis": {
           "ratio": 0.01,
-          "relative": 0.1
+          "relative": 0.1,
+          "spread": 0.25
         },
         "loosenWarnRelative": 0.5,
+        "method": {
+          "approximateSpread": 0.1,
+          "confirmationPasses": 2,
+          "environmentWarnFactor": 1.3,
+          "fallbackSpread": 0.2,
+          "frequentMinSamplesPerPass": 3,
+          "lowSensitivityFactor": 2,
+          "lowSensitivityShare": 0.5,
+          "minChangeFactor": 1.1,
+          "minChangeMs": 50,
+          "minSamples": 5,
+          "shrinkWeight": 4,
+          "z": 4
+        },
         "preset": "normal",
-        "smallSampleN": 20,
         "update": "all",
         "workloadShift": {
           "factor": 2
@@ -1239,18 +1166,14 @@
     "endpoints": {
       "GET /api/cart": {
         "cold": {
-          "count": 10,
+          "count": 1,
           "durations": [
-            116,
-            122,
-            118,
-            125,
-            122
+            116
           ],
-          "excluded": true,
-          "max": 125,
-          "ratio": 1.06,
-          "reason": null,
+          "excluded": false,
+          "max": 116,
+          "ratio": 1,
+          "reason": "too-few-samples",
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
@@ -1258,55 +1181,67 @@
             "repeatEachIndex": 0,
             "title": "account › shows the profile"
           },
-          "warmP50": 118
+          "warmP50": 116
         },
-        "count": 20,
+        "count": 2,
         "errorCount": 0,
         "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 120,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
           "checks": [
             {
-              "actual": 118,
+              "actual": 116,
               "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 220,
-              "n": 7,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 116,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 170,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 170,
+              "n": 1,
               "observed": null,
+              "pass": 1,
               "passed": true,
               "rule": "median",
-              "usage": 0.5364
-            },
-            {
-              "actual": 0,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0.0524,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.395,
-              "n": 20,
-              "observed": 0.15,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0.1327
+              "tolerance": {
+                "deltaMs": -4,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": -0.0339,
+                "normalized": 116,
+                "normalizedRatio": 0.97,
+                "ratio": 0.97
+              },
+              "usage": 0.6824
             }
           ],
           "limits": {
             "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.395,
-            "maxWilson": 0.1,
-            "median": 220,
-            "minApdex": 0.9,
-            "p99": 492,
-            "percentile": 364,
-            "t": 500
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.395
           },
           "muted": null,
           "reason": null,
@@ -1316,316 +1251,15 @@
             "base": {
               "count": 20,
               "passes": 10,
-              "share": 0.3333,
+              "share": 0.2,
               "successCount": 15,
               "workers": 1
             },
             "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 7,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          }
-        },
-        "failedTimings": [
-          {
-            "count": 3,
-            "p50": 6,
-            "p95": 6,
-            "status": 403
-          }
-        ],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": {
-          "counts": [
-            3,
-            3,
-            1
-          ],
-          "edges": [
-            110.1,
-            115.5,
-            121.2,
-            127.1
-          ]
-        },
-        "nonSuccessCount": 3,
-        "samples": {
-          "durations": [
-            113,
-            114,
-            115,
-            118,
-            119,
-            121,
-            123
-          ],
-          "sampled": false
-        },
-        "slowest": [
-          {
-            "duration": 123,
-            "startedAt": "2026-11-26T10:01:03.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 1,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 121,
-            "startedAt": "2026-11-26T10:07:03.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 7,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 119,
-            "startedAt": "2026-11-26T10:02:03.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "account › shows the profile"
-            }
-          }
-        ],
-        "stats": {
-          "avg": 117.6,
-          "max": 123,
-          "min": 113,
-          "percentiles": {
-            "p50": 118,
-            "p90": 121.8,
-            "p95": 122.4,
-            "p99": 122.9
-          }
-        },
-        "statuses": {
-          "200": 17,
-          "403": 3
-        },
-        "successCount": 7,
-        "testCount": 1,
-        "timeSources": {
-          "browser": 20,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/app.spec.ts",
-            "line": 12,
-            "project": "chromium",
-            "sampleCount": 20,
-            "title": "account › shows the profile"
-          }
-        ],
-        "ttfb": {
-          "otherP50": 47.2,
-          "p50": 70.8,
-          "p95": 73.4
-        }
-      },
-      "GET /api/me": {
-        "cold": null,
-        "count": 20,
-        "errorCount": 0,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 0,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0
-            },
-            {
-              "actual": 0.8389,
-              "blocking": true,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 1,
-              "passed": false,
-              "rule": "nonSuccess",
-              "usage": 16.778
-            }
-          ],
-          "limits": {
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 160,
-            "minApdex": 0.9,
-            "p99": 300,
-            "percentile": 240,
-            "t": 500
-          },
-          "muted": null,
-          "reason": null,
-          "result": "fail",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 20,
-              "workers": 1
-            },
-            "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 0,
-              "workers": 1
-            },
-            "perPassRatio": 1,
-            "shifted": false
-          }
-        },
-        "failedTimings": [
-          {
-            "count": 20,
-            "p50": 8,
-            "p95": 12.1,
-            "status": 401
-          }
-        ],
-        "fromFailedTests": 0,
-        "hints": [],
-        "histogram": null,
-        "nonSuccessCount": 20,
-        "samples": {
-          "durations": [],
-          "sampled": false
-        },
-        "slowest": [],
-        "stats": null,
-        "statuses": {
-          "401": 20
-        },
-        "successCount": 0,
-        "testCount": 1,
-        "timeSources": {
-          "browser": 20,
-          "node": 0
-        },
-        "topTests": [
-          {
-            "file": "tests/app.spec.ts",
-            "line": 12,
-            "project": "chromium",
-            "sampleCount": 20,
-            "title": "account › shows the profile"
-          }
-        ],
-        "ttfb": null
-      },
-      "POST /api/orders": {
-        "cold": {
-          "count": 10,
-          "durations": [
-            235,
-            242,
-            238,
-            236,
-            241
-          ],
-          "excluded": true,
-          "max": 244,
-          "ratio": 1.04,
-          "reason": null,
-          "test": {
-            "file": "tests/app.spec.ts",
-            "line": 12,
-            "project": "chromium",
-            "repeatEachIndex": 0,
-            "title": "account › shows the profile"
-          },
-          "warmP50": 235
-        },
-        "count": 20,
-        "errorCount": 1,
-        "evaluation": {
-          "checks": [
-            {
-              "actual": 235,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 340,
-              "n": 9,
-              "observed": null,
-              "passed": true,
-              "rule": "median",
-              "usage": 0.6912
-            },
-            {
-              "actual": 0.0089,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0.05,
-              "passed": true,
-              "rule": "errors",
-              "usage": 0.178
-            },
-            {
-              "actual": 0.0089,
-              "blocking": false,
-              "hardLimitExceeded": false,
-              "limit": 0.05,
-              "n": 20,
-              "observed": 0.05,
-              "passed": true,
-              "rule": "nonSuccess",
-              "usage": 0.178
-            }
-          ],
-          "limits": {
-            "maxErrorRate": 0.05,
-            "maxNonSuccessRate": 0.05,
-            "maxWilson": 0.1,
-            "median": 340,
-            "minApdex": 0.9,
-            "p99": 600,
-            "percentile": 476,
-            "t": 500
-          },
-          "muted": null,
-          "reason": null,
-          "result": "pass",
-          "thresholdSource": "file",
-          "workload": {
-            "base": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 20,
-              "workers": 1
-            },
-            "now": {
-              "count": 20,
-              "passes": 10,
-              "share": 0.3333,
-              "successCount": 9,
+              "count": 2,
+              "passes": 1,
+              "share": 0.2,
+              "successCount": 1,
               "workers": 1
             },
             "perPassRatio": 1,
@@ -1635,93 +1269,68 @@
         "failedTimings": [
           {
             "count": 1,
-            "p50": 245,
-            "p95": 245,
-            "status": 500
+            "p50": 6,
+            "p95": 6,
+            "status": 403
           }
         ],
         "fromFailedTests": 0,
         "hints": [],
         "histogram": {
           "counts": [
-            6,
-            3
+            1
           ],
           "edges": [
-            226,
-            237.1,
-            248.8
+            115.5,
+            121.2
           ]
         },
         "nonSuccessCount": 1,
+        "perPass": [
+          {
+            "median": 116,
+            "n": 1,
+            "pass": 1
+          }
+        ],
         "samples": {
           "durations": [
-            231,
-            232,
-            233,
-            234,
-            235,
-            237,
-            238,
-            239,
-            240
+            116
           ],
           "sampled": false
         },
         "slowest": [
           {
-            "duration": 240,
-            "startedAt": "2026-11-26T10:02:05.000Z",
+            "duration": 116,
+            "startedAt": "2026-11-26T10:00:07.000Z",
             "test": {
               "file": "tests/app.spec.ts",
               "line": 12,
               "project": "chromium",
-              "repeatEachIndex": 2,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 239,
-            "startedAt": "2026-11-26T10:05:05.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 5,
-              "title": "account › shows the profile"
-            }
-          },
-          {
-            "duration": 238,
-            "startedAt": "2026-11-26T10:08:05.000Z",
-            "test": {
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "project": "chromium",
-              "repeatEachIndex": 8,
+              "repeatEachIndex": 0,
               "title": "account › shows the profile"
             }
           }
         ],
         "stats": {
-          "avg": 235.4,
-          "max": 240,
-          "min": 231,
+          "avg": 116,
+          "max": 116,
+          "min": 116,
           "percentiles": {
-            "p50": 235,
-            "p90": 239.2,
-            "p95": 239.6,
-            "p99": 239.9
+            "p50": 116,
+            "p90": 116,
+            "p95": 116,
+            "p99": 116
           }
         },
         "statuses": {
-          "200": 19,
-          "500": 1
+          "200": 1,
+          "403": 1
         },
-        "successCount": 9,
+        "successCount": 1,
         "testCount": 1,
         "timeSources": {
-          "browser": 20,
+          "browser": 2,
           "node": 0
         },
         "topTests": [
@@ -1729,47 +1338,370 @@
             "file": "tests/app.spec.ts",
             "line": 12,
             "project": "chromium",
-            "sampleCount": 20,
+            "sampleCount": 2,
             "title": "account › shows the profile"
           }
         ],
         "ttfb": {
-          "otherP50": 94,
-          "p50": 141,
-          "p95": 143.8
+          "otherP50": 46.4,
+          "p50": 69.6,
+          "p95": 69.6
+        }
+      },
+      "GET /api/me": {
+        "cold": null,
+        "count": 6,
+        "errorCount": 0,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 120,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
+          "checks": [
+            {
+              "actual": 0,
+              "blocking": false,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 0,
+              "passed": true,
+              "rule": "errors",
+              "usage": 0
+            },
+            {
+              "actual": 0.6097,
+              "blocking": true,
+              "limit": 0.05,
+              "n": 6,
+              "observed": 1,
+              "passed": false,
+              "rule": "nonSuccess",
+              "usage": 12.194
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "fail",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 60,
+              "passes": 10,
+              "share": 0.6,
+              "successCount": 60,
+              "workers": 1
+            },
+            "now": {
+              "count": 6,
+              "passes": 1,
+              "share": 0.6,
+              "successCount": 0,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [
+          {
+            "count": 6,
+            "p50": 7.5,
+            "p95": 12.3,
+            "status": 401
+          }
+        ],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": null,
+        "nonSuccessCount": 6,
+        "perPass": [],
+        "samples": {
+          "durations": [],
+          "sampled": false
+        },
+        "slowest": [],
+        "stats": null,
+        "statuses": {
+          "401": 6
+        },
+        "successCount": 0,
+        "testCount": 1,
+        "timeSources": {
+          "browser": 6,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/app.spec.ts",
+            "line": 12,
+            "project": "chromium",
+            "sampleCount": 6,
+            "title": "account › shows the profile"
+          }
+        ],
+        "ttfb": null
+      },
+      "POST /api/orders": {
+        "cold": {
+          "count": 1,
+          "durations": [
+            237
+          ],
+          "excluded": false,
+          "max": 237,
+          "ratio": 1,
+          "reason": "too-few-samples",
+          "test": {
+            "file": "tests/app.spec.ts",
+            "line": 12,
+            "project": "chromium",
+            "repeatEachIndex": 0,
+            "title": "account › shows the profile"
+          },
+          "warmP50": 237
+        },
+        "count": 2,
+        "errorCount": 1,
+        "evaluation": {
+          "baseline": {
+            "approximate": false,
+            "center": 240,
+            "class": "frequent",
+            "fromTypicalSpread": false,
+            "legacy": null,
+            "minDetectableChange": 1.1,
+            "seenInPasses": 10,
+            "shrunkSpread": 0.02,
+            "spread": 0.02,
+            "threshold": 0.0953,
+            "typicalSpread": 0.02,
+            "usualRangePct": 2
+          },
+          "checks": [
+            {
+              "actual": 237,
+              "blocking": false,
+              "confirmation": {
+                "exceeded": 0,
+                "passes": [
+                  {
+                    "actual": 237,
+                    "exceeded": false,
+                    "factor": 1,
+                    "limit": 290,
+                    "n": 1,
+                    "pass": 1
+                  }
+                ],
+                "required": 3,
+                "shard": null,
+                "status": "not-exceeded"
+              },
+              "limit": 290,
+              "n": 1,
+              "observed": null,
+              "pass": 1,
+              "passed": true,
+              "rule": "median",
+              "tolerance": {
+                "deltaMs": -3,
+                "exceeded": false,
+                "factor": 1,
+                "logRatio": -0.0126,
+                "normalized": 237,
+                "normalizedRatio": 0.99,
+                "ratio": 0.99
+              },
+              "usage": 0.8172
+            }
+          ],
+          "limits": {
+            "maxErrorRate": 0.05,
+            "maxMedian": null,
+            "maxNonSuccessRate": 0.05
+          },
+          "muted": null,
+          "reason": null,
+          "result": "pass",
+          "thresholdSource": "file",
+          "workload": {
+            "base": {
+              "count": 20,
+              "passes": 10,
+              "share": 0.2,
+              "successCount": 20,
+              "workers": 1
+            },
+            "now": {
+              "count": 2,
+              "passes": 1,
+              "share": 0.2,
+              "successCount": 1,
+              "workers": 1
+            },
+            "perPassRatio": 1,
+            "shifted": false
+          }
+        },
+        "failedTimings": [
+          {
+            "count": 1,
+            "p50": 235,
+            "p95": 235,
+            "status": 500
+          }
+        ],
+        "fromFailedTests": 0,
+        "hints": [],
+        "histogram": {
+          "counts": [
+            1
+          ],
+          "edges": [
+            226,
+            237.1
+          ]
+        },
+        "nonSuccessCount": 1,
+        "perPass": [
+          {
+            "median": 237,
+            "n": 1,
+            "pass": 1
+          }
+        ],
+        "samples": {
+          "durations": [
+            237
+          ],
+          "sampled": false
+        },
+        "slowest": [
+          {
+            "duration": 237,
+            "startedAt": "2026-11-26T10:00:09.000Z",
+            "test": {
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "project": "chromium",
+              "repeatEachIndex": 0,
+              "title": "account › shows the profile"
+            }
+          }
+        ],
+        "stats": {
+          "avg": 237,
+          "max": 237,
+          "min": 237,
+          "percentiles": {
+            "p50": 237,
+            "p90": 237,
+            "p95": 237,
+            "p99": 237
+          }
+        },
+        "statuses": {
+          "200": 1,
+          "500": 1
+        },
+        "successCount": 1,
+        "testCount": 1,
+        "timeSources": {
+          "browser": 2,
+          "node": 0
+        },
+        "topTests": [
+          {
+            "file": "tests/app.spec.ts",
+            "line": 12,
+            "project": "chromium",
+            "sampleCount": 2,
+            "title": "account › shows the profile"
+          }
+        ],
+        "ttfb": {
+          "otherP50": 94.8,
+          "p50": 142.2,
+          "p95": 142.2
         }
       }
     },
     "env": null,
     "evaluation": {
+      "confirmation": {
+        "confirmed": 0,
+        "exceededInMainPass": 0,
+        "maxPasses": 2,
+        "mode": "extra-passes",
+        "notConfirmed": 0,
+        "passes": [],
+        "singlePass": 0,
+        "unresolved": 0
+      },
       "counts": {
         "api": {
+          "approximate": 0,
           "blockingViolations": 1,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 3,
           "keys": 3,
-          "medianOnly": 2,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 1
+          "violations": 1,
+          "withBaseline": 2
         },
         "step": {
+          "approximate": 0,
           "blockingViolations": 0,
           "fileEntriesNotEvaluated": 0,
           "fromDefaults": 0,
           "fromFile": 0,
           "keys": 0,
-          "medianOnly": 0,
+          "lowSensitivity": 0,
           "muted": 0,
           "notEvaluated": 0,
           "tooFewSamples": 0,
           "unseenThresholdEntries": 0,
-          "violations": 0
+          "violations": 0,
+          "withBaseline": 0
         }
       },
+      "environment": [
+        {
+          "applied": false,
+          "factor": 1,
+          "keys": 2,
+          "kind": "api",
+          "logFactor": 0,
+          "medianLogRatio": -0.0232,
+          "pass": 1,
+          "shard": null,
+          "slow": false,
+          "workers": {
+            "baseline": 1,
+            "run": 1
+          }
+        }
+      ],
       "gateEnabled": true,
       "status": "failed"
     },
@@ -1788,13 +1720,13 @@
       {
         "label": "",
         "origin": "https://app.example",
-        "requestCount": 60
+        "requestCount": 10
       }
     ],
     "passes": {
-      "completed": 10,
+      "completed": 1,
       "failed": [],
-      "planned": 10
+      "planned": 1
     },
     "playwright": {
       "version": "1.57.0"
@@ -1813,7 +1745,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,
@@ -1823,32 +1755,32 @@
       "tests": [
         {
           "errorCount": 1,
-          "executions": 10,
+          "executions": 1,
           "file": "tests/app.spec.ts",
           "keyCount": 3,
           "line": 12,
-          "maxRequestMs": 244,
+          "maxRequestMs": 237,
           "project": "chromium",
-          "requestCount": 60,
+          "requestCount": 10,
           "title": "account › shows the profile",
           "topKeys": [
             {
-              "count": 20,
+              "count": 2,
               "key": "POST /api/orders",
-              "totalMs": 4511
+              "totalMs": 237
             },
             {
-              "count": 20,
+              "count": 2,
               "key": "GET /api/cart",
-              "totalMs": 2027
+              "totalMs": 116
             },
             {
-              "count": 20,
+              "count": 6,
               "key": "GET /api/me",
               "totalMs": 0
             }
           ],
-          "totalMs": 6538,
+          "totalMs": 353,
           "violatedKeyCount": 1,
           "violatedKeys": [
             "GET /api/me"
@@ -1858,7 +1790,7 @@
       "waterfalls": [
         {
           "omitted": 0,
-          "requestCount": 6,
+          "requestCount": 10,
           "requests": [
             {
               "duration": null,
@@ -1873,44 +1805,68 @@
               "status": "401"
             },
             {
-              "duration": 122,
-              "key": "GET /api/cart",
+              "duration": null,
+              "key": "GET /api/me",
               "offset": 2000,
-              "status": "200"
+              "status": "401"
             },
             {
-              "duration": 123,
-              "key": "GET /api/cart",
+              "duration": null,
+              "key": "GET /api/me",
               "offset": 3000,
-              "status": "200"
+              "status": "401"
             },
             {
-              "duration": 242,
-              "key": "POST /api/orders",
+              "duration": null,
+              "key": "GET /api/me",
               "offset": 4000,
+              "status": "401"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/me",
+              "offset": 5000,
+              "status": "401"
+            },
+            {
+              "duration": null,
+              "key": "GET /api/cart",
+              "offset": 6000,
+              "status": "403"
+            },
+            {
+              "duration": 116,
+              "key": "GET /api/cart",
+              "offset": 7000,
               "status": "200"
             },
             {
-              "duration": 233,
+              "duration": null,
               "key": "POST /api/orders",
-              "offset": 5000,
+              "offset": 8000,
+              "status": "500"
+            },
+            {
+              "duration": 237,
+              "key": "POST /api/orders",
+              "offset": 9000,
               "status": "200"
             }
           ],
-          "spanMs": 5233,
+          "spanMs": 9237,
           "test": {
             "file": "tests/app.spec.ts",
             "line": 12,
             "project": "chromium",
-            "repeatEachIndex": 1,
+            "repeatEachIndex": 0,
             "title": "account › shows the profile"
           },
-          "totalMs": 720
+          "totalMs": 353
         }
       ]
     },
     "tests": {
-      "expected": 10,
+      "expected": 1,
       "flaky": 0,
       "skipped": 0,
       "status": "passed",
@@ -1924,53 +1880,23 @@
           ],
           "coldSamples": 1,
           "derivation": {
+            "fallbackSpread": 0.2,
+            "frequentMinSamplesPerPass": 3,
             "margins": {
-              "apdex": {
-                "absolute": 0.05,
-                "smallSampleAbsolute": 0.1
-              },
               "errors": {
                 "add": 0.02,
                 "factor": 1.5,
                 "min": 0.05
               },
-              "median": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
               "nonSuccess": {
                 "add": 0.02,
                 "factor": 1.5,
                 "min": 0.05
-              },
-              "p99": {
-                "minGapMs": 50,
-                "minGapRelative": 0.1,
-                "relative": 0.2
-              },
-              "percentile": {
-                "minMs": 100,
-                "relative": 0.4,
-                "smallSampleRelative": 0.8
-              },
-              "wilson": {
-                "add": 0.02,
-                "factor": 1.5,
-                "max": 0.15,
-                "min": 0.03,
-                "smallSampleMin": 0.1
               }
             },
-            "smallSampleN": 20,
-            "t": {
-              "max": 2000,
-              "medianFactor": 2,
-              "min": 500
-            }
+            "preset": "normal"
           },
           "env": null,
-          "evaluatedPercentile": "p95",
           "host": {
             "arch": "x64",
             "ci": true,
@@ -1980,6 +1906,7 @@
           },
           "normalization": "0123456789abcd",
           "playwrightVersion": "1.57.0",
+          "shards": 1,
           "sourcePasses": 10,
           "sourceRunId": "run-0",
           "sourceRunStartedAt": "2026-11-17T10:00:00.000Z",
@@ -1987,9 +1914,11 @@
           "tool": {
             "name": "playwright-performance-regression",
             "version": "0.1.0"
-          }
+          },
+          "workers": 1
         },
         "kind": "api",
+        "legacy": null,
         "path": "pw-perf-thresholds.json",
         "status": "loaded",
         "unseenKeys": []
@@ -1997,6 +1926,7 @@
       {
         "generated": null,
         "kind": "step",
+        "legacy": null,
         "path": "pw-perf-thresholds.steps.json",
         "status": "missing",
         "unseenKeys": []
@@ -2011,10 +1941,10 @@
       {
         "code": "THRESHOLDS_ENTRY_NOT_TIMED",
         "hint": "Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key when its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later).",
-        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/me (20 × 401)."
+        "message": "1 endpoint key with thresholds was not timed because its responses were not successful: GET /api/me (6 × 401)."
       }
     ]
   },
-  "name": "fast failures: 20 × 401 in 8 ms on a key whose thresholds run had 20 × 200 (09-REQ-38, G11)"
+  "name": "fast failures: 6 × 401 in 8 ms in the main pass on a key whose thresholds run had 6 × 200 per pass (09-REQ-38, G11)"
 }
 

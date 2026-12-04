@@ -21,8 +21,8 @@
     "toolErrors": [
       {
         "code": "RUN_INCOMPLETE",
-        "hint": "Rerun.",
-        "message": "The run was interrupted."
+        "hint": "Raise the global timeout or maxFailures for perf runs, or measure a smaller subset of tests.",
+        "message": "The run did not execute all tests: it was interrupted. The evaluation covers only the samples collected."
       }
     ]
   },

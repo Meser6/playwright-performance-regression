@@ -1,0 +1,5 @@
+{
+  "name": "the removed p99 rule gives one issue on its block (03-REQ-32, D-63)",
+  "input": { "checks": { "time": { "p99": { "enabled": false, "minSamples": 50 } } } },
+  "expected": { "code": "CONFIG_UNKNOWN_OPTION", "paths": ["checks.time.p99"] }
+}

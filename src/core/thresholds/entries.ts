@@ -1,29 +1,71 @@
 // Helpers on thresholds file entries shared by the derivation and the diff (10, chapters 6, 9).
 import type { ResolvedConfig } from '../config/index.ts';
-import type { ThresholdsEntry } from '../types/index.ts';
-import { DIFF_LIMIT_NAMES, LIMIT_NAMES } from './types.ts';
-import type { CompleteEntry, EntryLimits, LimitName } from './types.ts';
+import type { MethodSettings, TypicalSpread } from '../stats/index.ts';
+import { shrunkSpread, tolerance } from '../stats/index.ts';
+import type { Baseline, ThresholdsEntry } from '../types/index.ts';
+import type { EntryLimits, LimitName, TypicalSpreads } from './types.ts';
 
-/** Limits in ms; the others are ratios (02-REQ-08). */
-const MS_LIMITS: ReadonlySet<LimitName> = new Set<LimitName>(['t', 'median', 'percentile', 'p99']);
-
-/** Limits whose growth may raise THRESHOLDS_LOOSENED_MUCH (10-REQ-20). */
-const TIME_LIMITS: readonly LimitName[] = ['median', 'percentile', 'p99'];
-
-/** All seven limit fields are present (02-REQ-21). */
-export function isComplete(entry: ThresholdsEntry): entry is CompleteEntry {
-  return LIMIT_NAMES.every((name) => entry[name] !== undefined);
+/** An entry with a measured baseline: written by the generator (10-REQ-08, 10-REQ-27). */
+export function hasBaseline(entry: ThresholdsEntry): entry is ThresholdsEntry & {
+  baseline: Baseline;
+} {
+  return entry.baseline !== undefined && !('approximate' in entry.baseline);
 }
 
-/** The limits of an entry (DIFF_LIMIT_NAMES); a missing field is null. */
-export function limitsOf(entry: ThresholdsEntry): EntryLimits {
+/** An entry with an approximate baseline from a 1.x file (02-REQ-45, 10-REQ-34). */
+export function hasApproximateBaseline(entry: ThresholdsEntry): boolean {
+  return entry.baseline !== undefined && 'approximate' in entry.baseline;
+}
+
+/** Typical spread s0 of a baseline's class in a file version; the fallback without one. */
+function classSpread(
+  baseline: Baseline,
+  typical: TypicalSpreads | null,
+  method: Pick<MethodSettings, 'fallbackSpread'>,
+): number {
+  return typical?.[baseline.class].value ?? method.fallbackSpread;
+}
+
+/** Shrunk spread s′ of a baseline with the typical spread of a file version (08-REQ-53). */
+export function baselineShrunkSpread(
+  baseline: Baseline,
+  typical: TypicalSpreads | null,
+  method: Pick<MethodSettings, 'fallbackSpread' | 'shrinkWeight'>,
+): number {
+  return shrunkSpread(
+    baseline.spread,
+    baseline.seenInPasses,
+    classSpread(baseline, typical, method),
+    method.shrinkWeight,
+  );
+}
+
+/** Usual range ±p % and minimum detectable change of a baseline (08-REQ-53, 08-REQ-54). */
+export function baselineTolerance(
+  baseline: Baseline,
+  typical: TypicalSpreads | null,
+  method: MethodSettings,
+): { usualRangePct: number; minDetectableChange: number } {
+  const shrunk = baselineShrunkSpread(baseline, typical, method);
+  return tolerance(shrunk, baseline.seenInPasses, method);
+}
+
+/**
+ * The values of an entry the diff compares (DIFF_LIMIT_NAMES, 10-REQ-17): the center, the usual
+ * range from the typical spread of the file version, the error limits; a missing one is null.
+ */
+export function limitsOf(
+  entry: ThresholdsEntry,
+  typical: TypicalSpreads | null,
+  method: MethodSettings,
+): EntryLimits {
+  const baseline = entry.baseline;
   return {
-    t: entry.t ?? null,
-    median: entry.median ?? null,
-    percentile: entry.percentile ?? null,
-    p99: entry.p99 ?? null,
-    minApdex: entry.minApdex ?? null,
-    maxWilson: entry.maxWilson ?? null,
+    center: baseline?.center ?? null,
+    // An approximate baseline has no usual range (08-REQ-59).
+    range: hasBaseline(entry)
+      ? baselineTolerance(entry.baseline, typical, method).usualRangePct
+      : null,
     maxErrorRate: entry.maxErrorRate ?? null,
     maxNonSuccessRate: entry.maxNonSuccessRate ?? null,
   };
@@ -35,43 +77,69 @@ function atMost(a: number, b: number): boolean {
   return Math.round(a * 1e6) <= Math.round(b * 1e6);
 }
 
+/** |b − a| ≤ allowed, snapped to 1e-6. */
+export function within(a: number, b: number, allowed: number): boolean {
+  return atMost(Math.abs(b - a), allowed);
+}
+
 /**
- * Hysteresis of 10-REQ-18, first condition: every field differs from the new value by at most
- * thresholds.hysteresis.relative of the old value (ms limits) or thresholds.hysteresis.ratio
- * (ratios), and null fields are null in both versions. maxNonSuccessRate is compared only when
- * both versions have it: an entry written before 1.1.0 lacks it (10-REQ-27).
+ * Hysteresis of 10-REQ-18 on the values of the entries: the center within
+ * thresholds.hysteresis.relative of the old one, the shrunk spreads of both versions (with the
+ * typical spread of the new file) within `spreadRelative` of the old one, the same class, and the
+ * error limits within thresholds.hysteresis.ratio. maxNonSuccessRate is compared only when both
+ * versions have it: an entry written before 1.1.0 lacks it (10-REQ-27). Self-consistency of the
+ * old entry is the caller's part.
  */
 export function withinHysteresis(
-  before: CompleteEntry,
-  after: CompleteEntry,
-  hysteresis: ResolvedConfig['thresholds']['hysteresis'],
+  before: ThresholdsEntry & { baseline: Baseline },
+  after: ThresholdsEntry & { baseline: Baseline },
+  typical: TypicalSpreads,
+  method: MethodSettings,
+  hysteresis: ResolvedConfig['thresholds']['hysteresis'] & { spread: number },
 ): boolean {
-  return DIFF_LIMIT_NAMES.every((name) => {
-    const a = before[name];
-    const b = after[name];
-    if (a === undefined || b === undefined) return name === 'maxNonSuccessRate';
-    if (a === null || b === null) return a === b;
-    const allowed = MS_LIMITS.has(name) ? hysteresis.relative * a : hysteresis.ratio;
-    return atMost(Math.abs(b - a), allowed);
+  const a = before.baseline;
+  const b = after.baseline;
+  if (a.class !== b.class) return false;
+  if (!within(a.center, b.center, hysteresis.relative * a.center)) return false;
+  const sa = baselineShrunkSpread(a, typical, method);
+  const sb = baselineShrunkSpread(b, typical, method);
+  if (!within(sa, sb, hysteresis.spread * sa)) return false;
+  const rates = ['maxErrorRate', 'maxNonSuccessRate'] as const;
+  return rates.every((name) => {
+    const x = before[name];
+    const y = after[name];
+    if (x === undefined || y === undefined) return name === 'maxNonSuccessRate';
+    return within(x, y, hysteresis.ratio);
   });
 }
 
-/** Direction of a change of one limit (10-REQ-17); null for no change. */
+/**
+ * Hysteresis of the typical spread of one class (10-REQ-28): the old value stays when the new
+ * one differs by at most `relative` × old and both have keys, or both have none.
+ */
+export function keepClassSpread(
+  before: TypicalSpread,
+  after: TypicalSpread,
+  relative: number,
+): boolean {
+  if (before.keys > 0 !== after.keys > 0) return false;
+  return within(before.value, after.value, relative * before.value);
+}
+
+/** Direction of a change of one value (10-REQ-17): higher is looser; null for no change. */
 export function changeDirection(
-  limit: LimitName,
   before: number | null,
   after: number | null,
 ): 'looser' | 'stricter' | null {
   if (before === after) return null;
   if (after === null) return 'looser';
   if (before === null) return 'stricter';
-  const higher = after > before;
-  return (limit === 'minApdex' ? !higher : higher) ? 'looser' : 'stricter';
+  return after > before ? 'looser' : 'stricter';
 }
 
 /**
- * A time limit grew by more than thresholds.loosenWarnRelative of its old value in one
- * derivation (10-REQ-20).
+ * The center grew by more than thresholds.loosenWarnRelative of its old value in one derivation
+ * (10-REQ-20).
  */
 export function grewMuch(
   limit: LimitName,
@@ -79,17 +147,20 @@ export function grewMuch(
   after: number | null,
   loosenWarnRelative: number,
 ): boolean {
-  if (!TIME_LIMITS.includes(limit) || before === null || after === null) return false;
+  if (limit !== 'center' || before === null || after === null) return false;
   return !atMost(after - before, loosenWarnRelative * before);
 }
 
-/** The entry has a time limit that grew much (10-REQ-20). */
+/** The center of the entry grew much (10-REQ-20). */
 export function loosenedMuch(
   before: ThresholdsEntry,
   after: ThresholdsEntry,
   loosenWarnRelative: number,
 ): boolean {
-  const a = limitsOf(before);
-  const b = limitsOf(after);
-  return TIME_LIMITS.some((name) => grewMuch(name, a[name], b[name], loosenWarnRelative));
+  return grewMuch(
+    'center',
+    before.baseline?.center ?? null,
+    after.baseline?.center ?? null,
+    loosenWarnRelative,
+  );
 }

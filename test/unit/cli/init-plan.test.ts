@@ -26,6 +26,7 @@ import {
   wrapTestObject,
 } from '../../../src/cli/init/patterns.ts';
 import { CONFIG_OPTIONS } from '../../../src/cli/init/generated/config-options.ts';
+import { INTERNAL_OPTIONS } from '../../../src/core/config/generated/defaults.ts';
 import { LANGUAGES, MESSAGES } from '../../../src/cli/init/messages.ts';
 import type { WizardLanguage } from '../../../src/cli/init/messages.ts';
 import {
@@ -67,7 +68,6 @@ function files(entries: Record<string, string>): Map<string, string> {
 
 const ANSWERS: InitAnswers = {
   scope: 'all',
-  passesTest: 5,
   measure: 'all',
   preset: 'normal',
   command: 'npx playwright test',
@@ -217,8 +217,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       '  run: {',
       '    env: null,',
       '    passes: {',
-      '      test: 5,',
-      '      thresholds: 10,',
+      '      thresholds: 5,',
       '    },',
       "    grep: '@perf',",
       '    overrideSlowMo: false,',
@@ -238,7 +237,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
     ]);
     expect(config).toMatch(/Default: 'normal'\.\n {4}preset: 'loose',/u);
     const normal = renderPerfConfig({ ...ANSWERS, preset: 'normal' });
-    expect(normal).toMatch(/regressions\.\n {4}preset: 'normal',/u);
+    expect(normal).toMatch(/alarms\.\n {4}preset: 'normal',/u);
     expect(normal).not.toContain('Default:');
   });
 
@@ -259,7 +258,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       expect(listed).toContain(option);
     // Every value the answers can set is among them (04-REQ-38 steps 2-5).
     const answers: InitAnswers[] = [
-      { ...ANSWERS, scope: 'tagged', passesTest: 3, measure: 'api', preset: 'strict' },
+      { ...ANSWERS, scope: 'tagged', measure: 'api', preset: 'strict' },
       { ...ANSWERS, measure: 'steps', preset: 'loose' },
     ];
     for (const a of answers)
@@ -274,8 +273,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       '  run: {',
       '    env: null,',
       '    passes: {',
-      '      test: 5,',
-      '      thresholds: 10,',
+      '      thresholds: 5,',
       '    },',
       '    grep: null,',
       '    overrideSlowMo: false,',
@@ -291,7 +289,6 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       '  },',
       '  gate: {',
       '    tolerance: 0,',
-      '    hardLimitFactor: 2,',
       '  },',
       '  thresholds: {',
       "    preset: 'normal',",
@@ -315,9 +312,8 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
     // No line wider than the owner's layout.
     for (const line of config.split('\n').filter((l) => !l.includes('https://')))
       expect(line.length, line).toBeLessThanOrEqual(97);
-    const other = renderPerfConfig({ ...ANSWERS, passesTest: 7 });
-    expect(section(other, 'run')).toContain('      test: 7,');
-    expect(other).toMatch(/ passes on 1 worker\)\. Default: 5\.\n {6}test: 7,/u);
+    // 04-AC-38: no run.passes.test in the template (04-REQ-46, D-61).
+    expect(config).not.toMatch(/^\s*test: \d+,$/mu);
   });
 
   test('04-REQ-46 every listed option is a comment with its default and its text, in schema order', () => {
@@ -366,11 +362,10 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       'gate',
       'thresholds',
       'report',
-      'advanced',
     ]);
     expect(
       CONFIG_OPTIONS.filter((o) => /^checks\.[^.]+$/u.test(o.path)).map((o) => o.path),
-    ).toEqual(['checks.time', 'checks.slowShare', 'checks.errors', 'checks.nonSuccess']);
+    ).toEqual(['checks.time', 'checks.errors', 'checks.nonSuccess']);
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(100);
   });
 
@@ -383,7 +378,14 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
       else expect(option.default, option.path).toEqual(get(option.path));
     }
     const paths = new Set(CONFIG_OPTIONS.map((o) => o.path));
+    // The wizard never writes nor names an internal option (03-AC-27, 04-REQ-46).
+    const internal = Object.keys(INTERNAL_OPTIONS);
+    const isInternal = (path: string): boolean =>
+      internal.some((p) => p === path || p.startsWith(`${path}.`) || path.startsWith(`${p}.`)) &&
+      !CONFIG_OPTIONS.some((o) => o.path.startsWith(`${path}.`));
+    for (const option of CONFIG_OPTIONS) expect(internal, option.path).not.toContain(option.path);
     const walk = (value: unknown, prefix: string): void => {
+      if (prefix !== '' && isInternal(prefix)) return;
       if (prefix !== '') expect(paths, prefix).toContain(prefix);
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return;
       for (const [k, v] of Object.entries(value)) walk(v, prefix === '' ? k : `${prefix}.${k}`);
@@ -400,9 +402,8 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
   test('04-AC-23 04-REQ-46 pw-perf.config.ts is valid TypeScript and the same in every wizard language', async () => {
     const info = await detectDir(join(PROJECTS, 'init-esm-ts'));
     const text = (lang: WizardLanguage): string =>
-      planInitChanges(info, { ...ANSWERS, passesTest: 3 }, lang).changes.find(
-        (c) => c.path === 'pw-perf.config.ts',
-      )?.after ?? '';
+      planInitChanges(info, ANSWERS, lang).changes.find((c) => c.path === 'pw-perf.config.ts')
+        ?.after ?? '';
     const en = text('en');
     for (const lang of LANGUAGES) expect(text(lang), lang).toBe(en);
     const answers = { ...ANSWERS, preset: 'strict', scope: 'tagged' } as const;
@@ -526,7 +527,7 @@ describe('planInitChanges golden diffs (test/golden/init)', () => {
         'playwright.config.ts': 'export default defineConfig({});\n',
       }),
     );
-    const plan = planInitChanges(info, { ...ANSWERS, passesTest: 3 });
+    const plan = planInitChanges(info, { ...ANSWERS, scope: 'tagged' });
     expect(plan.changes.map((c) => c.path)).not.toContain('pw-perf.config.ts');
     expect(plan.changes.map((c) => c.path)).not.toContain('playwright.config.ts');
     expect(plan.manualSteps.map((s) => s.message)).toEqual([
@@ -930,7 +931,7 @@ describe('recognized layouts (04-REQ-39)', () => {
       'tests/a.spec.ts': "import { test } from '@playwright/test';\ntest('a', () => {});\n",
     };
     const expected = (kind: string): string =>
-      `{\n  "entries": {},\n  "generated": null,\n  "kind": "${kind}",\n  "schemaVersion": 3\n}\n`;
+      `{\n  "entries": {},\n  "generated": null,\n  "kind": "${kind}",\n  "schemaVersion": 4,\n  "typicalSpread": null\n}\n`;
     for (const measure of ['all', 'api', 'steps'] as const) {
       const plan = planInitChanges(detectProject(files(project)), { ...ANSWERS, measure });
       const created = plan.changes.filter((c) => c.path.startsWith('pw-perf-thresholds'));
@@ -945,8 +946,10 @@ describe('recognized layouts (04-REQ-39)', () => {
         expect(change.after).toBe(expected(kind));
         const parsed = parseThresholdsFile(change.after, change.path, kind);
         expect(parsed.ok && parsed.value).toEqual({
-          file: { schemaVersion: 3, kind, generated: null, entries: {} },
+          file: { schemaVersion: 4, kind, generated: null, typicalSpread: null, entries: {} },
           migratedFrom: null,
+          legacy: null,
+          rows: null,
         });
       }
     }

@@ -1,64 +1,41 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-playwright-performance-regression · mode: test · env: qa · 128 tests (127 passed, 1 failed, 2 skipped) · main@3f2a91c
+playwright-performance-regression · mode: test · env: qa · 48 tests (48 passed, 0 failed) · main@3f2a91c
 
-╭─ ⚠ Warnings (5) ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ⚠ TESTS_FAILED: 1 of 128 test executions failed; their samples are counted and the performance result still decides. │
-│   Hint: Fix the failing tests in your regular test run: a test that fails early records fewer samples.               │
-│ ⚠ THRESHOLDS_UNSEEN_ENTRIES: 3 entries in pw-perf-thresholds.api.qa.json were not seen in this run.                  │
-│   Hint: Run the full suite, or remove stale entries with `npx pw-perf thresholds --prune`.                           │
-│ ⚠ THRESHOLDS_KEYS_ON_DEFAULTS: 1 endpoint key has no entry in pw-perf-thresholds.api.qa.json and is evaluated with   │
-│   default thresholds: GET /api/users/:id.                                                                            │
-│   Hint: New endpoints or steps, or keys renamed by a code or normalization change, get the default thresholds. Add   │
-│         entries with `PW_PERF_MODE=thresholds <your test command>` (environment "qa"); locked entries are kept.      │
-│ ⚠ THRESHOLDS_ENTRIES_NOT_EVALUATED: 1 key with an entry in the thresholds file had too few samples and was not       │
-│   evaluated.                                                                                                         │
-│   Hint: Run more repetitions (run.repeat or `npx pw-perf test --repeat`), or accept that the endpoint is called      │
-│         rarely.                                                                                                      │
-│ ⚠ THRESHOLDS_MUTED: 1 key is muted; its violations do not block.                                                     │
-│   Hint: Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is   │
-│         fixed.                                                                                                       │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+⚠ Requires action (1)
+  ⚠ THRESHOLDS_KEYS_ON_DEFAULTS: 1 endpoint has no entry in pw-perf-thresholds.qa.json and is checked with the default
+    limit: GET /api/users/:id.
+    Hint: New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries
+          with `PW_PERF_MODE=thresholds <your test command>` (environment "qa"); locked entries are kept.
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#thresholds_keys_on_defaults
+ℹ Information (3): COLLECTOR_REQUESTS_PENDING ×10, EVAL_NOT_CONFIRMED, THRESHOLDS_MUTED — details in the report
+  (Warnings).
 
-┌──────────────────────────────────────┬───────────┐
-│                                      │ Endpoints │
-├──────────────────────────────────────┼───────────┤
-│ keys                                 │         9 │
-│ from file                            │         7 │
-│ on default thresholds                │         1 │
-│ skipped (too few samples)            │         1 │
-│ checked by median only (few samples) │         1 │
-│ file entries not seen                │         3 │
-└──────────────────────────────────────┴───────────┘
+Checked: 10 endpoints: 7 compared with their usual time (2 detect only a slowdown of ×2 or more), 1 checked against its
+  limits only, 1 new with the default limit 2000 ms, 1 not checked (too few responses).
+Confirmation: 4 endpoints were slower than usual in the main pass → 2 confirmed in this run (3 of 3 passes), 2 not
+  confirmed (probably chance).
+Environment: other endpoints ×1.07 compared with the thresholds run (limits adjusted).
 Muted: POST /api/reports/export until 2026-12-31 — "Depends on report service, tracked in backlog"
 
-On default thresholds (no entry in the thresholds file):
-┌────┬──────┬────────────────────────────────┬───┬────────┬───────┬────────────────┬────────┐
-│    │ kind │ key                            │ n │ median │   p95 │          limit │ result │
-├────┼──────┼────────────────────────────────┼───┼────────┼───────┼────────────────┼────────┤
-│ ✅ │ api  │ GET /api/users/:id             │ 8 │  90 ms │ 90 ms │ 2000 / 2000 ms │ pass   │
-└────┴──────┴────────────────────────────────┴───┴────────┴───────┴────────────────┴────────┘
+New endpoints (no entry in the thresholds file, default limit):
+┌────┬────────────────────────────────┬────────┬─────────┬──────────────────┐
+│    │ endpoint                       │ median │   limit │ result           │
+├────┼────────────────────────────────┼────────┼─────────┼──────────────────┤
+│ ✅ │ GET /api/users/:id             │  90 ms │ 2000 ms │ within the limit │
+└────┴────────────────────────────────┴────────┴─────────┴──────────────────┘
 
-┌────┬──────┬─────────────────────────────────────────┬────────┬───────────────┬─────────┬────────┬─────┬──────┬───────┐
-│    │ kind │ key                                     │ rule   │        actual │   limit │   over │   n │ src  │ flag  │
-├────┼──────┼─────────────────────────────────────────┼────────┼───────────────┼─────────┼────────┼─────┼──────┼───────┤
-│ ❌ │ api  │ GET /api/health                         │ median │         50 ms │    1 ms │  >999% │  20 │ file │ HARD  │
-│ ❌ │ api  │ GET /api/health                         │ p95    │         50 ms │    1 ms │  >999% │  20 │ file │ HARD  │
-│ ❌ │ api  │ GET /api/search                         │ wilson │ 0.309 (0.400) │   0.100 │ +21 pp │ 100 │ file │       │
-│ ❌ │ api  │ POST /api/orders                        │ errors │ 0.118 (0.400) │   0.050 │  +7 pp │   5 │ file │       │
-│ ❌ │ api  │ GET /api/organizati…r&include&page&sort │ median │       2600 ms │ 2000 ms │   +30% │  20 │ file │       │
-│ ❌ │ api  │ GET /api/tickets/:id?search             │ median │        890 ms │  700 ms │   +27% │  40 │ file │       │
-│ ❌ │ api  │ GET /api/tickets/:id?search             │ p95    │       1712 ms │ 1400 ms │   +22% │  40 │ file │       │
-│ ❌ │ api  │ GET /api/search                         │ apdex  │ 0.781 (0.700) │   0.900 │ +12 pp │ 100 │ file │       │
-│ ❌ │ api  │ GET /api/organizati…r&include&page&sort │ p95    │       2600 ms │ 2500 ms │    +4% │  20 │ file │       │
-│ ⚠  │ api  │ POST /api/reports/export                │ p95    │       2150 ms │ 2000 ms │    +7% │  20 │ file │ MUTED │
-└────┴──────┴─────────────────────────────────────────┴────────┴───────────────┴─────────┴────────┴─────┴──────┴───────┘
-  slowest: GET /api/health — 50 ms in "health" (tests/health.spec.ts:3)
-  slowest: GET /api/search — 1500 ms in "search › full text" (tests/search.spec.ts:8)
-  slowest: POST /api/orders — 212 ms in "orders › place order" (tests/orders.spec.ts:17)
-  slowest: GET /api/organizations/:id/projects/:id/environments/:id/deployments?filter&include&page&sort — 2600 ms in "deployments › list" (tests/deployments.spec.ts:120)
-  slowest: GET /api/tickets/:id?search — 2431 ms in "tickets › search by id" (tests/tickets.spec.ts:42)
+┌────┬──────────────────────────┬──────────────────────────────────────────────────────────────────────┬───────────────┐
+│    │ endpoint                 │ what changed                                                         │ result        │
+├────┼──────────────────────────┼──────────────────────────────────────────────────────────────────────┼───────────────┤
+│ ❌ │ POST /api/orders         │ 80% of responses were 401 (16 of 20; was 0%, limit 5%)               │ fails the run │
+│ ❌ │ GET /api/orders/:id      │ median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes); │ fails the run │
+│    │                          │ other endpoints ×1.07                                                │               │
+│ ⚠  │ POST /api/reports/export │ median: limit 2000 ms (manual) → 2150 ms (3 of 3 passes)             │ muted         │
+└────┴──────────────────────────┴──────────────────────────────────────────────────────────────────────┴───────────────┘
+  slowest: GET /api/orders/:id — 1240 ms in "orders › open order" (tests/orders.spec.ts:42)
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary
 
-╭────────────────────────────────────────────────────────────╮
-│ ❌  FAILED  9 blocking violations in 5 keys (tolerance: 0) │
-╰────────────────────────────────────────────────────────────╯
-Report: /work/app/reports/pw-perf/report.html
+╭────────────────────────────────────────────────────────────────────╮
+│ ❌  FAILED  1 endpoint too slow, 1 endpoint with failing responses │
+╰────────────────────────────────────────────────────────────────────╯
+Report: /home/ci/app/reports/pw-perf/report.html

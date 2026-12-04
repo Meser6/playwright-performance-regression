@@ -1,0 +1,26 @@
+╭─ ⚠ IMPORTANTE ───────────────────────────────────────────────────────────────╮
+│ Cosa fare ora, in questo ordine:                                             │
+│                                                                              │
+│ I tuoi file delle soglie vengono dalla versione 1.x                          │
+│ (pw-perf-thresholds.json). La versione 2.0 confronta con un riferimento      │
+│ approssimato finché non li ricalcoli (passo 1 qui sotto); vedi               │
+│ docs/upgrading.md.                                                           │
+│                                                                              │
+│ 1. Calcola le soglie in CI, nell’ambiente in cui verranno eseguiti i test (i │
+│    tempi misurati su un portatile non sono confrontabili). Con una suite     │
+│    grande può richiedere diverse ore: il tuo comando di test viene eseguito  │
+│    5 volte di seguito.                                                       │
+│    PW_PERF_MODE=thresholds npm run e2e:qa                                    │
+│                                                                              │
+│ 2. Scarica i file delle soglie dagli artefatti di CI: l’esecuzione delle     │
+│    soglie li copia anche nella cartella del report reports/pw-perf. Esempi   │
+│    di CI: docs/ci.md.                                                        │
+│                                                                              │
+│ 3. Committali: pw-perf-thresholds.json.                                      │
+│                                                                              │
+│ 4. Da quel momento esegui i test con questo comando; fallisce in caso di     │
+│    regressione:                                                              │
+│    PW_PERF_MODE=test npm run e2e:qa                                          │
+│    Risultati: reports/pw-perf/report.html; dettagli del codice di uscita:    │
+│    reports/pw-perf/outcome.json.                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯

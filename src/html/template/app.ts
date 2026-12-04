@@ -6,8 +6,7 @@
 
 interface CheckData {
   rule: string;
-  passed: boolean;
-  usage: number | null;
+  limit: number;
 }
 
 interface AggregateData {
@@ -15,9 +14,9 @@ interface AggregateData {
   successCount: number;
   errorCount: number;
   testCount: number;
-  stats: { max: number; percentiles: Record<string, number> } | null;
-  ttfb: { p50: number } | null;
-  evaluation: { checks: CheckData[] };
+  stats: { percentiles: Record<string, number> } | null;
+  perPass: { pass: number; median: number }[];
+  evaluation: { checks: CheckData[]; baseline: { center: number } | null };
 }
 
 interface TestData {
@@ -323,17 +322,26 @@ doc.addEventListener('click', (event) => {
     return;
   }
   const hash = link.getAttribute('href') ?? '';
-  if (link.hasAttribute('data-show-violations')) {
+  // A code of "Information" in Overview: its entry in the Warnings tab (11-REQ-29).
+  if (hash.startsWith('#issue-')) {
     event.preventDefault();
-    closeDialog(false);
-    selectTab('endpoints');
-    setHash('#tab=endpoints');
-    showViolations();
+    selectTab('warnings');
+    setHash('#tab=warnings');
+    const entry = doc.getElementById(hash.slice(1));
+    const group = entry?.closest('details');
+    if (group != null) group.open = true;
+    entry?.scrollIntoView({ block: 'center' });
+    entry?.focus();
     return;
   }
   if (/^#(?:tab-|key-)/u.test(hash)) {
     event.preventDefault();
     route(hash, link);
+  }
+  // "All 25 in the Endpoints table": the table with these filters, "g=0,1,2" (11-REQ-13).
+  const [group, values] = (link.dataset['show'] ?? '').split('=');
+  if (group !== undefined && values !== undefined) {
+    resets.get(link.dataset['table'] ?? '')?.({ [group]: values.split(',') });
   }
 });
 window.addEventListener('hashchange', () => route(location.hash));
@@ -341,33 +349,29 @@ window.addEventListener('hashchange', () => route(location.hash));
 // ---------------------------------------------------------------------------------------------
 // Sorting (11-REQ-12) on the embedded data; ties keep the default order
 
-function topUsage(agg: AggregateData): number | null {
-  const checks = agg.evaluation.checks;
-  if (checks.length === 0) return null;
-  let top = -Infinity;
-  for (const c of checks) top = Math.max(top, c.usage ?? Infinity);
-  return top;
+/** The limit of the time rules, the lower one when both ran (11, chapter 6.4). */
+function timeLimit(agg: AggregateData): number | null {
+  const limits = agg.evaluation.checks
+    .filter((c) => c.rule === 'median' || c.rule === 'maxMedian')
+    .map((c) => c.limit);
+  return limits.length === 0 ? null : Math.min(...limits);
 }
 
 function keyValue(agg: AggregateData | undefined, column: string, level: string): number | null {
   if (agg === undefined) return null;
   switch (column) {
-    case 'headroom':
-      return topUsage(agg);
+    case 'median':
+      return agg.perPass.find((p) => p.pass === 1)?.median ?? agg.stats?.percentiles['p50'] ?? null;
+    case 'usual':
+      return agg.evaluation.baseline?.center ?? null;
+    case 'limit':
+      return timeLimit(agg);
     case 'samples':
       return agg.successCount;
     case 'errors':
       return agg.errorCount;
-    case 'p50':
-      return agg.stats?.percentiles['p50'] ?? null;
     case 'percentile':
       return agg.stats?.percentiles[level] ?? null;
-    case 'p99':
-      return agg.stats?.percentiles['p99'] ?? null;
-    case 'max':
-      return agg.stats?.max ?? null;
-    case 'ttfb':
-      return agg.ttfb?.p50 ?? null;
     case 'tests':
       return agg.testCount;
     default:
@@ -509,11 +513,6 @@ function filterable(id: string, items: Filterable[]): void {
   });
 }
 
-/** "All N violations": blocking and other violations in the endpoint table (11-REQ-13). */
-function showViolations(): void {
-  resets.get('table-api')?.({ g: ['0', '1'] });
-}
-
 for (const table of all<HTMLTableElement>('table.keys')) {
   const kind = tableKind(table);
   const level = table.dataset['level'] ?? 'p95';
@@ -526,7 +525,7 @@ for (const table of all<HTMLTableElement>('table.keys')) {
       text: key,
       value: (column: string): number | null =>
         column === 'result'
-          ? Number(body.dataset['g'] ?? '3')
+          ? Number(body.dataset['g'] ?? '4')
           : column === 'source'
             ? Number(key.startsWith('request '))
             : keyValue(
@@ -646,7 +645,8 @@ if (download instanceof HTMLButtonElement && downloadLink instanceof HTMLAnchorE
 for (const element of all<HTMLElement>('.js-only')) element.hidden = false;
 
 // ---------------------------------------------------------------------------------------------
-// Printing: the dialog gives its block back; details of violations open (11-REQ-17)
+// Printing: the dialog gives its block back; the details of slower keys with their measurements
+// and "More from this run" open (11-REQ-17)
 
 let opened: HTMLDetailsElement[] = [];
 window.addEventListener('beforeprint', () => {

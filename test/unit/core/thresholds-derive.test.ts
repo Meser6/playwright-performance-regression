@@ -1,58 +1,65 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { DEFAULT_CONFIG } from '../../../src/core/config/index.ts';
+import type { ResolvedConfig } from '../../../src/core/config/index.ts';
+import { baselineEvaluation } from '../../../src/core/evaluate/tolerance.ts';
+import { evaluate } from './evaluate-helpers.ts';
+import type { LoadedThresholds } from '../../../src/core/evaluate/index.ts';
 import { stringifyStable } from '../../../src/core/format/index.ts';
 import { parseThresholdsFile } from '../../../src/core/schema/index.ts';
-import { wilsonBounds } from '../../../src/core/stats/index.ts';
+import { exp } from '../../../src/core/stats/index.ts';
+import { kindDerivation } from '../../../src/core/thresholds/derive.ts';
+import { baselineShrunkSpread } from '../../../src/core/thresholds/entries.ts';
 import {
-  ERR_SELF_GAP,
-  WILSON_SELF_GAP,
   deriveEntry,
   deriveThresholds,
+  diffThresholds,
   entrySelfConsistent,
 } from '../../../src/core/thresholds/index.ts';
-import type { DerivedThresholds } from '../../../src/core/thresholds/index.ts';
 import type {
+  DerivedThresholds,
+  ThresholdsDiff,
+  TypicalSpreads,
+} from '../../../src/core/thresholds/index.ts';
+import type {
+  Baseline,
   Issue,
   Kind,
   RunReport,
   ThresholdsEntry,
   ThresholdsFile,
 } from '../../../src/core/types/index.ts';
+
+/** The measured baseline of an entry (an approximate one fails the test). */
+function measured(baseline: ThresholdsEntry['baseline']): Baseline {
+  if (baseline === undefined || 'approximate' in baseline) throw new Error('no measured baseline');
+  return baseline;
+}
 import { GOLDEN_DIR } from '../../contract/golden.ts';
 import { options } from './evaluate-helpers.ts';
 import {
+  GOLDEN_SET,
   cfg,
   deriveOptions,
   existing,
   file,
-  generated,
+  goldenSetEndpoints,
   loadedFile,
+  passesSpec,
   reportAggregate,
   runReport,
 } from './thresholds-helpers.ts';
 import type { ReportAggregateSpec, ReportSpec } from './thresholds-helpers.ts';
-import type { LoadedThresholds } from '../../../src/core/evaluate/index.ts';
-import type { ResolvedConfig } from '../../../src/core/config/index.ts';
 
 const KEY = 'GET /api/tickets';
+const NORMAL = DEFAULT_CONFIG.thresholds.method;
 
-/** First golden example of 10, 5.1. */
-const EXAMPLE_1: ReportAggregateSpec = {
-  durations: [
-    [199, 120],
-    [1, 600],
-  ],
-  percentiles: { p50: 120, p90: 210, p95: 260, p99: 410 },
-};
+/** Five passes of 40 samples around 120 ms. */
+const STABLE = passesSpec([118, 121, 120, 123, 119]);
 
-/** Second golden example of 10, 5.1: N = 12 with one error 500, so n = 11 successes. */
-const EXAMPLE_2: ReportAggregateSpec = {
-  durations: [[11, 2600]],
-  errors: 1,
-  percentiles: { p50: 2600, p90: 3900, p95: 4100, p99: 4300 },
-};
+/** The golden set of 08-AC-29 as a thresholds run: api, 5 passes, 3 workers. */
+const GOLDEN: ReportSpec = { endpoints: goldenSetEndpoints(), passes: 5, workers: 3 };
 
 function derive(
   spec: ReportSpec,
@@ -60,7 +67,12 @@ function derive(
   config: ResolvedConfig = cfg(),
   prune = false,
 ): DerivedThresholds {
-  const result = deriveThresholds(runReport(spec), config, files, deriveOptions({ prune }));
+  const result = deriveThresholds(
+    runReport({ passes: 5, ...spec }),
+    config,
+    files,
+    deriveOptions({ prune }),
+  );
   if (!result.ok) throw new Error(JSON.stringify(result.issues));
   return result.value;
 }
@@ -77,260 +89,208 @@ function content(d: DerivedThresholds, kind: Kind = 'api'): ThresholdsFile {
   return f;
 }
 
-/** An entry without its source block (10-REQ-26), which the limit tests do not look at. */
-function withoutSource(entry: ThresholdsEntry): ThresholdsEntry {
-  const { source: _source, ...rest } = entry;
-  return rest;
-}
-
 function entryOf(d: DerivedThresholds, key = KEY, kind: Kind = 'api'): ThresholdsEntry {
   const e = content(d, kind).entries[key];
   if (e === undefined) throw new Error(`no entry ${key}`);
-  return withoutSource(e);
+  return e;
+}
+
+/** The diff of the api file of a derivation from `spec` over `files` (10, chapter 9). */
+function diffOf(
+  spec: ReportSpec,
+  d: DerivedThresholds,
+  files: LoadedThresholds = existing(),
+  kind: Kind = 'api',
+): ThresholdsDiff {
+  const after = d.files.find((f) => f.kind === kind);
+  if (after === undefined) throw new Error(`${kind} not derived`);
+  return diffThresholds(files[kind], after, runReport({ passes: 5, ...spec }), cfg());
 }
 
 function codes(d: DerivedThresholds): string[] {
   return d.warnings.map((w) => w.code);
 }
 
-/** Deterministic pseudo-random durations (LCG) for property-style checks. */
-function lcg(seed: number): () => number {
-  let x = seed;
-  return () => {
-    x = (x * 1103515245 + 12345) % 2147483648;
-    return x / 2147483648;
+/** A generated entry with the given baseline values (5 passes, frequent by default). */
+function generatedEntry(
+  center: number,
+  spread: number | null = 0.02,
+  more: Partial<Baseline> = {},
+): ThresholdsEntry {
+  const k = more.seenInPasses ?? 5;
+  return {
+    baseline: {
+      center,
+      passMedians: Array.from({ length: Math.min(k, 20) }, () => center) as Baseline['passMedians'],
+      seenInPasses: k,
+      samples: 200,
+      class: 'frequent',
+      spread: k === 1 ? null : spread,
+      ...more,
+    },
+    maxErrorRate: 0.05,
+    maxNonSuccessRate: 0.05,
   };
 }
 
-function randomSpec(seed: number): ReportAggregateSpec {
-  const next = lcg(seed);
-  const n = 5 + Math.floor(next() * 300);
-  const base = 1 + next() * 3000;
-  const tail = next() * 5;
-  const durations: [number, number][] = Array.from({ length: n }, () => [
-    1,
-    Math.round(base * (1 + tail * next() * next()) * 10) / 10,
-  ]);
-  return { durations, errors: Math.floor(next() * n * 0.3) };
+/** The entry derived for `spec` alone (first derivation). */
+function freshEntry(spec: ReportAggregateSpec, key = KEY): ThresholdsEntry {
+  return entryOf(derive({ endpoints: { [key]: spec } }), key);
 }
 
-describe('derived entry formulas (10, chapter 5)', () => {
-  test('10-AC-01 first example of 5.1 gives exactly the stated limits', () => {
-    expect(deriveEntry(reportAggregate(EXAMPLE_1), 'api', cfg())).toEqual({
-      t: 500,
-      median: 220,
-      percentile: 364,
-      p99: 492,
-      minApdex: 0.947,
-      maxWilson: 0.03,
-      maxErrorRate: 0.05,
-      maxNonSuccessRate: 0.05,
+/** L_eff of a baseline at F = 1 (09-REQ-41): max(c × exp(t), c + minChangeMs), up to 0.1 ms. */
+function effectiveLimit(baseline: Baseline, typical: TypicalSpreads | null): number {
+  const { threshold } = baselineEvaluation(baseline, typical, NORMAL);
+  const raw = Math.max(baseline.center * exp(threshold), baseline.center + NORMAL.minChangeMs);
+  return Math.ceil(Math.round(raw * 1e6) / 1e5) / 10;
+}
+
+describe('the baseline of the thresholds file (10, chapter 5)', () => {
+  test('10-AC-27 10-AC-01 the golden set of 08-AC-29 gives the baselines of its table, the typical spread of 5.1 and a v4 file', () => {
+    const spec: ReportSpec = {
+      ...GOLDEN,
+      endpoints: { ...GOLDEN.endpoints, 'GET /api/notes/does-not-exist': { other: 5 } },
+    };
+    const d = derive(spec);
+    const api = content(d);
+    expect(api.schemaVersion).toBe(4);
+    expect(api.typicalSpread).toEqual(GOLDEN_SET.typicalSpread);
+    expect(api.typicalSpread).toEqual({
+      frequent: { value: 0.0257, keys: 3 },
+      rare: { value: 0.0813, keys: 3 },
     });
-  });
-
-  test('10-AC-01 second example of 5.1 (slow key, small sample) gives exactly the stated limits', () => {
-    const stats = reportAggregate(EXAMPLE_2);
-    expect(wilsonBounds(1, 12)?.lower).toBeCloseTo(0.0149, 4);
-    expect(deriveEntry(stats, 'api', cfg())).toEqual({
-      t: null,
-      median: 4680,
-      percentile: 7380,
-      p99: 8118,
-      minApdex: null,
-      maxWilson: null,
-      maxErrorRate: 0.145,
-      // The 500 is outside successStatuses too (10-REQ-25).
-      maxNonSuccessRate: 0.145,
-    });
-  });
-
-  test('t is clamped to T.min and T.max and limited by medianFactor × p50', () => {
-    const t = (percentiles: Record<string, number>): number | null =>
-      deriveEntry(
-        reportAggregate({ durations: [[30, percentiles['p50'] ?? 0]], percentiles }),
-        'api',
-        cfg(),
-      ).t;
-    expect(t({ p50: 100, p90: 300, p95: 300, p99: 300 })).toBe(500);
-    expect(t({ p50: 400, p90: 700, p95: 800, p99: 900 })).toBe(700);
-    expect(t({ p50: 400, p90: 1000, p95: 1100, p99: 1200 })).toBe(800);
-    expect(t({ p50: 1900, p90: 2500, p95: 2600, p99: 2700 })).toBe(2000);
-    expect(t({ p50: 2000, p90: 2500, p95: 2600, p99: 2700 })).toBe(2000);
-    expect(t({ p50: 2000.1, p90: 2500, p95: 2600, p99: 2700 })).toBeNull();
-  });
-
-  test('small sample margins apply below thresholds.smallSampleN only', () => {
-    const at = (n: number) =>
-      deriveEntry(
-        reportAggregate({
-          durations: [[n, 1000]],
-          percentiles: { p50: 1000, p90: 1000, p95: 1000, p99: 1000 },
-        }),
-        'api',
-        cfg(),
-      );
-    expect(at(19)).toMatchObject({ median: 1800, percentile: 1800, maxWilson: 0.1 });
-    expect(at(20)).toMatchObject({ median: 1400, percentile: 1400, maxWilson: 0.03 });
-    expect(at(19).minApdex).toBe(0.9);
-    expect(at(20).minApdex).toBe(0.95);
-  });
-
-  test('rounding: ms up to integers, minApdex down, ratios up to 3 places, in the order of 10-REQ-03', () => {
-    // median = ceil(100.1 × 1.4 = 140.14 vs 200.1) = 201; percentile uses the rounded median.
-    const e = deriveEntry(
-      reportAggregate({
-        durations: [[30, 100.1]],
-        percentiles: { p50: 100.1, p90: 100.1, p95: 100.1, p99: 100.1 },
-      }),
-      'api',
-      cfg(),
-    );
-    expect(e).toEqual({
-      t: 500,
-      median: 201,
-      percentile: 201,
-      p99: 251,
-      minApdex: 0.95,
-      maxWilson: 0.03,
-      maxErrorRate: 0.05,
-      maxNonSuccessRate: 0.05,
-    });
-  });
-
-  test('p50 = 0 gives t = T.min and median = minMs', () => {
-    const e = deriveEntry(
-      reportAggregate({ durations: [[30, 0]], percentiles: { p50: 0, p90: 0, p95: 0, p99: 0 } }),
-      'api',
-      cfg(),
-    );
-    expect(e).toMatchObject({ t: 500, median: 100, percentile: 100, p99: 150 });
-  });
-
-  test('a very fast endpoint gets percentile = pE + minMs', () => {
-    const e = deriveEntry(
-      reportAggregate({ durations: [[30, 5]], percentiles: { p50: 5, p90: 5, p95: 5, p99: 5 } }),
-      'api',
-      cfg(),
-    );
-    expect(e.percentile).toBe(105);
-  });
-
-  test('all samples above t: maxWilson keeps the self gap above wLow and stays at most 1', () => {
-    // Percentiles of the report below the retained samples (e.g. after sampling): every sample is
-    // slower than the derived t.
-    const stats = reportAggregate({
-      durations: [[5000, 1500]],
-      percentiles: { p50: 600, p90: 700, p95: 800, p99: 900 },
-    });
-    const e = deriveEntry(stats, 'api', cfg());
-    expect(e.t).toBe(700);
-    const wLow = wilsonBounds(5000, 5000)?.lower ?? 0;
-    expect(e.maxWilson).toBeGreaterThanOrEqual(Math.min(1, wLow + WILSON_SELF_GAP));
-    expect(e.maxWilson).toBeLessThanOrEqual(1);
-  });
-
-  test('only errors: maxErrorRate is capped at 1 and stays above eLow', () => {
-    const stats = reportAggregate({ durations: [[5, 100]], errors: 5000 });
-    const e = deriveEntry(stats, 'api', cfg());
-    expect(e.maxErrorRate).toBe(1);
-    expect(wilsonBounds(5000, 5005)?.lower ?? 1).toBeLessThan(1);
-    expect(ERR_SELF_GAP).toBe(0.01);
-  });
-
-  test('the evaluated percentile missing from the report is computed from the durations', () => {
-    const stats = reportAggregate({
-      durations: [
-        [10, 100],
-        [10, 200],
-      ],
-      percentiles: { p50: 150, p90: 200, p95: 200, p99: 200 },
-    });
-    const config = cfg({ checks: { time: { percentile: { level: 'p75' } } } });
-    // p75 of 10 × 100 and 10 × 200 = 200 (linear interpolation): 200 × 1.4 = 280.
-    expect(deriveEntry(stats, 'api', config).percentile).toBe(300);
-  });
-
-  test('10-AC-14 percentile equals median with median margin 1.0 and percentile margin 0.1', () => {
-    const config = cfg({
-      checks: {
-        time: {
-          median: { margin: { relative: 1, minMs: 0 } },
-          percentile: { margin: { relative: 0.1, minMs: 0 } },
-        },
-      },
-    });
-    const e = deriveEntry(
-      reportAggregate({
-        durations: [[30, 400]],
-        percentiles: { p50: 400, p90: 450, p95: 500, p99: 600 },
-      }),
-      'api',
-      config,
-    );
-    expect(e.median).toBe(800);
-    expect(e.percentile).toBe(800);
-  });
-
-  test('10-AC-14 p99 is 1 ms above percentile with p99 margin { relative 0, minGapMs 1, minGapRelative 0 } and p99 = pE', () => {
-    const config = cfg({
-      checks: { time: { p99: { margin: { relative: 0, minGapMs: 1, minGapRelative: 0 } } } },
-    });
-    const e = deriveEntry(
-      reportAggregate({
-        durations: [[30, 400]],
-        percentiles: { p50: 400, p90: 500, p95: 500, p99: 500 },
-      }),
-      'api',
-      config,
-    );
-    expect(e.p99).toBe(e.percentile + 1);
-  });
-
-  test('10-AC-04 every derived entry has median ≤ percentile < p99 and ratios at most 1', () => {
-    const configs = [
-      cfg(),
-      cfg({ checks: { time: { percentile: { level: 'p50' } } } }),
-      cfg({
-        checks: {
-          time: {
-            median: { margin: { relative: 2, minMs: 500, smallSampleRelative: 3 } },
-            percentile: { margin: { relative: 0, minMs: 0, smallSampleRelative: 0 } },
-            p99: { margin: { relative: 0, minGapMs: 1, minGapRelative: 0 } },
-          },
-        },
-      }),
-    ];
-    for (let seed = 1; seed <= 200; seed += 1) {
-      for (const config of configs) {
-        const level = config.checks.time.percentile.level;
-        const stats = reportAggregate(randomSpec(seed), level);
-        for (const kind of ['api'] as const) {
-          const e = deriveEntry(stats, kind, config);
-          expect(e.median).toBeLessThanOrEqual(e.percentile);
-          expect(e.percentile).toBeLessThan(e.p99);
-          expect(e.maxErrorRate).toBeLessThanOrEqual(1);
-          if (e.maxWilson !== null) expect(e.maxWilson).toBeLessThanOrEqual(1);
-        }
+    expect(Object.keys(api.entries).sort()).toEqual(Object.keys(GOLDEN_SET.baselines).sort());
+    for (const [key, expected] of Object.entries(GOLDEN_SET.baselines)) {
+      const entry = api.entries[key];
+      expect(entry?.baseline, key).toEqual({
+        center: expected.center,
+        passMedians: expected.passMedians,
+        seenInPasses: expected.seenInPasses,
+        samples: expected.samples,
+        class: expected.class,
+        spread: expected.spread,
+      });
+      expect(entry?.maxErrorRate, key).toBe(0.05);
+      expect(entry?.maxNonSuccessRate, key).toBe(0.05);
+      for (const removed of ['t', 'median', 'percentile', 'p99', 'minApdex', 'maxWilson']) {
+        expect(entry, `${key} ${removed}`).not.toHaveProperty(removed);
       }
     }
+    expect(api.entries['POST /api/export']?.baseline).toMatchObject({
+      spread: null,
+      passMedians: [1500],
+    });
+    expect(api.generated?.workers).toBe(3);
+    expect(api.generated?.sourcePasses).toBe(5);
+    expect(api.generated?.derivation).toEqual({
+      preset: 'normal',
+      frequentMinSamplesPerPass: 3,
+      fallbackSpread: 0.2,
+      margins: {
+        errors: { factor: 1.5, add: 0.02, min: 0.05 },
+        nonSuccess: { factor: 1.5, add: 0.02, min: 0.05 },
+      },
+    });
+    expect(api.generated).not.toHaveProperty('evaluatedPercentile');
+    expect(
+      diffOf(spec, d)
+        .keys.filter((k) => k.category === 'skipped')
+        .map((k) => k.key),
+    ).toEqual(['GET /api/notes/does-not-exist']);
+    expect(parseThresholdsFile(stringifyStable(api), 'x', 'api').ok).toBe(true);
   });
 
-  test('10-AC-12 a key with p50 above T.max gets null t, minApdex and maxWilson and no apdex or wilson checks', () => {
-    const report = runReport({ endpoints: { [KEY]: { durations: [[200, 2600]] } } });
-    const d = derive({ endpoints: { [KEY]: { durations: [[200, 2600]] } } });
-    expect(entryOf(d)).toMatchObject({ t: null, minApdex: null, maxWilson: null });
-    const evaluation = evaluate(
-      { endpoints: report.endpoints },
-      existing(file('api', content(d).entries)),
-      cfg(),
-      options(),
-    );
-    const rules = evaluation.perKey.api[KEY]?.checks.map((c) => c.rule);
-    expect(rules).toEqual(['median', 'percentile', 'p99', 'errors', 'nonSuccess']);
+  test('10-AC-01 a key with N = 12 and one error 500 gets maxErrorRate 0.145', () => {
+    const entry = freshEntry({ durations: [[11, 2600]], errors: 1 });
+    expect(entry.maxErrorRate).toBe(0.145);
+    expect(entry.maxNonSuccessRate).toBe(0.145);
+  });
+
+  test('10-AC-04 every derived entry has a consistent baseline and ratios at most 1', () => {
+    const endpoints: Record<string, ReportAggregateSpec> = {
+      ...goldenSetEndpoints(),
+      'GET /api/only-errors': { durations: [[1, 100]], errors: 300 },
+      'GET /api/one-pass': { durations: [[3, 80]], perPass: [[4, 3, 80]] },
+      'GET /api/long': passesSpec(
+        Array.from({ length: 25 }, (_, i) => 100 + i),
+        2,
+      ),
+    };
+    const api = content(derive({ endpoints, passes: 25 }));
+    for (const [key, entry] of Object.entries(api.entries)) {
+      const b = entry.baseline;
+      if (b === undefined || 'approximate' in b) throw new Error(key);
+      expect(b.seenInPasses, key).toBeGreaterThanOrEqual(1);
+      expect(b.samples, key).toBeGreaterThanOrEqual(b.seenInPasses);
+      expect(b.passMedians.length, key).toBe(Math.min(b.seenInPasses, 20));
+      expect(b.spread === null, key).toBe(b.seenInPasses === 1);
+      expect(entry.maxErrorRate ?? 0, key).toBeLessThanOrEqual(1);
+      expect(entry.maxNonSuccessRate ?? 0, key).toBeLessThanOrEqual(1);
+    }
+    expect(measured(api.entries['GET /api/long']?.baseline).seenInPasses).toBe(25);
+    expect(api.entries['GET /api/only-errors']?.maxErrorRate).toBe(1);
   });
 });
 
-/** Run reports of test/golden/run-report/valid/ and the derive golden cases. */
+describe('self-consistency (10-REQ-05)', () => {
+  test('10-AC-03 every pass median of the golden set is within L_eff of its own baseline at F = 1', () => {
+    const api = content(derive(GOLDEN));
+    let checked = 0;
+    for (const [key, passes] of Object.entries(GOLDEN_SET.thresholdsRun)) {
+      const baseline = api.entries[key]?.baseline;
+      if (baseline === undefined || 'approximate' in baseline) throw new Error(key);
+      const limit = effectiveLimit(baseline, api.typicalSpread ?? null);
+      for (const median of GOLDEN_SET.baselines[key]?.passMedians ?? []) {
+        expect(median, `${key} (${String(passes.length)} passes)`).toBeLessThanOrEqual(limit);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+
+  test('10-AC-03 evaluating every golden report with its derived thresholds violates no errors or nonSuccess rule', () => {
+    const allOn = cfg({
+      thresholds: { method: { minSamples: 1 } },
+    });
+    let evaluated = 0;
+    for (const { name, report } of goldenReports()) {
+      const derivation = kindDerivation(report, 'api', NORMAL);
+      for (const config of [cfg(), allOn]) {
+        const entries: Record<string, ThresholdsEntry> = {};
+        for (const [key, baseline] of Object.entries(derivation.baselines)) {
+          const stats = report.endpoints[key];
+          if (stats === undefined) continue;
+          const entry = deriveEntry(baseline, stats, 'api', config);
+          entries[key] = entry;
+          expect(entrySelfConsistent(entry, stats, 'api', config), `${name} ${key}`).toBe(true);
+        }
+        const evaluation = evaluate(
+          { endpoints: report.endpoints },
+          existing(file('api', entries, undefined, derivation.typicalSpread)),
+          config,
+          options(),
+        );
+        for (const [key, e] of Object.entries(evaluation.perKey.api)) {
+          if (entries[key] === undefined) continue;
+          const failed = e.checks.filter(
+            (c) => !c.passed && (c.rule === 'errors' || c.rule === 'nonSuccess'),
+          );
+          expect(failed, `${name} ${key}`).toEqual([]);
+          evaluated += e.checks.length;
+        }
+      }
+    }
+    expect(evaluated).toBeGreaterThan(0);
+  });
+
+  test('entrySelfConsistent checks the errors limit even below minSamples', () => {
+    const stats = reportAggregate({ durations: [[3, 300]], errors: 2 });
+    expect(entrySelfConsistent({ maxErrorRate: 0.05 }, stats, 'api', cfg())).toBe(false);
+    expect(entrySelfConsistent({ maxErrorRate: 0.9 }, stats, 'api', cfg())).toBe(true);
+  });
+});
+
+/** Golden run reports, derive inputs and random reports (10-AC-03). */
 function goldenReports(): { name: string; report: RunReport }[] {
   const dir = join(GOLDEN_DIR, 'run-report', 'valid');
   const reports = readdirSync(dir)
@@ -350,8 +310,8 @@ function goldenReports(): { name: string; report: RunReport }[] {
           .input.report,
       ),
     }));
-  const random = Array.from({ length: 50 }, (_, i) => ({
-    name: `random-${i + 1}`,
+  const random = Array.from({ length: 30 }, (_, i) => ({
+    name: `random-${String(i + 1)}`,
     report: runReport({
       endpoints: { a: randomSpec(i + 1), b: randomSpec(i + 101), c: randomSpec(i + 201) },
     }),
@@ -359,109 +319,54 @@ function goldenReports(): { name: string; report: RunReport }[] {
   return [...reports, ...derived, ...random];
 }
 
-describe('self-consistency (10-REQ-05)', () => {
-  test('10-AC-03 evaluating every golden report with its derived thresholds gives no violation', () => {
-    const allOn = cfg({
-      checks: {
-        time: {
-          median: { minSamples: 1 },
-          percentile: { minSamples: 1 },
-          p99: { minSamples: 1 },
-        },
-        slowShare: { apdex: { minSamples: 1 }, wilson: { minSamples: 1 } },
-        errors: { minSamples: 1 },
-      },
-    });
-    let evaluated = 0;
-    for (const { name, report } of goldenReports()) {
-      for (const config of [cfg(), allOn]) {
-        const entries: Record<Kind, Record<string, ThresholdsEntry>> = { api: {}, step: {} };
-        for (const kind of ['api'] as const) {
-          const aggregates = report.endpoints;
-          for (const [key, stats] of Object.entries(aggregates)) {
-            if (stats.stats === null) continue;
-            const entry = deriveEntry(stats, kind, config);
-            entries[kind][key] = entry;
-            expect(entrySelfConsistent(entry, stats, kind, config), `${name} ${key}`).toBe(true);
-          }
-        }
-        const evaluation = evaluate(
-          { endpoints: report.endpoints },
-          existing(file('api', entries.api)),
-          config,
-          options(),
-        );
-        for (const kind of ['api'] as const) {
-          for (const [key, e] of Object.entries(evaluation.perKey[kind])) {
-            // Keys without a derived entry (no successful samples) use default thresholds.
-            if (entries[kind][key] === undefined) continue;
-            const failedChecks = e.checks.filter((c) => !c.passed);
-            expect(failedChecks, `${name} ${kind} ${key}`).toEqual([]);
-            evaluated += e.checks.length;
-          }
-        }
-      }
-    }
-    expect(evaluated).toBeGreaterThan(0);
-  });
-
-  test('entrySelfConsistent checks a limit of a rule that is disabled or below minSamples', () => {
-    const stats = reportAggregate({
-      durations: [[40, 300]],
-      percentiles: { p50: 300, p90: 300, p95: 300, p99: 900 },
-    });
-    const entry: ThresholdsEntry = {
-      t: 500,
-      median: 500,
-      percentile: 500,
-      p99: 800,
-      minApdex: 0.9,
-      maxWilson: 0.1,
-      maxErrorRate: 0.05,
-    };
-    expect(entrySelfConsistent(entry, stats, 'api', cfg())).toBe(false);
-    expect(entrySelfConsistent({ ...entry, p99: 900 }, stats, 'api', cfg())).toBe(true);
-    const disabled = cfg({ checks: { time: { p99: { enabled: false } } } });
-    expect(entrySelfConsistent(entry, stats, 'api', disabled)).toBe(false);
-  });
-});
+/** Deterministic pseudo-random aggregates (LCG) with errors and other non-successes. */
+function randomSpec(seed: number): ReportAggregateSpec {
+  let x = seed;
+  const next = (): number => {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    return x / 2147483648;
+  };
+  const n = 5 + Math.floor(next() * 300);
+  const base = 1 + next() * 3000;
+  const durations: [number, number][] = Array.from({ length: n }, () => [
+    1,
+    Math.round(base * (1 + next() * next()) * 10) / 10,
+  ]);
+  return {
+    durations,
+    errors: Math.floor(next() * n * 0.3),
+    other: Math.floor(next() * n * 0.2),
+  };
+}
 
 describe('deriveThresholds (10, chapters 6–8)', () => {
-  const SPEC: ReportSpec = { endpoints: { [KEY]: EXAMPLE_1 } };
+  const SPEC: ReportSpec = { endpoints: { [KEY]: STABLE } };
 
-  test('first derivation adds every key with enough samples and writes the generated block', () => {
+  test('first derivation adds every key with an evaluated sample and writes the generated block', () => {
     const d = derive({
-      endpoints: { [KEY]: EXAMPLE_1, 'GET /api/rare': { durations: [[4, 100]] } },
+      endpoints: { [KEY]: STABLE, 'GET /api/once': { durations: [[1, 100]] } },
+      workers: 2,
       projects: [
         { name: 'webkit', role: 'measured', browserName: 'webkit', repeatEach: 10, retries: 0 },
         { name: 'chromium', role: 'measured', browserName: 'chromium', repeatEach: 10, retries: 0 },
-        {
-          name: 'chromium-2',
-          role: 'measured',
-          browserName: 'chromium',
-          repeatEach: 10,
-          retries: 0,
-        },
         { name: 'setup', role: 'dependency', browserName: 'firefox', repeatEach: 1, retries: 0 },
       ],
     });
     expect(d.files.map((f) => [f.kind, f.changed])).toEqual([['api', true]]);
     const api = content(d);
-    expect(Object.keys(api.entries)).toEqual([KEY]);
-    expect(api.generated).toEqual(
-      generated({
-        sourceRunId: 'run-1',
-        sourceRunStartedAt: '2026-11-18T10:00:00.000Z',
-        sourceSampleCount: 204,
-        browsers: ['chromium', 'webkit'],
-      }),
-    );
-    expect(api.generated?.derivation.t).toEqual({ min: 500, max: 2000, medianFactor: 2 });
-    for (const f of d.files) {
-      const parsed = parseThresholdsFile(stringifyStable(f.content), 'x', f.kind);
-      expect(parsed.ok).toBe(true);
-    }
-    expect(d.warnings).toEqual([]);
+    expect(Object.keys(api.entries)).toEqual(['GET /api/once', KEY]);
+    expect(api.entries['GET /api/once']?.baseline).toEqual({
+      center: 100,
+      passMedians: [100],
+      seenInPasses: 1,
+      samples: 1,
+      class: 'rare',
+      spread: null,
+    });
+    expect(api.generated?.browsers).toEqual(['chromium', 'webkit']);
+    expect(api.generated?.workers).toBe(2);
+    expect(api.generated?.shards).toBe(1);
+    expect(parseThresholdsFile(stringifyStable(api), 'x', 'api').ok).toBe(true);
   });
 
   test('10-AC-02 deriving twice from the same report gives identical bytes and changes no file', () => {
@@ -474,32 +379,16 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(stringifyStable(content(second))).toBe(stringifyStable(content(first)));
   });
 
-  test('10-AC-05 locked and incomplete entries are byte-identical before and after, also with --prune', () => {
+  test('10-AC-05 locked and manual entries are byte-identical before and after, also with --prune', () => {
     const entries: Record<string, ThresholdsEntry> = {
-      [KEY]: {
-        locked: true,
-        note: 'hand-tuned',
-        t: null,
-        median: 50,
-        percentile: 60,
-        p99: 70,
-        minApdex: null,
-        maxWilson: null,
-        maxErrorRate: 0.5,
-      },
-      'GET /api/partial': { percentile: 3000 },
+      [KEY]: { ...generatedEntry(50), locked: true, note: 'hand-tuned' },
+      'GET /api/manual': { maxMedian: 3000 },
       'GET /api/muted-only': { gate: 'warn', note: 'flaky backend', until: '2026-12-31' },
-      'GET /api/locked-unseen': { locked: true, percentile: 100 },
+      'GET /api/locked-unseen': { locked: true, maxMedian: 100 },
     };
     for (const prune of [false, true]) {
       const d = derive(
-        {
-          endpoints: {
-            [KEY]: EXAMPLE_1,
-            'GET /api/partial': EXAMPLE_1,
-            'GET /api/muted-only': EXAMPLE_1,
-          },
-        },
+        { endpoints: { [KEY]: STABLE, 'GET /api/manual': STABLE, 'GET /api/muted-only': STABLE } },
         existing(file('api', structuredClone(entries))),
         cfg(),
         prune,
@@ -510,20 +399,18 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     }
   });
 
-  test('10-AC-06 without --prune no entry disappears; with --prune only unlocked unseen entries do', () => {
+  test('10-AC-06 without --prune no entry disappears; with --prune only unlocked unseen entries with a baseline do', () => {
     const entries: Record<string, ThresholdsEntry> = {
-      [KEY]: deriveEntry(reportAggregate(EXAMPLE_1), 'api', cfg()),
-      'GET /api/unseen': { ...deriveEntry(reportAggregate(EXAMPLE_1), 'api', cfg()) },
-      'GET /api/unseen-locked': { locked: true, median: 100 },
-      'GET /api/unseen-incomplete': { median: 100 },
-      'GET /api/rare': { ...deriveEntry(reportAggregate(EXAMPLE_1), 'api', cfg()) },
+      [KEY]: generatedEntry(120),
+      'GET /api/unseen': generatedEntry(120),
+      'GET /api/unseen-locked': { locked: true, maxMedian: 100 },
+      'GET /api/unseen-manual': { maxMedian: 100 },
+      'GET /api/failing': generatedEntry(120),
     };
-    const spec: ReportSpec = {
-      endpoints: { [KEY]: EXAMPLE_1, 'GET /api/rare': { durations: [[2, 100]] } },
-    };
-    const kept = derive(spec, existing(file('api', entries)));
+    const spec: ReportSpec = { endpoints: { [KEY]: STABLE, 'GET /api/failing': { errors: 2 } } };
+    const kept = derive(spec, existing(file('api', structuredClone(entries))));
     expect(Object.keys(content(kept).entries).sort()).toEqual(Object.keys(entries).sort());
-    const pruned = derive(spec, existing(file('api', entries)), cfg(), true);
+    const pruned = derive(spec, existing(file('api', structuredClone(entries))), cfg(), true);
     expect(Object.keys(content(pruned).entries).sort()).toEqual(
       Object.keys(entries)
         .filter((k) => k !== 'GET /api/unseen')
@@ -535,10 +422,8 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(refused(runReport()).map((i) => i.code)).toEqual(['THRESHOLDS_EMPTY_REPORT']);
   });
 
-  test('a report without any key with enough samples gives THRESHOLDS_NOTHING_TO_DERIVE', () => {
-    const report = runReport({
-      endpoints: { a: { durations: [[4, 100]] }, b: { errors: 20 }, c: { durations: [[1, 100]] } },
-    });
+  test('a report without any key with an evaluated sample gives THRESHOLDS_NOTHING_TO_DERIVE', () => {
+    const report = runReport({ endpoints: { a: { other: 4 }, b: { errors: 20 } } });
     expect(refused(report).map((i) => i.code)).toEqual(['THRESHOLDS_NOTHING_TO_DERIVE']);
   });
 
@@ -558,14 +443,13 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
       for (const prune of [false, true]) {
         const issues = refused(
           runReport(spec),
-          existing(file('api', { old: { median: 1 } })),
+          existing(file('api', { old: { maxMedian: 1 } })),
           prune,
         );
         expect(issues.map((i) => i.code)).toEqual(['THRESHOLDS_SOURCE_INCOMPLETE']);
       }
     }
-    const issue = refused(runReport(cases[2]))[0];
-    expect(issue?.message).toContain('tool errors: RUN_INCOMPLETE)');
+    expect(refused(runReport(cases[2]))[0]?.message).toContain('tool errors: RUN_INCOMPLETE)');
     expect(refused(runReport(cases[0]))[0]?.message).toContain('tests interrupted');
   });
 
@@ -587,41 +471,42 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
   });
 
   describe('10-AC-08 rules of 10-REQ-07 for both update modes', () => {
-    const fresh = deriveEntry(reportAggregate(EXAMPLE_1), 'api', cfg());
-    const far = { ...fresh, median: 1000, percentile: 2000, p99: 3000 };
+    const far = generatedEntry(1000);
     const entries: Record<string, ThresholdsEntry> = {
       locked: { ...far, locked: true, note: 'n' },
-      incomplete: { median: 1000 },
+      manual: { maxMedian: 1000 },
       complete: far,
-      'small-n': far,
+      'no-sample': far,
       unseen: far,
       'unseen-locked': { ...far, locked: true },
     };
     const spec: ReportSpec = {
       endpoints: {
-        locked: EXAMPLE_1,
-        incomplete: EXAMPLE_1,
-        complete: EXAMPLE_1,
-        new: EXAMPLE_1,
-        'small-n': { durations: [[4, 100]] },
-        'new-small-n': { durations: [[4, 100]] },
+        locked: STABLE,
+        manual: STABLE,
+        complete: STABLE,
+        new: STABLE,
+        'no-sample': { errors: 4 },
+        'new-no-sample': { other: 4 },
       },
-    };
-    const expected: Record<'all' | 'new-only', Record<string, ThresholdsEntry | undefined>> = {
-      all: { ...entries, complete: fresh, new: fresh, 'new-small-n': undefined },
-      'new-only': { ...entries, new: fresh, 'new-small-n': undefined },
     };
     for (const update of ['all', 'new-only'] as const) {
       test(`update: ${update}`, () => {
+        const fresh = freshEntry(STABLE, 'new');
+        const expected: Record<string, ThresholdsEntry | undefined> = {
+          ...entries,
+          ...(update === 'all' ? { complete: { ...fresh, source: expect.anything() } } : {}),
+          new: { ...fresh, source: expect.anything() },
+          'new-no-sample': undefined,
+        };
         const d = derive(
           spec,
           existing(file('api', structuredClone(entries))),
           cfg({ thresholds: { update } }),
         );
         const result = content(d).entries;
-        for (const [key, entry] of Object.entries(expected[update])) {
-          const got = result[key];
-          expect(got === undefined ? got : withoutSource(got), key).toEqual(entry);
+        for (const [key, entry] of Object.entries(expected)) {
+          expect(result[key], key).toEqual(entry);
         }
         const pruned = derive(
           spec,
@@ -635,51 +520,36 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     }
   });
 
-  test('10-AC-10 percentiles 5% off the previous source keep the entries and the file; 15% in one limit replaces the whole entry', () => {
-    const scale = (f: number): ReportAggregateSpec => ({
-      durations: [[200, 1000 * f]],
-      percentiles: { p50: 1000 * f, p90: 1100 * f, p95: 1200 * f, p99: 1300 * f },
-    });
-    const previous = derive({ endpoints: { [KEY]: scale(1) } });
+  test('10-AC-10 centers 5% off keep the entries and the file, also with other pass medians and samples; 15% replaces the whole entry', () => {
+    const scaled = (f: number, n = 40): ReportAggregateSpec =>
+      passesSpec(
+        [1000, 1020, 990, 1010, 1005].map((m) => Math.round(m * f)),
+        n,
+      );
+    const previous = derive({ endpoints: { [KEY]: scaled(1) } });
     const files = existing(loadedFile(content(previous)));
-    const close = derive({ endpoints: { [KEY]: scale(1.05) }, runId: 'run-2' }, files);
+    const close = derive({ endpoints: { [KEY]: scaled(1.05, 44) }, runId: 'run-2' }, files);
     expect(close.files[0]?.changed).toBe(false);
     expect(content(close)).toEqual(content(previous));
 
-    const far: ReportAggregateSpec = {
-      durations: [[200, 1000]],
-      percentiles: { p50: 1000, p90: 1100, p95: 1200 * 1.15, p99: 1300 * 1.15 },
-    };
-    const replaced = derive({ endpoints: { [KEY]: far }, runId: 'run-2' }, files);
+    const replaced = derive({ endpoints: { [KEY]: scaled(1.15) }, runId: 'run-2' }, files);
     expect(replaced.files[0]?.changed).toBe(true);
-    expect(entryOf(replaced)).toEqual(deriveEntry(reportAggregate(far), 'api', cfg()));
+    expect(entryOf(replaced)).toEqual(freshEntry(scaled(1.15)));
   });
 
   test('10-AC-13 a report of another run with all entries within hysteresis does not write the file', () => {
     const previous = derive(SPEC);
     const files = existing(loadedFile(content(previous)));
-    const next = derive({ ...SPEC, runId: 'run-9', startedAt: '2026-11-19T10:00:00.000Z' }, files);
+    const next = derive(
+      {
+        endpoints: { [KEY]: passesSpec([119, 122, 121, 124, 118]) },
+        runId: 'run-9',
+        startedAt: '2026-11-19T10:00:00.000Z',
+      },
+      files,
+    );
     expect(next.files[0]?.changed).toBe(false);
     expect(content(next).generated?.sourceRunId).toBe('run-1');
-  });
-
-  test('10-AC-15 hysteresis does not keep an entry whose p99 (rule not run at 40 samples) is below the source p99', () => {
-    const config = cfg({
-      checks: { time: { p99: { margin: { relative: 0, minGapMs: 1, minGapRelative: 0 } } } },
-    });
-    const spec: ReportSpec = {
-      endpoints: {
-        [KEY]: { durations: [[40, 300]], percentiles: { p50: 300, p90: 300, p95: 300, p99: 1000 } },
-      },
-    };
-    const fresh = deriveEntry(reportAggregate(spec.endpoints?.[KEY] ?? {}), 'api', config);
-    expect(fresh.p99).toBe(1000);
-    const old = { ...fresh, p99: 950 };
-    const d = derive(spec, existing(file('api', { [KEY]: old })), config);
-    expect(entryOf(d)).toEqual(fresh);
-    // The same entry with p99 above the source p99 is kept.
-    const ok = { ...fresh, p99: 1050 };
-    expect(entryOf(derive(spec, existing(file('api', { [KEY]: ok })), config))).toEqual(ok);
   });
 
   test('10-AC-16 another host or Playwright minor writes the file with a new generated block; another patch does not', () => {
@@ -702,14 +572,14 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(codes(patch)).not.toContain('THRESHOLDS_SOURCE_MISMATCH');
   });
 
-  test('the file is written when env, evaluated percentile, derivation, browsers, normalization or format version changed', () => {
+  test('the file is written when env, preset, browsers, normalization, workers, shards or format version changed', () => {
     const previous = content(derive(SPEC));
     const variants: [string, () => DerivedThresholds][] = [
       [
         'env',
         () => {
           const r = deriveThresholds(
-            runReport({ ...SPEC, env: 'qa' }),
+            runReport({ ...SPEC, passes: 5, env: 'qa' }),
             cfg(),
             existing(loadedFile(previous)),
             deriveOptions({ env: 'qa' }),
@@ -719,18 +589,9 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
         },
       ],
       [
-        'level',
+        'preset',
         () =>
-          derive(
-            SPEC,
-            existing(loadedFile(previous)),
-            cfg({ checks: { time: { percentile: { level: 'p90' } } } }),
-          ),
-      ],
-      [
-        'derivation',
-        () =>
-          derive(SPEC, existing(loadedFile(previous)), cfg({ thresholds: { smallSampleN: 10 } })),
+          derive(SPEC, existing(loadedFile(previous)), cfg({ thresholds: { preset: 'strict' } })),
       ],
       [
         'browsers',
@@ -749,30 +610,29 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
         'normalization',
         () => derive({ ...SPEC, normalization: 'ffffffffffffff' }, existing(loadedFile(previous))),
       ],
-      ['migrated', () => derive(SPEC, existing(loadedFile(previous, 0)))],
+      ['workers', () => derive({ ...SPEC, workers: 4 }, existing(loadedFile(previous)))],
+      ['shards', () => derive({ ...SPEC, shards: 2 }, existing(loadedFile(previous)))],
+      ['migrated', () => derive(SPEC, existing(loadedFile(previous, 3)))],
     ];
     for (const [name, run] of variants) {
       expect(run().files[0]?.changed, name).toBe(true);
     }
+    expect(content(variants[4]?.[1]() as DerivedThresholds).generated?.workers).toBe(4);
+    expect(content(variants[5]?.[1]() as DerivedThresholds).generated?.shards).toBe(2);
   });
 
-  test('10-AC-18 a recomputed entry keeps gate, note and until byte for byte', () => {
+  test('10-AC-18 a recomputed entry keeps gate, note, until and maxMedian byte for byte', () => {
     const old: ThresholdsEntry = {
-      t: 500,
-      median: 1000,
-      percentile: 2000,
-      p99: 3000,
-      minApdex: 0.5,
-      maxWilson: 0.5,
-      maxErrorRate: 0.5,
+      ...generatedEntry(500),
+      maxMedian: 900,
       gate: 'warn',
       note: 'Backend team is on it — ticket #12',
       until: '2026-11-01',
     };
-    const d = derive(SPEC, existing(file('api', { [KEY]: old })));
-    const entry = entryOf(d);
+    const entry = entryOf(derive(SPEC, existing(file('api', { [KEY]: old }))));
     expect(entry).toEqual({
-      ...deriveEntry(reportAggregate(EXAMPLE_1), 'api', cfg()),
+      ...freshEntry(STABLE),
+      maxMedian: 900,
       gate: 'warn',
       note: old.note,
       until: '2026-11-01',
@@ -780,11 +640,17 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
   });
 
   test('warnings of the source: env mismatch, failed tests, test mode, manual file', () => {
-    const report = runReport({ ...SPEC, env: 'staging', mode: 'test', tests: { unexpected: 2 } });
+    const report = runReport({
+      ...SPEC,
+      passes: 5,
+      env: 'staging',
+      mode: 'test',
+      tests: { unexpected: 2 },
+    });
     const r = deriveThresholds(
       report,
       cfg(),
-      existing(file('api', { 'GET /api/hand-written': { median: 500 } }, null)),
+      existing(file('api', { 'GET /api/hand-written': { maxMedian: 500 } }, null)),
       deriveOptions({ env: 'qa' }),
     );
     if (!r.ok) throw new Error('refused');
@@ -798,23 +664,201 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(r.value.files[0]?.changed).toBe(true);
   });
 
-  test('10-AC-17 a percentile limit 60% higher gives one THRESHOLDS_LOOSENED_MUCH with the entry count; 40% does not', () => {
-    const fresh = deriveEntry(reportAggregate(EXAMPLE_1), 'api', cfg());
-    const at = (factor: number): DerivedThresholds =>
-      derive(
-        { endpoints: { a: EXAMPLE_1, b: EXAMPLE_1 } },
-        existing(
-          file('api', {
-            a: { ...fresh, percentile: Math.round(fresh.percentile / factor) },
-            b: { ...fresh, percentile: Math.round(fresh.percentile / factor) },
-          }),
-        ),
+  test('08-AC-37 THRESHOLDS_SOURCE_TESTS_FAILED names the tests that failed only in later passes', () => {
+    const report = runReport({ ...SPEC, passes: 3, tests: { unexpected: 2 } });
+    const r = deriveThresholds(report, cfg(), existing(), {
+      ...deriveOptions(),
+      failedInLaterPasses: [{ file: 'tests/orders.spec.ts' }],
+    });
+    if (!r.ok) throw new Error('refused');
+    const warning = r.value.warnings.find((w) => w.code === 'THRESHOLDS_SOURCE_TESTS_FAILED');
+    expect(warning?.message).toBe(
+      'The source report has 2 failed test executions; samples of failed tests may raise the thresholds. 1 test passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the usual time: tests/orders.spec.ts.',
+    );
+    expect(warning?.hint).toMatch(/prepares the test data/u);
+  });
+
+  test('10-AC-17 a center 60% higher gives one THRESHOLDS_LOOSENED_MUCH with the entry count; 40% does not', () => {
+    const at = (factor: number): DerivedThresholds => {
+      const old = generatedEntry(Math.round(120 / factor), 0.016);
+      return derive(
+        { endpoints: { a: STABLE, b: STABLE } },
+        existing(file('api', { a: old, b: old })),
       );
+    };
     const much = at(1.6);
     expect(codes(much)).toEqual(['THRESHOLDS_LOOSENED_MUCH']);
     expect(much.warnings[0]?.message).toMatch(
-      /^2 entries have a time limit that grew by more than 50%/u,
+      /^2 entries have a usual time that grew by more than 50%/u,
     );
     expect(codes(at(1.4))).toEqual([]);
+  });
+});
+
+describe('typical spread, spread hysteresis and sensitivity (10-REQ-18, 10-REQ-28, 10-REQ-29)', () => {
+  /** Three anchor keys that fix the typical spread of the frequent class. */
+  const ANCHORS: Record<string, ReportAggregateSpec> = {
+    'GET /api/a1': passesSpec([100, 102, 98, 101, 99]),
+    'GET /api/a2': passesSpec([100, 102, 98, 101, 99]),
+    'GET /api/a3': passesSpec([100, 102, 98, 101, 99]),
+  };
+  /** Five passes around 1000 ms with a wider spread. */
+  const WIDE = passesSpec([1000, 1080, 930, 1040, 960]);
+
+  /** The old entry whose shrunk spread is the fresh one divided by `growth`. */
+  function oldWithShrunkGrowth(growth: number): ThresholdsEntry {
+    const d = derive({ endpoints: { ...ANCHORS, [KEY]: WIDE } });
+    const typical = content(d).typicalSpread ?? null;
+    const fresh = entryOf(d);
+    const b = fresh.baseline as Baseline;
+    const s0 = typical?.frequent.value ?? 0;
+    const target = baselineShrunkSpread(b, typical, NORMAL) / growth;
+    // s′² = ((K − 1)s² + ν s0²) / (K − 1 + ν) with K = 5, ν = 4.
+    const spread = Math.sqrt((8 * target * target - 4 * s0 * s0) / 4);
+    return { ...fresh, baseline: { ...b, spread: Math.round(spread * 1e4) / 1e4 } };
+  }
+
+  test('10-AC-28 a shrunk spread 30% higher replaces the whole entry; 20% does not', () => {
+    for (const [growth, kept] of [
+      [1.3, false],
+      [1.2, true],
+    ] as const) {
+      const old = oldWithShrunkGrowth(growth);
+      const previous = derive({ endpoints: { ...ANCHORS, [KEY]: WIDE } });
+      const files = content(previous);
+      files.entries[KEY] = old;
+      const d = derive({ endpoints: { ...ANCHORS, [KEY]: WIDE } }, existing(loadedFile(files)));
+      expect(stringifyStable(entryOf(d)) === stringifyStable(old), String(growth)).toBe(kept);
+    }
+  });
+
+  test('10-AC-28 a change of class (samples 15 → 14 at 5 passes) replaces the entry', () => {
+    const frequent = passesSpec([500, 505, 495, 502, 498], 3);
+    const previous = derive({ endpoints: { ...ANCHORS, [KEY]: frequent } });
+    expect(measured(entryOf(previous).baseline).class).toBe('frequent');
+    const rare: ReportAggregateSpec = {
+      ...frequent,
+      durations: [[14, 500]],
+      perPass: [
+        [1, 2, 500],
+        [2, 3, 505],
+        [3, 3, 495],
+        [4, 3, 502],
+        [5, 3, 498],
+      ],
+    };
+    const d = derive(
+      { endpoints: { ...ANCHORS, [KEY]: rare } },
+      existing(loadedFile(content(previous))),
+    );
+    expect(measured(entryOf(d).baseline).class).toBe('rare');
+    expect(measured(entryOf(d).baseline).samples).toBe(14);
+  });
+
+  test('10-AC-28 a typical spread 20% off stays old, 30% off is new; update: new-only keeps it', () => {
+    const previous = content(derive({ endpoints: ANCHORS }));
+    const value = previous.typicalSpread?.frequent.value ?? 0;
+    const at = (factor: number, update: 'all' | 'new-only' = 'all'): ThresholdsFile => {
+      const file4 = structuredClone(previous);
+      if (file4.typicalSpread !== null && file4.typicalSpread !== undefined) {
+        file4.typicalSpread.frequent.value = Math.round((value / factor) * 1e4) / 1e4;
+      }
+      return content(
+        derive(
+          { endpoints: ANCHORS },
+          existing(loadedFile(file4)),
+          cfg({ thresholds: { update } }),
+        ),
+      );
+    };
+    const old20 = Math.round((value / 1.2) * 1e4) / 1e4;
+    expect(at(1.2).typicalSpread?.frequent.value).toBe(old20);
+    expect(at(1.3).typicalSpread?.frequent.value).toBe(value);
+    const old30 = Math.round((value / 1.3) * 1e4) / 1e4;
+    expect(at(1.3, 'new-only').typicalSpread?.frequent.value).toBe(old30);
+  });
+
+  test('10-AC-28 an entry with a manual maxMedian and note keeps both after replacement', () => {
+    const old: ThresholdsEntry = { ...generatedEntry(300), maxMedian: 800, note: 'SLA' };
+    const entry = entryOf(
+      derive({ endpoints: { [KEY]: STABLE } }, existing(file('api', { [KEY]: old }))),
+    );
+    expect(entry.baseline?.center).toBe(120);
+    expect(entry.maxMedian).toBe(800);
+    expect(entry.note).toBe('SLA');
+  });
+
+  test('10-AC-29 the golden set has 1 of 7 entries with an MDC ≥ 2 and no THRESHOLDS_LOW_SENSITIVITY', () => {
+    const d = derive(GOLDEN);
+    expect(diffOf(GOLDEN, d).sensitivity).toEqual({
+      withBaseline: 7,
+      lowSensitivity: 1,
+      seenOnce: 1,
+      factor: 2,
+    });
+    expect(codes(d)).not.toContain('THRESHOLDS_LOW_SENSITIVITY');
+  });
+
+  test('10-AC-29 4 of 7 entries with an MDC ≥ 2 give THRESHOLDS_LOW_SENSITIVITY with the pass count', () => {
+    const endpoints = goldenSetEndpoints();
+    // Two rare keys become noisy: the typical rare spread grows and every rare entry
+    // (GET /api/reports/:id, POST /api/export and these two) has an MDC ≥ 2.
+    for (const key of ['POST /api/invoices', 'GET /api/users/:id']) {
+      endpoints[key] = passesSpec([100, 160, 70, 130, 210], 1);
+    }
+    const d = derive({ endpoints, passes: 5 });
+    expect(diffOf({ endpoints, passes: 5 }, d).sensitivity?.lowSensitivity).toBe(4);
+    const warning = d.warnings.find((w) => w.code === 'THRESHOLDS_LOW_SENSITIVITY');
+    expect(warning).toBeDefined();
+    expect(warning?.message).toMatch(/^4 of 7 endpoints detect only a slowdown of ×2 or more/u);
+    expect(warning?.hint).toContain('run.passes.thresholds, now 5');
+  });
+});
+
+describe('step files (10-REQ-22)', () => {
+  test('10-AC-19 golden step aggregates give pw-perf-thresholds.steps.json with step baselines and its own typical spread', () => {
+    const d = derive({
+      endpoints: { [KEY]: STABLE },
+      steps: goldenSetEndpoints(),
+      stepNormalization: 'abcdef0123456789',
+    });
+    const step = content(d, 'step');
+    expect(step.kind).toBe('step');
+    expect(step.typicalSpread).toEqual(GOLDEN_SET.typicalSpread);
+    expect(content(d, 'api').typicalSpread?.frequent).toEqual({ value: 0.016, keys: 1 });
+    expect(step.generated?.normalization).toBe('abcdef0123456789');
+    expect(step.entries['GET /api/ping']?.baseline?.center).toBe(30);
+    expect(step.entries['GET /api/ping']).not.toHaveProperty('maxNonSuccessRate');
+
+    const stepFile = loadedFile(step);
+    const none = derive({ endpoints: { [KEY]: STABLE }, steps: {} }, existing(undefined, stepFile));
+    const after = none.files.find((f) => f.kind === 'step');
+    expect(after === undefined || !after.changed).toBe(true);
+  });
+
+  test('10-AC-22 empty api and step files are written like a first derivation', () => {
+    const emptyApi = file('api', {}, null);
+    const emptyStep = loadedFile({
+      schemaVersion: 4,
+      kind: 'step',
+      generated: null,
+      typicalSpread: null,
+      entries: {},
+    });
+    const spec: ReportSpec = { endpoints: { [KEY]: STABLE }, steps: { 'step a': STABLE } };
+    const first = derive(spec);
+    const d = derive(spec, existing(emptyApi, emptyStep));
+    for (const kind of ['api', 'step'] as const) {
+      expect(content(d, kind).entries).toEqual(content(first, kind).entries);
+      expect(content(d, kind).generated).toEqual(content(first, kind).generated);
+    }
+    expect(codes(d)).not.toContain('THRESHOLDS_MANUAL_FILE');
+    const files = existing(emptyApi, emptyStep);
+    for (const kind of ['api', 'step'] as const) {
+      expect(diffOf(spec, d, files, kind).fileStatus).toBe('updated');
+    }
+    const noSteps = derive({ endpoints: { [KEY]: STABLE } }, existing(emptyApi, emptyStep));
+    const step = noSteps.files.find((f) => f.kind === 'step');
+    expect(step === undefined || !step.changed).toBe(true);
   });
 });

@@ -1,14 +1,21 @@
 // Console output of the thresholds diff (10, chapter 9.1). Pure: the caller passes the display
 // paths, the terminal width and the color decision, and prints the text.
 import {
-  LISTED_CATEGORIES,
-  diffChangeText,
-  diffCountsText,
+  diffChange,
+  diffFileText,
+  diffSentence,
+  mutedSuffix,
+  sortedChanges,
+} from '../core/describe/index.ts';
+import {
   diffMarker,
+  migrationText,
+  sensitivityText,
   skippedReasonText,
+  workersChangeText,
 } from '../core/types/index.ts';
-import type { KeyDiff, ThresholdsDiff } from '../core/types/index.ts';
-import { table } from './box.ts';
+import type { ThresholdsDiff } from '../core/types/index.ts';
+import { table, wrapLine } from './box.ts';
 import { painter } from './color.ts';
 import type { ColorStyle } from './color.ts';
 import { plural } from './text.ts';
@@ -39,7 +46,7 @@ export interface ThresholdsDiffOptions {
 }
 
 /** At most this many change rows per file; the rest is in thresholds-diff.md (10, chapter 9.1). */
-export const MAX_DIFF_ROWS = 30;
+export const MAX_DIFF_ROWS = 10;
 /** Minimum width of the key column (09-REQ-22). */
 export const MIN_KEY_WIDTH = 30;
 /** At most this many skipped keys per file; all are in thresholds-diff.md (10-D-21). */
@@ -67,27 +74,48 @@ function fileLines(
   opts: ThresholdsDiffOptions,
   paint: (text: string, style: ColorStyle) => string,
 ): string[] {
-  const lines = [`Thresholds: ${path} (${fileStatusText(diff)})`];
-  const listed = diff.keys.filter((k) => LISTED_CATEGORIES.has(k.category));
+  const lines = wrapLine(
+    {
+      spans: [
+        { text: 'Thresholds file', style: 'bold' },
+        {
+          text: ` ${diffFileText(diff, path)}: ${diffSentence(diff, opts.temporary === true)}`,
+        },
+      ],
+      indent: 2,
+    },
+    opts,
+  );
   const expired = diff.keys.filter((k) => k.muted?.expired === true);
-  if (diff.fileStatus !== 'unchanged') lines.push(`  ${diffCountsText(diff)}`);
+  // The migration in one line (10-REQ-33), the workers (10-REQ-30), the sensitivity (10-REQ-29).
+  for (const text of [migrationText(diff), workersChangeText(diff), sensitivityText(diff)]) {
+    if (text !== null) lines.push(...wrapLine({ text: `  ${text}`, indent: 4 }, opts));
+  }
   const tableOpts = { width: opts.width, color: opts.color, ascii: opts.ascii === true };
+  const more = (text: string): string =>
+    paint(`  … and ${text}${opts.diffPath === null ? '' : ' (see thresholds-diff.md)'}`, 'dim');
 
-  // Changes in a table (09-REQ-27, 09-D-24): marker, key, values before and after.
+  // The biggest changes first (10-REQ-35); a new file has only new entries. The rest is in
+  // thresholds-diff.md.
+  const listed = diff.fileStatus === 'created' ? [] : sortedChanges(diff);
   const shown = listed.slice(0, MAX_DIFF_ROWS);
   if (shown.length > 0) {
-    lines.push('');
     lines.push(
+      '',
+      paint('Biggest changes:', 'bold'),
       ...table(
         [
           { header: '' },
-          { header: 'key', flex: true, minWidth: MIN_KEY_WIDTH },
-          { header: 'change' },
+          {
+            header: diff.kind === 'step' ? 'step' : 'endpoint',
+            maxWidth: Math.max(MIN_KEY_WIDTH, Math.floor(opts.width * 0.35)),
+          },
+          { header: 'change', flex: true, minWidth: MIN_KEY_WIDTH, wrap: true },
         ],
         shown.map((k) => {
           const marker = diffMarker(k);
           return {
-            cells: [marker, k.key, diffChangeText(k, diff.level, '  ') + mutedSuffix(k)],
+            cells: [marker, k.key, diffChange(diff.kind, k) + mutedSuffix(k)],
             cellStyles: [markerStyle(marker)],
           };
         }),
@@ -95,7 +123,7 @@ function fileLines(
       ),
     );
     if (listed.length > shown.length) {
-      lines.push(paint(`  … and ${String(listed.length - shown.length)} more`, 'dim'));
+      lines.push(more(plural(listed.length - shown.length, 'more change')));
     }
   }
   // Skipped keys with their reason (10, chapter 9.1, 10-D-21).
@@ -107,14 +135,13 @@ function fileLines(
       ...table(
         [{ header: 'skipped', flex: true, minWidth: MIN_KEY_WIDTH }, { header: 'reason' }],
         skippedShown.map((k) => ({
-          cells: [k.key, k.samples === undefined ? '' : skippedReasonText(k.samples)],
+          cells: [k.key, k.samples === undefined ? '' : skippedReasonText(diff.kind, k.samples)],
         })),
         tableOpts,
       ),
     );
     if (skipped.length > skippedShown.length) {
-      const more = `  … and ${String(skipped.length - skippedShown.length)} more skipped`;
-      lines.push(paint(opts.diffPath === null ? more : `${more} (see thresholds-diff.md)`, 'dim'));
+      lines.push(more(`${String(skipped.length - skippedShown.length)} more skipped`));
     }
   }
   if (expired.length > 0) {
@@ -139,19 +166,9 @@ function fileLines(
   return lines;
 }
 
-/** File status as shown: "not-written" reads "not written". */
-export function fileStatusText(diff: ThresholdsDiff): string {
-  return diff.fileStatus === 'not-written' ? 'not written' : diff.fileStatus;
-}
-
-function mutedSuffix(k: KeyDiff): string {
-  return k.muted !== undefined && !k.muted.expired ? `  (muted until ${k.muted.until})` : '';
-}
-
 /**
- * Console text of the thresholds diff (10, chapter 9.1): per file the status, the category
- * counters and the changes (added, removed, loosened, tightened, mixed) with the values before
- * and after, at most MAX_DIFF_ROWS rows; expired mutings on their own line (10-REQ-21).
+ * Console text of the thresholds diff (10-REQ-35): per file one sentence, the biggest changes
+ * (at most MAX_DIFF_ROWS rows) and the skipped keys; expired mutings on their own line (10-REQ-21).
  * Ends with a newline.
  */
 export function formatThresholdsDiff(diffs: ThresholdsDiff[], opts: ThresholdsDiffOptions): string {

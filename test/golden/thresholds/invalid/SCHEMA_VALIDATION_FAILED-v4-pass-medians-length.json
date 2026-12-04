@@ -1,0 +1,35 @@
+{
+  "name": "passMedians.length differs from min(seenInPasses, 20) (02-REQ-45, 02-AC-25)",
+  "expectedKind": "api",
+  "input": {
+    "schemaVersion": 4,
+    "kind": "api",
+    "generated": null,
+    "typicalSpread": null,
+    "entries": {
+      "GET /api/ping": {
+        "baseline": {
+          "center": 30,
+          "passMedians": [
+            30,
+            31,
+            29.5,
+            30.5
+          ],
+          "seenInPasses": 5,
+          "samples": 30,
+          "class": "frequent",
+          "spread": 0.0216
+        },
+        "maxErrorRate": 0.05
+      }
+    }
+  },
+  "expected": {
+    "code": "SCHEMA_VALIDATION_FAILED",
+    "pointers": [
+      "/entries/GET ~1api~1ping/baseline/passMedians"
+    ]
+  },
+  "schemaVerdict": "valid"
+}

@@ -1,6 +1,7 @@
-// Passes with real processes (D-39, 04 chapter 4.12): `PW_PERF_MODE=test npm run e2e` runs the
-// whole script (with its setup step) once per pass, the first pass merges the pass files, and
-// `pw-perf test --passes` takes the same way. Needs `pnpm build`, Chromium and npm.
+// Passes with real processes (D-39, 04 chapter 4.12): `PW_PERF_MODE=thresholds npm run e2e` runs
+// the whole script (with its setup step) once per pass and the first pass merges the pass files;
+// confirmation passes of a measurement run take the same way (04-REQ-76). Only a thresholds run
+// has a number of passes since 2.0 (D-61). Needs `pnpm build`, Chromium and npm.
 import { spawn } from 'node:child_process';
 import {
   chmodSync,
@@ -9,6 +10,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -94,11 +96,20 @@ const passRunIds = (): string[] =>
     );
 
 describe('passes of the test script (04-REQ-63, 04-REQ-64)', () => {
+  // The thresholds runs write their files next to the config; the confirmation tests below
+  // bring their own.
+  afterAll(() => {
+    for (const name of ['pw-perf-thresholds.json', 'pw-perf-thresholds.steps.json']) {
+      rmSync(join(dir, name), { force: true });
+    }
+  });
+
   test(
-    '04-AC-42 04-AC-64 16-AC-07 PW_PERF_MODE=test npm run e2e runs the script with its setup step once per pass',
+    '04-AC-42 04-AC-64 PW_PERF_MODE=thresholds PW_PERF_PASSES=3 npm run e2e runs the script with its setup step once per pass',
     async () => {
       const result = await run(npm, ['run', 'e2e', '--', '--grep', 'cart'], {
-        PW_PERF_MODE: 'test',
+        PW_PERF_MODE: 'thresholds',
+        PW_PERF_PASSES: '3',
       });
       expect(result.status, result.output).toBe(0);
       expect(prepRuns(), result.output).toBe(3);
@@ -110,10 +121,6 @@ describe('passes of the test script (04-REQ-63, 04-REQ-64)', () => {
       expect(report?.endpoints['GET /api/items/:id']).toBeUndefined();
       expect(new Set(passRunIds())).toEqual(new Set([report?.runId]));
       expect(passRunIds()).toHaveLength(3);
-      // 16-AC-07: one junit.xml, written by pass 1 with the evaluation of all passes.
-      const junit = readFileSync(join(dir, 'reports/pw-perf', 'junit.xml'), 'utf8');
-      expect(junit).toContain('<property name="pw-perf.passes" value="3/3"/>');
-      expect(junit).toContain('name="GET /api/cart"');
       // 04-AC-64 the command as the user types it, without absolute paths.
       expect(result.output).toContain('pass 2/3: npm run e2e -- --grep cart\n');
       expect(result.output).toContain('Tests    │ 1 test × 3 passes = 3 test runs');
@@ -127,7 +134,10 @@ describe('passes of the test script (04-REQ-63, 04-REQ-64)', () => {
   test(
     '04-AC-43 a setup step that fails in the second run gives RUN_PASS_FAILED and 2 of 3 passes',
     async () => {
-      const result = await run(npm, ['run', 'e2e'], { PW_PERF_MODE: 'test', PREP_FAIL_AT: '2' });
+      const result = await run(npm, ['run', 'e2e'], {
+        PW_PERF_MODE: 'thresholds',
+        PREP_FAIL_AT: '2',
+      });
       expect(prepRuns(), result.output).toBe(3);
       expect(result.report?.passes).toEqual({ planned: 3, completed: 2, failed: [2] });
       expect(result.report?.tests.expected).toBe(4);
@@ -143,13 +153,122 @@ describe('passes of the test script (04-REQ-63, 04-REQ-64)', () => {
     '04-AC-42 the same run through pnpm',
     async () => {
       const result = await run(process.execPath, [pnpm, 'run', 'e2e', '--grep', 'cart'], {
-        PW_PERF_MODE: 'test',
-        PW_PERF_PASSES: '2',
+        PW_PERF_MODE: 'thresholds',
+        PW_PERF_PASSES: '3',
       });
       expect(result.status, result.output).toBe(0);
+      expect(prepRuns(), result.output).toBe(3);
+      expect(result.report?.passes).toEqual({ planned: 3, completed: 3, failed: [] });
+      expect(result.report?.tests.expected).toBe(3);
+    },
+    RUN_TIMEOUT,
+  );
+});
+
+describe('confirmation passes through the test script (04-REQ-76)', () => {
+  /** The slow page takes 80 ms against a limit of 20 ms: slower than usual in every pass. */
+  const SLOW = 'GET /api/delay?ms';
+  const withLimit = async <T>(body: () => Promise<T>): Promise<T> => {
+    const file = join(dir, 'pw-perf-thresholds.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        schemaVersion: 1,
+        kind: 'api',
+        generated: null,
+        entries: { [SLOW]: { median: 20, percentile: 40, p99: 60 } },
+      }),
+    );
+    try {
+      return await body();
+    } finally {
+      rmSync(file, { force: true });
+    }
+  };
+  const exitCode = (): number =>
+    (
+      JSON.parse(readFileSync(join(dir, 'reports/pw-perf', 'outcome.json'), 'utf8')) as {
+        exitCode: number;
+      }
+    ).exitCode;
+
+  test(
+    '04-AC-71 04-AC-79 16-AC-07 19-AC-07 a slowdown in every pass runs the script 3 times and fails the run',
+    async () => {
+      // 6 calls per pass: the first is cold, 5 warm ones are evaluated (08-REQ-41).
+      const result = await withLimit(() =>
+        run(npm, ['run', 'e2e', '--', '--grep', 'slow', '--repeat-each', '6'], {
+          PW_PERF_MODE: 'test',
+          SLOW_PAGE: '1',
+        }),
+      );
+      expect(prepRuns(), result.output).toBe(3);
+      expect(result.output).toContain(
+        'Running confirmation 1 of 2 to rule out chance: npm run e2e -- --grep slow --repeat-each 6',
+      );
+      expect(result.output).toContain(
+        `confirmation 2 of 2: ${SLOW} was slower than usual in 3 of 3 passes`,
+      );
+      expect(result.report?.passes).toEqual({ planned: 1, completed: 3, failed: [] });
+      expect(result.report?.tests).toMatchObject({ expected: 6, unexpected: 0 });
+      expect(result.report?.endpoints[SLOW]?.perPass.map((p) => p.pass)).toEqual([1, 2, 3]);
+      // 16-AC-07: one junit.xml, written by pass 1 with the evaluation of all passes.
+      const junit = readFileSync(join(dir, 'reports/pw-perf', 'junit.xml'), 'utf8');
+      expect(junit).toContain(`name="${SLOW}"`);
+      // 04-AC-79 19-AC-07: one summary.md of all passes, after junit.xml and before outcome.json.
+      const file = (name: string): string => join(dir, 'reports/pw-perf', name);
+      const summary = readFileSync(file('summary.md'), 'utf8');
+      expect(summary.match(/pw-perf-summary:/gu)).toHaveLength(1);
+      expect(summary).toContain(`| ❌ | \`${SLOW}\` |`);
+      const [a = 0, b = 0, c = 0] = ['junit.xml', 'summary.md', 'outcome.json'].map(
+        (name) => statSync(file(name)).mtimeMs,
+      );
+      expect(a <= b && b <= c, [a, b, c].join(' ')).toBe(true);
+      // A 1.x file with entries: the thresholds were measured on 1 worker (01-REQ-44, D-62).
+      expect(result.output).toContain(
+        'Workers  │ 1 (thresholds from 1.x were measured on 1 worker)',
+      );
+      expect(result.status, result.output).toBe(1);
+      expect(exitCode()).toBe(2);
+    },
+    RUN_TIMEOUT,
+  );
+
+  test(
+    '04-AC-71 PW_PERF_CONFIRM=0 runs the script once',
+    async () => {
+      const result = await withLimit(() =>
+        run(npm, ['run', 'e2e', '--', '--grep', 'slow'], {
+          PW_PERF_MODE: 'test',
+          SLOW_PAGE: '1',
+          PW_PERF_CONFIRM: '0',
+        }),
+      );
+      expect(prepRuns(), result.output).toBe(1);
+      expect(result.report?.evaluation.confirmation.mode).toBe('off');
+      expect(result.status, result.output).toBe(0);
+      expect(exitCode()).toBe(0);
+    },
+    RUN_TIMEOUT,
+  );
+
+  test(
+    '04-AC-72 a setup step that fails in confirmation 1 leaves the slowdown unresolved: exit code 3',
+    async () => {
+      const result = await withLimit(() =>
+        run(npm, ['run', 'e2e', '--', '--grep', 'slow', '--repeat-each', '6'], {
+          PW_PERF_MODE: 'test',
+          SLOW_PAGE: '1',
+          PREP_FAIL_AT: '2',
+        }),
+      );
       expect(prepRuns(), result.output).toBe(2);
-      expect(result.report?.passes).toEqual({ planned: 2, completed: 2, failed: [] });
-      expect(result.report?.tests.expected).toBe(2);
+      const failed = result.report?.warnings.find((w) => w.code === 'RUN_PASS_FAILED');
+      expect(failed?.message).toContain('confirmation 1 of 2 produced no results');
+      expect(result.report?.toolErrors.map((e) => e.code)).toContain(
+        'EVAL_CONFIRMATION_INCOMPLETE',
+      );
+      expect(exitCode()).toBe(3);
     },
     RUN_TIMEOUT,
   );

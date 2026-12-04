@@ -23,15 +23,17 @@ To set the package up, run `npm init playwright-performance-regression` (see
 
 ## Variables
 
-| Variable            | Meaning                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `PW_PERF_MODE`      | `test`, `thresholds` or `check`; perf mode is off when it is unset or empty; `merge` only for `npx pw-perf`  |
-| `PW_PERF_ENV`       | environment label: the run uses `pw-perf-thresholds[.steps].<label>.json`; overrides `run.env` of the config |
-| `PW_PERF_PASSES`    | passes of the test command for this run (1 to 1000); overrides `run.passes.test` or `run.passes.thresholds`  |
-| `PW_PERF_PRUNE`     | `1` in a thresholds run: remove unlocked entries of keys that were not seen in this run                      |
-| `PW_PERF_MAX_TESTS` | in a check: measured tests to run, 1 to 1000 (default 10)                                                    |
-| `PW_PERF_PASS`      | `k/N`, set by the package for passes 2 to N; do not set it yourself                                          |
-| `PW_PERF_RUN_ID`    | id of the run, set by the package; do not set it yourself                                                    |
+| Variable              | Meaning                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `PW_PERF_MODE`        | `test`, `thresholds` or `check`; perf mode is off when it is unset or empty; `merge` only for `npx pw-perf`              |
+| `PW_PERF_ENV`         | environment label: the run uses `pw-perf-thresholds[.steps].<label>.json`; overrides `run.env` of the config             |
+| `PW_PERF_PASSES`      | in a thresholds run: passes of the test command (3 to 1000); overrides `run.passes.thresholds`                           |
+| `PW_PERF_CONFIRM`     | `0` or `1` in a measurement run: turns the confirmation passes off or on; overrides `run.confirm`                        |
+| `PW_PERF_JOB_SUMMARY` | `0` or `1`: turns the GitHub Actions job summary off or on ([CI](ci.md#markdown-summary)); overrides `report.jobSummary` |
+| `PW_PERF_PRUNE`       | `1` in a thresholds run: remove unlocked entries of keys that were not seen in this run                                  |
+| `PW_PERF_MAX_TESTS`   | in a check: measured tests to run, 1 to 1000 (default 10)                                                                |
+| `PW_PERF_PASS`        | `k/N`, set by the package for passes 2 to N; do not set it yourself                                                      |
+| `PW_PERF_RUN_ID`      | id of the run, set by the package; do not set it yourself                                                                |
 
 An invalid value never turns perf mode off silently: the run stops with
 [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value). `PW_PERF_ENV` is a label of
@@ -57,11 +59,15 @@ so `npx cross-env PW_PERF_MODE=test npm run e2e -- --grep "@cart"` works as type
 
 ## Passes
 
-A run has several passes (`run.passes`: 5 for `test`, 10 for `thresholds`; `PW_PERF_PASSES=3` for
-one run). You start the command once; when a pass ends, the package runs the same command again,
-one pass after the other, and evaluates all passes together after the last one: one report, one
-result. Every test runs once per pass, and so does everything the script does before Playwright
-(seeding data, resetting accounts), so data created by a test is fresh in every pass.
+A thresholds run has several passes (`run.passes.thresholds`, 5 by default and at least 3;
+`PW_PERF_PASSES=8` for one run): the usual range of each endpoint is learned from the spread
+between passes. A measurement run has 1 pass and, when something is slower than usual, up to 2
+[confirmation passes](#confirmation-passes); it has no number of passes, and `PW_PERF_PASSES` in a
+measurement run is [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value). You start the
+command once; when a pass ends, the package runs the same command again, one pass after the
+other, and evaluates all passes together after the last one: one report, one result. Every test
+runs once per pass, and so does everything the script does before Playwright (seeding data,
+resetting accounts), so data created by a test is fresh in every pass.
 
 - The command of the next pass is the npm, pnpm or yarn script that started Playwright (with the
   arguments you added after `--`), or the Playwright command line itself without a script. A
@@ -74,10 +80,35 @@ result. Every test runs once per pass, and so does everything the script does be
 - Playwright's `retries` apply in perf mode too: every attempt is measured, and a test that passes
   on a retry counts as passed (flaky).
 
+### Confirmation passes
+
+With `run.confirm: true` (the default), a measurement run that finds an endpoint or step slower than usual runs the same command again, at most twice,
+to rule out chance: a slowdown fails the run only when it repeats in all 3 passes ("confirmed in
+this run"); one that does not repeat is reported as information
+([`EVAL_NOT_CONFIRMED`](troubleshooting.md#eval_not_confirmed)). The console says which
+confirmation pass is running and for how many endpoints. Test results and the exit code of
+Playwright come from the main pass; a test that fails only in a confirmation pass gives
+[`TESTS_FAILED_IN_CONFIRMATION`](troubleshooting.md#tests_failed_in_confirmation). Set
+`PW_PERF_CONFIRM=0` (or `run.confirm: false`) for tests that must not run twice: then a slowdown
+is a warning only. In a sharded run each shard confirms its own endpoints before it writes its
+shard file.
+
+## Workers
+
+Perf mode keeps the `workers` of your Playwright config. A measurement run (and a check) uses the
+number of workers of the thresholds run it compares with, read from `generated.workers` of the
+endpoints thresholds file (else the steps file), capped at the CPU cores of the machine: the load
+on the backend is then the same as when the thresholds were derived. Without thresholds files the
+workers of the config are used. Thresholds from 1.x were measured on 1 worker, so a run with them
+uses 1 worker until the next thresholds run. `--workers` in the command still wins; a run with
+another number of workers than the thresholds run warns with
+[`EVAL_WORKERS_DIFFER`](troubleshooting.md#eval_workers_differ). A thresholds run with another
+number of workers than before says so in the thresholds diff (`Workers: 3 → 6`).
+
 ## Start banner
 
-At the start the reporter shows a frame with the mode, the measured projects, tests × passes, an
-estimate of the run time (from the last `report.json`; before the first run it says `unknown`,
+At the start the reporter shows a frame with the mode, the measured projects, tests × passes, the
+workers and where their number comes from, an estimate of the run time (from the last `report.json`; before the first run it says `unknown`,
 and `PW_PERF_MODE=check` gives an estimate) and where the report goes. The frame is information only: the run starts right away, in a terminal and in CI. To stop
 a run, press Ctrl+C. The frame comes after `globalSetup` and the `webServer` start, because only
 then the number of tests is known.
@@ -164,13 +195,13 @@ PW_PERF_MODE=merge npx pw-perf
 ```
 
 The merge starts no browser and no Playwright. It takes the config, mode, environment label and
-passes from the shard files, writes `report.json`, `report.html`, `junit.xml` (mode `test`), the
+passes from the shard files, writes `report.json`, `report.html`, `summary.md`, `junit.xml` (mode `test`), the
 thresholds files (mode `thresholds`) and `outcome.json` to `reports/pw-perf/`, and exits with the
 exit code of the run (0, 2 or 3) itself. With an argument (`npx pw-perf merge`) it stops with
 [`CLI_UNKNOWN_COMMAND`](troubleshooting.md#cli_unknown_command); `PW_PERF_MODE=merge` in front of
 the test command is [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value). A check with
 `--shard` checks only the tests of that shard. CI recipes and rules:
-[Sharded runs](ci.md#sharded-runs); problems: [Shards and merge](troubleshooting.md#shards-and-merge).
+[Sharded runs](ci.md#sharded-runs); problems: [`MERGE_*` and `SHARD_*` codes](troubleshooting.md#codes).
 
 Without `--reporter`, the reporters of the config are used as `withPerf()` adjusted them (see
 [`run.keepReporters`](configuration.md#runkeepreporters)): a measurement run has hundreds of test
@@ -183,8 +214,10 @@ The run summary, the thresholds diff and the guided setup use the 16 ANSI colors
 is a terminal and `TERM` is not `dumb`. Green means success, red an error or a blocking result,
 yellow a warning, magenta a result that is not trustworthy, cyan step headers and commands, dim
 explanations, hints and default answers, bold headings. The run summary starts with a separator
-line and shows errors and warnings in framed boxes, the counters and the violations in tables,
-and ends with the verdict in a box (`✅ PASSED`, `⚠ PASSED WITH WARNINGS`, `❌ FAILED`,
+line, then shows the errors, the warnings that require action (each with a hint and a link to its
+documentation), one line of codes for the rest, what was checked (`Checked:`, `Confirmation:`,
+`Environment:`) and a table of what got slower, with what changed and whether it fails the run. It
+ends with the verdict in a box (`✅ PASSED`, `⚠ PASSED WITH WARNINGS`, `❌ FAILED`,
 `❌ ERROR`, with a badge on a green, yellow, red or magenta background), the reason and one
 `Report:` line with the absolute path of the HTML report. Every colored item also has an emoji or
 a word, and the text is the same without colors.
@@ -206,10 +239,10 @@ npm init playwright-performance-regression
 It installs the package as a dev dependency when it is missing and sets it up in the current
 project. Run it again at any time; in a project that is already set up it changes nothing. It
 reads the project files as text (the Playwright config is never executed), asks a few questions
-(all tests or only those tagged `@perf`, passes, what to measure, the threshold headroom preset,
+(all tests or only those tagged `@perf`, what to measure, the sensitivity preset `thresholds.preset`,
 your test command), shows a diff of every change and applies the changes after you
 confirm them. At the end it offers a check: your test command runs twice, first with
-`PW_PERF_MODE=thresholds`, then with `PW_PERF_MODE=test`, both with `PW_PERF_PASSES=2`. The
+`PW_PERF_MODE=thresholds PW_PERF_PASSES=3`, then with `PW_PERF_MODE=test PW_PERF_CONFIRM=0`. The
 thresholds of the check go to a temporary folder that is deleted afterwards, so your thresholds
 files are never written or read by it. It ends with an **IMPORTANT** box of the next steps, with
 the exact commands for your project: derive the thresholds on CI, on the environment where the
@@ -290,16 +323,59 @@ For example `PW_PERF_LANG=pl npm init playwright-performance-regression`. An inv
 the setup with [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value), and any argument
 with [`CLI_UNKNOWN_COMMAND`](troubleshooting.md#cli_unknown_command).
 
+## Manual setup
+
+Without the guided setup:
+
+```sh
+npm install -D playwright-performance-regression
+```
+
+Wrap the Playwright config:
+
+```ts
+// playwright.config.ts
+import { defineConfig } from '@playwright/test';
+import { withPerf } from 'playwright-performance-regression/config';
+
+export default withPerf(defineConfig({/* your config, unchanged */}));
+```
+
+Then either wrap your own test object:
+
+```ts
+// fixtures.ts
+import { test as base } from '@playwright/test';
+import { withPerfFixtures } from 'playwright-performance-regression/fixture';
+
+export const test = withPerfFixtures(base.extend({/* your fixtures */}));
+export { expect } from '@playwright/test';
+```
+
+or, if your tests import `test` straight from `@playwright/test`, switch that import:
+
+```ts
+import { test, expect } from 'playwright-performance-regression/test';
+```
+
+Optionally add `pw-perf.config.ts` and pass it as the second argument of `withPerf()`; see
+[Configuration](configuration.md). Remove `--reporter` from the command you measure with: it
+replaces the package reporter, so a measurement run stops with
+[`RUN_REPORTER_FLAG`](troubleshooting.md#run_reporter_flag). Projects with their own fixtures,
+several test objects, `mergeTests`, playwright-bdd, config wrappers or custom reporters: see
+[Adoption](adoption.md).
+
 ## Output files
 
-| File                                      | Written by                                   |
-| ----------------------------------------- | -------------------------------------------- |
-| `reports/pw-perf/report.json`             | every run (`report.dir`)                     |
-| `reports/pw-perf/report.html`             | every run unless `report.html` is `false`    |
-| `reports/pw-perf/junit.xml`               | `test` runs unless `report.junit` is `false` |
-| `reports/pw-perf/outcome.json`            | every `test` and `thresholds` run            |
-| `reports/pw-perf/thresholds-diff.md`      | thresholds runs                              |
-| `pw-perf-thresholds[.steps][.<env>].json` | thresholds runs (in `thresholds.dir`)        |
+| File                                      | Written by                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| `reports/pw-perf/report.json`             | every run (`report.dir`)                                         |
+| `reports/pw-perf/report.html`             | every run unless `report.html` is `false`                        |
+| `reports/pw-perf/junit.xml`               | `test` runs unless `report.junit` is `false`                     |
+| `reports/pw-perf/summary.md`              | every `test` and `thresholds` run ([CI](ci.md#markdown-summary)) |
+| `reports/pw-perf/outcome.json`            | every `test` and `thresholds` run                                |
+| `reports/pw-perf/thresholds-diff.md`      | thresholds runs                                                  |
+| `pw-perf-thresholds[.steps][.<env>].json` | thresholds runs (in `thresholds.dir`)                            |
 
 Paths are relative to the directory of `playwright.config` and follow
 [`report.dir`](configuration.md#reportdir), [`thresholds.dir`](configuration.md#thresholdsdir) and

@@ -19,7 +19,7 @@ export default class RecordReporter {
         mode: state.mode,
         measuredProjects: state.measuredProjects,
         runConditions: state.runConditions,
-        passes: state.config.run.passes.test,
+        passes: state.config.run.passes.thresholds,
         origins: state.config.keys.origins,
       },
     };

@@ -85,6 +85,11 @@ export default tseslint.config(
         'error',
         { object: 'Date', property: 'now', message: 'Inject the clock (01-REQ-02).' },
         { object: 'Math', property: 'random', message: 'Inject the seed (01-REQ-02).' },
+        ...['log', 'log2', 'log10', 'log1p', 'exp', 'expm1', 'pow'].map((property) => ({
+          object: 'Math',
+          property,
+          message: 'Engine-dependent result: use ln/exp from core/stats/log (08-REQ-27).',
+        })),
       ],
       'no-restricted-imports': [
         'error',
@@ -110,10 +115,27 @@ export default tseslint.config(
 
   // Module dependency rules (01, chapter 5; 01-REQ-25) for the modules outside src/core.
   ...moduleBoundaries('src/mode', ['./', '../core/types/']),
-  ...moduleBoundaries('src/registry', ['./', '../core/types/', '../mode/'], ['../core/config/']),
+  ...moduleBoundaries(
+    'src/registry',
+    ['./', '../core/types/', '../mode/'],
+    // Types only: the resolved config and the thresholds files of withPerf() (01-REQ-45).
+    ['../core/config/', '../core/evaluate/'],
+  ),
   ...moduleBoundaries(
     'src/config',
-    ['./', '../core/', '../mode/', '../registry/', '../../package.json'],
+    [
+      './',
+      '../core/',
+      '../mode/',
+      '../registry/',
+      '../../package.json',
+      // Workers from the baseline and the thresholds files before the tests: the only I/O of
+      // withPerf() (01-REQ-44, 01-REQ-45, 01-REQ-09).
+      'node:fs',
+      'node:os',
+      'node:path',
+      '../io/thresholds.ts',
+    ],
     ['@playwright/test'],
   ),
   ...moduleBoundaries(
@@ -151,14 +173,24 @@ export default tseslint.config(
   ),
   // io may use the pure core (stable JSON, format parsers) besides node:* (01-REQ-20).
   ...moduleBoundaries('src/io', ['./', 'node:', '../core/']),
-  // The texts of a failed check are shared with the console and junit.xml (11-D-27).
-  ...moduleBoundaries('src/html', ['./', '../core/types/', '../core/format/violation.ts']),
+  // Every text about a result comes from core/describe (09-REQ-56).
+  ...moduleBoundaries('src/html', [
+    './',
+    '../core/types/',
+    '../core/describe/',
+    '../core/format/violation.ts',
+  ]),
   // The page script runs in the browser and has no imports (11-REQ-25).
   {
     files: ['src/html/template/**/*.ts'],
     languageOptions: { globals: { ...globals.browser } },
   },
-  ...moduleBoundaries('src/console', ['./', '../core/types/', '../core/format/violation.ts']),
+  ...moduleBoundaries('src/console', [
+    './',
+    '../core/types/',
+    '../core/describe/',
+    '../core/format/violation.ts',
+  ]),
   ...moduleBoundaries('src/cli', [
     './',
     '../core/',
