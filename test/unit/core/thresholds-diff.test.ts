@@ -410,6 +410,23 @@ describe('console and Markdown diff output (10, chapter 9.1, 10-REQ-19)', () => 
     expect(row?.indexOf('new: usually')).toBe(6 + 30 + 3);
   });
 
+  test('a long key gets 35% of the width, at least 30 columns (09-REQ-22, 09-D-48)', () => {
+    const key = 'GET /api/trpc/user.notifications.unreadTicket.count?batch';
+    const d = diffs({ endpoints: { [key]: FAST } }, UPDATED());
+    for (const [width, keyWidth] of [
+      [80, 30],
+      [100, 35],
+      [120, 42],
+    ] as const) {
+      const lines = formatThresholdsDiff(d, { ...CONSOLE, width, paths: ['a'] }).split('\n');
+      const row = lines.find((l) => l.startsWith('│ + │')) ?? '';
+      const cells = row.split('│').slice(1, -1);
+      expect(cells[1]?.length).toBe(keyWidth + 2);
+      expect(cells[1]).toContain('…');
+      expect(row.length).toBeLessThanOrEqual(width);
+    }
+  });
+
   test('the unseen hint names PW_PERF_PRUNE (04-REQ-70), or locked entries after pruning', () => {
     const files = existing(fileOf({ gone: { ...FRESH }, kept: { ...FRESH, locked: true } }));
     const d = diffs({ endpoints: { k: FAST } }, files);
