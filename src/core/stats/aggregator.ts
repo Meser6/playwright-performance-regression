@@ -15,6 +15,7 @@ import type {
 } from '../types/index.ts';
 import { compileStatusMatcher, requestStatusLabel } from './classification.ts';
 import { sampleId } from './identity.ts';
+import { isRoutedSample } from './traffic.ts';
 import type {
   EnrichedRequestSample,
   EnrichedStepSample,
@@ -77,6 +78,11 @@ export interface Aggregates {
    * aggregate (02-REQ-44).
    */
   passes: Record<Kind, Record<string, KeyPasses>>;
+  /**
+   * Endpoint keys with responses answered by a route (05-REQ-41) and their number; outside the
+   * run report (09-REQ-66).
+   */
+  routed: Record<string, number>;
 }
 
 /** Kind of an input segment (08-REQ-48): a planned pass or a confirmation pass of a test run (D-59). */
@@ -227,6 +233,8 @@ class KeyState {
   /** Endpoints: timed non-success samples per HTTP status (08-REQ-47). */
   readonly failed = new Map<number, { count: number; sample: BottomK }>();
   errorCount = 0;
+  /** Endpoints: responses answered by a route (05-REQ-41, 09-REQ-66). */
+  routed = 0;
   fromFailedTests = 0;
   browser = 0;
   node = 0;
@@ -525,6 +533,7 @@ export class Aggregator {
     state.countSample(statusLabel, sample.test, isError);
     if (sample.timeSource === 'node') state.node += 1;
     else state.browser += 1;
+    if (isRoutedSample(sample)) state.routed += 1;
 
     // FAILED and PENDING are never successful (08-REQ-01).
     const successful = typeof sample.status === 'number' && this.isSuccess(statusLabel);
@@ -644,6 +653,12 @@ export class Aggregator {
       endpoints,
       steps,
       passes: this.passes,
+      routed: Object.fromEntries(
+        [...this.endpoints.keys()].sort(compareText).flatMap((key) => {
+          const routed = this.endpoints.get(key)?.routed ?? 0;
+          return routed > 0 ? [[key, routed] as const] : [];
+        }),
+      ),
       origins: [...this.origins.keys()].sort(compareText).map((origin) => {
         const entry = this.origins.get(origin) ?? { label: '', requestCount: 0 };
         return { origin, label: entry.label, requestCount: entry.requestCount };

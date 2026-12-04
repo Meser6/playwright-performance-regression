@@ -66,9 +66,46 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   or `PW_PERF_JOB_SUMMARY=0`); with shards the merge job does. [CI](docs/ci.md#markdown-summary) has
   recipes for one updated comment in a GitHub pull request or GitLab merge request, and the Azure
   recipe shows it on the run page. A failed write is the warning `REPORT_SUMMARY_WRITE_FAILED`.
+- **Performance testing 101 for QA.** A new page,
+  [docs/performance-testing-101.md](docs/performance-testing-101.md), explains the method for
+  someone new to performance testing: the usual time of an endpoint, why a slowdown must repeat in
+  3 passes, why some endpoints detect only big slowdowns, the environment factor, how to read the
+  result and what to do when a run fails, with a glossary of the words of the output. When something
+  was slower than usual, the console prints a `Glossary:` link under the table, and `summary.md` and
+  the HTML report (verdict card, "What got slower", the `Confirmation:` and `Environment:` labels)
+  link to it; the key details of the report have "What is this?" links next to "Usual time", "How
+  this was decided" and an approximate usual time. `docs/configuration.md` links each internal
+  option to the section that explains it, and the FAQ points to the page.
+- **Troubleshooting by symptom.** [docs/troubleshooting.md](docs/troubleshooting.md) starts with
+  13 symptoms as a QA sees them ("The run is red (exit code 2)", "A slowdown was not confirmed",
+  "Everything got slower", "Tests fail only in a confirmation pass", "Nothing was measured", …),
+  each with what you see, why it happens, what to check and links to its codes. The code sections
+  follow in alphabetical order, with a `Symptom:` link back; their anchors, used by the `Docs:`
+  links, are unchanged. The FAQ and the 101 page link to the symptoms.
+- **Warnings for mocked responses and long polling.** Responses answered by `page.route()`
+  (`route.fulfill()`, `routeFromHAR`, `route.fetch()` followed by `route.fulfill()`) are recognised
+  by their browser timing (no request was sent; Chromium and WebKit) and named with
+  `COLLECTOR_RESPONSES_MOCKED`, with the number of mocked responses per endpoint, so a HAR replay
+  that mixes with real calls of the same endpoint shows up. An endpoint pending at the end of the
+  test in at least half of its calls gets `COLLECTOR_LONG_POLLING`. Both require action (exclude
+  the URL with `measure.exclude`), appear in `PW_PERF_MODE=check`, test and thresholds runs, and
+  change no result, entry or file format; troubleshooting has a new symptom "A mocked or
+  never-ending endpoint is measured".
 
 ### Changed
 
+- **Calmer HTML report.** The verdict card uses the words of the console: the verdict, its reason, the
+  next step, and what was checked, confirmed and muted. Overview starts with "What got slower" (the
+  table of `summary.md`) and the new endpoints; rankings and the most expensive tests are collapsed
+  under "More from this run". The details of an endpoint or step show first "How this was decided",
+  every pass with its median and limit, and its usual time; numbers and charts are collapsed under
+  "Measurements". Key tables have the columns Median, Usual and Limit, and labels for approximate
+  usual times and limits from 1.x. Red now marks only what fails the run and orange only what
+  requires action. The KPI strip, violation cards, the "Muted keys" section, "Limit used" meters and
+  the "Closest to limit" ranking are gone. Run & config also shows the confirmation passes, the
+  environment per pass and where the number of workers comes from.
+- The run report stores only the hint `HINT_FAILED_TESTS` in `hints`; the other hints repeated what the
+  checks and the new descriptions say. Reports of earlier versions still open.
 - **BREAKING:** one mode of work. A measurement run has 1 pass and up to 2 confirmation passes;
   `run.passes.test` is removed (`CONFIG_UNKNOWN_OPTION` with a hint) and `PW_PERF_PASSES` in a
   measurement run is `MODE_INVALID_VALUE`. `run.passes.thresholds` defaults to 5 (was 10) and
@@ -128,6 +165,47 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
 - The npm package no longer contains `CHANGELOG.md` (about 6% of the download). The whole file stays
   on [GitHub](https://github.com/Meser6/playwright-performance-regression/blob/main/CHANGELOG.md);
   the README links to it.
+- `docs/configuration.md` starts with "Basics": the 11 options teams change, in four groups (what
+  to measure, environments and endpoint names, sensitivity and confirmation, CI), each with an
+  example. Every option is still described under "Advanced reference", with the same anchors as
+  before, and the internal options stay in the "Internals" appendix. The schema marks the options of
+  "Basics" with the annotation `x-basics`; no behaviour changes.
+- README: "How it works" describes the new method in four steps (usual time from a thresholds run,
+  comparison of the median, confirmation in 3 passes), Quick start comes right after it, and
+  Install is four lines; the guided setup and the manual setup are described in
+  [docs/cli.md](docs/cli.md#manual-setup). A note at the top links
+  [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20). The screenshot is the new report layout, taken
+  by the demo script (`docs/img/report.png`).
+- The demo reports come from runs of the new method: `slow-endpoint.html` has a slowdown confirmed
+  in 3 of 3 passes and one not confirmed (probably chance), each with its decision trail; the demo
+  server starts in every pass with the example's `webServer` and slows one endpoint only in the main
+  pass. `examples/with-setup` calls `GET /api/products` and `GET api/api/prices` 6 times per pass.
+  The "Fast failures and workload changes" section of `docs/thresholds.md` and the 101 page show
+  these runs.
+- `docs/thresholds.md`, `docs/adoption.md` and `docs/faq.md` describe 2.0: an entry with its
+  `baseline` (usual time and noise) instead of limits with margins, `maxMedian` for locked and
+  hand-written entries, the environment file names `pw-perf-thresholds.<env>.json`, and the number
+  of calls per pass instead of the minimum samples of the removed rules. Golden test data has only
+  texts of the current code (no `--prune`, `--repeat`, `run.repeat` or `pw-perf-thresholds.api.*`
+  hints), so they cannot reach the documentation or the demo.
+- **Thresholds files are checked before the tests.** A measurement or thresholds run (also a shard)
+  reads and validates its thresholds files while Playwright loads the config; an invalid file or
+  one written by a newer package version (`SCHEMA_VERSION_TOO_NEW`, `SCHEMA_*`,
+  `THRESHOLDS_KIND_MISMATCH`) stops the run before the first test with `invalid thresholds file
+…; no test was run`, Playwright exit code 1 and no `outcome.json` (like a config error), instead
+  of after all passes with exit code 3. A missing file and a file from 1.x still run;
+  `PW_PERF_MODE=check` and the merge of shards report the file as before. The reporter uses the
+  files read before the tests, so each file is read once per run.
+- **A merge with a missing shard leaves out the warnings that the missing data causes.**
+  `THRESHOLDS_UNSEEN_ENTRIES`, `THRESHOLDS_WORKLOAD_SHIFT` and `THRESHOLDS_ENTRIES_NOT_EVALUATED`
+  only repeated that a shard was missing; the run still ends with `MERGE_SHARD_MISSING` and exit
+  code 3, whose message now says that these warnings are left out (the report data stays). The
+  hints of `MERGE_SHARD_MISSING` and `MERGE_NO_SHARD_FILES` name a shard job that stopped before its
+  tests, e.g. on an invalid thresholds file, as a cause of a missing shard file.
+
+### Fixed
+
+- HTML report: a step key in the table "What got slower" no longer wraps after every letter.
 
 ## [1.1.1] - 2026-11-28
 

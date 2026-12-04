@@ -4,9 +4,9 @@
 
 playwright-performance-regression 2.0.0 · mode: thresholds · 10 tests (10 passed, 0 failed) · `main@3f2a91c`
 
-**Next:** commit `pw-perf-thresholds.api.json` (14 keys)
+**Next:** commit `pw-perf-thresholds.json` (14 keys)
 
-### Thresholds file `pw-perf-thresholds.api.json` (updated)
+### Thresholds file `pw-perf-thresholds.json` (updated)
 
 3 endpoints slower, 3 faster, 1 new, 1 unchanged, 3 locked, 2 not seen in this run, 2 not measured — review the diff before you commit.
 

@@ -78,6 +78,10 @@ export type ShardSet =
       toolErrors: Issue[];
     };
 
+/** Why a shard job may have no shard file (17-REQ-32): it stopped before its tests (D-73). */
+const STOPPED_SHARD =
+  'A shard job that stopped before its tests (a config error such as an invalid thresholds file) writes no shard file: see its log.';
+
 function list(items: readonly (string | number)[]): string {
   return items.map(String).join(', ');
 }
@@ -92,7 +96,7 @@ export function validateShardSet(input: ShardSetInput): ShardSet {
         {
           code: 'MERGE_NO_SHARD_FILES',
           message: `No shard files (shard-<i>-of-<n>.json) were found in ${MERGE_DIR}/.`,
-          hint: `Download the shard-*.json files of all shard jobs to ${MERGE_DIR}/ and run the merge from the directory where the shards ran the test command.`,
+          hint: `Download the shard-*.json files of all shard jobs to ${MERGE_DIR}/ and run the merge from the directory where the shards ran the test command. ${STOPPED_SHARD}`,
         },
       ],
     };
@@ -173,8 +177,8 @@ export function validateShardSet(input: ShardSetInput): ShardSet {
   if (missing.length > 0) {
     toolErrors.push({
       code: 'MERGE_SHARD_MISSING',
-      message: `${missing.length === 1 ? 'Shard' : 'Shards'} ${missing.map((n) => `${String(n)}/${String(total)}`).join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing; the report covers the other shards only.`,
-      hint: `Check the shard jobs; every shard must upload ${MERGE_DIR}/shard-*.json, also when it failed.`,
+      message: `${missing.length === 1 ? 'Shard' : 'Shards'} ${missing.map((n) => `${String(n)}/${String(total)}`).join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing; the report covers the other shards only and leaves out the warnings that the missing data causes (entries not seen, a changed share of the traffic, too few samples).`,
+      hint: `Check the shard jobs; every shard must upload ${MERGE_DIR}/shard-*.json, also when it failed. ${STOPPED_SHARD}`,
     });
   }
 

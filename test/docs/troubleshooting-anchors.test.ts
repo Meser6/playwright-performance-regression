@@ -69,3 +69,125 @@ describe('13-AC-18 anchors of the codes', () => {
     for (const link of links) expect(anchors(DOC)).toContain(link[1]);
   });
 });
+
+/** The symptoms in their order, with their anchors and the codes they link (13-REQ-37). */
+const SYMPTOMS: readonly { anchor: string; codes: readonly string[] }[] = [
+  {
+    anchor: 'the-run-is-red-exit-code-2',
+    codes: ['THRESHOLDS_KEYS_ON_DEFAULTS', 'THRESHOLDS_MUTE_EXPIRED'],
+  },
+  {
+    anchor: 'the-run-ended-with-an-error-exit-code-3',
+    codes: [
+      'TESTS_FAILED_TOO_MANY',
+      'RUN_INCOMPLETE',
+      'EVAL_CONFIRMATION_INCOMPLETE',
+      'CONFIG_UNKNOWN_OPTION',
+      'SCHEMA_VERSION_TOO_NEW',
+    ],
+  },
+  {
+    anchor: 'confirmation-could-not-finish-exit-code-3',
+    codes: [
+      'EVAL_CONFIRMATION_INCOMPLETE',
+      'TESTS_FAILED_IN_CONFIRMATION',
+      'RUN_PASS_FAILED',
+      'RUN_PASS_INTERRUPTED',
+      'RUN_PASS_SPAWN_FAILED',
+    ],
+  },
+  { anchor: 'a-slowdown-was-not-confirmed', codes: ['EVAL_NOT_CONFIRMED'] },
+  { anchor: 'everything-got-slower', codes: ['EVAL_ENVIRONMENT_SLOW', 'EVAL_WORKERS_DIFFER'] },
+  { anchor: 'an-endpoint-detects-only-big-slowdowns', codes: ['THRESHOLDS_LOW_SENSITIVITY'] },
+  { anchor: 'the-run-takes-3-passes', codes: ['EVAL_CONFIRMATION_OFF'] },
+  { anchor: 'tests-fail-only-in-a-confirmation-pass', codes: ['TESTS_FAILED_IN_CONFIRMATION'] },
+  {
+    anchor: 'a-warning-about-thresholds-from-1x-after-upgrading',
+    codes: ['THRESHOLDS_METHOD_OUTDATED', 'SCHEMA_VERSION_TOO_NEW'],
+  },
+  {
+    anchor: 'all-endpoints-are-new-after-a-url-change',
+    codes: ['THRESHOLDS_KEYS_ON_DEFAULTS', 'THRESHOLDS_UNSEEN_ENTRIES'],
+  },
+  {
+    anchor: 'nothing-was-measured',
+    codes: ['EVAL_NO_SAMPLES', 'RUN_PROJECT_NO_REQUESTS', 'RUN_REPORTER_FLAG'],
+  },
+  { anchor: 'the-job-summary-or-summarymd-is-missing', codes: ['REPORT_SUMMARY_WRITE_FAILED'] },
+  {
+    anchor: 'a-mocked-or-never-ending-endpoint-is-measured',
+    codes: ['COLLECTOR_RESPONSES_MOCKED', 'COLLECTOR_LONG_POLLING', 'COLLECTOR_REQUESTS_PENDING'],
+  },
+];
+
+/** Text between a "## heading" and the next "## " heading. */
+function chapter(doc: string, heading: string): string {
+  const start = doc.indexOf(`\n## ${heading}\n`);
+  if (start < 0) return '';
+  const end = doc.indexOf('\n## ', start + 1);
+  return doc.slice(start, end < 0 ? undefined : end);
+}
+
+/** "### " sections of a text: slug of the heading → body. */
+function sections(text: string): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const part of text.split(/^### /mu).slice(1)) {
+    const [heading = '', ...body] = part.split('\n');
+    result.set(slug(heading), body.join('\n').trimStart());
+  }
+  return result;
+}
+
+describe('13-AC-22 symptoms before the codes', () => {
+  test('13-AC-22 the page has Symptoms before Codes and the 13 symptoms in their order', () => {
+    const symptoms = DOC.indexOf('\n## Symptoms\n');
+    expect(symptoms).toBeGreaterThan(0);
+    expect(DOC.indexOf('\n## Codes\n')).toBeGreaterThan(symptoms);
+    expect([...sections(chapter(DOC, 'Symptoms')).keys()]).toEqual(SYMPTOMS.map((s) => s.anchor));
+    // Codes stay under "## Codes", in alphabetical order.
+    const codes = [...chapter(DOC, 'Codes').matchAll(/^### ([A-Z][A-Z0-9_]+)\s*$/gmu)].map(
+      (m) => m[1] ?? '',
+    );
+    expect(codes).toHaveLength(anchors(DOC).length);
+    expect(codes).toEqual([...codes].sort());
+  });
+
+  test('13-AC-22 every symptom has its four parts and links the sections of its codes', () => {
+    const found = sections(chapter(DOC, 'Symptoms'));
+    for (const { anchor, codes } of SYMPTOMS) {
+      const body = found.get(anchor) ?? '';
+      for (const part of ['What you see', 'Why it happens', 'What to check', 'Codes']) {
+        expect(body, `${anchor}: ${part}`).toContain(`**${part}`);
+      }
+      const linked = [...body.matchAll(/\]\(#([a-z0-9_]+)\)/gu)].map((m) => m[1]);
+      for (const code of codes) {
+        expect(linked, `${anchor} → ${code}`).toContain(code.toLowerCase());
+        expect(anchors(DOC), code).toContain(code.toLowerCase());
+      }
+    }
+  });
+
+  test('13-AC-22 the symptoms of unconfirmed and environment slowdowns point to the decision trail', () => {
+    const found = sections(chapter(DOC, 'Symptoms'));
+    for (const anchor of ['a-slowdown-was-not-confirmed', 'everything-got-slower']) {
+      expect(found.get(anchor), anchor).toContain('How this was decided');
+      expect(found.get(anchor), anchor).toContain('performance-testing-101.md#decision-trail');
+    }
+  });
+
+  test('13-AC-22 the code sections of a symptom link back to it', () => {
+    const codes = sections(chapter(DOC, 'Codes'));
+    for (const { anchor, codes: listed } of SYMPTOMS) {
+      for (const code of listed) {
+        const symptom = /^Symptom: .*$/mu.exec(codes.get(code.toLowerCase()) ?? '')?.[0] ?? '';
+        expect(symptom, `${code} → ${anchor}`).toContain(`(#${anchor})`);
+      }
+    }
+    expect(codes.get('eval_confirmation_incomplete')).toMatch(
+      /^\*\*Error — the result is not trustworthy \(exit code 3\)\.\*\*/u,
+    );
+    expect(codes.get('report_summary_write_failed')).toMatch(
+      /^\*\*Warning — requires action\.\*\*/u,
+    );
+  });
+});

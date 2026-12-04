@@ -559,7 +559,7 @@
         },
         "kind": "api",
         "legacy": null,
-        "path": "pw-perf-thresholds.api.qa.json",
+        "path": "pw-perf-thresholds.qa.json",
         "status": "loaded",
         "unseenKeys": [
           "GET /api/legacy"
@@ -575,7 +575,8 @@
       {
         "code": "THRESHOLDS_MUTED",
         "count": 1,
-        "message": "1 key is muted."
+        "hint": "Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed.",
+        "message": "1 key is muted; its slowdowns do not fail the run."
       }
     ]
   },
@@ -1150,7 +1151,7 @@
         },
         "kind": "api",
         "legacy": null,
-        "path": "pw-perf-thresholds.api.qa.json",
+        "path": "pw-perf-thresholds.qa.json",
         "status": "loaded",
         "unseenKeys": [
           "GET /api/legacy"
@@ -1166,7 +1167,8 @@
       {
         "code": "THRESHOLDS_MUTED",
         "count": 1,
-        "message": "1 key is muted."
+        "hint": "Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed.",
+        "message": "1 key is muted; its slowdowns do not fail the run."
       }
     ]
   },

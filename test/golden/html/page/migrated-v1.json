@@ -532,7 +532,7 @@
           }
         },
         "kind": "api",
-        "path": "pw-perf-thresholds.api.qa.json",
+        "path": "pw-perf-thresholds.qa.json",
         "status": "loaded",
         "unseenKeys": [
           "GET /api/legacy"

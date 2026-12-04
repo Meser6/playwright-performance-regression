@@ -1,54 +1,82 @@
 // Key tables and key details (11, chapters 6.4–6.9, 8a): one row per key in the default order
 // (11-REQ-09) and its details block, a <details> under the row that the script shows in the key
-// dialog (11-REQ-37).
-import { describeKey, docsUrl } from '../core/describe/index.ts';
-import { overText } from '../core/format/violation.ts';
-import { COLD_WARN_RATIO, REQUEST_KEY_PREFIX } from '../core/types/index.ts';
-import type { Check, KeyEvaluation, RunReport } from '../core/types/index.ts';
+// dialog (11-REQ-37). What happened and why comes first, the numbers are in the collapsed
+// "Measurements"; the sentences are those of core/describe (11-REQ-65).
+import { docsUrl, glossaryUrl, limitOrigin } from '../core/describe/index.ts';
+import type { GlossaryTerm } from '../core/describe/index.ts';
+import type { TrailList } from '../core/describe/index.ts';
+import { COLD_WARN_RATIO } from '../core/types/index.ts';
+import type { Check, RunReport } from '../core/types/index.ts';
 import { percentileBar } from './bar.ts';
 import { histogramSvg, ttfbSplitSvg } from './charts.ts';
 import type { Mark } from './charts.ts';
 import {
   DASH,
   KIND_LABEL,
+  ROW_GROUP,
   aggregatesOf,
   compareText,
-  isBlocking,
   join,
   keyAnchor,
   keyLink,
-  rowGroup,
-  keyCheck,
+  mainMedian,
+  rowClass,
+  withCode,
 } from './context.ts';
-import type { Ctx, LinkKind } from './context.ts';
+import type { Ctx, LinkKind, RowClass } from './context.ts';
 import type { HtmlAggregate } from './data.ts';
 import { html } from './escape.ts';
 import type { HtmlValue, SafeHtml } from './escape.ts';
-import { formatDate, formatMs, formatPercent, formatRatio, plural, usageText } from './format.ts';
-import { hintText, ruleLabel } from './hints.ts';
+import { formatDate, formatMs, formatPercent, formatRatio, plural } from './format.ts';
 import { icon } from './icons.ts';
 import { endpointSource, keyView, stepDepth } from './keyview.ts';
 
 export { KEY_COLUMN_MAX } from './context.ts';
 
-/** Headroom from which the text and the meter turn orange (11-REQ-30, HINT_NEAR_LIMIT). */
-export const NEAR_LIMIT = 0.9;
-
 /** Error statuses when the config snapshot omits them: the schema default (03). */
 export const DEFAULT_ERROR_STATUSES = ['5xx', 'FAILED', 'PENDING'];
 
-const TIME_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
-  'median',
-  'maxMedian',
-  'percentile',
-  'p99',
-]);
+type TimeCheck = Extract<Check, { rule: 'median' | 'maxMedian' }>;
+const isTime = (c: Check): c is TimeCheck => c.rule === 'median' || c.rule === 'maxMedian';
+/** Rules on shares: the gate compares a confidence bound with the limit (09-REQ-09). */
+const isShare = (c: Check): boolean => c.rule === 'errors' || c.rule === 'nonSuccess';
 
 // ---------------------------------------------------------------------------------------------
-// Pills and tokens (11-REQ-41, 11-REQ-51): text and shape; colour only reinforces them
+// Status icons and tokens (11-REQ-41, 11-REQ-51, 11-REQ-54)
 
-export function pill(cls: string, text: HtmlValue): SafeHtml {
-  return html`<span class="pill${cls === '' ? '' : ` ${cls}`}">${text}</span>`;
+/** The status icon of a key, null for a passed or not checked one; the result is text next to it. */
+export function statusIcon(cls: RowClass): SafeHtml | null {
+  switch (cls) {
+    case 'blocking':
+      return icon('bad', 'bad');
+    case 'violation':
+      return icon('warn', 'warn');
+    case 'muted':
+      return icon('mute', 'dim');
+    case 'unconfirmed':
+      return icon('info', 'dim');
+    default:
+      return null;
+  }
+}
+
+/** A small monospace token: kind, source of a limit, "1.x rule" (11-REQ-51). */
+export function token(text: HtmlValue): SafeHtml {
+  return html`<span class="tok">${text}</span>`;
+}
+
+/** The token of a key compared with an approximate usual time (11-REQ-64). */
+function approximateToken(agg: HtmlAggregate): SafeHtml | null {
+  return agg.evaluation.baseline?.approximate === true
+    ? token('approximate baseline (from 1.x)')
+    : null;
+}
+
+/** "What is this?" next to the token of an approximate usual time (11-REQ-71). */
+function approximateLink(report: RunReport, agg: HtmlAggregate): SafeHtml | null {
+  const link =
+    agg.evaluation.baseline?.approximate === true ? whatIsThis(report, 'approximate') : null;
+  return link === null ? null : html`<span class="sub">${link}</span>`;
 }
 
 /** Link to the section of a code in docs/troubleshooting.md (09-REQ-61), on every entry. */
@@ -57,94 +85,31 @@ export function docsLink(code: string, report: RunReport): SafeHtml | null {
   return url === null ? null : html`<a href="${url}" rel="noopener noreferrer">Docs</a>`;
 }
 
-export function resultPill(evaluation: KeyEvaluation): SafeHtml {
-  if (evaluation.result === 'fail') {
-    return isBlocking(evaluation) ? pill('fb', 'fail · blocking') : pill('f', 'fail');
-  }
-  return evaluation.result === 'pass' ? pill('p', 'pass') : pill('ne', 'not evaluated');
+/**
+ * Link to the glossary of docs/performance-testing-101.md (11-REQ-71); without a release version
+ * the text stays without a link. A new tab keeps the state of a report opened from a file.
+ */
+export function glossaryLink(
+  report: RunReport,
+  term: GlossaryTerm | null,
+  text: HtmlValue,
+): SafeHtml | null {
+  const url = glossaryUrl(term, report.tool.version);
+  return url === null
+    ? null
+    : html`<a href="${url}" rel="noopener noreferrer" target="_blank">${text}</a>`;
 }
 
-export function mutedPill(muted: KeyEvaluation['muted']): SafeHtml | null {
+/** "What is this?" after a heading or a token (11-REQ-71). */
+function whatIsThis(report: RunReport, term: GlossaryTerm): SafeHtml | null {
+  return glossaryLink(report, term, 'What is this?');
+}
+
+/** "muted until 2026-12-31" or "mute expired" (11, chapter 6.4). */
+function muteText(agg: HtmlAggregate): string | null {
+  const muted = agg.evaluation.muted;
   if (muted === null) return null;
-  const until = muted.until.slice(0, 10);
-  return muted.expired
-    ? pill('w', 'mute expired')
-    : pill('', html`${icon('mute')}muted until ${until}`);
-}
-
-/** Source of the thresholds (`file`, `default`) as a small monospace token. */
-export function sourceToken(source: string): SafeHtml {
-  return html`<span class="src">${source}</span>`;
-}
-
-/** Kind of a key (`endpoint`, `step`) as a small token. */
-export function kindToken(kind: LinkKind): SafeHtml {
-  return html`<span class="kind">${KIND_LABEL[kind]}</span>`;
-}
-
-export function reasonText(reason: KeyEvaluation['reason']): string | null {
-  switch (reason) {
-    case 'too-few-samples':
-      return 'too few samples';
-    case 'no-rules':
-      return 'no applicable rules';
-    case 'thresholds-error':
-      return 'thresholds file invalid';
-    default:
-      return null;
-  }
-}
-
-/** Class of a headroom text: red over the limit, orange from 0.9 (11-REQ-30). */
-function usageClass(usage: number | null, failed: boolean): string {
-  if (failed || usage === null || usage > 1) return 'ov';
-  return usage >= NEAR_LIMIT ? 'nr' : '';
-}
-
-/** Rules on shares: the gate compares a confidence bound with the limit (09-REQ-09). */
-const SHARE_RULES: ReadonlySet<Check['rule']> = new Set<Check['rule']>([
-  'apdex',
-  'wilson',
-  'errors',
-  'nonSuccess',
-]);
-
-/**
- * The excess of a failed check as in the console column `over` (09-REQ-19, 11-REQ-30): `+111%`
- * or `+81 pp`; undefined for a passed check and for a time rule with limit 0 ("over (limit 0)").
- */
-export function overOf(
-  check: Pick<Check, 'rule' | 'actual' | 'limit' | 'passed' | 'usage'>,
-): string | undefined {
-  if (check.passed) return undefined;
-  if (!SHARE_RULES.has(check.rule) && check.usage === null) return undefined;
-  return overText(check);
-}
-
-/**
- * `<meter>` of a check's usage with its text (11-REQ-30). The meter is inside a <label> with the
- * text, which gives it its accessible name without an id per check.
- */
-export function usageMeter(
-  check: Pick<Check, 'usage' | 'rule' | 'actual' | 'limit' | 'passed'>,
-  long = false,
-): SafeHtml {
-  const usage = check.usage;
-  const failed = !check.passed;
-  const value = usage === null ? 1.25 : Math.min(usage, 1.25);
-  const cls = usageClass(usage, failed);
-  return html`<label class="hr"><meter max="1.25" low="0.9" high="1" optimum="0" value="${value}"></meter><b${cls === '' ? null : html` class="${cls}"`}>${usageText(usage, failed, long, overOf(check))}</b></label>`;
-}
-
-/**
- * A value of a check (11-REQ-19): a time for the time rules, a percentage for the error rate and
- * the non-success share (11-REQ-61), and a share with three decimals for Apdex and the slow share.
- */
-export function checkValue(check: Pick<Check, 'rule'>, value: number): string {
-  if (TIME_RULES.has(check.rule)) return formatMs(value);
-  return check.rule === 'errors' || check.rule === 'nonSuccess'
-    ? formatPercent(value)
-    : formatRatio(value);
+  return muted.expired ? 'mute expired' : `muted until ${muted.until.slice(0, 10)}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -152,63 +117,98 @@ export function checkValue(check: Pick<Check, 'rule'>, value: number): string {
 
 /** A section of the details block: a small heading with a muted note on the right. */
 function part(title: string, note: HtmlValue, ...content: HtmlValue[]): SafeHtml {
-  return html`<div class="ds"><h4>${title}${note === null ? null : html` <span class="sub">${note}</span>`}</h4>${content}</div>`;
+  return html`<div class="ds"><h3>${title}${note === null ? null : html` <span class="sub">${note}</span>`}</h3>${content}</div>`;
 }
 
-function checkPill(c: Check): SafeHtml {
-  if (c.passed) return pill('p', 'pass');
-  if ('hardLimitExceeded' in c && c.hardLimitExceeded) return pill('fb', 'hard limit');
-  return c.blocking ? pill('fb', 'blocking') : pill('f', 'fail');
+/** A small table of the details block; numbers are right-aligned by the style. */
+function smallTable(title: string, columns: readonly string[], rows: readonly SafeHtml[]) {
+  return html`<div class="ct" tabindex="0"><table class="ck"><caption>${title}</caption><thead><tr>${columns.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-/** Legend under the checks table: what Raw and Bound are (11, chapter 6.5). */
-function checksLegend(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml | null {
-  const checks = agg.evaluation.checks;
-  const lines: string[] = [];
-  if (checks.some((c) => SHARE_RULES.has(c.rule))) {
-    lines.push(
-      'Raw is measured in this run; time rules compare it with the limit. Share rules compare Bound, the 95% confidence bound (upper for Apdex, lower otherwise), so chance alone does not fail them.',
-    );
+/** The limit a time is compared with: the lower one when both time rules ran (chapter 6.4). */
+function timeLimit(agg: HtmlAggregate): TimeCheck | null {
+  const checks = agg.evaluation.checks.filter(isTime);
+  return checks.reduce<TimeCheck | null>(
+    (a, b) => (a !== null && a.limit <= b.limit ? a : b),
+    null,
+  );
+}
+
+/** Name of a pass (chapter 6.5): "main", "confirmation 1", in a run of planned passes "pass 2". */
+function passName(report: RunReport, pass: number): string {
+  if (report.evaluation.confirmation.mode === 'run-passes' || report.passes.planned > 1) {
+    return `pass ${String(pass)}`;
   }
-  return lines.length === 0 ? null : html`<p class="legend">${lines.join(' ')}</p>`;
+  return pass === 1 ? 'main' : `confirmation ${String(pass - 1)}`;
 }
 
-function checksTable(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
-  const ev = agg.evaluation;
-  if (ev.result === 'not-evaluated') {
-    const text = describeKey(kind, agg, ctx.report).notEvaluated ?? '';
-    return part('Checks', null, html`<p>${text.charAt(0).toUpperCase()}${text.slice(1)}.</p>`);
-  }
-  const ns = new Set(ev.checks.map((c) => c.n));
-  const commonN = ns.size === 1 ? [...ns][0] : undefined;
-  // Raw: the value measured in this run; Bound: the confidence bound of a share rule (09-REQ-09).
-  const bound = ev.checks.some((c) => SHARE_RULES.has(c.rule));
-  const row = (c: Check): SafeHtml => {
-    const share = SHARE_RULES.has(c.rule);
-    // The value the gate compared with the limit is red when the check failed.
-    const ov = c.passed ? null : html` class="ov"`;
-    const raw = share ? c.observed : c.actual;
-    return join(
-      html`<tr><th scope="row">${ruleLabel(c.rule, ctx.level)}</th>`,
-      // Numbers are right-aligned by the table style, without a class per cell.
-      commonN === undefined ? html`<td>${c.n}</td>` : null,
-      html`<td${share ? null : ov}>${raw === null ? null : checkValue(c, raw)}</td>`,
-      bound ? html`<td${share ? ov : null}>${share ? checkValue(c, c.actual) : null}</td>` : null,
-      html`<td>${checkValue(c, c.limit)}</td><td>`,
-      ctx.migrated ? DASH : usageMeter(c, true),
-      html`</td><td>${checkPill(c)}</td></tr>`,
-    );
+/** Factors of the kind in a pass as text: one per shard in a merged run. */
+function passFactor(report: RunReport, kind: LinkKind, pass: number): string {
+  const factors = report.evaluation.environment
+    .filter((e) => e.kind === kind && e.pass === pass && e.applied)
+    .map((e) => `×${e.factor.toFixed(2)}`);
+  return factors.length === 0 ? DASH : [...new Set(factors)].join(', ');
+}
+
+/** "Per pass" (chapter 6.5): samples, median and the other endpoints of every pass. */
+function perPassPart(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml | null {
+  if (agg.perPass.length === 0) return null;
+  const rows = agg.perPass.map((p) => ({ ...p, factor: passFactor(ctx.report, kind, p.pass) }));
+  const others = rows.some((r) => r.factor !== DASH && r.factor !== '×1.00');
+  return part(
+    'Per pass',
+    null,
+    smallTable(
+      'Per pass',
+      ['Pass', 'Samples', 'Median', ...(others ? [`Other ${KIND_LABEL[kind]}s`] : [])],
+      rows.map(
+        (r) =>
+          html`<tr><th scope="row">${passName(ctx.report, r.pass)}</th><td>${r.n}</td><td>${formatMs(r.median)}</td>${others ? html`<td>${r.factor}</td>` : null}</tr>`,
+      ),
+    ),
+  );
+}
+
+/** Rule in words (chapter 6.5); rules of 1.x keep their name and get a token. */
+function ruleName(c: Check, level: string): HtmlValue {
+  const names: Partial<Record<Check['rule'], string>> = {
+    median: 'median vs usual time',
+    maxMedian: 'median limit',
+    errors: 'error share',
+    nonSuccess: 'non-success share',
   };
+  const name = names[c.rule];
+  return name ?? html`${c.rule === 'percentile' ? level : c.rule} ${token('1.x rule')}`;
+}
+
+/** Limit or measured value of a check: a time, a percentage, or a ratio of a 1.x share rule. */
+function checkValue(c: Check, value: number): string {
+  if (isShare(c)) return formatPercent(value);
+  return c.rule === 'apdex' || c.rule === 'wilson' ? formatRatio(value) : formatMs(value);
+}
+
+function measured(c: Check): string {
+  if (!isShare(c) || c.observed === null) return checkValue(c, c.actual);
+  return `${checkValue(c, c.observed)} (lower bound ${checkValue(c, c.actual)})`;
+}
+
+function checksPart(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
+  const checks = agg.evaluation.checks;
+  if (checks.length === 0) return null;
   return part(
     'Checks',
-    commonN === undefined ? null : `n = ${String(commonN)} for every rule`,
-    html`<div class="ct" tabindex="0"><table class="ck"><caption>Checks</caption><thead><tr><th scope="col">Rule</th>`,
-    commonN === undefined ? html`<th scope="col" class="num">n</th>` : null,
-    html`<th scope="col" class="num">Raw</th>`,
-    bound ? html`<th scope="col" class="num">Bound</th>` : null,
-    html`<th scope="col" class="num">Limit</th><th scope="col">Limit used</th><th scope="col">Result</th></tr></thead>`,
-    html`<tbody>${ev.checks.map(row)}</tbody></table></div>`,
-    checksLegend(ctx, kind, agg),
+    null,
+    smallTable(
+      'Checks',
+      ['Rule', 'Measured', 'Limit', 'Result'],
+      checks.map(
+        (c) =>
+          html`<tr><th scope="row">${ruleName(c, ctx.level)}</th><td>${measured(c)}</td><td>${checkValue(c, c.limit)}</td><td>${c.passed ? 'pass' : c.blocking ? 'fail · fails the run' : 'fail'}</td></tr>`,
+      ),
+    ),
+    checks.some(isShare)
+      ? html`<p class="legend">Share rules compare the lower bound of the 95% confidence interval with the limit, so chance alone does not fail them.</p>`
+      : null,
   );
 }
 
@@ -240,52 +240,21 @@ export function notTimedNote(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): stri
 
 const NOT_TIMED_LABELS = 3;
 
-/**
- * The limit of a time rule when the rule was evaluated, null when it has no check (too few samples
- * for its minSamples, rule off or key not evaluated, 09-REQ-07): the page shows "not evaluated"
- * or "/ —" instead of a limit that decided nothing (11, chapters 6.4 and 6.5).
- */
-function evaluatedLimit(agg: HtmlAggregate, rule: Check['rule']): number | null {
-  // From 2.0.0 the percentiles have no limit; a migrated 1.x report keeps them as legacy checks.
-  return agg.evaluation.checks.find((c) => c.rule === rule)?.limit ?? null;
-}
-
-/** Limit of the time rule that ran: L_eff of the median rule, else the absolute maxMedian. */
-function timeLimit(agg: HtmlAggregate): number | null {
-  const checks = agg.evaluation.checks;
-  return (
-    checks.find((c) => c.rule === 'median')?.limit ??
-    checks.find((c) => c.rule === 'maxMedian')?.limit ??
-    null
-  );
-}
-
-/** p50, the evaluated percentile and p99 with their limits, and max (11-REQ-60). */
+/** Median of the main pass with its limit, the informational percentiles and max (11-REQ-60). */
 function statsGrid(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
   const stats = agg.stats;
   if (stats === null) {
     const note = notTimedNote(ctx, kind, agg);
     return html`<div class="ds"><p>No successful timed samples${note === null ? '' : `: ${note}`}.</p></div>`;
   }
-  const cell = (
-    label: string,
-    value: number | undefined,
-    limit: number | null | undefined,
-  ): SafeHtml => {
-    const over = value !== undefined && limit != null && value > limit;
-    const note =
-      limit === undefined
-        ? null
-        : limit === null
-          ? ' · not evaluated'
-          : ` · limit ${formatMs(limit)}`;
-    return html`<div${over ? html` class="ov"` : null}><dt>${label}${note}</dt><dd>${value === undefined ? DASH : msValue(value)}</dd></div>`;
-  };
+  const limit = timeLimit(agg);
+  const cell = (label: string, value: number | null | undefined): SafeHtml =>
+    html`<div><dt>${label}</dt><dd>${value == null ? DASH : msValue(value)}</dd></div>`;
   return html`<div class="ds"><dl class="stats">${[
-    cell('p50', stats.percentiles['p50'], undefined),
-    cell(ctx.level, stats.percentiles[ctx.level], evaluatedLimit(agg, 'percentile')),
-    cell('p99', stats.percentiles['p99'], evaluatedLimit(agg, 'p99')),
-    cell('max', stats.max, undefined),
+    cell(limit === null ? 'median' : `median · limit ${formatMs(limit.limit)}`, mainMedian(agg)),
+    cell(`${ctx.level} · for information`, stats.percentiles[ctx.level]),
+    ctx.level === 'p99' ? null : cell('p99 · for information', stats.percentiles['p99']),
+    cell('max', stats.max),
   ]}</dl></div>`;
 }
 
@@ -298,27 +267,30 @@ function distribution(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
     return bar === null ? null : part('Percentiles', null, bar);
   }
   const markers: Mark[] = [];
-  for (const name of ['p50', ctx.level, 'p99']) {
-    const value = stats.percentiles[name];
-    if (value !== undefined && !markers.some((m) => m.label === name)) {
-      markers.push({ label: name, value });
-    }
+  for (const label of new Set(['p50', ctx.level])) {
+    const value = stats.percentiles[label];
+    if (value !== undefined) markers.push({ label, value });
   }
+  const usual = agg.evaluation.baseline?.center;
   const limit = timeLimit(agg);
+  const n = agg.samples.retained;
   return part(
     'Distribution',
-    agg.samples.sampled
-      ? `${String(agg.samples.retained)} retained samples (uniform sample)`
-      : plural(agg.samples.retained, 'retained sample'),
+    `all passes · ${agg.samples.sampled ? `${String(n)} retained samples (uniform sample)` : plural(n, 'retained sample')}`,
     histogramSvg({
       edges: agg.histogram.edges,
       counts: agg.histogram.counts,
       markers,
-      limit: limit === null ? null : { label: 'limit', value: limit, limit: true },
-      retained: agg.samples.retained,
+      lines: [
+        ...(usual === undefined ? [] : [{ label: 'usual', value: usual, line: 'usual' as const }]),
+        ...(limit === null ? [] : [{ label: 'limit', value: limit.limit, line: 'limit' as const }]),
+      ],
+      retained: n,
       sampled: agg.samples.sampled,
     }),
-    html`<p class="legend"><span><i class="s-neu"></i>within limit</span><span><i class="s-bad"></i>above limit</span><span><i class="lg-lim"></i>median limit</span></p>`,
+    usual === undefined && limit === null
+      ? null
+      : html`<p class="legend">${usual === undefined ? null : html`<span><i class="lg-us"></i>usual time</span>`}${limit === null ? null : html`<span><i class="lg-lim"></i>limit of the median (main pass)</span>`}</p>`,
   );
 }
 
@@ -341,11 +313,11 @@ function ttfbSplit(agg: HtmlAggregate): SafeHtml | null {
     'Server wait vs rest',
     'p50 of each part',
     svg,
-    html`<p class="legend"><span><i class="s-acc"></i>Server wait (TTFB p50) ${formatMs(ttfb.p50)}</span><span><i class="s-trk"></i>Rest (p50 of duration − TTFB) ${formatMs(ttfb.otherP50)}</span></p>`,
+    html`<p class="legend"><span><i class="s-bar"></i>Server wait (TTFB p50) ${formatMs(ttfb.p50)}</span><span><i class="s-trk"></i>Rest (p50 of duration − TTFB) ${formatMs(ttfb.otherP50)}</span></p>`,
     // Only when the numbers differ (11-REQ-33).
     sum === p50
       ? null
-      : html`<p class="sub">Medians of each part: their sum (${sum}) can differ from p50 of the duration (${p50}).</p>`,
+      : html`<p class="legend">Medians of each part: their sum (${sum}) can differ from p50 of the duration (${p50}).</p>`,
   );
 }
 
@@ -353,33 +325,6 @@ function ttfbSplit(agg: HtmlAggregate): SafeHtml | null {
 export function isErrorStatus(label: string, statuses: readonly string[]): boolean {
   return statuses.some(
     (s) => s === label || (/^\dxx$/u.test(s) && /^\d{3}$/u.test(label) && s[0] === label[0]),
-  );
-}
-
-/** The header of a details block: full key, pills and counts (11-REQ-60). */
-function keyHeader(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate): SafeHtml {
-  const ev = agg.evaluation;
-  // An endpoint with its method badge and the origin label as a token (11-REQ-53).
-  const full =
-    kind === 'api' ? keyView(kind, key, Number.MAX_SAFE_INTEGER, false, ctx.report.origins) : key;
-  return html`<div class="kh"><p class="fkl"><code class="fk">${full}</code></p><p class="pills">${[
-    resultPill(ev),
-    kindToken(kind),
-    sourceToken(ev.thresholdSource),
-    mutedPill(ev.muted),
-  ]}<span class="sub">${plural(agg.count, 'sample')} · ${plural(agg.testCount, 'test')}</span></p></div>`;
-}
-
-/** What changed, the effect on the run and the usual time, as in the console (11-REQ-65). */
-function descriptionPart(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
-  const text = describeKey(kind, agg, ctx.report);
-  const usual =
-    text.usual === null ? '' : `${text.usual.charAt(0).toUpperCase()}${text.usual.slice(1)}.`;
-  return join(
-    text.description === ''
-      ? null
-      : html`<p><b>${text.description}</b> <span class="sub">${text.effect?.long ?? text.summary}</span></p>`,
-    usual === '' ? null : html`<p class="sub">${usual}</p>`,
   );
 }
 
@@ -392,13 +337,15 @@ function testRef(t: { project: string; file: string; line: number }): SafeHtml {
 function statusesPart(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate): SafeHtml {
   const request = kind === 'api' && endpointSource(key) === 'request';
   const errors = ctx.report.config.checks?.errors?.statuses ?? DEFAULT_ERROR_STATUSES;
+  // A step sample is an error by its outcome (08-REQ-30), a request sample by its status.
+  const isError = (label: string): boolean =>
+    kind === 'step' ? label !== 'ok' : isErrorStatus(label, errors);
   const labels = Object.keys(agg.statuses).sort();
   const facts: HtmlValue[] = [
     html`<span>From failed tests: ${agg.fromFailedTests}</span>`,
     agg.timeSources.node > 0 && !request
       ? html`<span>Time sources: browser ${agg.timeSources.browser}, node ${agg.timeSources.node}</span>`
       : null,
-    kind === 'step' ? html`<span>Defined at: <code>${locationText(agg)}</code></span>` : null,
     kind === 'step' && (agg.stepErrorsFromFailedTests ?? 0) > 0
       ? html`<span>Step errors in failed tests (not counted): ${agg.stepErrorsFromFailedTests ?? 0}</span>`
       : null,
@@ -406,21 +353,13 @@ function statusesPart(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate)
     kind === 'api' && !request
       ? html`<span>TTFB: ${agg.ttfb === null ? DASH : `p50 ${formatMs(agg.ttfb.p50)}, p95 ${formatMs(agg.ttfb.p95)}`}</span>`
       : null,
-    html`<span>Retained samples: ${
-      agg.samples.sampled
-        ? `${String(agg.samples.retained)} (uniform sample of ${String(agg.successCount)}; the histogram shows them)`
-        : `${String(agg.samples.retained)} (all successful)`
-    }</span>`,
   ];
   return part(
     'Statuses',
     null,
     labels.length === 0
       ? null
-      : html`<p class="stc">${labels.map(
-          (s) =>
-            html`<span${isErrorStatus(s, errors) ? html` class="e"` : null}><b>${s}</b> × ${agg.statuses[s] ?? 0}</span>`,
-        )}</p>`,
+      : html`<p class="stc">${labels.map((s) => token(html`${s} × ${agg.statuses[s] ?? 0}${isError(s) ? ' (error)' : ''}`))}</p>`,
     html`<p class="facts">${facts}</p>`,
   );
 }
@@ -439,18 +378,18 @@ function coldCalls(cold: NonNullable<HtmlAggregate['cold']>): string {
 function coldPart(agg: HtmlAggregate): SafeHtml | null {
   const cold = agg.cold;
   if (cold === null) return null;
-  const slow = cold.ratio !== null && cold.ratio >= COLD_WARN_RATIO;
+  const ratio = cold.ratio === null ? null : `×${cold.ratio.toFixed(1)}`;
   return part(
     'Cold vs warm',
     'first calls in each pass',
-    html`<p class="cw">${coldCalls(cold)}`,
+    html`<p>${coldCalls(cold)}`,
     cold.warmP50 === null
       ? null
       : // Only cold samples (a key called once per pass): their p50 (08-REQ-43).
         html` · ${!cold.excluded && cold.count === agg.successCount ? 'p50 of all samples' : 'warm p50'} ${formatMs(cold.warmP50)}`,
-    cold.ratio === null
+    ratio === null
       ? null
-      : html` · <b${slow ? html` class="wv"` : null}>×${cold.ratio.toFixed(1)}</b>`,
+      : html` · ${(cold.ratio ?? 0) >= COLD_WARN_RATIO ? html`<b>${ratio}</b>` : ratio}`,
     html`</p><p class="facts"><span>First cold sample: ${testRef(cold.test)}</span><span>${
       cold.excluded
         ? 'Cold samples are not evaluated.'
@@ -459,20 +398,21 @@ function coldPart(agg: HtmlAggregate): SafeHtml | null {
   );
 }
 
-/**
- * Unsuccessful responses (11-REQ-61): durations per status outside successStatuses; error
- * statuses (checks.errors.statuses) red, the others amber.
- */
+/** Unsuccessful responses (11-REQ-61): durations per status outside successStatuses. */
 function unsuccessfulPart(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
   if (agg.failedTimings.length === 0) return null;
   const errors = ctx.report.config.checks?.errors?.statuses ?? DEFAULT_ERROR_STATUSES;
   return part(
     'Unsuccessful responses',
     agg.nonSuccessCount === null ? null : plural(agg.nonSuccessCount, 'response'),
-    html`<div class="ct" tabindex="0"><table class="ck ft"><caption>Unsuccessful responses</caption><thead><tr><th scope="col">Status</th><th scope="col" class="num">Samples</th><th scope="col" class="num">p50</th><th scope="col" class="num">p95</th></tr></thead><tbody>${agg.failedTimings.map(
-      (f) =>
-        html`<tr><th scope="row" class="${isErrorStatus(String(f.status), errors) ? 'ev' : 'wv'}">${f.status}</th><td>${f.count}</td><td>${formatMs(f.p50)}</td><td>${formatMs(f.p95)}</td></tr>`,
-    )}</tbody></table></div>`,
+    smallTable(
+      'Unsuccessful responses',
+      ['Status', 'Samples', 'p50', 'p95'],
+      agg.failedTimings.map(
+        (f) =>
+          html`<tr><th scope="row">${f.status}${isErrorStatus(String(f.status), errors) ? ' (error)' : ''}</th><td>${f.count}</td><td>${formatMs(f.p50)}</td><td>${formatMs(f.p95)}</td></tr>`,
+      ),
+    ),
     html`<p class="legend">Not part of the time statistics; the nonSuccess and errors rules count them.</p>`,
   );
 }
@@ -482,107 +422,149 @@ function workloadPart(kind: LinkKind, agg: HtmlAggregate): SafeHtml | null {
   const w = agg.evaluation.workload;
   if (w === null) return null;
   const perPass = (side: typeof w.base): string => (side.count / side.passes).toFixed(1);
-  const row = (label: string, base: HtmlValue, now: HtmlValue, warn = false): SafeHtml =>
-    html`<tr${warn ? html` class="wv"` : null}><th scope="row">${label}</th><td>${base}</td><td>${now}</td></tr>`;
+  const row = (label: string, base: HtmlValue, now: HtmlValue, mark: HtmlValue = null): SafeHtml =>
+    html`<tr><th scope="row">${mark}${label}</th><td>${base}</td><td>${now}</td></tr>`;
   return part(
     'Compared with the thresholds run',
     w.perPassRatio === null ? null : `×${w.perPassRatio.toFixed(2)} samples per pass`,
-    html`<div class="ct" tabindex="0"><table class="ck ft"><caption>Compared with the thresholds run</caption><thead><tr><th scope="col"></th><th scope="col" class="num">Thresholds run</th><th scope="col" class="num">This run</th></tr></thead><tbody>${[
-      row('Samples', w.base.count, w.now.count),
-      row('Per pass', perPass(w.base), perPass(w.now), w.shifted),
-      row(
-        `Share of ${KIND_LABEL[kind]} traffic`,
-        formatPercent(w.base.share),
-        formatPercent(w.now.share),
-      ),
-      row(
-        'Passes · workers',
-        `${String(w.base.passes)} · ${String(w.base.workers)}`,
-        `${String(w.now.passes)} · ${String(w.now.workers)}`,
-      ),
-    ]}</tbody></table></div>`,
+    smallTable(
+      'Compared with the thresholds run',
+      ['', 'Thresholds run', 'This run'],
+      [
+        row('Samples', w.base.count, w.now.count),
+        row('Per pass', perPass(w.base), perPass(w.now), w.shifted ? icon('warn', 'warn') : null),
+        row(
+          `Share of ${KIND_LABEL[kind]} traffic`,
+          formatPercent(w.base.share),
+          formatPercent(w.now.share),
+        ),
+        row(
+          'Passes · workers',
+          `${String(w.base.passes)} · ${String(w.base.workers)}`,
+          `${String(w.now.passes)} · ${String(w.now.workers)}`,
+        ),
+      ],
+    ),
     w.shifted
-      ? html`<p class="legend">The key gets a different number of samples per pass than in the thresholds run, which changes its percentiles without a change of the application.</p>`
+      ? html`<p class="legend">A different workload changes the times without a change of the application.</p>`
       : null,
   );
 }
 
-/** Samples from which a GraphQL or tRPC look-alike key gets the keys.operations hint (18-REQ-13). */
-export const OPERATIONS_HINT_MIN_SAMPLES = 20;
+function slowestPart(agg: HtmlAggregate): SafeHtml | null {
+  if (agg.slowest.length === 0) return null;
+  return part(
+    'Slowest samples',
+    null,
+    html`<ol class="samples">${agg.slowest.map((s) =>
+      join(
+        html`<li><b>${formatMs(s.duration)}</b><span class="tt"><span>${s.test.title}</span>`,
+        html`<span class="sub">${testRef(s.test)} · rep ${s.test.repeatEachIndex} · ${formatDate(s.startedAt)}</span>`,
+        s.url === undefined ? null : html`<span class="url">${s.url}</span>`,
+        html`</span></li>`,
+      ),
+    )}</ol>`,
+  );
+}
 
-/**
- * The keys.operations hint (18-REQ-13): a POST key whose path ends with /graphql or has a trpc
- * segment, with enough samples, while keys.operations is empty. Null otherwise.
- */
-export function operationsHint(
-  ctx: Pick<Ctx, 'report'>,
+function topTestsPart(agg: HtmlAggregate): SafeHtml | null {
+  if (agg.topTests.length === 0) return null;
+  return part(
+    'Top tests',
+    'by samples',
+    html`<ul class="tl two">${agg.topTests.map(
+      (t) =>
+        html`<li><span class="tt"><span>${t.title}</span><span class="sub">${t.file}:${t.line}</span></span><span class="num">${plural(t.sampleCount, 'sample')}</span></li>`,
+    )}</ul>`,
+  );
+}
+
+/** "Measurements" (11-REQ-69): the numbers and charts, collapsed; open in print for slower keys. */
+function measurements(
+  ctx: Ctx,
   kind: LinkKind,
   key: string,
-  count: number,
-): string | null {
-  if (kind !== 'api' || count < OPERATIONS_HINT_MIN_SAMPLES) return null;
-  const operations = ctx.report.config.keys?.operations;
-  if (operations !== undefined && operations.length > 0) return null;
-  const plain = key.startsWith(REQUEST_KEY_PREFIX) ? key.slice(REQUEST_KEY_PREFIX.length) : key;
-  if (!plain.startsWith('POST ')) return null;
-  const slash = plain.indexOf('/');
-  if (slash < 0) return null;
-  const path = plain.slice(slash).split(/[?#]/u, 1)[0] ?? '';
-  const name = path.endsWith('/graphql')
-    ? 'GraphQL'
-    : path.split('/').includes('trpc')
-      ? 'tRPC'
-      : null;
-  if (name === null) return null;
-  return `This looks like ${name}: one key mixes all operations. Set keys.operations to get a key per operation (docs/configuration.md#operations).`;
+  agg: HtmlAggregate,
+  slower: boolean,
+): SafeHtml {
+  const retained = agg.samples.sampled
+    ? `${String(agg.samples.retained)} (uniform sample of ${String(agg.successCount)}; the histogram shows them)`
+    : `${String(agg.samples.retained)} (all successful)`;
+  return join(
+    html`<details class="more"${slower ? html` data-v=""` : null}><summary>Measurements: median, per-pass values, distribution, slowest samples${kind === 'api' ? ', server wait' : ''}</summary>`,
+    perPassPart(ctx, kind, agg),
+    statsGrid(ctx, kind, agg),
+    checksPart(ctx, agg),
+    distribution(ctx, agg),
+    coldPart(agg),
+    unsuccessfulPart(ctx, agg),
+    workloadPart(kind, agg),
+    kind === 'api' ? ttfbSplit(agg) : null,
+    statusesPart(ctx, kind, key, agg),
+    slowestPart(agg),
+    topTestsPart(agg),
+    html`<p class="facts">${kind === 'step' ? html`<span>Defined at: <code>${locationText(agg)}</code></span>` : null}<span>Retained samples: ${retained}</span></p></details>`,
+  );
+}
+
+/** The header of a details block: full key, tokens, result and counts (11-REQ-60). */
+function keyHeader(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate): SafeHtml {
+  // An endpoint with its method badge and the origin label as a token (11-REQ-53).
+  const full =
+    kind === 'api' ? keyView(kind, key, Number.MAX_SAFE_INTEGER, false, ctx.report.origins) : key;
+  const text = ctx.text[kind].get(key);
+  const long = text?.effect?.long;
+  return join(
+    html`<div class="kh"><p class="fkl"><code class="fk">${full}</code></p>`,
+    html`<p class="res">${statusIcon(rowClass(agg))}<b>${text?.summary}</b>${long === undefined || long === text?.summary ? null : html`<span>${long}</span>`}</p>`,
+    html`<p class="toks">${token(KIND_LABEL[kind])}${approximateToken(agg)}${approximateLink(ctx.report, agg)}<span class="sub">${plural(agg.count, 'sample')} · ${plural(agg.testCount, 'test')}</span></p></div>`,
+  );
+}
+
+/** One list of "How this was decided" (11-REQ-68): the lines of describeKey().trail. */
+function trailList(list: TrailList, blocking: boolean, captioned: boolean): SafeHtml {
+  const mark = icon(blocking ? 'bad' : 'warn', blocking ? 'bad' : 'warn');
+  const shard = list.shard === null ? '' : ` (shard ${String(list.shard)})`;
+  return join(
+    captioned || shard !== ''
+      ? html`<p class="sub">${list.caption.charAt(0).toUpperCase()}${list.caption.slice(1)}${shard}</p>`
+      : null,
+    html`<ol class="trail">${list.passes.map((p) => html`<li>${p.exceeded === true ? mark : null}<span>${p.text}</span></li>`)}<li><b>${list.result}</b></li></ol>`,
+  );
+}
+
+function sentence(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
 /** Content of the details block of a key (11-REQ-60). */
 export function keyDetails(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate): SafeHtml {
-  const hints = ctx.migrated ? [] : agg.hints;
-  const texts = hints.map((h) => hintText(h, ctx.level, agg.evaluation.muted, kind));
-  const operations = operationsHint(ctx, kind, key, agg.count);
-  if (operations !== null) texts.push(operations);
+  const text = ctx.text[kind].get(key);
+  if (text === undefined) return html``;
+  const cls = rowClass(agg);
+  const about = text.notEvaluated === null ? text.description : sentence(text.notEvaluated);
   return join(
     html`<div class="kd">`,
     keyHeader(ctx, kind, key, agg),
-    descriptionPart(ctx, kind, agg),
-    texts.length === 0
-      ? null
-      : html`<ul class="hints">${texts.map((t) => html`<li>${icon('bulb')}${t}</li>`)}</ul>`,
-    statsGrid(ctx, kind, agg),
-    // 1.1.0 (11-REQ-61): after the stats grid, before the histogram.
-    coldPart(agg),
-    unsuccessfulPart(ctx, agg),
-    workloadPart(kind, agg),
-    distribution(ctx, agg),
-    checksTable(ctx, kind, agg),
-    kind === 'api' ? ttfbSplit(agg) : null,
-    statusesPart(ctx, kind, key, agg),
-    agg.slowest.length === 0
+    about === '' ? null : html`<p class="about">${about}</p>`,
+    text.notes.map(
+      (n) => html`<p class="kn">${icon('info', 'dim')}<span>${withCode(n)}</span></p>`,
+    ),
+    text.trail.length === 0
       ? null
       : part(
-          'Slowest samples',
-          null,
-          html`<ol class="samples">${agg.slowest.map((s) =>
-            join(
-              html`<li><b>${formatMs(s.duration)}</b><span class="tt"><span>${s.test.title}</span>`,
-              html`<span class="sub">${testRef(s.test)} · rep ${s.test.repeatEachIndex} · ${formatDate(s.startedAt)}</span>`,
-              s.url === undefined ? null : html`<span class="url">${s.url}</span>`,
-              html`</span></li>`,
-            ),
-          )}</ol>`,
+          'How this was decided',
+          whatIsThis(ctx.report, 'decisionTrail'),
+          text.trail.map((t) => trailList(t, cls === 'blocking', text.trail.length > 1)),
         ),
-    agg.topTests.length === 0
+    text.usual === null
       ? null
       : part(
-          'Top tests',
-          'by samples',
-          html`<ul class="tl two">${agg.topTests.map(
-            (t) =>
-              html`<li><span class="tt"><span>${t.title}</span><span class="sub">${t.file}:${t.line}</span></span><span class="num">${plural(t.sampleCount, 'sample')}</span></li>`,
-          )}</ul>`,
+          'Usual time',
+          whatIsThis(ctx.report, 'usualTime'),
+          html`<p>${sentence(text.usual)}</p>`,
         ),
+    measurements(ctx, kind, key, agg, ROW_GROUP[cls] <= 2),
     html`</div>`,
   );
 }
@@ -590,41 +572,18 @@ export function keyDetails(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggre
 // ---------------------------------------------------------------------------------------------
 // Key table (11, chapter 6.4, 11-REQ-54)
 
-/** Status class of a row (11-REQ-54). */
-export function rowClass(evaluation: KeyEvaluation): string {
-  const group = rowGroup(evaluation);
-  if (group === 0) return 'blocking';
-  if (group === 1) {
-    return evaluation.muted !== null && !evaluation.muted.expired ? 'muted' : 'violation';
-  }
-  return group === 2 ? 'pass' : 'not-evaluated';
-}
-
 /** A time of a key table: whole ms without a unit (11-REQ-19, 11-D-25). */
-function timeCell(value: number | undefined): SafeHtml {
-  return value === undefined
+function timeCell(value: number | null | undefined, prefix = ''): SafeHtml {
+  return value == null
     ? html`<td class="num z">${DASH}</td>`
-    : html`<td class="num">${Math.round(value)}</td>`;
+    : html`<td class="num">${prefix}${Math.round(value)}</td>`;
 }
 
-/**
- * Percentile with its limit, `1240 / 900`; red and bold over the limit; `/ —` when the rule was
- * not evaluated (11, chapter 6.4).
- */
-function limitCell(value: number | undefined, limit: number | null): SafeHtml {
-  if (value === undefined) return html`<td class="num z">${DASH}</td>`;
-  const over = limit !== null && value > limit;
-  return html`<td class="num${over ? ' ov' : ''}">${Math.round(value)}<span class="lim"> / ${limit === null ? DASH : Math.round(limit)}</span></td>`;
-}
-
-/**
- * Limit used cell: the check of the violation card for a failed key (blocking, hard limit first),
- * else the key's largest usage (11-REQ-30); — without checks or in a v1 report.
- */
-function headroomCell(ctx: Ctx, agg: HtmlAggregate): SafeHtml {
-  const top = ctx.migrated ? undefined : keyCheck(agg.evaluation.checks);
-  if (top === undefined) return html`<td class="z">${DASH}</td>`;
-  return html`<td>${usageMeter(top)}</td>`;
+/** The limit of the time check with the source of an absolute one (chapter 6.4). */
+function limitCell(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
+  const check = timeLimit(agg);
+  if (check === null) return timeCell(null);
+  return html`<td class="num">${check.rule === 'maxMedian' ? html`${token(limitOrigin(kind, agg, ctx.report))} ` : null}${Math.round(check.limit)}</td>`;
 }
 
 /** Samples cell with the statuses of a key without timed samples (F2 decision 6). */
@@ -639,36 +598,33 @@ function keyRow(
   key: string,
   agg: HtmlAggregate,
   columns: number,
-  ttfb: boolean,
 ): SafeHtml {
   const ev = agg.evaluation;
   const s = agg.stats;
   const id = keyAnchor(ctx, kind, key) ?? '';
-  const group = rowGroup(ev);
-  const reason = reasonText(ev.reason);
+  const cls = rowClass(agg);
+  const group = ROW_GROUP[cls];
+  const text = ctx.text[kind].get(key);
   const muted = ev.muted !== null && !ev.muted.expired;
+  const why = [
+    // 11-REQ-10: why a key was not checked.
+    text?.notEvaluated?.replace(/^not checked: /u, '') ?? null,
+    muteText(agg),
+  ].filter((t) => t !== null);
   return join(
-    html`<tbody data-g="${group}" data-s="${ev.thresholdSource}"${muted ? html` data-m=""` : null}><tr class="${rowClass(ev)}">`,
-    html`<th scope="row" class="k">${kind === 'step' ? stepDepth(key) : null}${keyLink(ctx, kind, key)}</th>`,
+    html`<tbody data-g="${group}" data-s="${ev.thresholdSource}"${muted ? html` data-m=""` : null}><tr class="${cls}">`,
+    html`<th scope="row" class="k"><span class="st">${statusIcon(cls)}</span>${kind === 'step' ? stepDepth(key) : null}${keyLink(ctx, kind, key)}</th>`,
     kind === 'api' ? html`<td class="es">${endpointSource(key)}</td>` : null,
-    html`<td class="r">${resultPill(ev)}${sourceToken(ev.thresholdSource)}${mutedPill(ev.muted)}`,
-    reason === null ? null : html`<small class="why">${reason}</small>`,
-    html`</td>`,
-    headroomCell(ctx, agg),
+    html`<td class="r">${text?.summary}${why.map((t) => html`<small class="why">${t}</small>`)}${approximateToken(agg)}</td>`,
+    timeCell(s === null ? null : mainMedian(agg)),
+    timeCell(ev.baseline?.center, ev.baseline?.approximate === true ? '≈' : ''),
+    limitCell(ctx, kind, agg),
     samplesCell(ctx, kind, agg),
-    agg.errorCount === 0
-      ? html`<td class="num"></td>`
-      : html`<td class="num e">${agg.errorCount}</td>`,
-    timeCell(s?.percentiles['p50']),
-    s === null
-      ? timeCell(undefined)
-      : limitCell(s.percentiles[ctx.level], evaluatedLimit(agg, 'percentile')),
-    s === null ? timeCell(undefined) : limitCell(s.percentiles['p99'], evaluatedLimit(agg, 'p99')),
-    timeCell(s?.max),
-    ttfb ? timeCell(agg.ttfb?.p50) : null,
+    html`<td class="num">${agg.errorCount === 0 ? null : agg.errorCount}</td>`,
+    timeCell(s?.percentiles[ctx.level]),
+    html`<td class="num">${agg.testCount}</td>`,
     kind === 'step' ? html`<td class="loc">${locationText(agg)}</td>` : null,
-    html`<td class="num">${agg.testCount}</td></tr>`,
-    html`<tr class="drow"><td colspan="${columns}"><details id="${id}"${group <= 1 ? html` data-v=""` : null}>`,
+    html`</tr><tr class="drow"><td colspan="${columns}"><details id="${id}"${group <= 2 ? html` data-v=""` : null}>`,
     html`<summary>Details</summary>`,
     keyDetails(ctx, kind, key, agg),
     html`</details></td></tr></tbody>`,
@@ -690,10 +646,11 @@ function keyFilters(kind: LinkKind, total: number): SafeHtml {
     html`<div class="toolbar js-only" hidden>`,
     searchBox('Search keys', kind === 'step' ? 'Filter steps…' : 'Filter endpoints…'),
     html`<div class="fg" role="group" aria-label="Result"><span aria-hidden="true">Result</span>${[
-      chip('g', '0', 'blocking'),
-      chip('g', '1', 'violation'),
-      chip('g', '2', 'pass'),
-      chip('g', '3', 'not evaluated'),
+      chip('g', '0', 'Fails the run'),
+      chip('g', '1', 'Slower, does not fail'),
+      chip('g', '2', 'Not confirmed'),
+      chip('g', '3', 'Passed'),
+      chip('g', '4', 'Not checked'),
     ]}</div>`,
     html`<div class="fg" role="group" aria-label="Thresholds"><span aria-hidden="true">Thresholds</span>${[chip('s', 'file', 'file'), chip('s', 'default', 'default')]}</div>`,
     html`<div class="fg" role="group" aria-label="Muted">${chip('m', '', html`${icon('mute')}muted`)}</div>`,
@@ -707,69 +664,54 @@ export function noMatch(text: string): SafeHtml {
   return html`<div class="empty sm" data-none hidden>${icon('search')}<p>${text}</p><button type="button" class="btn sm" data-reset>Reset</button></div>`;
 }
 
+/** Empty state of a run or a tab (11-REQ-58). */
+export function emptyState(title: string, text: HtmlValue, docsUrl: string | null): SafeHtml {
+  return html`<div class="empty"><span class="ei">${icon('inbox')}</span><h3>${title}</h3><p>${text}</p>${docsUrl === null ? null : html`<a class="btn sm" href="${docsUrl}" rel="noopener noreferrer">Read the setup guide</a>`}</div>`;
+}
+
+const NUMERIC = new Set(['median', 'usual', 'limit', 'samples', 'errors', 'percentile', 'tests']);
+
 /** The key table of one kind (11, chapter 6.4). */
 export function keyTable(ctx: Ctx, kind: LinkKind, title: string): SafeHtml {
   const aggregates = aggregatesOf(ctx.data, kind);
   const keys = ctx.order[kind];
-  // No TTFB column when no key has TTFB, e.g. only request calls (F2 decision 27).
-  const ttfb = kind === 'api' && keys.some((key) => aggregates[key]?.ttfb != null);
   const cols: [column: string, label: string][] = [
     ['key', 'Key'],
     // Browser traffic or APIRequestContext calls (15-REQ-15).
     ...(kind === 'api' ? [['source', 'Source'] as [string, string]] : []),
     ['result', 'Result'],
-    ['headroom', 'Limit used'],
+    ['median', 'Median'],
+    ['usual', 'Usual'],
+    ['limit', 'Limit'],
     ['samples', 'Samples'],
     ['errors', 'Errors'],
-    ['p50', 'p50'],
-    ['percentile', `${ctx.level} / limit`],
-    ['p99', 'p99 / limit'],
-    ['max', 'Max'],
-    ...(ttfb ? [['ttfb', 'TTFB p50'] as [string, string]] : []),
-    ...(kind === 'step' ? [['defined', 'Defined at'] as [string, string]] : []),
+    ['percentile', ctx.level],
     ['tests', 'Tests'],
+    ...(kind === 'step' ? [['defined', 'Defined at'] as [string, string]] : []),
   ];
-  const numeric = new Set([
-    'samples',
-    'errors',
-    'p50',
-    'percentile',
-    'p99',
-    'max',
-    'ttfb',
-    'tests',
-  ]);
-  // `/ —`: a rule without a check, e.g. fewer samples than its minSamples (09-REQ-07).
-  const notEvaluated = keys.some((key) => {
-    const agg = aggregates[key];
-    if (agg?.stats == null) return false;
-    const rules = new Set(agg.evaluation.checks.map((c) => c.rule));
-    return !rules.has('percentile') || !rules.has('p99');
-  });
   const notes = [
     'All times in ms',
-    'the tick on each limit used bar marks the limit',
-    `${ctx.level} is the evaluated percentile`,
-    notEvaluated ? '/ — : rule not evaluated (too few samples or rule off)' : null,
-    kind === 'step' ? 'step keys are title paths joined with ›' : null,
-  ].filter((n) => n !== null);
+    'Median: main pass',
+    `${ctx.level} is for information only`,
+    ...(kind === 'step' ? ['Step keys are title paths joined with ›'] : []),
+  ];
   return join(
     html`<div class="card" data-for="table-${kind}">`,
     keyFilters(kind, keys.length),
     html`<div class="scroll" tabindex="0" role="region" aria-label="${title} table"><table class="keys" id="table-${kind}" data-kind="${kind}" data-level="${ctx.level}">`,
-    html`<caption>${title}: ${plural(keys.length, 'key')}, violations first</caption>`,
+    html`<caption>${title}: ${plural(keys.length, 'key')}, those that need attention first</caption>`,
     html`<thead><tr>${cols.map(([column, label]) =>
       // The location is text, not a number to sort by (11-REQ-47).
       column === 'defined'
         ? html`<th scope="col">${label}</th>`
-        : html`<th scope="col" data-sort="${column}"${numeric.has(column) ? html` class="num"` : null}><button type="button">${label}</button></th>`,
+        : html`<th scope="col" data-sort="${column}"${NUMERIC.has(column) ? html` class="num"` : null}><button type="button">${label}</button></th>`,
     )}</tr></thead>`,
-    keys.map((key) => keyRow(ctx, kind, key, aggregates[key] as HtmlAggregate, cols.length, ttfb)),
+    keys.map((key) => keyRow(ctx, kind, key, aggregates[key] as HtmlAggregate, cols.length)),
     html`</table></div>`,
     noMatch('No keys match the filters'),
-    html`<p class="tfoot">${notes.join(' · ')}</p></div>`,
+    html`<p class="tfoot">${notes.join('. ')}.</p></div>`,
   );
 }
 
-/** Keys of a ranking or list shortened to this many code points (narrow columns). */
+/** Keys of a ranking shortened to this many code points (narrow columns). */
 export const LIST_KEY_MAX = 56;

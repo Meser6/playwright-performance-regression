@@ -17,7 +17,7 @@
       "api": {
         "status": "loaded",
         "kind": "api",
-        "path": "pw-perf-thresholds.api.qa.json",
+        "path": "pw-perf-thresholds.qa.json",
         "file": {
           "schemaVersion": 4,
           "kind": "api",
@@ -98,7 +98,7 @@
       },
       {
         "code": "THRESHOLDS_MANUAL_FILE",
-        "message": "pw-perf-thresholds.api.qa.json was written by hand (generated: null); its entries with a usual time that are not locked are recomputed."
+        "message": "pw-perf-thresholds.qa.json was written by hand (generated: null); its entries with a usual time that are not locked are recomputed."
       }
     ]
   }

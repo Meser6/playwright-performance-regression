@@ -139,35 +139,35 @@ teardown projects are never measured. Good candidates load the main
 pages and call the endpoints you care about; tests that mostly wait for timers or animations add
 time without useful samples.
 
-The number of samples per endpoint decides which checks run. For each endpoint key:
+What counts is how often each endpoint key is called in one pass:
 
 ```text
-samples = calls per test × tests that call it × repetitions
+calls per pass = calls per test × tests that call it
 ```
 
-| Check             | Minimum successful samples (default)               |
-| ----------------- | -------------------------------------------------- |
-| median            | 5                                                  |
-| error rate        | 5                                                  |
-| non-success share | 5 (all samples; an entry with `maxNonSuccessRate`) |
-| percentile (p95)  | 20                                                 |
-| apdex, slow share | 20 (and an entry with `t` in the thresholds file)  |
-| p99               | 100                                                |
+| Calls per pass | What it means                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1–2            | a rare key: a wide usual range, only big slowdowns are detected (from about ×2.4–×3)                       |
+| 3 or more      | a frequent key: a narrow usual range, smaller slowdowns are detected                                       |
+| 5 or more      | also needed for the error and failing-response checks, which judge the main pass of a measurement run only |
 
-Example: an endpoint called once by 5 tests has 5 samples in a measurement run (1 pass), so the
-median and error-rate checks run and the p95 check is skipped; called by 20 tests it reaches 20
-samples and p95 is checked too. A key below a check's minimum is reported as "median
-only" or "not evaluated" instead of failing; see [FAQ](faq.md#why-do-most-keys-have-too-few-samples-or-are-evaluated-by-median-only).
+The time of every key is checked from its first sample: a slowdown fails the run only when it
+repeats in 3 of 3 passes, so a rare key is not failed by one slow call. To make an important endpoint
+more sensitive, measure more tests that call it. The HTML report shows "detects a slowdown of ×… or
+more" for each key; see
+[Why some endpoints detect only big slowdowns](performance-testing-101.md#why-some-endpoints-detect-only-big-slowdowns)
+and [FAQ](faq.md#why-does-this-endpoint-detect-only-big-slowdowns).
 Since 1.1.0 the first sample of each key in each pass is cold (`measure.coldSamples: 1`): the
 cold samples are left out of the evaluated statistics when at least 5 warm samples remain, so a key
-called once per pass keeps all its samples, and a key called twice per pass is evaluated on the
-second calls ([Cold samples](thresholds.md#5-cold-samples-the-first-call-is-set-apart)).
+called up to 5 times per pass keeps all its samples
+([Cold samples](thresholds.md#5-cold-samples-the-first-call-is-set-apart)).
 
 Rough run time: `passes × (measured tests × average test time / workers + setup)`: the setup
-projects and the steps of your test script run once per pass. With 20 tests of 6 s on one worker a
-measurement run takes about 2 minutes, up to about 6 with both confirmation passes. A thresholds
-run uses 5 passes by default (`run.passes.thresholds`), so it takes about 10 minutes. The start
-banner of every run shows an estimate.
+projects and the steps of your test script run once per pass. Both runs use your usual workers; a
+measurement run uses the number of workers of the thresholds run. With 20 tests of 6 s on 2
+workers a measurement run (1 pass) takes about 1 minute, up to about 3 with both confirmation
+passes. A thresholds run uses 5 passes by default (`run.passes.thresholds`), so it takes about 5
+minutes. The start banner of every run shows an estimate.
 
 ## Start without blocking builds
 
@@ -215,7 +215,9 @@ measured project.
 At the end of each test the collector waits up to `measure.pendingTimeoutMs` (2 s by default) for
 requests still in flight. A long poll or a streamed response that never ends uses that whole wait
 in every test and is then recorded as `PENDING`, which counts as an error by default, and the run
-warns with `COLLECTOR_REQUESTS_PENDING`. The default `measure.exclude` already skips the HTTP
+warns with `COLLECTOR_REQUESTS_PENDING`. An endpoint pending in at least half of its calls gets
+[`COLLECTOR_LONG_POLLING`](troubleshooting.md#collector_long_polling) in `PW_PERF_MODE=check`, test
+and thresholds runs. The default `measure.exclude` already skips the HTTP
 transports of socket.io, SockJS, SignalR and Blazor Server. Exclude your own such endpoints:
 
 ```ts
@@ -244,9 +246,14 @@ default) the run ends with `TESTS_FAILED_TOO_MANY` because the numbers cannot be
 
 ## Mocked routes
 
-Requests answered by `page.route()` with `route.fulfill()` never reach your backend, but the
-browser still reports them, so they appear as endpoint keys with near-zero times. Exclude their
-URLs with `measure.exclude`, or keep tests that rely on mocks out of the measured subset.
+Requests answered by `page.route()` with `route.fulfill()`, `routeFromHAR` or `route.fetch()`
+followed by `route.fulfill()` never reach your backend (or not only it), but the browser still
+reports them, so they appear as endpoint keys with near-zero times; a HAR replay in one test mixes
+with real calls of the same endpoint in other tests. `PW_PERF_MODE=check`, test and thresholds
+runs name such endpoints with
+[`COLLECTOR_RESPONSES_MOCKED`](troubleshooting.md#collector_responses_mocked) (Chromium and
+WebKit). Exclude their URLs with `measure.exclude`, or keep tests that rely on mocks out of the
+measured subset.
 
 ## Monorepos
 

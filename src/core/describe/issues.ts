@@ -10,7 +10,8 @@ export type IssueGroup = 'action' | 'info';
 
 const words = (text: string): string[] => text.split(/\s+/u).filter((w) => w !== '');
 const ACTION = `
-ATTACHMENT_DUPLICATE COLLECTOR_OPERATION_UNKNOWN COLLECTOR_REQUEST_CONTEXT_NOT_TRACKED
+ATTACHMENT_DUPLICATE COLLECTOR_LONG_POLLING COLLECTOR_OPERATION_UNKNOWN
+COLLECTOR_REQUEST_CONTEXT_NOT_TRACKED COLLECTOR_RESPONSES_MOCKED
 CONFIG_BASEURL_EMPTY CONFIG_CHANGED_IN_PROCESS CONFIG_DUPLICATE_ORIGIN_LABEL
 CONFIG_FILE_NOT_PASSED CONFIG_RESOURCE_TYPE_LONG_LIVED EVAL_NO_SAMPLES
 MERGE_SHARDS_DIFFERENT_COMMIT NORMALIZE_HIGH_CARDINALITY NORMALIZE_KEY_BUILDER_INVALID
@@ -137,7 +138,8 @@ export function groupedWarnings(report: GroupContext): Record<IssueGroup, IssueE
   return result;
 }
 
-const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+/** A release version: the tag `v<version>` of the docs links exists only for these. */
+export const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
 /**
  * `<repository>/blob/v<version>/docs/troubleshooting.md#<code in lower case>` (09-REQ-61); null for

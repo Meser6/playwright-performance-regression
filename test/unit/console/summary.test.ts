@@ -203,13 +203,34 @@ describe('console summary golden files', () => {
       'Muted: POST /api/reports/export until 2026-12-31 — "Depends on report service',
       'New endpoints (',
       '│ what changed ',
-      '  slowest: GET /api/orders/:id — 1240 ms in "orders › open order" (tests/orders.spec.ts:42)',
+      '  slowest: GET /api/orders/:id — 1240 ms in "orders › open order" (tests/orders.spec.ts:42)\nGlossary: ',
       '❌  FAILED  1 endpoint too slow, 1 endpoint with failing responses │',
       'Report: /home/ci/app/reports/pw-perf/report.html',
     ];
     const at = order.map((part) => text.indexOf(part));
     expect(at).not.toContain(-1);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  test('09-AC-73 the Glossary line under the slowest lines, only when something was slower', () => {
+    const glossary =
+      'Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary';
+    const failed = formatSummary(report('failed-run'), WIDE);
+    expect(failed).toContain(`(tests/orders.spec.ts:42)\n${glossary}\n`);
+    // 09-AC-67: not wrapped at width 60 either.
+    expect(formatSummary(report('failed-run'), { width: 60, color: false })).toContain(
+      `\n${glossary}\n`,
+    );
+    // Without the table of keys over their limit: under the summary lines.
+    const unconfirmed = formatSummary(report('unconfirmed-only'), WIDE);
+    expect(unconfirmed).toMatch(/\nEnvironment: [^\n]+\nGlossary: \S+#glossary\n\n/u);
+    for (const name of ['passed', 'thresholds-mode']) {
+      expect(formatSummary(report(name), WIDE), name).not.toContain('Glossary:');
+    }
+    // A report of a version that is not semver has no link.
+    const dev = report('failed-run');
+    dev.tool.version = 'dev';
+    expect(formatSummary(dev, WIDE)).not.toContain('Glossary:');
   });
 
   test('09-AC-63 no statistics vocabulary in any golden console text', () => {
@@ -266,7 +287,7 @@ describe('console summary golden files', () => {
   test('09-AC-41 a shifted key says how often it was called per pass (golden workload-shift)', () => {
     const text = formatSummary(report('workload-shift'), ONE_LINE);
     const row = rows(text, 'what changed').find((r) => r.includes('/api/search')) ?? '';
-    expect(row).toMatch(/; called 2 times per pass instead of 4\|/u);
+    expect(row).toMatch(/; called 1 time per pass instead of 4\|/u);
     expect(text).not.toContain('Workload:');
     expect(text).not.toMatch(/│ +\d+\/\d+ │/u);
   });

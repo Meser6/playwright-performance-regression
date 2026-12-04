@@ -226,8 +226,8 @@
       "version": "1.57.0"
     },
     "passes": {
-      "planned": 5,
-      "completed": 5,
+      "planned": 1,
+      "completed": 3,
       "failed": []
     },
     "shards": null,
@@ -246,7 +246,7 @@
     },
     "tests": {
       "status": "passed",
-      "expected": 10,
+      "expected": 2,
       "unexpected": 0,
       "flaky": 0,
       "skipped": 0
@@ -299,14 +299,14 @@
             "keys": 1,
             "exceeded": 1,
             "tests": {
-              "expected": 1,
+              "expected": 2,
               "unexpected": 0,
               "flaky": 0,
               "skipped": 0
             },
             "failedOnlyHere": 0,
-            "startedAt": "2026-11-18T10:05:00.000Z",
-            "finishedAt": "2026-11-18T10:10:00.000Z"
+            "startedAt": "2026-11-26T10:01:00.000Z",
+            "finishedAt": "2026-11-26T10:01:30.000Z"
           },
           {
             "pass": 3,
@@ -316,14 +316,14 @@
             "keys": 1,
             "exceeded": 1,
             "tests": {
-              "expected": 1,
+              "expected": 2,
               "unexpected": 0,
               "flaky": 0,
               "skipped": 0
             },
             "failedOnlyHere": 0,
-            "startedAt": "2026-11-18T10:05:00.000Z",
-            "finishedAt": "2026-11-18T10:10:00.000Z"
+            "startedAt": "2026-11-26T10:02:00.000Z",
+            "finishedAt": "2026-11-26T10:02:30.000Z"
           }
         ],
         "exceededInMainPass": 1,
@@ -417,71 +417,49 @@
       {
         "origin": "https://app.example",
         "label": "",
-        "requestCount": 25
+        "requestCount": 5
       }
     ],
     "endpoints": {
       "GET /api/trpc#a.get+b.list": {
-        "count": 5,
-        "successCount": 5,
+        "count": 1,
+        "successCount": 1,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 5
+          "200": 1
         },
         "timeSources": {
-          "browser": 5,
+          "browser": 1,
           "node": 0
         },
         "stats": {
-          "min": 55,
-          "avg": 60.2,
-          "max": 65,
+          "min": 62,
+          "avg": 62,
+          "max": 62,
           "percentiles": {
-            "p50": 61,
-            "p90": 63.8,
-            "p95": 64.4,
-            "p99": 64.9
+            "p50": 62,
+            "p90": 62,
+            "p95": 62,
+            "p99": 62
           }
         },
         "ttfb": {
-          "p50": 36.6,
-          "p95": 38.6,
-          "otherP50": 24.4
+          "p50": 37.2,
+          "p95": 37.2,
+          "otherP50": 24.8
         },
         "slowest": [
           {
-            "duration": 65,
-            "startedAt": "2026-11-26T10:03:02.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 3
-            }
-          },
-          {
             "duration": 62,
-            "startedAt": "2026-11-26T10:01:02.000Z",
+            "startedAt": "2026-11-26T10:00:02.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
-              "repeatEachIndex": 1
-            }
-          },
-          {
-            "duration": 61,
-            "startedAt": "2026-11-26T10:04:02.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 4
+              "repeatEachIndex": 0
             }
           }
         ],
@@ -491,50 +469,34 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 5
+            "sampleCount": 1
           }
         ],
         "samples": {
           "durations": [
-            55,
-            58,
-            61,
-            62,
-            65
+            62
           ],
           "sampled": false
         },
         "histogram": {
           "edges": [
-            53.6,
-            56.23,
-            59,
             61.9,
-            64.94,
-            68.13
+            64.94
           ],
           "counts": [
-            1,
-            1,
-            1,
-            1,
             1
           ]
         },
         "cold": {
-          "count": 5,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            55,
-            62,
-            58,
-            65,
-            61
+            62
           ],
-          "max": 65,
-          "warmP50": 61,
-          "ratio": 1.07,
+          "max": 62,
+          "warmP50": 62,
+          "ratio": 1,
           "test": {
             "title": "tickets › opens the list",
             "project": "chromium",
@@ -549,27 +511,17 @@
           {
             "pass": 1,
             "n": 1,
-            "median": 55
+            "median": 62
           },
           {
             "pass": 2,
             "n": 1,
-            "median": 62
+            "median": 58
           },
           {
             "pass": 3,
             "n": 1,
-            "median": 58
-          },
-          {
-            "pass": 4,
-            "n": 1,
             "median": 65
-          },
-          {
-            "pass": 5,
-            "n": 1,
-            "median": 61
           }
         ],
         "evaluation": {
@@ -587,7 +539,7 @@
               "rule": "maxMedian",
               "pass": 1,
               "n": 1,
-              "actual": 55,
+              "actual": 62,
               "observed": null,
               "limit": 2000,
               "passed": true,
@@ -599,7 +551,7 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 55,
+                    "actual": 62,
                     "limit": 2000,
                     "factor": null,
                     "n": 1,
@@ -608,17 +560,7 @@
                 ],
                 "shard": null
               },
-              "usage": 0.0275
-            },
-            {
-              "rule": "errors",
-              "n": 5,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
+              "usage": 0.031
             }
           ],
           "muted": null,
@@ -627,66 +569,44 @@
         "hints": []
       },
       "POST /graphql#CreateOrder": {
-        "count": 5,
-        "successCount": 5,
+        "count": 1,
+        "successCount": 1,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 5
+          "200": 1
         },
         "timeSources": {
-          "browser": 5,
+          "browser": 1,
           "node": 0
         },
         "stats": {
-          "min": 2595,
-          "avg": 2600.2,
-          "max": 2605,
+          "min": 2602,
+          "avg": 2602,
+          "max": 2602,
           "percentiles": {
-            "p50": 2601,
-            "p90": 2603.8,
-            "p95": 2604.4,
-            "p99": 2604.9
+            "p50": 2602,
+            "p90": 2602,
+            "p95": 2602,
+            "p99": 2602
           }
         },
         "ttfb": {
-          "p50": 1560.6,
-          "p95": 1562.6,
-          "otherP50": 1040.4
+          "p50": 1561.2,
+          "p95": 1561.2,
+          "otherP50": 1040.8
         },
         "slowest": [
           {
-            "duration": 2605,
-            "startedAt": "2026-11-26T10:03:01.000Z",
-            "test": {
-              "title": "orders › creates an order",
-              "project": "chromium",
-              "file": "tests/orders.spec.ts",
-              "line": 8,
-              "repeatEachIndex": 3
-            }
-          },
-          {
             "duration": 2602,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "startedAt": "2026-11-26T10:00:11.000Z",
             "test": {
               "title": "orders › creates an order",
               "project": "chromium",
               "file": "tests/orders.spec.ts",
               "line": 8,
-              "repeatEachIndex": 1
-            }
-          },
-          {
-            "duration": 2601,
-            "startedAt": "2026-11-26T10:04:01.000Z",
-            "test": {
-              "title": "orders › creates an order",
-              "project": "chromium",
-              "file": "tests/orders.spec.ts",
-              "line": 8,
-              "repeatEachIndex": 4
+              "repeatEachIndex": 0
             }
           }
         ],
@@ -696,16 +616,12 @@
             "project": "chromium",
             "file": "tests/orders.spec.ts",
             "line": 8,
-            "sampleCount": 5
+            "sampleCount": 1
           }
         ],
         "samples": {
           "durations": [
-            2595,
-            2598,
-            2601,
-            2602,
-            2605
+            2602
           ],
           "sampled": false
         },
@@ -715,22 +631,18 @@
             2610
           ],
           "counts": [
-            5
+            1
           ]
         },
         "cold": {
-          "count": 5,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            2595,
-            2602,
-            2598,
-            2605,
-            2601
+            2602
           ],
-          "max": 2605,
-          "warmP50": 2601,
+          "max": 2602,
+          "warmP50": 2602,
           "ratio": 1,
           "test": {
             "title": "orders › creates an order",
@@ -746,27 +658,17 @@
           {
             "pass": 1,
             "n": 1,
-            "median": 2595
+            "median": 2602
           },
           {
             "pass": 2,
             "n": 1,
-            "median": 2602
+            "median": 2598
           },
           {
             "pass": 3,
             "n": 1,
-            "median": 2598
-          },
-          {
-            "pass": 4,
-            "n": 1,
             "median": 2605
-          },
-          {
-            "pass": 5,
-            "n": 1,
-            "median": 2601
           }
         ],
         "evaluation": {
@@ -784,7 +686,7 @@
               "rule": "maxMedian",
               "pass": 1,
               "n": 1,
-              "actual": 2595,
+              "actual": 2602,
               "observed": null,
               "limit": 2000,
               "passed": false,
@@ -796,14 +698,6 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 2595,
-                    "limit": 2000,
-                    "factor": null,
-                    "n": 1,
-                    "exceeded": true
-                  },
-                  {
-                    "pass": 2,
                     "actual": 2602,
                     "limit": 2000,
                     "factor": null,
@@ -811,8 +705,16 @@
                     "exceeded": true
                   },
                   {
-                    "pass": 3,
+                    "pass": 2,
                     "actual": 2598,
+                    "limit": 2000,
+                    "factor": null,
+                    "n": 1,
+                    "exceeded": true
+                  },
+                  {
+                    "pass": 3,
+                    "actual": 2605,
                     "limit": 2000,
                     "factor": null,
                     "n": 1,
@@ -821,17 +723,7 @@
                 ],
                 "shard": null
               },
-              "usage": 1.2975
-            },
-            {
-              "rule": "errors",
-              "n": 5,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
+              "usage": 1.301
             }
           ],
           "muted": null,
@@ -840,66 +732,55 @@
         "hints": []
       },
       "POST /graphql#GetTickets": {
-        "count": 10,
-        "successCount": 10,
+        "count": 2,
+        "successCount": 2,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 2,
         "statuses": {
-          "200": 10
+          "200": 2
         },
         "timeSources": {
-          "browser": 10,
+          "browser": 2,
           "node": 0
         },
         "stats": {
-          "min": 85,
-          "avg": 93.1,
+          "min": 92,
+          "avg": 96,
           "max": 100,
           "percentiles": {
-            "p50": 92.5,
-            "p90": 99.1,
+            "p50": 96,
+            "p90": 99.2,
             "p95": 99.6,
             "p99": 99.9
           }
         },
         "ttfb": {
-          "p50": 55.5,
-          "p95": 59.7,
-          "otherP50": 37
+          "p50": 57.6,
+          "p95": 59.8,
+          "otherP50": 38.4
         },
         "slowest": [
           {
             "duration": 100,
-            "startedAt": "2026-11-26T10:01:00.000Z",
+            "startedAt": "2026-11-26T10:00:10.000Z",
             "test": {
               "title": "orders › creates an order",
               "project": "chromium",
               "file": "tests/orders.spec.ts",
               "line": 8,
-              "repeatEachIndex": 1
+              "repeatEachIndex": 0
             }
           },
           {
-            "duration": 99,
-            "startedAt": "2026-11-26T10:04:00.000Z",
+            "duration": 92,
+            "startedAt": "2026-11-26T10:00:00.000Z",
             "test": {
-              "title": "orders › creates an order",
+              "title": "tickets › opens the list",
               "project": "chromium",
-              "file": "tests/orders.spec.ts",
-              "line": 8,
-              "repeatEachIndex": 4
-            }
-          },
-          {
-            "duration": 96,
-            "startedAt": "2026-11-26T10:02:00.000Z",
-            "test": {
-              "title": "orders › creates an order",
-              "project": "chromium",
-              "file": "tests/orders.spec.ts",
-              "line": 8,
-              "repeatEachIndex": 2
+              "file": "tests/app.spec.ts",
+              "line": 12,
+              "repeatEachIndex": 0
             }
           }
         ],
@@ -909,35 +790,25 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 5
+            "sampleCount": 1
           },
           {
             "title": "orders › creates an order",
             "project": "chromium",
             "file": "tests/orders.spec.ts",
             "line": 8,
-            "sampleCount": 5
+            "sampleCount": 1
           }
         ],
         "samples": {
           "durations": [
-            85,
-            88,
-            91,
             92,
-            92,
-            93,
-            95,
-            96,
-            99,
             100
           ],
           "sampled": false
         },
         "histogram": {
           "edges": [
-            82.54,
-            86.6,
             90.85,
             95.32,
             100,
@@ -945,26 +816,20 @@
           ],
           "counts": [
             1,
-            1,
-            5,
-            2,
+            0,
             1
           ]
         },
         "cold": {
-          "count": 5,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            85,
-            92,
-            88,
-            95,
-            91
+            92
           ],
-          "max": 95,
-          "warmP50": 96,
-          "ratio": 0.99,
+          "max": 92,
+          "warmP50": 100,
+          "ratio": 0.92,
           "test": {
             "title": "tickets › opens the list",
             "project": "chromium",
@@ -979,27 +844,17 @@
           {
             "pass": 1,
             "n": 2,
-            "median": 89
+            "median": 96
           },
           {
             "pass": 2,
             "n": 2,
-            "median": 96
+            "median": 92
           },
           {
             "pass": 3,
             "n": 2,
-            "median": 92
-          },
-          {
-            "pass": 4,
-            "n": 2,
             "median": 93.5
-          },
-          {
-            "pass": 5,
-            "n": 2,
-            "median": 95
           }
         ],
         "evaluation": {
@@ -1017,7 +872,7 @@
               "rule": "maxMedian",
               "pass": 1,
               "n": 2,
-              "actual": 89,
+              "actual": 96,
               "observed": null,
               "limit": 2000,
               "passed": true,
@@ -1029,7 +884,7 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 89,
+                    "actual": 96,
                     "limit": 2000,
                     "factor": null,
                     "n": 2,
@@ -1038,17 +893,7 @@
                 ],
                 "shard": null
               },
-              "usage": 0.0445
-            },
-            {
-              "rule": "errors",
-              "n": 10,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
+              "usage": 0.048
             }
           ],
           "muted": null,
@@ -1057,66 +902,44 @@
         "hints": []
       },
       "POST /graphql#GetTickets+GetUser": {
-        "count": 5,
-        "successCount": 5,
+        "count": 1,
+        "successCount": 1,
         "errorCount": 0,
         "fromFailedTests": 0,
         "testCount": 1,
         "statuses": {
-          "200": 5
+          "200": 1
         },
         "timeSources": {
-          "browser": 5,
+          "browser": 1,
           "node": 0
         },
         "stats": {
-          "min": 135,
-          "avg": 140.2,
-          "max": 145,
+          "min": 142,
+          "avg": 142,
+          "max": 142,
           "percentiles": {
-            "p50": 141,
-            "p90": 143.8,
-            "p95": 144.4,
-            "p99": 144.9
+            "p50": 142,
+            "p90": 142,
+            "p95": 142,
+            "p99": 142
           }
         },
         "ttfb": {
-          "p50": 84.6,
-          "p95": 86.6,
-          "otherP50": 56.4
+          "p50": 85.2,
+          "p95": 85.2,
+          "otherP50": 56.8
         },
         "slowest": [
           {
-            "duration": 145,
-            "startedAt": "2026-11-26T10:03:01.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 3
-            }
-          },
-          {
             "duration": 142,
-            "startedAt": "2026-11-26T10:01:01.000Z",
+            "startedAt": "2026-11-26T10:00:01.000Z",
             "test": {
               "title": "tickets › opens the list",
               "project": "chromium",
               "file": "tests/app.spec.ts",
               "line": 12,
-              "repeatEachIndex": 1
-            }
-          },
-          {
-            "duration": 141,
-            "startedAt": "2026-11-26T10:04:01.000Z",
-            "test": {
-              "title": "tickets › opens the list",
-              "project": "chromium",
-              "file": "tests/app.spec.ts",
-              "line": 12,
-              "repeatEachIndex": 4
+              "repeatEachIndex": 0
             }
           }
         ],
@@ -1126,44 +949,34 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "sampleCount": 5
+            "sampleCount": 1
           }
         ],
         "samples": {
           "durations": [
-            135,
-            138,
-            141,
-            142,
-            145
+            142
           ],
           "sampled": false
         },
         "histogram": {
           "edges": [
-            133.4,
             139.9,
             146.8
           ],
           "counts": [
-            2,
-            3
+            1
           ]
         },
         "cold": {
-          "count": 5,
+          "count": 1,
           "excluded": false,
           "reason": "too-few-samples",
           "durations": [
-            135,
-            142,
-            138,
-            145,
-            141
+            142
           ],
-          "max": 145,
-          "warmP50": 141,
-          "ratio": 1.03,
+          "max": 142,
+          "warmP50": 142,
+          "ratio": 1,
           "test": {
             "title": "tickets › opens the list",
             "project": "chromium",
@@ -1178,27 +991,17 @@
           {
             "pass": 1,
             "n": 1,
-            "median": 135
+            "median": 142
           },
           {
             "pass": 2,
             "n": 1,
-            "median": 142
+            "median": 138
           },
           {
             "pass": 3,
             "n": 1,
-            "median": 138
-          },
-          {
-            "pass": 4,
-            "n": 1,
             "median": 145
-          },
-          {
-            "pass": 5,
-            "n": 1,
-            "median": 141
           }
         ],
         "evaluation": {
@@ -1216,7 +1019,7 @@
               "rule": "maxMedian",
               "pass": 1,
               "n": 1,
-              "actual": 135,
+              "actual": 142,
               "observed": null,
               "limit": 2000,
               "passed": true,
@@ -1228,7 +1031,7 @@
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 135,
+                    "actual": 142,
                     "limit": 2000,
                     "factor": null,
                     "n": 1,
@@ -1237,17 +1040,7 @@
                 ],
                 "shard": null
               },
-              "usage": 0.0675
-            },
-            {
-              "rule": "errors",
-              "n": 5,
-              "actual": 0,
-              "observed": 0,
-              "limit": 0.05,
-              "passed": true,
-              "blocking": false,
-              "usage": 0
+              "usage": 0.071
             }
           ],
           "muted": null,
@@ -1264,22 +1057,22 @@
           "project": "chromium",
           "file": "tests/orders.spec.ts",
           "line": 8,
-          "executions": 5,
-          "requestCount": 10,
+          "executions": 1,
+          "requestCount": 2,
           "errorCount": 0,
-          "totalMs": 13481,
-          "maxRequestMs": 2605,
+          "totalMs": 2702,
+          "maxRequestMs": 2602,
           "keyCount": 2,
           "topKeys": [
             {
               "key": "POST /graphql#CreateOrder",
-              "count": 5,
-              "totalMs": 13001
+              "count": 1,
+              "totalMs": 2602
             },
             {
               "key": "POST /graphql#GetTickets",
-              "count": 5,
-              "totalMs": 480
+              "count": 1,
+              "totalMs": 100
             }
           ],
           "violatedKeys": [
@@ -1292,27 +1085,27 @@
           "project": "chromium",
           "file": "tests/app.spec.ts",
           "line": 12,
-          "executions": 5,
-          "requestCount": 15,
+          "executions": 1,
+          "requestCount": 3,
           "errorCount": 0,
-          "totalMs": 1453,
-          "maxRequestMs": 145,
+          "totalMs": 296,
+          "maxRequestMs": 142,
           "keyCount": 3,
           "topKeys": [
             {
               "key": "POST /graphql#GetTickets+GetUser",
-              "count": 5,
-              "totalMs": 701
+              "count": 1,
+              "totalMs": 142
             },
             {
               "key": "POST /graphql#GetTickets",
-              "count": 5,
-              "totalMs": 451
+              "count": 1,
+              "totalMs": 92
             },
             {
               "key": "GET /api/trpc#a.get+b.list",
-              "count": 5,
-              "totalMs": 301
+              "count": 1,
+              "totalMs": 62
             }
           ],
           "violatedKeys": [],
@@ -1327,7 +1120,7 @@
             "project": "chromium",
             "file": "tests/orders.spec.ts",
             "line": 8,
-            "repeatEachIndex": 1
+            "repeatEachIndex": 0
           },
           "totalMs": 2702,
           "requestCount": 2,
@@ -1354,27 +1147,27 @@
             "project": "chromium",
             "file": "tests/app.spec.ts",
             "line": 12,
-            "repeatEachIndex": 3
+            "repeatEachIndex": 0
           },
-          "totalMs": 305,
+          "totalMs": 296,
           "requestCount": 3,
-          "spanMs": 2065,
+          "spanMs": 2062,
           "requests": [
             {
               "offset": 0,
-              "duration": 95,
+              "duration": 92,
               "key": "POST /graphql#GetTickets",
               "status": "200"
             },
             {
               "offset": 1000,
-              "duration": 145,
+              "duration": 142,
               "key": "POST /graphql#GetTickets+GetUser",
               "status": "200"
             },
             {
               "offset": 2000,
-              "duration": 65,
+              "duration": 62,
               "key": "GET /api/trpc#a.get+b.list",
               "status": "200"
             }

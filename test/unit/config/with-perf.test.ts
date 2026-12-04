@@ -5,7 +5,7 @@ import { definePerfConfig, withPerf } from '../../../src/config/index.ts';
 import * as configEntry from '../../../src/entries/config.ts';
 import { ConfigError } from '../../../src/core/types/index.ts';
 import { REGISTRY_KEY, getRegistered } from '../../../src/registry/index.ts';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configDirectory, fileWorkers } from '../../../src/config/baseline-workers.ts';
@@ -19,6 +19,28 @@ function clearRegistry(): void {
     globalThis,
     Symbol.for('playwright-performance-regression.mainProcessSetup'),
   );
+  Reflect.deleteProperty(
+    globalThis,
+    Symbol.for('playwright-performance-regression.thresholdsFiles'),
+  );
+}
+
+const GOLDEN = join(import.meta.dirname, '../../golden/thresholds');
+const goldenInput = (path: string): Record<string, unknown> =>
+  (JSON.parse(readFileSync(join(GOLDEN, path), 'utf8')) as { input: Record<string, unknown> })
+    .input;
+
+/** A valid v4 file of `kind` with generated.workers, or with generated null. */
+function v4File(kind: 'api' | 'step', workers: number | null): Record<string, unknown> {
+  const generated = goldenInput('valid/generated-api-file.json');
+  return workers === null
+    ? { schemaVersion: 4, kind, generated: null, entries: {} }
+    : {
+        ...generated,
+        kind,
+        generated: { ...(generated.generated as object), workers },
+        entries: {},
+      };
 }
 
 function thrown(run: () => unknown): ConfigError {
@@ -304,11 +326,8 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
   const write = (name: string, value: unknown): void => {
     writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
   };
-  const v4 = (workers: number | null): unknown => ({
-    schemaVersion: 4,
-    generated: workers === null ? null : { workers },
-    entries: {},
-  });
+  const v4 = (workers: number | null, kind: 'api' | 'step' = 'api'): unknown =>
+    v4File(kind, workers);
   const CONFIG = { workers: 6 };
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'pw-perf-workers-'));
@@ -324,23 +343,30 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
 
   test('01-AC-09 the api file gives the workers and PW_PERF_BASELINE_WORKERS', () => {
     write('pw-perf-thresholds.json', v4(3));
-    write('pw-perf-thresholds.steps.json', v4(4));
-    expect(withPerf(CONFIG).workers).toBe(Math.min(3, availableParallelism()));
+    write('pw-perf-thresholds.steps.json', v4(4, 'step'));
+    expect(withPerf(CONFIG, { measure: { steps: true } }).workers).toBe(
+      Math.min(3, availableParallelism()),
+    );
     expect(process.env.PW_PERF_BASELINE_WORKERS).toBe('3');
     expect(getRegistered()?.workers).toMatchObject({ baseline: 3, legacy: false });
     expect(getRegistered()?.mode.baselineWorkers).toBe(3);
   });
 
   test('01-AC-09 only the step file; more workers than CPU cores are capped', () => {
-    write('pw-perf-thresholds.steps.json', v4(4000));
-    expect(withPerf(CONFIG).workers).toBe(availableParallelism());
+    write('pw-perf-thresholds.steps.json', v4(4000, 'step'));
+    expect(withPerf(CONFIG, { measure: { steps: true } }).workers).toBe(availableParallelism());
     expect(getRegistered()?.workers?.cores).toBe(availableParallelism());
   });
 
-  test('01-AC-09 no file, invalid JSON or generated null keep the config workers, without a message', () => {
+  test('01-AC-09 no file, invalid JSON (in a check) or generated null keep the config workers, without a message', () => {
     const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     try {
-      for (const content of [null, '{', v4(null)]) {
+      for (const [mode, content] of [
+        ['test', null],
+        ['check', '{'],
+        ['test', v4(null)],
+      ] as const) {
+        vi.stubEnv('PW_PERF_MODE', mode);
         clearRegistry();
         vi.stubEnv('PW_PERF_BASELINE_WORKERS', undefined);
         rmSync(join(dir, 'pw-perf-thresholds.json'), { force: true });
@@ -356,7 +382,7 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
   });
 
   test('01-AC-09 a 1.x file with entries gives 1 worker (D-62)', () => {
-    write('pw-perf-thresholds.json', { schemaVersion: 3, entries: { 'GET /a': {} } });
+    write('pw-perf-thresholds.json', readFileSync(join(GOLDEN, 'v3/f3-1.1.x-api.json'), 'utf8'));
     expect(withPerf(CONFIG).workers).toBe(1);
     expect(getRegistered()?.workers).toMatchObject({ baseline: 1, legacy: true });
     expect(getRegistered()?.runConditions.overridden).toContain('workers');
@@ -408,5 +434,151 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
     expect(fileWorkers(JSON.stringify({ generated: { workers: 0 } }))).toBeNull();
     expect(fileWorkers(JSON.stringify({ schemaVersion: 2, entries: {} }))).toBeNull();
     expect(fileWorkers('[')).toBeNull();
+  });
+});
+
+describe('thresholds files checked before the tests (01-REQ-45, D-73)', () => {
+  const argv = process.argv;
+  let dir: string;
+  const write = (name: string, value: unknown): void => {
+    writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
+  };
+  const API = 'pw-perf-thresholds.json';
+  const STEP = 'pw-perf-thresholds.steps.json';
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'pw-perf-check-'));
+    vi.stubEnv('PW_PERF_MODE', 'test');
+    vi.stubEnv('TEST_WORKER_INDEX', undefined);
+    process.argv = ['node', 'playwright', 'test', '-c', join(dir, 'playwright.config.ts')];
+  });
+  afterEach(() => {
+    process.argv = argv;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const codes = (error: ConfigError): string[] => error.issues.map((issue) => issue.code);
+
+  test('01-AC-10 a file of a newer package stops the run before the tests', () => {
+    write(API, { ...v4File('api', 3), schemaVersion: 99 });
+    const error = thrown(() => withPerf({}));
+    expect(codes(error)).toEqual(['SCHEMA_VERSION_TOO_NEW']);
+    const lines = error.message.split('\n');
+    expect(lines[0]).toBe(
+      'playwright-performance-regression: invalid thresholds file (1 problem); no test was run',
+    );
+    expect(lines[1]).toMatch(/^ {2}- pw-perf-thresholds\.json: /u);
+    expect(lines[2]).toBe(
+      '    The file was written by a newer version of the package; update the package to read it.',
+    );
+    expect(lines[3]).toMatch(/^ {4}Docs: .*troubleshooting\.md#schema_version_too_new$/u);
+    expect(lines).toHaveLength(4);
+    expect(getRegistered()).toBeUndefined();
+  });
+
+  test('01-AC-10 each kind of invalid file gives its code', () => {
+    const cases: [string, unknown, string][] = [
+      [API, '{', 'SCHEMA_INVALID_JSON'],
+      [API, { kind: 'api', generated: null, entries: {} }, 'SCHEMA_VERSION_MISSING'],
+      [
+        API,
+        {
+          schemaVersion: 4,
+          kind: 'api',
+          generated: null,
+          entries: { 'GET /a': { maxMedian: 'x' } },
+        },
+        'SCHEMA_VALIDATION_FAILED',
+      ],
+      [STEP, v4File('api', null), 'THRESHOLDS_KIND_MISMATCH'],
+    ];
+    for (const [name, content, code] of cases) {
+      clearRegistry();
+      rmSync(join(dir, API), { force: true });
+      rmSync(join(dir, STEP), { force: true });
+      write(name, content);
+      expect(codes(thrown(() => withPerf({}, { measure: { steps: true } })))).toEqual([code]);
+    }
+  });
+
+  test('01-AC-10 two invalid files give one error with two problems', () => {
+    write(API, '{');
+    write(STEP, { ...v4File('step', null), schemaVersion: 99 });
+    const error = thrown(() => withPerf({}, { measure: { steps: true } }));
+    expect(codes(error)).toEqual(['SCHEMA_INVALID_JSON', 'SCHEMA_VERSION_TOO_NEW']);
+    expect(error.message.split('\n')[0]).toBe(
+      'playwright-performance-regression: invalid thresholds files (2 problems); no test was run',
+    );
+  });
+
+  test('01-AC-10 files that are not read give no error', () => {
+    // The step file while steps are off, and the file without the label of the environment.
+    write(STEP, '{');
+    write(API, '{');
+    vi.stubEnv('PW_PERF_ENV', 'qa');
+    expect(() => withPerf({})).not.toThrow();
+    expect(getRegistered()?.thresholds?.files.api).toMatchObject({
+      status: 'missing',
+      path: 'pw-perf-thresholds.qa.json',
+      envlessFileExists: true,
+    });
+    expect(getRegistered()?.thresholds?.files.step.status).toBe('missing');
+  });
+
+  test('01-AC-10 no file, an empty v4 file and a 1.x file run; the registry has their state', () => {
+    expect(() => withPerf({})).not.toThrow();
+    expect(getRegistered()?.thresholds).toEqual({
+      configDir: dir,
+      files: {
+        api: { status: 'missing', kind: 'api', path: API, envlessFileExists: false },
+        step: { status: 'missing', kind: 'step', path: STEP, envlessFileExists: false },
+      },
+    });
+
+    clearRegistry();
+    vi.stubEnv('PW_PERF_BASELINE_WORKERS', undefined);
+    write(API, v4File('api', null));
+    withPerf({});
+    expect(getRegistered()?.thresholds?.files.api).toMatchObject({ status: 'loaded', path: API });
+
+    clearRegistry();
+    vi.stubEnv('PW_PERF_BASELINE_WORKERS', undefined);
+    write(API, readFileSync(join(GOLDEN, 'v3/f3-1.1.x-api.json'), 'utf8'));
+    withPerf({});
+    const api = getRegistered()?.thresholds?.files.api;
+    expect(api).toMatchObject({ status: 'loaded', migratedFrom: 3 });
+    expect(api?.status === 'loaded' ? api.legacy : undefined).toBeDefined();
+  });
+
+  test('01-AC-10 a thresholds run checks the files too', () => {
+    vi.stubEnv('PW_PERF_MODE', 'thresholds');
+    write(API, { ...v4File('api', 3), schemaVersion: 99 });
+    expect(codes(thrown(() => withPerf({})))).toEqual(['SCHEMA_VERSION_TOO_NEW']);
+  });
+
+  test('01-AC-10 a check, passes 2…N and workers do not check the files', () => {
+    write(API, '{');
+    for (const env of [
+      { PW_PERF_MODE: 'check' },
+      { PW_PERF_PASS: '2/3', PW_PERF_BASELINE_WORKERS: 'none' },
+      { TEST_WORKER_INDEX: '0', PW_PERF_BASELINE_WORKERS: 'none' },
+    ]) {
+      clearRegistry();
+      vi.stubEnv('PW_PERF_MODE', 'test');
+      vi.stubEnv('PW_PERF_PASS', undefined);
+      vi.stubEnv('PW_PERF_BASELINE_WORKERS', undefined);
+      vi.stubEnv('TEST_WORKER_INDEX', undefined);
+      for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+      expect(() => withPerf({})).not.toThrow();
+      expect(getRegistered()?.thresholds).toBeUndefined();
+    }
+  });
+
+  test('01-AC-10 a second withPerf() in the process does not read the files again', () => {
+    write(API, v4File('api', null));
+    withPerf({});
+    const first = getRegistered()?.thresholds;
+    rmSync(join(dir, API));
+    withPerf({});
+    expect(getRegistered()?.thresholds).toBe(first);
+    expect(first?.files.api.status).toBe('loaded');
   });
 });

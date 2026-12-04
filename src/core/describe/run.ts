@@ -7,7 +7,7 @@ import type { ConfirmationStatus } from '../evaluate/confirmation.ts';
 import { ENV_FACTOR_MIN_KEYS } from '../stats/baseline.ts';
 import { KINDS } from '../types/index.ts';
 import type { Check, Kind, RunReport } from '../types/index.ts';
-import { isRate } from './key.ts';
+import { isRate, isTime, unresolvedCause } from './key.ts';
 import {
   countPhrase,
   envTimes,
@@ -49,9 +49,6 @@ function keyRows(report: Pick<RunReport, 'endpoints' | 'steps'>): KeyRow[] {
     })),
   );
 }
-
-const isTime = (c: Check): c is Extract<Check, { rule: 'median' | 'maxMedian' }> =>
-  c.rule === 'median' || c.rule === 'maxMedian';
 
 /** Worst confirmation status of the time checks of a key (09-REQ-50); null without them. */
 function keyStatus(checks: readonly Check[]): ConfirmationStatus | null {
@@ -213,20 +210,6 @@ function requiredOf(report: RunReport, rows: readonly KeyRow[]): number {
   return 1 + report.evaluation.confirmation.maxPasses;
 }
 
-/** Why checks could not be confirmed (09-REQ-51), from the confirmation passes. */
-function unresolvedCause(report: RunReport): string {
-  const max = report.evaluation.confirmation.maxPasses;
-  const pass = report.evaluation.confirmation.passes.find((p) => p.status !== 'completed');
-  if (pass === undefined) return 'no responses in a confirmation pass';
-  const label = `confirmation ${String(pass.pass - 1)} of ${String(max)}`;
-  const what: Record<string, string> = {
-    'no-data': 'produced no results',
-    interrupted: 'was interrupted',
-    'spawn-failed': 'could not be started',
-  };
-  return `${label} ${what[pass.status] ?? 'gave no data'}`;
-}
-
 /** "Confirmation:" (09-REQ-58); null when no key had a time rule. */
 function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | null {
   const by: Partial<Record<ConfirmationStatus, Counts>> = {};
@@ -268,6 +251,11 @@ function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | 
   return `${slower} in the main pass → ${parts.join(', ')}.`;
 }
 
+/** Why the environment of a kind was not measured (08-REQ-55). */
+export function notMeasuredReason(kind: Kind): string {
+  return `fewer than ${String(ENV_FACTOR_MIN_KEYS)} ${noun(kind, 2)} with a usual time`;
+}
+
 /** "Environment:" (09-REQ-58); null without keys with a usual time. */
 function environmentText(report: RunReport): string | null {
   const merged = report.shards !== null;
@@ -288,7 +276,7 @@ function environmentText(report: RunReport): string | null {
   if (shown.length === 0) return null;
   const slowest = merged ? ' (slowest shard)' : '';
   if (shown.every((s) => !s.applied)) {
-    return `not measured (fewer than ${String(ENV_FACTOR_MIN_KEYS)} ${noun(shown[0]?.kind ?? 'api', 2)} with a usual time).`;
+    return `not measured (${notMeasuredReason(shown[0]?.kind ?? 'api')}).`;
   }
   const [first] = shown;
   if (shown.length === 1 && first !== undefined) {

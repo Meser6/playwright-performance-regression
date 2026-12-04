@@ -1,6 +1,6 @@
 {
   "name": "D04-prune",
-  "description": "As D03 with --prune: only the unlocked unseen entry is removed.",
+  "description": "As D03 with PW_PERF_PRUNE=1: only the unlocked unseen entry is removed.",
   "input": {
     "config": {},
     "options": {"prune":true},
@@ -27,7 +27,7 @@
       "api": {
         "status": "loaded",
         "kind": "api",
-        "path": "pw-perf-thresholds.api.json",
+        "path": "pw-perf-thresholds.json",
         "file": {
           "schemaVersion": 4,
           "kind": "api",

@@ -1,6 +1,7 @@
 // The `Next:` hint after a run (09-REQ-32) and the commands it names (D-35, 04-REQ-55). Pure:
 // the reporter reads the environment and the files and passes them in.
-import { nextSentence } from '../describe/run.ts';
+import { nextStep } from '../describe/next.ts';
+import type { NextReport } from '../describe/next.ts';
 import { noMark } from '../describe/text.ts';
 import type { Mark } from '../describe/text.ts';
 import type { RunReport } from '../types/index.ts';
@@ -162,11 +163,7 @@ export interface WrittenFile {
 }
 
 export interface NextHintInput {
-  report: Pick<
-    RunReport,
-    'mode' | 'toolErrors' | 'warnings' | 'endpoints' | 'steps' | 'ci' | 'evaluation'
-  > &
-    Partial<Pick<RunReport, 'thresholdFiles'>>;
+  report: NextReport & Pick<RunReport, 'ci'>;
   commands: Record<PerfMode, string>;
   /** Thresholds files written in this run (thresholds mode). */
   written: readonly WrittenFile[];
@@ -176,48 +173,17 @@ export interface NextHintInput {
   mark?: Mark;
 }
 
-/**
- * The thresholds command with PW_PERF_PRUNE=1 (10-REQ-10): after the mode variable of a command
- * of perfCommand, else in front of a script that sets the mode itself.
- */
-export function pruneCommand(thresholds: string): string {
-  const mode = 'PW_PERF_MODE=thresholds';
-  const at = thresholds.indexOf(mode);
-  return at === -1
-    ? `PW_PERF_PRUNE=1 ${thresholds}`
-    : `${thresholds.slice(0, at + mode.length)} PW_PERF_PRUNE=1${thresholds.slice(at + mode.length)}`;
-}
-
 /** Text after `Next: `, or null when there is no hint (09-REQ-32, rows 1–8). */
 export function nextHint(input: NextHintInput): string | null {
   const { report, commands, written, mark = noMark } = input;
-  if (report.toolErrors.length > 0) return null;
-  const measured = Object.keys(report.endpoints).length > 0 || Object.keys(report.steps).length > 0;
-  if (!measured) {
-    return `nothing was measured: check use.baseURL and the projects of the test command, then run ${mark(commands.check)}`;
-  }
-  if (report.mode === 'thresholds') {
-    if (written.length === 0 || input.temporary === true) return null;
-    const files = written
-      .map((f) => `${mark(f.name)} (${String(f.entries)} ${f.entries === 1 ? 'key' : 'keys'})`)
-      .join(' and ');
-    const local =
-      report.ci === null ? '; for CI, derive them on the CI machines (docs/thresholds.md)' : '';
-    return `commit ${files}${local}`;
-  }
-  if (
-    report.warnings.some(
-      (w) => w.code === 'THRESHOLDS_FILE_MISSING' || w.code === 'THRESHOLDS_FILE_EMPTY',
-    )
-  ) {
-    return `derive thresholds: ${mark(commands.thresholds)}`;
-  }
-  // Row 6a (D-62): thresholds of 1.x, also with a FAILED verdict.
-  if (report.warnings.some((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED')) {
-    return (report.thresholdFiles ?? []).some((f) => f.legacy !== null)
-      ? `derive the thresholds again with the 2.0 method: ${mark(commands.thresholds)}`
-      : `derive thresholds with the tests that call the approximate keys, or remove them: ${mark(pruneCommand(commands.thresholds))}`;
-  }
-  // Rows 7 and 7a: one sentence without statistics (D-64).
-  return nextSentence(report, commands.thresholds, mark);
+  const next = nextStep(report, commands, mark);
+  if (next !== null || report.toolErrors.length > 0 || report.mode !== 'thresholds') return next;
+  // Row 5: the report does not know the written files.
+  if (written.length === 0 || input.temporary === true) return null;
+  const files = written
+    .map((f) => `${mark(f.name)} (${String(f.entries)} ${f.entries === 1 ? 'key' : 'keys'})`)
+    .join(' and ');
+  const local =
+    report.ci === null ? '; for CI, derive them on the CI machines (docs/thresholds.md)' : '';
+  return `commit ${files}${local}`;
 }

@@ -23,7 +23,8 @@ Checked: 2 endpoints: 1 checked against its limits only, 1 new with the default 
 Confirmation: not needed: nothing was slower than usual in the main pass.
 Exit code: 2
 Information:
-THRESHOLDS_MUTED: 1 key is muted.
+THRESHOLDS_MUTED: 1 key is muted; its slowdowns do not fail the run.
+hint: Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed.
 docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#thresholds_muted</system-out>
     </testcase>
   </testsuite>

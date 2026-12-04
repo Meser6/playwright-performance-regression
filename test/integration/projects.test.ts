@@ -241,7 +241,7 @@ describe('existing-project', () => {
     endpointKeys(run).filter((key) => key.startsWith('GET /api/ep/'));
 
   test(
-    '03-AC-09 12-AC-03 wrapper, reporters, test objects, mergeTests, playwright-bdd and mocks in perf mode',
+    '03-AC-09 12-AC-03 05-AC-25 wrapper, reporters, test objects, mergeTests, playwright-bdd and mocks in perf mode',
     async () => {
       // The measurement command selects the Chromium projects (04-REQ-18): Firefox does not run.
       const run = await harness.run(dir, { env: PERF, args: SELECTED });
@@ -259,6 +259,12 @@ describe('existing-project', () => {
       for (const key of MEASURED) {
         expect(sampleCount(run, key), key).toBe(key === 'GET /api/ep/flaky' ? 2 : 1);
       }
+      // The route.fulfill() response of real Chromium is recognised, the demo server's are not
+      // (05-REQ-41, 09-REQ-66).
+      const mocked = run.report?.warnings.find((w) => w.code === 'COLLECTOR_RESPONSES_MOCKED');
+      expect(mocked?.message).toMatch(
+        /not from the backend: GET \/api\/ep\/recommendations \(1 of 1\)\.$/u,
+      );
       // Firefox is not selected; the setup project and every test run once (the flaky one twice).
       const projects = run.results.map((r) => r.project);
       expect(projects.filter((p) => p === 'setup')).toHaveLength(1);

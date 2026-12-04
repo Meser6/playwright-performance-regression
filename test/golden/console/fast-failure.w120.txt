@@ -1,22 +1,25 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-playwright-performance-regression · mode: test · 50 tests (50 passed, 0 failed)
+playwright-performance-regression · mode: test · 7 tests (7 passed, 0 failed)
 
 ⚠ Requires action (1)
   ⚠ THRESHOLDS_ENTRY_NOT_TIMED: 1 endpoint key with thresholds was not timed because its responses were not successful:
-    GET /api/products (20 × 401).
+    GET /api/products (6 × 401).
     Hint: Check the login and the test data of the tests that call these keys. The nonSuccess rule fails such a key when
           its entry has maxNonSuccessRate (written by a thresholds run of version 1.1.0 or later).
-    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v1.0.1/docs/troubleshooting.md#thresholds_entry_not_timed
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v1.1.1/docs/troubleshooting.md#thresholds_entry_not_timed
 ℹ Information (2): STATS_COLD_SLOW, THRESHOLDS_WORKLOAD_SHIFT — details in the report (Warnings).
 
-Checked: 7 endpoints: 7 checked against their limits only · 1 step: 1 checked against its limits only.
+Checked: 7 endpoints: 6 compared with their usual time, 1 checked against its limits only · 1 step: 1 compared with its
+  usual time.
 Confirmation: not needed: nothing was slower than usual in the main pass.
+Environment: endpoints ×1.01, steps not measured compared with the thresholds run.
 
-┌────┬───────────────────┬─────────────────────────────────────────────────────────┬───────────────┐
-│    │ endpoint          │ what changed                                            │ result        │
-├────┼───────────────────┼─────────────────────────────────────────────────────────┼───────────────┤
-│ ❌ │ GET /api/products │ 100% of responses were 401 (20 of 20; was 0%, limit 5%) │ fails the run │
-└────┴───────────────────┴─────────────────────────────────────────────────────────┴───────────────┘
+┌────┬───────────────────┬───────────────────────────────────────────────────────┬───────────────┐
+│    │ endpoint          │ what changed                                          │ result        │
+├────┼───────────────────┼───────────────────────────────────────────────────────┼───────────────┤
+│ ❌ │ GET /api/products │ 100% of responses were 401 (6 of 6; was 0%, limit 5%) │ fails the run │
+└────┴───────────────────┴───────────────────────────────────────────────────────┴───────────────┘
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v1.1.1/docs/performance-testing-101.md#glossary
 
 ╭───────────────────────────────────────────────╮
 │ ❌  FAILED  1 endpoint with failing responses │

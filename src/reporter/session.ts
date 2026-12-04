@@ -66,7 +66,12 @@ import {
   parseSampleBatch,
   schemaIssueToIssue,
 } from '../core/schema/index.ts';
-import { addKeyedApiRequest, addKeyedRequest, resultId } from '../core/stats/index.ts';
+import {
+  addKeyedApiRequest,
+  addKeyedRequest,
+  resultId,
+  trafficIssues,
+} from '../core/stats/index.ts';
 import type { TestMeta } from '../core/stats/index.ts';
 import type { Aggregates } from '../core/stats/index.ts';
 import {
@@ -159,6 +164,15 @@ const LONG_RUN_MS = 2 * 60 * 60 * 1000;
 const MERGE_COMMAND = 'PW_PERF_MODE=merge npx pw-perf';
 /** Folder of the merge: the default report.dir, relative to the working directory (17-REQ-13). */
 export const MERGE_DIR = DEFAULT_CONFIG.report.dir;
+/**
+ * Warnings that only the missing data causes in a merge with a missing shard; the merge leaves
+ * them out of the report, its data stays (17-REQ-32, 17-D-15).
+ */
+export const MISSING_SHARD_WARNINGS: ReadonlySet<string> = new Set([
+  'THRESHOLDS_UNSEEN_ENTRIES',
+  'THRESHOLDS_WORKLOAD_SHIFT',
+  'THRESHOLDS_ENTRIES_NOT_EVALUATED',
+]);
 
 /** What a merge gives the session (17-REQ-15, 17-REQ-16): the valid shard files, sorted. */
 export interface MergeInput {
@@ -196,6 +210,8 @@ export interface RunSettings {
   perfConfigPassed?: boolean;
   /** Workers from the baseline found by withPerf() (01-REQ-44); absent without it. */
   workers?: RegisteredState['workers'];
+  /** Thresholds files read by withPerf() before the tests (01-REQ-45); absent: read them here. */
+  thresholds?: RegisteredState['thresholds'];
 }
 
 /**
@@ -221,6 +237,7 @@ export function runSettings(
       toolErrors: [],
       perfConfigPassed: registered.perfConfigPassed ?? true,
       ...(registered.workers === undefined ? {} : { workers: registered.workers }),
+      ...(registered.thresholds === undefined ? {} : { thresholds: registered.thresholds }),
     };
   }
   const read = readModeState(env);
@@ -262,6 +279,25 @@ function internalError(where: string, error: unknown): Issue {
 
 function plural(n: number, word: string, many = `${word}s`): string {
   return `${n} ${n === 1 ? word : many}`;
+}
+
+/**
+ * COLLECTOR_REQUESTS_PENDING: requests still pending at the end of a test, per key; null without
+ * any. Exported for the golden data check (12-AC-08).
+ */
+export function requestsPendingWarning(pending: ReadonlyMap<string, number>): Issue | null {
+  if (pending.size === 0) return null;
+  let total = 0;
+  for (const n of pending.values()) total += n;
+  const top = [...pending]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .slice(0, PENDING_TOP_KEYS)
+    .map(([key, n]) => `${key} (${n})`);
+  return {
+    code: 'COLLECTOR_REQUESTS_PENDING',
+    message: `${plural(total, 'request was', 'requests were')} still pending at the end of a test; most in: ${top.join(', ')}.`,
+    hint: 'Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.',
+  };
 }
 
 export interface SessionOptions {
@@ -814,18 +850,7 @@ export class RunSession {
   }
 
   private pendingWarning(): Issue | null {
-    if (this.pending.size === 0) return null;
-    let total = 0;
-    for (const n of this.pending.values()) total += n;
-    const top = [...this.pending]
-      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-      .slice(0, PENDING_TOP_KEYS)
-      .map(([key, n]) => `${key} (${n})`);
-    return {
-      code: 'COLLECTOR_REQUESTS_PENDING',
-      message: `${plural(total, 'request was', 'requests were')} still pending at the end of a test; most in: ${top.join(', ')}.`,
-      hint: 'Exclude long polling and streaming with measure.exclude, or raise measure.pendingTimeoutMs.',
-    };
+    return requestsPendingWarning(this.pending);
   }
 
   /** Test counts of this pass only. */
@@ -1203,9 +1228,18 @@ export class RunSession {
     return status;
   }
 
-  /** Thresholds files of the run, read once (09-REQ-01). */
+  /**
+   * Thresholds files of the run, read once (09-REQ-01): those withPerf() read and checked before
+   * the tests (01-REQ-45) when their paths are relative to the same config directory, else read
+   * now.
+   */
   private async thresholds(): Promise<LoadedThresholds> {
     if (this.loadedThresholds !== null) return this.loadedThresholds;
+    const early = this.settings.thresholds;
+    if (early !== undefined && early.configDir === this.configDir) {
+      this.loadedThresholds = early.files;
+      return this.loadedThresholds;
+    }
     const cfg = this.settings.config;
     this.loadedThresholds = await this.host.io.loadThresholds({
       configDir: this.configDir,
@@ -1399,6 +1433,8 @@ export class RunSession {
     );
     const pending = this.pendingWarning();
     if (pending !== null) warnings.push(pending);
+    // Mocked responses and long polling, right after the pending requests (09-REQ-66).
+    warnings.push(...trafficIssues(aggregates.endpoints, aggregates.routed));
     const tests = this.testsResult(result.status);
     const assessment = assessRun({ tests, maxFailures: this.maxFailures }, cfg.gate);
     warnings.push(...assessment.warnings);
@@ -1455,7 +1491,12 @@ export class RunSession {
           }
         : {}),
     });
-    warnings.push(...evaluation.warnings);
+    const missingShard = (this.merging?.input.missing.length ?? 0) > 0;
+    warnings.push(
+      ...evaluation.warnings.filter(
+        (issue) => !missingShard || !MISSING_SHARD_WARNINGS.has(issue.code),
+      ),
+    );
     toolErrors.push(...evaluation.toolErrors);
     const build = (): RunReport =>
       buildRunReport(
@@ -1958,6 +1999,8 @@ export class RunSession {
       ...aggregates.issues,
       ...detectKeyExplosion(Object.keys(aggregates.endpoints)),
       ...this.steps.issues(Object.keys(aggregates.steps)),
+      // A check is where mocks and long polling show up first (04-REQ-52, 09-REQ-66).
+      ...trafficIssues(aggregates.endpoints, aggregates.routed),
     ];
     // An unset baseURL is reported only by a check (03-REQ-21).
     const unset = baseUrls

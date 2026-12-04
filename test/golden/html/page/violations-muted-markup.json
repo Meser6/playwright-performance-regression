@@ -482,24 +482,7 @@
             20
           ]
         },
-        "hints": [
-          {
-            "code": "HINT_APDEX",
-            "params": {
-              "apdex": 0.7,
-              "limit": 0.9,
-              "t": 300
-            }
-          },
-          {
-            "code": "HINT_SLOW_SHARE",
-            "params": {
-              "share": 0.4,
-              "limit": 0.1,
-              "t": 300
-            }
-          }
-        ],
+        "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
         "failedTimings": [],
@@ -658,22 +641,7 @@
             20
           ]
         },
-        "hints": [
-          {
-            "code": "HINT_HARD_LIMIT",
-            "params": {
-              "rule": "median",
-              "usage": 50,
-              "factor": 2
-            }
-          },
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 50
-            }
-          }
-        ],
+        "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
         "failedTimings": [],
@@ -832,14 +800,7 @@
             20
           ]
         },
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.3
-            }
-          }
-        ],
+        "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
         "failedTimings": [],
@@ -1203,24 +1164,7 @@
             20
           ]
         },
-        "hints": [
-          {
-            "code": "HINT_APDEX",
-            "params": {
-              "apdex": 0.7,
-              "limit": 0.9,
-              "t": 300
-            }
-          },
-          {
-            "code": "HINT_SLOW_SHARE",
-            "params": {
-              "share": 0.4,
-              "limit": 0.1,
-              "t": 300
-            }
-          }
-        ],
+        "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
         "failedTimings": [],
@@ -1451,14 +1395,7 @@
             4
           ]
         },
-        "hints": [
-          {
-            "code": "HINT_SLOWDOWN",
-            "params": {
-              "usage": 1.2714
-            }
-          }
-        ],
+        "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
         "failedTimings": [],
@@ -1788,18 +1725,7 @@
             3
           ]
         },
-        "hints": [
-          {
-            "code": "HINT_ERRORS_DOMINANT",
-            "params": {
-              "rate": 0.4,
-              "limit": 0.05,
-              "label": "500",
-              "count": 2,
-              "errors": 2
-            }
-          }
-        ],
+        "hints": [],
         "cold": null,
         "nonSuccessCount": 2,
         "failedTimings": [],
@@ -1934,19 +1860,7 @@
             20
           ]
         },
-        "hints": [
-          {
-            "code": "HINT_SHIFT",
-            "params": {
-              "usage": 1.075,
-              "medianUsage": 0.86
-            }
-          },
-          {
-            "code": "HINT_MUTED",
-            "params": {}
-          }
-        ],
+        "hints": [],
         "cold": null,
         "nonSuccessCount": 0,
         "failedTimings": [],
@@ -2088,7 +2002,7 @@
       {
         "generated": null,
         "kind": "api",
-        "path": "pw-perf-thresholds.api.qa.json",
+        "path": "pw-perf-thresholds.qa.json",
         "status": "loaded",
         "unseenKeys": [
           "DELETE /api/old",
@@ -2106,23 +2020,23 @@
     "warnings": [
       {
         "code": "TESTS_FAILED",
-        "hint": "Functional failures are reported by your regular test run.",
-        "message": "1 of 128 test executions failed; the performance result still decides."
+        "hint": "Fix the failing tests in your regular test run: a test that fails early records fewer samples.",
+        "message": "1 of 128 test executions failed; their samples are counted and the performance result still decides."
       },
       {
         "code": "THRESHOLDS_UNSEEN_ENTRIES",
-        "hint": "Run the full suite, or remove stale entries with `npx pw-perf thresholds --prune`.",
-        "message": "3 entries in pw-perf-thresholds.api.qa.json were not seen in this run."
+        "hint": "Run the full suite, or remove stale entries with `PW_PERF_MODE=thresholds PW_PERF_PRUNE=1 <your test command>`.",
+        "message": "3 entries in pw-perf-thresholds.qa.json were not seen in this run."
       },
       {
         "code": "THRESHOLDS_ENTRIES_NOT_EVALUATED",
-        "hint": "Run more repetitions (run.repeat or `npx pw-perf test --repeat`), or accept that the endpoint is called rarely.",
+        "hint": "The key had no successful sample in the main pass, or too few samples for the error rules; check the tests that call it, or accept that the endpoint is called rarely.",
         "message": "1 key with an entry in the thresholds file had too few samples and was not evaluated."
       },
       {
         "code": "THRESHOLDS_MUTED",
         "hint": "Muted keys are listed with their note and end date; remove gate and until from the entry once the cause is fixed.",
-        "message": "1 key is muted; its violations do not block."
+        "message": "1 key is muted; its slowdowns do not fail the run."
       }
     ],
     "testBreakdown": {

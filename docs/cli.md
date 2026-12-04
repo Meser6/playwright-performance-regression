@@ -201,7 +201,7 @@ exit code of the run (0, 2 or 3) itself. With an argument (`npx pw-perf merge`) 
 [`CLI_UNKNOWN_COMMAND`](troubleshooting.md#cli_unknown_command); `PW_PERF_MODE=merge` in front of
 the test command is [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value). A check with
 `--shard` checks only the tests of that shard. CI recipes and rules:
-[Sharded runs](ci.md#sharded-runs); problems: [Shards and merge](troubleshooting.md#shards-and-merge).
+[Sharded runs](ci.md#sharded-runs); problems: [`MERGE_*` and `SHARD_*` codes](troubleshooting.md#codes).
 
 Without `--reporter`, the reporters of the config are used as `withPerf()` adjusted them (see
 [`run.keepReporters`](configuration.md#runkeepreporters)): a measurement run has hundreds of test
@@ -239,7 +239,7 @@ npm init playwright-performance-regression
 It installs the package as a dev dependency when it is missing and sets it up in the current
 project. Run it again at any time; in a project that is already set up it changes nothing. It
 reads the project files as text (the Playwright config is never executed), asks a few questions
-(all tests or only those tagged `@perf`, what to measure, the threshold headroom preset,
+(all tests or only those tagged `@perf`, what to measure, the sensitivity preset `thresholds.preset`,
 your test command), shows a diff of every change and applies the changes after you
 confirm them. At the end it offers a check: your test command runs twice, first with
 `PW_PERF_MODE=thresholds PW_PERF_PASSES=3`, then with `PW_PERF_MODE=test PW_PERF_CONFIRM=0`. The
@@ -322,6 +322,48 @@ The setup takes no arguments; these variables change it:
 For example `PW_PERF_LANG=pl npm init playwright-performance-regression`. An invalid value stops
 the setup with [`MODE_INVALID_VALUE`](troubleshooting.md#mode_invalid_value), and any argument
 with [`CLI_UNKNOWN_COMMAND`](troubleshooting.md#cli_unknown_command).
+
+## Manual setup
+
+Without the guided setup:
+
+```sh
+npm install -D playwright-performance-regression
+```
+
+Wrap the Playwright config:
+
+```ts
+// playwright.config.ts
+import { defineConfig } from '@playwright/test';
+import { withPerf } from 'playwright-performance-regression/config';
+
+export default withPerf(defineConfig({/* your config, unchanged */}));
+```
+
+Then either wrap your own test object:
+
+```ts
+// fixtures.ts
+import { test as base } from '@playwright/test';
+import { withPerfFixtures } from 'playwright-performance-regression/fixture';
+
+export const test = withPerfFixtures(base.extend({/* your fixtures */}));
+export { expect } from '@playwright/test';
+```
+
+or, if your tests import `test` straight from `@playwright/test`, switch that import:
+
+```ts
+import { test, expect } from 'playwright-performance-regression/test';
+```
+
+Optionally add `pw-perf.config.ts` and pass it as the second argument of `withPerf()`; see
+[Configuration](configuration.md). Remove `--reporter` from the command you measure with: it
+replaces the package reporter, so a measurement run stops with
+[`RUN_REPORTER_FLAG`](troubleshooting.md#run_reporter_flag). Projects with their own fixtures,
+several test objects, `mergeTests`, playwright-bdd, config wrappers or custom reporters: see
+[Adoption](adoption.md).
 
 ## Output files
 

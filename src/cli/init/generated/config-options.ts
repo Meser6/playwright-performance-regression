@@ -15,7 +15,13 @@ export interface TemplateOption {
 /** Every option of the package config in schema order, objects before their children. */
 export const CONFIG_OPTIONS: readonly TemplateOption[] = [
   { path: 'run', description: 'How the measurement run is executed.', leaf: false },
-  { path: 'run.env', description: 'Environment label.', leaf: true, default: null },
+  {
+    path: 'run.env',
+    description:
+      'Environment label, for separate thresholds files per environment such as staging and production.',
+    leaf: true,
+    default: null,
+  },
   {
     path: 'run.passes',
     description:

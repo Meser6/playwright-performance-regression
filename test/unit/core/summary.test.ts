@@ -277,6 +277,21 @@ describe('summary.md golden files', () => {
     }
   });
 
+  test('19-AC-12 a link to the glossary under "What got slower", only with that table', () => {
+    const link =
+      '<sub>[What "usually", "limit" and "confirmed" mean](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary)</sub>';
+    const failed = text('failed-run');
+    expect(section(failed, 'What got slower')).toContain(`|\n\n${link}\n`);
+    expect(failed.split(link)).toHaveLength(2);
+    const link0 = (md: string): boolean => md.includes('performance-testing-101.md');
+    for (const name of ['passed', 'thresholds-new', 'thresholds-updated', 'tool-error']) {
+      expect(link0(text(name)), name).toBe(false);
+    }
+    const dev = golden('console', 'failed-run.json');
+    dev.tool.version = 'dev';
+    expect(link0(summary(dev))).toBe(false);
+  });
+
   test('19-AC-10 a merged run: the shards in the meta line, the slowest shard in Environment', () => {
     const report = golden('console', 'failed-run.json');
     report.shards = golden('run-report', 'valid', 'merged.json').shards;
@@ -302,7 +317,7 @@ describe('summary.md golden files', () => {
     const markdown = buildSummaryMarkdown({ ...input, files: [{ path: file.path, diff }] });
     expect(markdown).toContain('\n## ✅ Performance thresholds derived\n');
     expect(markdown).toMatch(
-      /\n### Thresholds file `pw-perf-thresholds\.api\.json` \(updated\)\n\n3 endpoints slower, 3 faster, .* — review the diff before you commit\.\n/u,
+      /\n### Thresholds file `pw-perf-thresholds\.json` \(updated\)\n\n3 endpoints slower, 3 faster, .* — review the diff before you commit\.\n/u,
     );
     const [table] = tables(markdown);
     const keys = sortedChanges(diff).map((k) => k.key);

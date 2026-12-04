@@ -11,6 +11,8 @@ playwright-performance-regression 2.0.0 · mode: test · env: `qa` · 3 tests (3
 | ⚠️ | `POST /api/orders` | median: usually 1000 ms, limit 1100 ms → 1600 ms (×1.6; 3 of 3 passes) | within tolerance |
 | ⚠️ | `GET /api/tickets` | median: usually 1000 ms, limit 1100 ms → 1500 ms (×1.5; 3 of 3 passes) | within tolerance |
 
+<sub>[What "usually", "limit" and "confirmed" mean](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary)</sub>
+
 ### New endpoints (38)
 
 No entry in the thresholds file: checked with the default limit.
@@ -32,7 +34,7 @@ No entry in the thresholds file: checked with the default limit.
 
 ### ⚠️ Requires action (1)
 
-- **THRESHOLDS_KEYS_ON_DEFAULTS**: 38 endpoints have no entry in pw-perf-thresholds.api.json and are checked with the default limit: `GET /api/filler-01`, `GET /api/filler-02`, `GET /api/filler-03` and 35 others.<br>
+- **THRESHOLDS_KEYS_ON_DEFAULTS**: 38 endpoints have no entry in pw-perf-thresholds.json and are checked with the default limit: `GET /api/filler-01`, `GET /api/filler-02`, `GET /api/filler-03` and 35 others.<br>
   Hint: New endpoints or steps, or keys renamed by a code or normalization change, get the default limit. Add entries with `PW_PERF_MODE=thresholds <your test command>`; locked entries are kept.<br>
   [Docs](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#thresholds_keys_on_defaults)
 

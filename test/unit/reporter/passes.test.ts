@@ -169,6 +169,27 @@ describe('passes of the first pass (04-REQ-64)', () => {
     expect(warning?.message).toMatch(/^1 test in tests\/api\.spec\.ts imports test/u);
   });
 
+  test('09-AC-74 routed responses of passes 2…N count in COLLECTOR_RESPONSES_MOCKED', async () => {
+    const mocked = (s: ReturnType<typeof session>): void => {
+      s.testBegin();
+      s.testEnd(
+        sameTest(0, { title: 'recs', id: 't-recs' }),
+        result([batch([request('/api/recs', 1, { requestStart: null, ttfb: null })])]),
+      );
+    };
+    const first = fakeHost(dir, { runPass: laterPasses([], mocked) });
+    const s = session(
+      first,
+      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
+    );
+    s.begin(fakeConfig(dir), { allTests: () => [] });
+    runPass(s, 1);
+    mocked(s);
+    await s.end({ status: 'passed' });
+    const warning = readReport().warnings.find((w) => w.code === 'COLLECTOR_RESPONSES_MOCKED');
+    expect(warning?.message).toContain(': GET /api/recs (3 of 3).');
+  });
+
   test('02-AC-20 three passes give the same aggregates as the same results in one process', async () => {
     // Without cold samples: with them each pass has its own (08-REQ-41, 08-AC-28).
     const first = fakeHost(dir, { runPass: laterPasses() });

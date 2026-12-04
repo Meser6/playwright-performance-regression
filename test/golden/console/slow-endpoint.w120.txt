@@ -1,0 +1,25 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: test · 7 tests (7 passed, 0 failed)
+
+ℹ Information (2): STATS_COLD_SLOW, EVAL_NOT_CONFIRMED — details in the report (Warnings).
+
+Checked: 7 endpoints: 7 compared with their usual time · 1 step: 1 compared with its usual time.
+Confirmation: 2 endpoints and 1 step were slower than usual in the main pass → 2 confirmed in this run (3 of 3 passes),
+  1 not confirmed (probably chance).
+Environment: endpoints ×1.04, steps not measured compared with the thresholds run.
+
+┌────┬───────────────────┬─────────────────────────────────────────────────────────────────────────────┬───────────────┐
+│    │ endpoint / step   │ what changed                                                                │ result        │
+├────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────┼───────────────┤
+│ ❌ │ open shop         │ median: usually 197 ms, limit 247 ms → 807 ms (×4.1; 3 of 3 passes)         │ fails the run │
+│ ❌ │ GET /api/products │ median: usually 117 ms, limit 174 ms → 418 ms (×3.6; 3 of 3 passes); other  │ fails the run │
+│    │                   │ endpoints ×1.04                                                             │               │
+└────┴───────────────────┴─────────────────────────────────────────────────────────────────────────────┴───────────────┘
+  slowest: open shop — 810 ms in "the shop loads" (tests/shop.spec.ts:3)
+  slowest: GET /api/products — 478 ms in "the product list pages" (tests/shop.spec.ts:13)
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v1.1.1/docs/performance-testing-101.md#glossary
+
+╭────────────────────────────────────────────╮
+│ ❌  FAILED  1 endpoint and 1 step too slow │
+╰────────────────────────────────────────────╯
+Report: examples/with-setup/reports/pw-perf/report.html

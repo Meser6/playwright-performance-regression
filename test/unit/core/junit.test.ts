@@ -360,7 +360,7 @@ describe('junit.xml totals and states (16-REQ-05, 16-REQ-06)', () => {
       (c) => c.name === 'GET /api/users',
     );
     expect(invalid?.body).toContain(
-      'not checked: thresholds file pw-perf-thresholds.api.json is invalid',
+      'not checked: thresholds file pw-perf-thresholds.json is invalid',
     );
     const report = fullRun();
     const aggregate = report.endpoints['POST /api/orders'] as Aggregate;
@@ -577,7 +577,7 @@ describe('1.1.0 in junit.xml (16-REQ-21)', () => {
   test('16-REQ-21 a nonSuccess failure has its type and the statuses in plain language', () => {
     const xml = buildJunitXml(inputOf('run-report', 'valid', 'fast-failure.json'));
     expect(xml).toContain(
-      '<failure type="nonSuccess" message="100% of responses were 401 (20 of 20; was 0%, limit 5%)',
+      '<failure type="nonSuccess" message="100% of responses were 401 (6 of 6; was 0%, limit 5%)',
     );
   });
 
@@ -587,8 +587,12 @@ describe('1.1.0 in junit.xml (16-REQ-21)', () => {
     // The same number of calls: no line.
     expect(buildJunitXml(inputOf('console', 'failed-run.json'))).not.toContain('workload:');
     const cold = buildJunitXml(inputOf('run-report', 'valid', 'cold.json'));
-    // Cold samples of 5 passes (08-REQ-41): the slowest of them.
-    expect(cold).toContain('cold start: slowest of 5 first calls 1840 ms, warm p50 119 ms');
+    // The cold sample of the main pass (08-REQ-41).
+    expect(cold).toContain('cold start: first call 1840 ms, warm p50 120 ms');
+    // One cold sample per shard (17-REQ-15): the slowest of them.
+    expect(buildJunitXml(inputOf('run-report', 'valid', 'merged.json'))).toContain(
+      'cold start: slowest of 2 first calls 1400 ms, warm p50 118 ms',
+    );
     // A cold sample kept in the statistics (too few samples) gives no line.
     expect(cold).not.toContain('first call 900 ms');
   });

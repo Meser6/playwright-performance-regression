@@ -766,15 +766,7 @@
             "shifted": true
           }
         },
-        "hints": [
-          {
-            "code": "HINT_NEAR_LIMIT",
-            "params": {
-              "rule": "median",
-              "usage": 3.6
-            }
-          }
-        ]
+        "hints": []
       },
       "GET /api/tickets": {
         "count": 8,

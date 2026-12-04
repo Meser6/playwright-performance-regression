@@ -1,7 +1,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 playwright-performance-regression · mode: test · env: qa · 3 tests (3 passed, 0 failed) · main@abc123
 
-⚠ Requires action (3)
+⚠ Requires action (2)
   ⚠ THRESHOLDS_METHOD_OUTDATED: Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns
     before it fails a run, which removes most false alarms. Your thresholds come from version 1.x
     (pw-perf-thresholds.json): until you derive them again, 4 endpoints are compared with an approximate usual time and
@@ -10,13 +10,13 @@ playwright-performance-regression · mode: test · env: qa · 3 tests (3 passed,
           changed:
           https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/upgrading.md#from-1x-to-20
     Docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#thresholds_method_outdated
-  ⚠ RUN_EXAMPLE_FIRST: A warning raised before the evaluation.
   ⚠ THRESHOLDS_SOURCE_MISMATCH: Thresholds in pw-perf-thresholds.json come from a run with other conditions (thresholds
     / this run): host.cpuModel "AMD EPYC 7763 64-Core Processor" / "AMD EPYC 7763".
     Hint: Another machine, browser or Playwright version changes the timings: derive thresholds on the same
           infrastructure as the evaluation.
     Docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#thresholds_source_mismatch
-ℹ Information (2): THRESHOLDS_WORKLOAD_SHIFT, THRESHOLDS_MUTED — details in the report (Warnings).
+ℹ Information (3): COLLECTOR_REQUESTS_PENDING, THRESHOLDS_WORKLOAD_SHIFT, THRESHOLDS_MUTED — details in the report
+  (Warnings).
 
 Checked: 6 endpoints: 4 compared with their usual time (4 approximate, from 1.x thresholds), 2 checked against their
   limits only.
@@ -30,6 +30,7 @@ Muted: GET /api/invoices/:id until 2026-12-31 — "Known slow, JIRA-7"
 │ ❌ │ GET /api/orders?status │ median: usually ≈500 ms, limit 746 ms → 760 ms (×1.5; 3 of 3 passes);  │ fails the run │
 │    │                        │ called 3 times per pass instead of 15                                  │               │
 └────┴────────────────────────┴────────────────────────────────────────────────────────────────────────┴───────────────┘
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/performance-testing-101.md#glossary
 
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ❌  FAILED  1 endpoint too slow                                                             │
