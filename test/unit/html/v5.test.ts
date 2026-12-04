@@ -24,9 +24,7 @@ describe('key details of 1.1.0 (11-REQ-61, 11-REQ-62)', () => {
     const tickets = details(markup, 'GET /api/tickets');
     expect(tickets).toContain('<h3>Cold vs warm');
     expect(tickets).toContain('<span class="sub">first calls in each pass</span>');
-    expect(tickets).toContain(
-      'First 5 calls 1840 ms, 1780 ms, 1720 ms, 1660 ms, 1600 ms · max 1840 ms · warm p50 119 ms · <b>×15.5</b>',
-    );
+    expect(tickets).toContain('First call 1840 ms · warm p50 120 ms · <b>×15.4</b>');
     expect(tickets).toContain('Cold samples are not evaluated.');
     expect(details(markup, 'GET /api/users')).toContain(
       'Too few warm samples to set the first calls apart: they are included in the statistics.',
@@ -35,6 +33,10 @@ describe('key details of 1.1.0 (11-REQ-61, 11-REQ-62)', () => {
     expect(details(markup, 'POST /api/orders')).toContain('· ×1.1');
     expect(markup).toContain('<h4 id="rank-cold">Slowest first calls</h4>');
     expect(markup).toMatch(/data-rank="cold">.*\/api\/tickets.*\/api\/users/su);
+    // One cold sample per shard of a merged run (17-REQ-15): every first call and the max.
+    expect(details(page('merged'), 'GET /api/tickets')).toContain(
+      'First 2 calls 1300 ms, 1400 ms · max 1400 ms · warm p50 118 ms · <b>×11.9</b>',
+    );
   });
 
   test('11-AC-44 fast-failure: Unsuccessful responses and the nonSuccess check', () => {
@@ -54,10 +56,10 @@ describe('key details of 1.1.0 (11-REQ-61, 11-REQ-62)', () => {
     const search = details(markup, 'GET /api/search');
     expect(search).toContain('<h3>Compared with the thresholds run');
     expect(search).toContain(
-      '<tr><th scope="row"><svg class="i c-warn" aria-hidden="true"><use href="#i-warn"/></svg>Per pass</th><td>4.0</td><td>1.2</td></tr>',
+      '<tr><th scope="row"><svg class="i c-warn" aria-hidden="true"><use href="#i-warn"/></svg>Per pass</th><td>4.0</td><td>1.0</td></tr>',
     );
     expect(details(markup, 'GET /api/tickets')).toContain(
-      '<tr><th scope="row">Per pass</th><td>4.0</td><td>2.6</td></tr>',
+      '<tr><th scope="row">Per pass</th><td>4.0</td><td>3.0</td></tr>',
     );
   });
 

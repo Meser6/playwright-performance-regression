@@ -8,7 +8,7 @@
       <property name="pw-perf.toolVersion" value="0.1.0"/>
       <property name="pw-perf.evaluation" value="passed"/>
       <property name="pw-perf.exitCode" value="0"/>
-      <property name="pw-perf.passes" value="3/3"/>
+      <property name="pw-perf.passes" value="1/1"/>
       <property name="pw-perf.confirmationPasses" value="0"/>
       <property name="pw-perf.shards" value="2"/>
       <property name="pw-perf.commit" value="abc123"/>
@@ -17,23 +17,30 @@
     </properties>
     <testcase classname="pw-perf.run" name="measurement run" time="0">
       <system-out>Mode: test
-Tests: 12 passed, 0 failed, 0 flaky, 0 skipped; passes 3/3
+Tests: 4 passed, 0 failed, 0 flaky, 0 skipped; passes 1/1
 PASSED nothing too slow or failing (3 endpoints checked)
-Checked: 3 endpoints: 3 new with the default limit 2000 ms.
+Checked: 3 endpoints: 3 compared with their usual time.
+Confirmation: 1 endpoint was slower than usual in the main pass → 1 not confirmed (probably chance).
+Environment: not measured (fewer than 5 endpoints with a usual time).
 Exit code: 0
-Requires action:
-THRESHOLDS_FILE_MISSING: Thresholds file pw-perf-thresholds.json not found; endpoints are checked with the default limit.
-hint: Derive thresholds with `PW_PERF_MODE=thresholds &lt;your test command&gt;`.
-docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#thresholds_file_missing
 Information:
-STATS_COLD_SLOW: 1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 125 ms (×11.2).
+STATS_COLD_SLOW: 1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 118 ms (×11.9).
 hint: The first calls in each pass stay out of the evaluated statistics when a key has at least 5 warm samples in that pass. To measure the first calls too, warm the application up before the tests or set measure.coldSamples to 0.
-docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#stats_cold_slow</system-out>
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#stats_cold_slow
+EVAL_NOT_CONFIRMED: 1 endpoint was slower than usual in the main pass but not in the confirmation passes (not confirmed, probably chance): GET /api/shard2.
+hint: Nothing to do: a real slowdown repeats in every pass. If the same endpoint shows up again in the next runs, look at it in the report.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#eval_not_confirmed</system-out>
     </testcase>
   </testsuite>
-  <testsuite name="pw-perf endpoints" tests="3" failures="0" errors="0" skipped="0" time="0.361" timestamp="2026-11-18T10:00:00.000Z">
-    <testcase classname="pw-perf.endpoints" name="GET /api/shard1" time="0.108"/>
-    <testcase classname="pw-perf.endpoints" name="GET /api/shard2" time="0.128"/>
-    <testcase classname="pw-perf.endpoints" name="GET /api/tickets" time="0.125"/>
+  <testsuite name="pw-perf endpoints" tests="3" failures="0" errors="0" skipped="0" time="0.410" timestamp="2026-11-18T10:00:00.000Z">
+    <testcase classname="pw-perf.endpoints" name="GET /api/shard1" time="0.101">
+      <system-out>cold start: first call 102 ms, warm p50 101 ms</system-out>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="GET /api/shard2" time="0.191">
+      <system-out>cold start: first call 192 ms, warm p50 191 ms</system-out>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="GET /api/tickets" time="0.118">
+      <system-out>cold start: slowest of 2 first calls 1400 ms, warm p50 118 ms</system-out>
+    </testcase>
   </testsuite>
 </testsuites>
