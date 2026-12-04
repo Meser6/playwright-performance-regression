@@ -20,6 +20,7 @@ a code with a `Docs` link, that link leads straight to the section of the code u
 - [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change)
 - [Nothing was measured](#nothing-was-measured)
 - [The job summary or summary.md is missing](#the-job-summary-or-summarymd-is-missing)
+- [A mocked or never-ending endpoint is measured](#a-mocked-or-never-ending-endpoint-is-measured)
 
 ### The run is red (exit code 2)
 
@@ -392,6 +393,44 @@ No "Performance" section in the summary of the CI job, or no `reports/pw-perf/su
 
 **Codes:** [`REPORT_SUMMARY_WRITE_FAILED`](#report_summary_write_failed)
 
+### A mocked or never-ending endpoint is measured
+
+**What you see**
+
+```text
+⚠ COLLECTOR_RESPONSES_MOCKED: 25 responses in 1 endpoint came from page.route() mocks (route.fulfill, routeFromHAR), not from the backend: GET /api/recommendations (25 of 25).
+⚠ COLLECTOR_LONG_POLLING: 1 endpoint did not finish before the end of the test in at least half of its calls (long polling or streaming?): GET /api/poll (10 of 15 pending).
+```
+
+An endpoint with a usual time of about 1 ms, an entry with `maxErrorRate` 1 in the thresholds file,
+or an endpoint that fails its error limit in every run.
+
+**Why it happens**
+
+- A test answers the request with `page.route()`: `route.fulfill()`, `routeFromHAR` or
+  `route.fetch()` followed by `route.fulfill()`. The browser still reports the request, so it is
+  measured. A HAR replay in one test and real calls in other tests end up in the same endpoint and
+  mix their times.
+- The endpoint is long polling or a streamed response: its requests are still open when the test
+  ends and are recorded as `PENDING`, which counts as an error. An endpoint with only `PENDING`
+  gets no entry in a thresholds run and is checked with the default error limit in every run.
+
+**What to check**
+
+1. Run `PW_PERF_MODE=check <your test command>`: both warnings name the endpoints.
+2. Add their URLs to `measure.exclude`, keeping the defaults:
+   `exclude: [...perfDefaults.measure.exclude, '/api/recommendations', '/api/poll']` (see
+   [Mocked routes](adoption.md#mocked-routes) and
+   [Long polling](adoption.md#long-polling-streaming-and-server-sent-events)).
+3. Remove their old entries with a thresholds run with `PW_PERF_PRUNE=1`.
+
+In Firefox mocked responses have no browser timing, so they are not named here; they are left
+out of the time statistics anyway (`STATS_SAMPLES_WITHOUT_BROWSER_TIMING`).
+
+**Codes:** [`COLLECTOR_RESPONSES_MOCKED`](#collector_responses_mocked),
+[`COLLECTOR_LONG_POLLING`](#collector_long_polling),
+[`COLLECTOR_REQUESTS_PENDING`](#collector_requests_pending)
+
 ## Where codes appear
 
 - **Console summary** at the end of a perf-mode run (after a separator line): tool errors under
@@ -498,6 +537,17 @@ Report it if it repeats.
 request event, or draining a context at test end); the event or context was skipped. This is a
 bug in the package; please report it with the message.
 
+### COLLECTOR_LONG_POLLING
+
+**Warning — requires action.** At least half of the calls of these endpoints were still open when
+the test ended (`PENDING`), even after waiting up to `measure.pendingTimeoutMs`: long polling or a
+streamed response. Such a request has no time to watch, counts as an error and makes every test
+wait at its end. Exclude these URLs with `measure.exclude`. The message lists up to 5 endpoints
+with the number of their pending calls. It appears in the result of `PW_PERF_MODE=check` and in
+test and thresholds runs; it does not change the result.
+
+Symptom: [A mocked or never-ending endpoint is measured](#a-mocked-or-never-ending-endpoint-is-measured).
+
 ### COLLECTOR_OPERATION_UNKNOWN
 
 **Warning — requires action.** A request matched an entry of [`keys.operations`](configuration.md#operations), but
@@ -515,13 +565,29 @@ narrow the `match` of the entry. The test result is not affected.
 `measure.pendingTimeoutMs`; they are recorded as `PENDING` and the message lists the keys with
 the most of them. Typical sources are long polling, streaming responses and server-sent events.
 Exclude such URLs with `measure.exclude` (this also removes the wait at test end), or raise
-`measure.pendingTimeoutMs` for slow but finite requests.
+`measure.pendingTimeoutMs` for slow but finite requests. An endpoint pending in at least half of
+its calls also gets [`COLLECTOR_LONG_POLLING`](#collector_long_polling).
+
+Symptom: [A mocked or never-ending endpoint is measured](#a-mocked-or-never-ending-endpoint-is-measured).
 
 ### COLLECTOR_REQUEST_CONTEXT_NOT_TRACKED
 
 **Warning — requires action.** `trackRequestContext()` got an object that is not an `APIRequestContext`, so nothing
 was measured for it. Pass the object returned by `playwright.request.newContext()`. The test result
 is not affected.
+
+### COLLECTOR_RESPONSES_MOCKED
+
+**Warning — requires action.** Responses of these endpoints came from `page.route()` in your tests
+(`route.fulfill()`, `routeFromHAR`, or `route.fetch()` followed by `route.fulfill()`), not from your
+backend, so their times say nothing about it; an endpoint with both mocked and real responses (for
+example a HAR replay in one test) mixes the two. The message lists up to 5 endpoints with the number
+of mocked responses out of all their responses. Exclude the mocked URLs with `measure.exclude`, or
+keep the tests that mock them out of the measured run. The package recognises a mocked response by
+its browser timing (no request was sent), in Chromium and WebKit. It appears in the result of
+`PW_PERF_MODE=check` and in test and thresholds runs; it does not change the result.
+
+Symptom: [A mocked or never-ending endpoint is measured](#a-mocked-or-never-ending-endpoint-is-measured).
 
 ### COLLECTOR_SAMPLE_LIMIT_REACHED
 

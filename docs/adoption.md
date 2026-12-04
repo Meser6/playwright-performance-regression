@@ -215,7 +215,9 @@ measured project.
 At the end of each test the collector waits up to `measure.pendingTimeoutMs` (2 s by default) for
 requests still in flight. A long poll or a streamed response that never ends uses that whole wait
 in every test and is then recorded as `PENDING`, which counts as an error by default, and the run
-warns with `COLLECTOR_REQUESTS_PENDING`. The default `measure.exclude` already skips the HTTP
+warns with `COLLECTOR_REQUESTS_PENDING`. An endpoint pending in at least half of its calls gets
+[`COLLECTOR_LONG_POLLING`](troubleshooting.md#collector_long_polling) in `PW_PERF_MODE=check`, test
+and thresholds runs. The default `measure.exclude` already skips the HTTP
 transports of socket.io, SockJS, SignalR and Blazor Server. Exclude your own such endpoints:
 
 ```ts
@@ -244,9 +246,14 @@ default) the run ends with `TESTS_FAILED_TOO_MANY` because the numbers cannot be
 
 ## Mocked routes
 
-Requests answered by `page.route()` with `route.fulfill()` never reach your backend, but the
-browser still reports them, so they appear as endpoint keys with near-zero times. Exclude their
-URLs with `measure.exclude`, or keep tests that rely on mocks out of the measured subset.
+Requests answered by `page.route()` with `route.fulfill()`, `routeFromHAR` or `route.fetch()`
+followed by `route.fulfill()` never reach your backend (or not only it), but the browser still
+reports them, so they appear as endpoint keys with near-zero times; a HAR replay in one test mixes
+with real calls of the same endpoint in other tests. `PW_PERF_MODE=check`, test and thresholds
+runs name such endpoints with
+[`COLLECTOR_RESPONSES_MOCKED`](troubleshooting.md#collector_responses_mocked) (Chromium and
+WebKit). Exclude their URLs with `measure.exclude`, or keep tests that rely on mocks out of the
+measured subset.
 
 ## Monorepos
 

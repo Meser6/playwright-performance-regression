@@ -67,8 +67,9 @@ and [An endpoint detects only big slowdowns](troubleshooting.md#an-endpoint-dete
 ## My mocked routes show up as endpoints
 
 Requests answered with `page.route()` and `route.fulfill()` are still requests of the page, so they
-are measured. Exclude their URLs with `measure.exclude`, or leave tests that rely on mocks out of
-the measured subset. See [Mocked routes](adoption.md#mocked-routes).
+are measured; the run names them with the warning `COLLECTOR_RESPONSES_MOCKED`. Exclude their URLs
+with `measure.exclude`, or leave tests that rely on mocks out of the measured subset. See
+[Mocked routes](adoption.md#mocked-routes).
 
 ## Can I measure Firefox or WebKit?
 

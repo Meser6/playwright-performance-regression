@@ -59,3 +59,5 @@ export {
   TestBreakdownBuilder,
 } from './test-breakdown.ts';
 export type { TestBreakdownStats, TestCostStats } from './test-breakdown.ts';
+export { isRoutedSample, trafficIssues } from './traffic.ts';
+export type { TrafficAggregate } from './traffic.ts';
