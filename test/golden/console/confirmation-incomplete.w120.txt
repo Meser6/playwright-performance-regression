@@ -1,0 +1,38 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: test · 48 tests (48 passed, 0 failed) · main@3f2a91c
+
+⚠ Requires action (2)
+  ⚠ TESTS_FAILED_IN_CONFIRMATION: 1 test passed in the main pass but failed in confirmation pass 2 of 2; their samples
+    are not used to confirm slowdowns: tests/equipment.spec.ts.
+    Hint: If this test fails only sometimes, make it more reliable or set retries in the Playwright config. If it fails
+          every time the test command runs again, run the measurement through the npm script that prepares the test
+          data.
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#tests_failed_in_confirmation
+  ⚠ EVAL_CONFIRMATION_INCOMPLETE: 1 endpoint slower than usual in the main pass could not be confirmed: confirmation
+    pass 2 of 2 had no samples of this endpoint, and 1 test that passed in the main pass failed in it: GET
+    /api/equipment/:id. The run fails anyway; it may be slower too.
+    Hint: If this test fails only sometimes, make it more reliable or set retries in the Playwright config. If it fails
+          every time the test command runs again, run the measurement through the npm script that prepares the test
+          data. Then run the measurement again.
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#eval_confirmation_incomplete
+ℹ Information (1): THRESHOLDS_WORKLOAD_SHIFT — details in the report (Warnings).
+
+Checked: 6 endpoints: 6 compared with their usual time.
+Confirmation: 2 endpoints were slower than usual in the main pass → 1 confirmed in this run (3 of 3 passes), 1 could not
+  be confirmed (confirmation pass 2 of 2 had no samples of this endpoint, and 1 test that passed in the main pass failed
+  in it).
+Environment: as fast as in the thresholds run (×1.00).
+
+┌────┬─────────────────────┬───────────────────────────────────────────────────────────────────────────┬───────────────┐
+│    │ endpoint            │ what changed                                                              │ result        │
+├────┼─────────────────────┼───────────────────────────────────────────────────────────────────────────┼───────────────┤
+│ ❌ │ GET /api/orders/:id │ median: usually 200 ms, limit 250 ms → 900 ms (×4.5; 3 of 3 passes);      │ fails the run │
+│    │                     │ called 8 times per pass instead of 20                                     │               │
+└────┴─────────────────────┴───────────────────────────────────────────────────────────────────────────┴───────────────┘
+  slowest: GET /api/orders/:id — 1240 ms in "orders › open order" (tests/orders.spec.ts:42)
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary
+
+╭────────────────────────────────────────────────────────────────────╮
+│ ❌  FAILED  1 endpoint too slow; 1 endpoint could not be confirmed │
+╰────────────────────────────────────────────────────────────────────╯
+Report: /home/ci/app/reports/pw-perf/report.html

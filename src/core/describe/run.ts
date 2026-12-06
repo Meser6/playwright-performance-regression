@@ -87,6 +87,27 @@ function infoSuffix(rows: readonly KeyRow[]): string {
     : `; ${countPhrase(counts)} slower than the approximate usual time from 1.x (information only)`;
 }
 
+/** The first unresolved time check of every key whose worst status is unresolved (09-REQ-50). */
+function unresolvedChecks(
+  rows: readonly KeyRow[],
+): { kind: Kind; check: Extract<Check, { rule: 'median' | 'maxMedian' }> }[] {
+  return rows.flatMap((row) => {
+    if (keyStatus(row.checks) !== 'unresolved') return [];
+    const check = row.checks.find(
+      (c): c is Extract<Check, { rule: 'median' | 'maxMedian' }> =>
+        isTime(c) && c.confirmation.status === 'unresolved',
+    );
+    return check === undefined ? [] : [{ kind: row.kind, check }];
+  });
+}
+
+/** `; 1 endpoint could not be confirmed` of a FAILED verdict (09-REQ-72 point 5). */
+function unresolvedSuffix(rows: readonly KeyRow[]): string {
+  const counts: Counts = {};
+  for (const { kind } of unresolvedChecks(rows)) add(counts, kind);
+  return total(counts) === 0 ? '' : `; ${countPhrase(counts)} could not be confirmed`;
+}
+
 /** Worst confirmation status of the time checks of a key (09-REQ-50); null without them. */
 function keyStatus(checks: readonly Check[]): ConfirmationStatus | null {
   let status: ConfirmationStatus | null = null;
@@ -170,7 +191,10 @@ function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string
   }
   const notRun = notRunSuffix(report);
   if (status === 'failed') {
-    return ['FAILED', `${failingParts(rows, true).join(', ')}${policy}${notRun}`];
+    return [
+      'FAILED',
+      `${failingParts(rows, true).join(', ')}${policy}${unresolvedSuffix(rows)}${notRun}`,
+    ];
   }
   if (status === 'warned') {
     return [
@@ -303,7 +327,9 @@ function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | 
     parts.push(`${String(n('not-confirmed'))} not confirmed (probably chance)`);
   }
   if (n('unresolved') > 0) {
-    parts.push(`${String(n('unresolved'))} could not be confirmed (${unresolvedCause(report)})`);
+    parts.push(
+      `${String(n('unresolved'))} could not be confirmed (${unresolvedCause(report, unresolvedChecks(rows))})`,
+    );
   }
   if (n('single-pass') > 0) parts.push(`${String(n('single-pass'))} checked in the main pass only`);
   if (total(info) > 0) {

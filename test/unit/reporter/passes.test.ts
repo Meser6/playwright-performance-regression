@@ -322,7 +322,7 @@ describe('passes of the first pass (04-REQ-64)', () => {
     expect(parsePassFile(JSON.stringify(good), expected).ok).toBe(true);
   });
 
-  test('04-REQ-64 an interrupted pass stops the passes with RUN_PASS_INTERRUPTED (exit code 3)', async () => {
+  test('04-REQ-64 09-AC-82 (e) an interrupted pass of a thresholds run stops the passes with RUN_PASS_INTERRUPTED, a tool error (exit code 3)', async () => {
     const first = fakeHost(dir, { runPass: async () => ({ code: null, signal: 'SIGINT' }) });
     const outcomeFile = join(dir, 'reports/pw-perf', 'outcome.json');
     const s = session(
@@ -338,6 +338,8 @@ describe('passes of the first pass (04-REQ-64)', () => {
     expect(report.toolErrors.map((i) => i.message)).toContain(
       'pass 2/4 was interrupted (SIGINT); passes 3–4 did not run.',
     );
+    // Not a confirmation pass of a test run: never a warning (09-REQ-72 point 2).
+    expect(report.warnings.map((i) => i.code)).not.toContain('RUN_PASS_INTERRUPTED');
     expect(JSON.parse(readFileSync(outcomeFile, 'utf8')).exitCode).toBe(3);
   });
 

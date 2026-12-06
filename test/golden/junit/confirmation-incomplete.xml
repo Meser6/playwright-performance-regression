@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="pw-perf" tests="7" failures="1" errors="0" time="300.000">
+  <testsuite name="pw-perf run" tests="1" failures="0" errors="0" skipped="0" time="0" timestamp="2026-11-18T10:00:00.000Z">
+    <properties>
+      <property name="pw-perf.runId" value="run-1"/>
+      <property name="pw-perf.mode" value="test"/>
+      <property name="pw-perf.env" value=""/>
+      <property name="pw-perf.toolVersion" value="2.0.0"/>
+      <property name="pw-perf.evaluation" value="failed"/>
+      <property name="pw-perf.exitCode" value="2"/>
+      <property name="pw-perf.passes" value="1/1"/>
+      <property name="pw-perf.confirmationPasses" value="2"/>
+      <property name="pw-perf.shards" value="0"/>
+      <property name="pw-perf.commit" value="3f2a91c0d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9"/>
+      <property name="pw-perf.branch" value="main"/>
+      <property name="pw-perf.buildUrl" value=""/>
+    </properties>
+    <testcase classname="pw-perf.run" name="measurement run" time="0">
+      <system-out>Mode: test
+Tests: 48 passed, 0 failed, 0 flaky, 0 skipped; passes 1/1, confirmation passes 2
+FAILED 1 endpoint too slow; 1 endpoint could not be confirmed
+Checked: 6 endpoints: 6 compared with their usual time.
+Confirmation: 2 endpoints were slower than usual in the main pass → 1 confirmed in this run (3 of 3 passes), 1 could not be confirmed (confirmation pass 2 of 2 had no samples of this endpoint, and 1 test that passed in the main pass failed in it).
+Environment: as fast as in the thresholds run (×1.00).
+Exit code: 2
+Requires action:
+TESTS_FAILED_IN_CONFIRMATION: 1 test passed in the main pass but failed in confirmation pass 2 of 2; their samples are not used to confirm slowdowns: tests/equipment.spec.ts.
+hint: If this test fails only sometimes, make it more reliable or set retries in the Playwright config. If it fails every time the test command runs again, run the measurement through the npm script that prepares the test data.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#tests_failed_in_confirmation
+EVAL_CONFIRMATION_INCOMPLETE: 1 endpoint slower than usual in the main pass could not be confirmed: confirmation pass 2 of 2 had no samples of this endpoint, and 1 test that passed in the main pass failed in it: GET /api/equipment/:id. The run fails anyway; it may be slower too.
+hint: If this test fails only sometimes, make it more reliable or set retries in the Playwright config. If it fails every time the test command runs again, run the measurement through the npm script that prepares the test data. Then run the measurement again.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#eval_confirmation_incomplete
+Information:
+THRESHOLDS_WORKLOAD_SHIFT: 6 endpoint keys get a different share of the traffic than in the thresholds run: GET /api/equipment/:id 20.0 → 6.0 samples per pass (×0.30), GET /api/cart 20.0 → 8.0 samples per pass (×0.40), GET /api/orders/:id 20.0 → 8.0 samples per pass (×0.40) and 3 other keys.
+hint: A change of the tests or fixtures changes the number of samples and the percentiles; after an intended change, derive thresholds again with `PW_PERF_MODE=thresholds &lt;your test command&gt;`.
+docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#thresholds_workload_shift</system-out>
+    </testcase>
+  </testsuite>
+  <testsuite name="pw-perf endpoints" tests="6" failures="1" errors="0" skipped="0" time="2.230" timestamp="2026-11-18T10:00:00.000Z">
+    <testcase classname="pw-perf.endpoints" name="GET /api/cart" time="0.120">
+      <system-out>workload: called 8 times per pass instead of 20</system-out>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="GET /api/equipment/:id" time="0.700">
+      <system-out>workload: called 6 times per pass instead of 20</system-out>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="GET /api/orders/:id" time="0.900">
+      <failure type="median" message="median: usually 200 ms, limit 250 ms → 900 ms (×4.5; 3 of 3 passes); called 8 times per pass instead of 20">median: usually 200 ms, limit 250 ms → 900 ms (×4.5; 3 of 3 passes) (fails the run)
+Usual: usually 200 ms (±4% between passes); detects a slowdown of ×1.18 or more
+Slowest: 1240 ms in &quot;orders › open order&quot; (tests/orders.spec.ts:42)
+Details: report.html (key &quot;GET /api/orders/:id&quot;)</failure>
+      <system-out>workload: called 8 times per pass instead of 20</system-out>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="GET /api/tickets" time="0.180">
+      <system-out>workload: called 8 times per pass instead of 20</system-out>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="GET /api/users" time="0.090">
+      <system-out>workload: called 8 times per pass instead of 20</system-out>
+    </testcase>
+    <testcase classname="pw-perf.endpoints" name="POST /api/orders" time="0.240">
+      <system-out>workload: called 8 times per pass instead of 20</system-out>
+    </testcase>
+  </testsuite>
+</testsuites>

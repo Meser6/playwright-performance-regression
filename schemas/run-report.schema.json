@@ -1484,7 +1484,7 @@
     "confirmationPass": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["pass", "shard", "extra", "status", "keys", "exceeded", "tests", "failedOnlyHere", "startedAt", "finishedAt"],
+      "required": ["pass", "shard", "extra", "status", "keys", "exceeded", "tests", "failedOnlyHere", "cause", "startedAt", "finishedAt"],
       "properties": {
         "pass": {"type": "integer", "minimum": 2},
         "shard": {"description": "Merged sharded run (17-REQ-28); null otherwise.", "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
@@ -1510,6 +1510,25 @@
           ]
         },
         "failedOnlyHere": {"description": "Tests passed in the main pass and failed in this pass (09-REQ-51).", "type": "integer", "minimum": 0},
+        "cause": {
+          "description": "Why the pass gave no values (09-REQ-72 point 4, D-81); null for a completed pass.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "exitCode", "failedDependencies", "notRun", "measured"],
+              "properties": {
+                "kind": {"enum": ["no-results", "interrupted", "spawn-failed", "setup-failed", "tests-not-run", "no-samples"]},
+                "exitCode": {"description": "no-results: exit code of the pass process; otherwise null.", "oneOf": [{"type": "integer"}, {"type": "null"}]},
+                "failedDependencies": {"description": "setup-failed: failed setup projects (09-REQ-71); otherwise empty.", "type": "array", "items": {"type": "string"}},
+                "notRun": {"description": "setup-failed, tests-not-run: measured tests that did not run; otherwise null.", "oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+                "measured": {"description": "setup-failed, tests-not-run: measured tests of the pass; otherwise null.", "oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]}
+              },
+              "title": "ConfirmationPassCause"
+            },
+            {"type": "null"}
+          ]
+        },
         "startedAt": {"oneOf": [{"$ref": "common.schema.json#/$defs/timestamp"}, {"type": "null"}]},
         "finishedAt": {"oneOf": [{"$ref": "common.schema.json#/$defs/timestamp"}, {"type": "null"}]}
       },

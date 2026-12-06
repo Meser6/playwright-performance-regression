@@ -2,7 +2,7 @@
 import type { ResolvedConfig } from '../config/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
 import { listPhrase } from '../describe/text.ts';
-import { RETRY_HINT, sourceForKind } from '../evaluate/index.ts';
+import { failedOnlyHereHint, sourceForKind } from '../evaluate/index.ts';
 import type { LoadedThresholds, LoadedThresholdsFile, RunSource } from '../evaluate/index.ts';
 import {
   COLD_SAMPLES_HINT,
@@ -561,7 +561,7 @@ export function deriveThresholds(
       hint:
         n === 0
           ? 'Review the diff before committing, or fix the tests and derive again.'
-          : RETRY_HINT,
+          : failedOnlyHereHint(n),
     });
   }
   if (report.mode === 'test') {

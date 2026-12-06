@@ -3,6 +3,8 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { describeRun } from '../../../src/core/describe/index.ts';
+import { failsAnyway, placeConfirmationStops } from '../../../src/core/evaluate/index.ts';
 import { parseOutcome, parseRunReport } from '../../../src/core/schema/index.ts';
 import type { Outcome, RunReport } from '../../../src/core/types/index.ts';
 import type { RunSession } from '../../../src/reporter/session.ts';
@@ -58,6 +60,8 @@ function readOutcome(): Outcome {
 interface PassSpec {
   /** Duration of GET /api/cart in this pass. */
   cart: number;
+  /** GET /api/items/1 answers 500 in this pass: the errors rule fails the run (09-REQ-72). */
+  itemsFail?: boolean;
   /** Tests (by index) that fail in this pass. */
   failed?: number[];
 }
@@ -75,9 +79,22 @@ function play(s: RunSession, spec: PassSpec): void {
     s.testBegin();
     s.testEnd(
       test,
-      result([batch(PATHS.map((p) => request(p, p === '/api/cart' ? spec.cart + (i % 3) : 50)))], {
-        status: failed ? 'failed' : 'passed',
-      }),
+      result(
+        [
+          batch(
+            PATHS.map((p) =>
+              request(
+                p,
+                p === '/api/cart' ? spec.cart + (i % 3) : 50,
+                p !== '/api/cart' && spec.itemsFail === true ? { status: 500 } : {},
+              ),
+            ),
+          ),
+        ],
+        {
+          status: failed ? 'failed' : 'passed',
+        },
+      ),
     );
   }
 }
@@ -91,7 +108,12 @@ interface Run {
 /** A test run with one planned pass; `passes[k - 1]` is pass k (1: the main pass). */
 async function runWith(
   passes: PassSpec[],
-  options: { confirm?: boolean; broken?: number[] } = {},
+  options: {
+    confirm?: boolean;
+    broken?: number[];
+    interrupted?: number[];
+    notStarted?: number[];
+  } = {},
 ): Promise<Run> {
   const lines: string[] = [];
   const input = { run: { confirm: options.confirm ?? true } };
@@ -103,7 +125,13 @@ async function runWith(
         if (spec === undefined) throw new Error(`pass ${String(pass)} was not expected`);
         play(s, spec);
       },
-      { input, lines, ...(options.broken === undefined ? {} : { broken: options.broken }) },
+      {
+        input,
+        lines,
+        ...(options.broken === undefined ? {} : { broken: options.broken }),
+        ...(options.interrupted === undefined ? {} : { interrupted: options.interrupted }),
+        ...(options.notStarted === undefined ? {} : { notStarted: options.notStarted }),
+      },
     ),
   });
   const s = session(captured, registered(input, { mode: 'test' }));
@@ -241,5 +269,100 @@ describe('tests that fail in a confirmation pass (09-REQ-51)', () => {
     expect(codes(report.warnings)).not.toContain('TESTS_FAILED_IN_CONFIRMATION');
     // Every sample but the first, cold call of the pass (08-REQ-41).
     expect(report.endpoints['GET /api/cart']?.perPass.find((p) => p.pass === 2)?.n).toBe(9);
+  });
+});
+
+describe('a confirmed regression wins over an unresolved confirmation (09-REQ-72, D-81, D-82)', () => {
+  const kinds = (report: RunReport) => ({
+    warnings: codes(report.warnings),
+    toolErrors: codes(report.toolErrors),
+  });
+
+  test('09-AC-81 (d) FAILED from the errors rule and a confirmation pass without data: a warning, exit code 2', async () => {
+    await runWith([{ cart: 400, itemsFail: true }], { broken: [2] });
+    const report = readReport();
+    expect(report.evaluation.status).toBe('failed');
+    expect(report.toolErrors).toEqual([]);
+    const incomplete = report.warnings.find((w) => w.code === 'EVAL_CONFIRMATION_INCOMPLETE');
+    expect(incomplete?.message).toBe(
+      '1 endpoint slower than usual in the main pass could not be confirmed: confirmation pass 1 of 2 produced no results (exit code 1): GET /api/cart. The run fails anyway; it may be slower too.',
+    );
+    expect(incomplete?.hint).toMatch(/^The test command ended with exit code 1 before the tests/u);
+    expect(report.evaluation.confirmation.passes[0]?.cause).toEqual({
+      kind: 'no-results',
+      exitCode: 1,
+      failedDependencies: [],
+      notRun: null,
+      measured: null,
+    });
+    expect(readOutcome().exitCode).toBe(2);
+    expect(describeRun(report).reason).toBe(
+      '1 endpoint with failing responses; 1 endpoint could not be confirmed',
+    );
+  });
+
+  test('09-AC-82 (d) 09-AC-81 (e) a confirmation pass ended by SIGTERM: warnings when the run fails anyway, else tool errors', async () => {
+    await runWith([{ cart: 400, itemsFail: true }], { interrupted: [2] });
+    const failed = readReport();
+    expect(kinds(failed)).toEqual({
+      warnings: expect.arrayContaining(['RUN_PASS_INTERRUPTED', 'EVAL_CONFIRMATION_INCOMPLETE']),
+      toolErrors: [],
+    });
+    const interrupted = failed.warnings.find((w) => w.code === 'RUN_PASS_INTERRUPTED');
+    expect(interrupted?.message).toMatch(
+      /was interrupted \(SIGTERM\); .*\. The run fails anyway\.$/u,
+    );
+    const incomplete = failed.warnings.find((w) => w.code === 'EVAL_CONFIRMATION_INCOMPLETE');
+    expect(incomplete?.message).toContain(
+      'confirmation pass 1 of 2 was interrupted: GET /api/cart.',
+    );
+    expect(incomplete?.hint).toMatch(/^The pass was stopped by a signal\./u);
+    expect(failed.evaluation.confirmation.passes[0]?.cause?.kind).toBe('interrupted');
+    expect(readOutcome().exitCode).toBe(2);
+    // The saved report evaluated again gives the same kinds (09-REQ-72 point 1).
+    expect(placeConfirmationStops(failed.toolErrors, failed.evaluation).warnings).toEqual([]);
+    expect(failsAnyway(failed.evaluation)).toBe(true);
+
+    await runWith([{ cart: 400 }], { interrupted: [2] });
+    const passed = readReport();
+    expect(passed.evaluation.status).toBe('passed');
+    expect(kinds(passed).toolErrors).toEqual(
+      expect.arrayContaining(['RUN_PASS_INTERRUPTED', 'EVAL_CONFIRMATION_INCOMPLETE']),
+    );
+    expect(passed.toolErrors.find((e) => e.code === 'RUN_PASS_INTERRUPTED')?.message).not.toContain(
+      'The run fails anyway',
+    );
+    expect(readOutcome().exitCode).toBe(3);
+    expect(placeConfirmationStops(passed.toolErrors, passed.evaluation).toolErrors).toEqual(
+      passed.toolErrors,
+    );
+  });
+
+  test('09-AC-82 (d) 09-AC-81 (e) a confirmation pass that could not be started: the same rule', async () => {
+    await runWith([{ cart: 400, itemsFail: true }], { notStarted: [2] });
+    const failed = readReport();
+    expect(kinds(failed).toolErrors).toEqual([]);
+    expect(kinds(failed).warnings).toEqual(
+      expect.arrayContaining(['RUN_PASS_SPAWN_FAILED', 'EVAL_CONFIRMATION_INCOMPLETE']),
+    );
+    const incomplete = failed.warnings.find((w) => w.code === 'EVAL_CONFIRMATION_INCOMPLETE');
+    expect(incomplete?.message).toContain('confirmation pass 1 of 2 could not be started:');
+    expect(incomplete?.hint).toMatch(/^The test command could not be started again/u);
+    expect(failed.evaluation.confirmation.passes[0]?.cause?.kind).toBe('spawn-failed');
+    expect(readOutcome().exitCode).toBe(2);
+
+    await runWith([{ cart: 400 }], { notStarted: [2] });
+    expect(kinds(readReport()).toolErrors).toEqual(
+      expect.arrayContaining(['RUN_PASS_SPAWN_FAILED', 'EVAL_CONFIRMATION_INCOMPLETE']),
+    );
+    expect(readOutcome().exitCode).toBe(3);
+  });
+
+  test('09-AC-81 (g) TESTS_FAILED_IN_CONFIRMATION names a flaky test first (09-REQ-51)', async () => {
+    await runWith([{ cart: 400 }, { cart: 400, failed: [0, 1] }, { cart: 400 }]);
+    const warning = readReport().warnings.find((w) => w.code === 'TESTS_FAILED_IN_CONFIRMATION');
+    expect(warning?.hint).toBe(
+      'If these tests fail only sometimes, make them more reliable or set retries in the Playwright config. If they fail every time the test command runs again, run the measurement through the npm script that prepares the test data.',
+    );
   });
 });

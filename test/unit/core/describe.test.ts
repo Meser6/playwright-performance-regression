@@ -238,7 +238,8 @@ describe('texts of the key details (09-REQ-64)', () => {
     expect(trailOf('unresolved', [MAIN, none])).toEqual([
       'Main pass: median 410 ms, limit 268 ms → slower than usual',
       'Confirmation pass 1 of 2: no responses in this pass',
-      'Result: could not be confirmed (no responses in a confirmation pass)',
+      // The cause of the key in a completed pass (09-REQ-72 point 4).
+      'Result: could not be confirmed (confirmation pass 1 of 2 had no samples of this endpoint (the tests did not call it in this pass))',
     ]);
     expect(trailOf('unresolved', [MAIN, none], 'step')[1]).toBe(
       'Confirmation pass 1 of 2: no runs in this pass',

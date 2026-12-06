@@ -275,6 +275,10 @@ export function confirmationPasses(
   run: (s: RunSession, pass: number) => void,
   options: {
     broken?: number[];
+    /** Passes ended by SIGTERM (RUN_PASS_INTERRUPTED). */
+    interrupted?: number[];
+    /** Passes that could not be started (RUN_PASS_SPAWN_FAILED). */
+    notStarted?: number[];
     input?: PerfConfigInput;
     lines?: string[];
     config?: Partial<ConfigLike>;
@@ -284,6 +288,10 @@ export function confirmationPasses(
     const [index, total] = (env['PW_PERF_PASS'] ?? '').split('/').map(Number);
     if (index === undefined || total === undefined) throw new Error('no PW_PERF_PASS');
     if (options.broken?.includes(index) === true) return { code: 1, signal: null };
+    if (options.interrupted?.includes(index) === true) return { code: null, signal: 'SIGTERM' };
+    if (options.notStarted?.includes(index) === true) {
+      return { code: null, signal: null, error: 'spawn npm ENOENT' };
+    }
     const later = fakeHost(dir);
     const s = session(
       later,

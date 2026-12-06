@@ -17,4 +17,8 @@ test('items', async ({ page }) => {
 test('slow page', async ({ page }) => {
   test.skip(process.env.SLOW_PAGE === undefined, 'only for the confirmation tests');
   await page.goto('/api/delay?ms=80');
+  // A failing endpoint fails the run through the errors rule (09-REQ-72), only with FAILING_STATUS.
+  if (process.env.FAILING_STATUS !== undefined) {
+    await page.evaluate(() => fetch('/api/status?code=500').then((r) => r.status));
+  }
 });

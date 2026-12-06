@@ -248,6 +248,18 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   and the hint of `THRESHOLDS_KEYS_ON_DEFAULTS` for steps points to it. New symptom in
   `docs/troubleshooting.md`: "New steps show up in every run".
 
+- **A confirmed slowdown wins over a confirmation that could not finish.** When an endpoint is
+  confirmed slower in all 3 passes (or returns failing responses), a confirmation that did not finish
+  for another endpoint no longer turns the run into exit code 3: the run fails with exit code 2,
+  the verdict ends with `; 1 endpoint could not be confirmed`, and `EVAL_CONFIRMATION_INCOMPLETE`
+  is a warning under "Requires action" (also after a merge of shards). The same applies to
+  `RUN_PASS_INTERRUPTED` and `RUN_PASS_SPAWN_FAILED` of a confirmation pass. Without a confirmed
+  slowdown these stay errors with exit code 3. `EVAL_CONFIRMATION_INCOMPLETE` has one entry per pass
+  and cause with a hint by cause (a test that failed only in that pass comes first: a flaky test and
+  `retries`, then the npm script that prepares the test data); the cause of each confirmation pass
+  is in the report (`evaluation.confirmation.passes[].cause`) and in the "Why" column of the HTML
+  report. `TESTS_FAILED_IN_CONFIRMATION` names a flaky test first.
+
 ### Fixed
 
 - HTML report: a step key in the table "What got slower" no longer wraps after every letter.

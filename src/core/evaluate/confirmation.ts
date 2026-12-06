@@ -2,7 +2,7 @@
 // time rule in the main pass fails the run only when it repeats in every confirmation pass, each
 // evaluated on its own with the same baseline and its own environment factor. Pure: the reporter
 // runs the passes and passes their data in (09-REQ-49).
-import { countPhrase, listPhrase, noun } from '../describe/text.ts';
+import { countPhrase, listPhrase } from '../describe/text.ts';
 import type { ResolvedConfig } from '../config/index.ts';
 import type { MethodSettings, PassData, PassKeys } from '../stats/index.ts';
 import type {
@@ -18,6 +18,14 @@ import { KINDS } from '../types/index.ts';
 import { compareText } from './files.ts';
 import { isMuteActive, keyMuting } from './muting.ts';
 import { evaluateKindTime } from './tolerance.ts';
+import {
+  failedOnlyHereHint,
+  passCause,
+  unresolvedEnding,
+  unresolvedHint,
+  unresolvedKind,
+} from './unresolved.ts';
+import type { UnresolvedKind } from './unresolved.ts';
 import type {
   EnvironmentFactor,
   KindTimeEvaluation,
@@ -31,11 +39,14 @@ import type { LoadedThresholds, LoadedThresholdsFile } from './types.ts';
 export type PassTable = Record<number, PassKeys>;
 
 /** A pass used as confirmation as the reporter knows it (09-REQ-50); keys and exceeded come from the evaluation. */
-export type ConfirmationPassInput = Omit<ConfirmationPass, 'keys' | 'exceeded'> & {
-  /** Exit code of the pass process, for EVAL_CONFIRMATION_INCOMPLETE (09-REQ-51); not in the report. */
+export type ConfirmationPassInput = Omit<ConfirmationPass, 'keys' | 'exceeded' | 'cause'> & {
+  /** Exit code of the pass process: the cause `no-results` of a pass without data (09-REQ-72). */
   exitCode?: number | null;
-  /** A pass that was not measured (04-REQ-81): its cause for EVAL_CONFIRMATION_INCOMPLETE; not in the report. */
-  notMeasured?: string;
+  /**
+   * ConfirmationPass.cause (02-REQ-48): set by the reporter for a pass that was not measured
+   * (04-REQ-81) and kept from the files of the shards (17-REQ-29); else from status and exitCode.
+   */
+  cause?: ConfirmationPass['cause'];
   /** A pass of a shard in the merge (17-REQ-29): its counts as the shard decided them. */
   keys?: number;
   exceeded?: number;
@@ -422,47 +433,41 @@ export const CONFIRMATION_OFF_WARNING: Issue = {
   hint: 'Turn them on again (run.confirm: true) unless the tests must not run twice; without confirmation a single pass gives a false alarm in almost every run.',
 };
 
-/** Hint for tests that fail only when the test command runs again (09-REQ-51, 10-REQ-15). */
-export const RETRY_HINT =
-  'Tests that fail only when the test command runs again usually need their data prepared again: run the measurement through the npm script that prepares the test data. For flaky tests, set retries in the Playwright config.';
-
-/** Why a confirmation pass gave no value (09-REQ-51). */
-function causeText(
-  cause: UnresolvedCause,
-  keys: readonly KeyRef[],
-  pass: ConfirmationPassInput | undefined,
-): string {
-  const exitCode = pass?.exitCode ?? null;
-  switch (cause.status) {
-    case 'no-data':
-      return (
-        pass?.notMeasured ??
-        `produced no results (exit code ${exitCode === null ? 'unknown' : String(exitCode)})`
-      );
-    case 'interrupted':
-      return 'was interrupted';
-    case 'spawn-failed':
-      return 'could not be started';
-    default: {
-      const kinds = KINDS.filter((kind) => keys.some((k) => k.kind === kind));
-      return `had no samples of these ${kinds.map((kind) => noun(kind, 2)).join(' and ')}`;
-    }
-  }
+/** Where a confirmation pass ran: `confirmation pass 1 of 2`, `… of shard 1` (17-REQ-29). */
+function passWhere(pass: number, shard: number | null, maxPasses: number): string {
+  const label = confirmationLabel(pass, maxPasses).replace('confirmation', 'confirmation pass');
+  return shard === null ? label : `${label} of shard ${String(shard)}`;
 }
 
 /**
- * EVAL_CONFIRMATION_INCOMPLETE (09-REQ-51): one tool error per pass that left checks unresolved.
- * `exitCodes` are the exit codes of the confirmation passes by shard and pass.
+ * EVAL_CONFIRMATION_INCOMPLETE (09-REQ-51, 09-REQ-72): one entry per shard, pass and cause, in
+ * pass order, with the end of the message and the hint of the cause. `warn`: the run fails anyway
+ * (failsAnyway), so the entries are warnings with " The run fails anyway; …" (09-REQ-72 point 3).
  */
 export function confirmationIncompleteErrors(
   unresolved: readonly (KeyRef & { cause: UnresolvedCause })[],
   maxPasses: number,
   passOf: (cause: UnresolvedCause) => ConfirmationPassInput | undefined,
+  warn = false,
 ): Issue[] {
-  const groups = new Map<string, { cause: UnresolvedCause; keys: KeyRef[] }>();
+  const groups = new Map<
+    string,
+    {
+      cause: UnresolvedCause;
+      kind: UnresolvedKind;
+      pass: Pick<ConfirmationPass, 'cause' | 'failedOnlyHere'>;
+      keys: KeyRef[];
+    }
+  >();
   for (const item of unresolved) {
-    const id = `${String(item.cause.shard)}\u0000${String(item.cause.pass)}\u0000${item.cause.status}`;
-    const group = groups.get(id) ?? { cause: item.cause, keys: [] };
+    const input = passOf(item.cause);
+    const pass = {
+      cause: passCause(input ?? { status: item.cause.status }),
+      failedOnlyHere: input?.failedOnlyHere ?? 0,
+    };
+    const kind = unresolvedKind(pass);
+    const id = `${String(item.cause.shard)}\u0000${String(item.cause.pass)}\u0000${kind}`;
+    const group = groups.get(id) ?? { cause: item.cause, kind, pass, keys: [] };
     if (!group.keys.some((k) => k.kind === item.kind && k.key === item.key)) {
       group.keys.push({ kind: item.kind, key: item.key });
     }
@@ -473,21 +478,33 @@ export function confirmationIncompleteErrors(
       (a, b) =>
         (a.cause.shard ?? 0) - (b.cause.shard ?? 0) ||
         a.cause.pass - b.cause.pass ||
-        compareText(a.cause.status, b.cause.status),
+        UNRESOLVED_ORDER.indexOf(a.kind) - UNRESOLVED_ORDER.indexOf(b.kind),
     )
-    .map(({ cause, keys }) => {
+    .map(({ cause, kind, pass, keys }) => {
       const sorted = sortRefs(keys);
-      const where =
-        cause.shard === null
-          ? confirmationLabel(cause.pass, maxPasses)
-          : `shard ${String(cause.shard)}: ${confirmationLabel(cause.pass, maxPasses)}`;
+      const where = passWhere(cause.pass, cause.shard, maxPasses);
+      const anyway = warn
+        ? ` The run fails anyway; ${sorted.length === 1 ? 'it may' : 'they may'} be slower too.`
+        : '';
       return {
         code: 'EVAL_CONFIRMATION_INCOMPLETE',
-        message: `${countPhrase(counts(sorted))} slower than usual in the main pass could not be confirmed: ${where.replace('confirmation', 'confirmation pass')} ${causeText(cause, sorted, passOf(cause))}: ${listPhrase(sorted.map((k) => k.key))}.`,
-        hint: `${RETRY_HINT} Then run the measurement again.`,
+        message: `${countPhrase(counts(sorted))} slower than usual in the main pass could not be confirmed: ${where} ${unresolvedEnding(kind, pass, sorted)}: ${listPhrase(sorted.map((k) => k.key))}.${anyway}`,
+        hint: unresolvedHint(kind, pass),
       };
     });
 }
+
+/** Order of the causes in one pass (09-REQ-72 point 4, the table). */
+const UNRESOLVED_ORDER: readonly UnresolvedKind[] = [
+  'tests-failed',
+  'not-called',
+  'no-results',
+  'interrupted',
+  'spawn-failed',
+  'setup-failed',
+  'tests-not-run',
+  'no-samples',
+];
 
 /** TESTS_FAILED_IN_CONFIRMATION (09-REQ-51): tests passed in the main pass, failed in a confirmation pass. */
 export function failedInConfirmationWarning(
@@ -503,7 +520,7 @@ export function failedInConfirmationWarning(
   return {
     code: 'TESTS_FAILED_IN_CONFIRMATION',
     message: `${String(n)} ${n === 1 ? 'test' : 'tests'} passed in the main pass but failed in ${where}; their samples are not used to confirm slowdowns: ${listPhrase(files, 5)}.`,
-    hint: RETRY_HINT,
+    hint: failedOnlyHereHint(n),
   };
 }
 
@@ -534,7 +551,8 @@ export function confirmationSummary(
   return {
     mode,
     maxPasses,
-    passes: used.map(({ keys, exceeded, ...pass }) => {
+    passes: used.map((input) => {
+      const { keys, exceeded, exitCode: _exitCode, ...pass } = input;
       const due = new Set<string>();
       const again = new Set<string>();
       for (const { kind, key, confirmation } of checks) {
@@ -553,6 +571,7 @@ export function confirmationSummary(
         exceeded: exceeded ?? again.size,
         tests: pass.tests === null ? null : { ...pass.tests },
         failedOnlyHere: pass.failedOnlyHere,
+        cause: passCause(input),
         startedAt: pass.startedAt,
         finishedAt: pass.finishedAt,
       };

@@ -12,6 +12,7 @@ import {
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { PerfConfigInput } from '../../../src/core/config/index.ts';
+import { describeRun } from '../../../src/core/describe/index.ts';
 import { parseOutcome, parseRunReport } from '../../../src/core/schema/index.ts';
 import type { Outcome, RunReport } from '../../../src/core/types/index.ts';
 import { formatStartBanner } from '../../../src/console/start-banner.ts';
@@ -112,6 +113,8 @@ async function runShard(
     failedIn?: Record<number, number>;
     /** Confirmation passes that exit without data. */
     broken?: number[];
+    /** Confirmation passes ended by SIGTERM. */
+    interrupted?: number[];
     /** FullConfig.workers of the shard (1 by default). */
     workers?: number;
   } = {},
@@ -150,6 +153,7 @@ async function runShard(
       input: config,
       config: { shard, maxFailures: options.maxFailures ?? 0 },
       ...(options.broken === undefined ? {} : { broken: options.broken }),
+      ...(options.interrupted === undefined ? {} : { interrupted: options.interrupted }),
     }),
   });
   captured.host.host = { ...HOST_INFO, ...options.host };
@@ -517,6 +521,65 @@ describe('the shard merge (17, chapter 7)', () => {
       'derive thresholds again: PW_PERF_MODE=thresholds in the shard jobs, then PW_PERF_MODE=merge npx pw-perf',
     );
     expect(out).not.toContain('npx playwright test');
+  });
+
+  test('17-AC-19 09-REQ-72 a slowdown confirmed in shard 2 wins over a confirmation pass of shard 1 without data or interrupted', async () => {
+    const t1 = await runShard('t1', { current: 1, total: 2 }, [A], { mode: 'thresholds' });
+    const t2 = await runShard('t2', { current: 2, total: 2 }, [B], { mode: 'thresholds' });
+    const thresholds = await merge([t1, t2]);
+    const slowA = { ...A, ms: (i: number, p: string) => (p === '/api/a' ? 400 : 50) + (i % 5) };
+    const slowB = { ...B, ms: (i: number, p: string) => (p === '/api/b' ? 400 : 80) + (i % 5) };
+    const from = { thresholdsFrom: thresholds.dir };
+    const shard1 = (name: string, stop: { broken?: number[]; interrupted?: number[] }) =>
+      runShard(name, { current: 1, total: 2 }, [slowA], { ...from, ...stop });
+    const confirmed = await runShard('b1', { current: 2, total: 2 }, [slowB], from);
+    // Slower in the main pass of shard 2 only: not confirmed.
+    const notConfirmed = await runShard('b2', { current: 2, total: 2 }, [slowB], {
+      ...from,
+      passMs: (i, p, pass) => (p === '/api/b' && pass === 1 ? 400 : 80) + (i % 5),
+    });
+
+    const noData = await shard1('a1', { broken: [2] });
+    expect(noData.outcome.exitCode).toBe(0);
+    expect(noData.file?.confirmation[0]?.cause).toEqual({
+      kind: 'no-results',
+      exitCode: 1,
+      failedDependencies: [],
+      notRun: null,
+      measured: null,
+    });
+    const won = await merge([noData, confirmed]);
+    expect(won.code).toBe(2);
+    let report = readReport(won.dir);
+    expect(report.toolErrors).toEqual([]);
+    const entry = report.warnings.find((w) => w.code === 'EVAL_CONFIRMATION_INCOMPLETE');
+    expect(entry?.message).toContain(
+      'confirmation pass 1 of 2 of shard 1 produced no results (exit code 1): GET /api/a.',
+    );
+    expect(entry?.hint).toMatch(/^The test command ended with exit code 1/u);
+    const run = describeRun(report);
+    expect(`${run.verdict}  ${run.reason}`).toBe(
+      'FAILED  1 endpoint too slow; 1 endpoint could not be confirmed',
+    );
+    expect((await merge([noData, notConfirmed])).code).toBe(3);
+
+    const stopped = await shard1('a2', { interrupted: [2] });
+    expect(stopped.outcome.exitCode).toBe(3);
+    const wonAgain = await merge([stopped, confirmed]);
+    expect(wonAgain.code).toBe(2);
+    report = readReport(wonAgain.dir);
+    expect(report.toolErrors).toEqual([]);
+    expect(report.warnings.find((w) => w.code === 'RUN_PASS_INTERRUPTED')?.message).toMatch(
+      /The run fails anyway\.$/u,
+    );
+    expect(
+      report.warnings.find((w) => w.code === 'EVAL_CONFIRMATION_INCOMPLETE')?.message,
+    ).toContain('confirmation pass 1 of 2 of shard 1 was interrupted: GET /api/a.');
+    const lost = await merge([stopped, notConfirmed]);
+    expect(lost.code).toBe(3);
+    expect(codes(readReport(lost.dir).toolErrors)).toEqual(
+      expect.arrayContaining(['RUN_PASS_INTERRUPTED', 'EVAL_CONFIRMATION_INCOMPLETE']),
+    );
   });
 
   test('17-AC-16 19-AC-10 only the merge writes summary.md and the job summary', async () => {
