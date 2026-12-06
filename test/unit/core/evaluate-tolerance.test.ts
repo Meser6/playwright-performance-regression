@@ -240,15 +240,31 @@ describe('sensitivity (09-REQ-46)', () => {
     expect(lowSensitivityWarning('api', result, 5, METHOD)).toBeNull();
   });
 
-  test('4 of 7 warns with the passes of the thresholds run; 3 of 6 does not', () => {
+  test('09-AC-47 4 of 7 warns with the passes of the thresholds run; 3 of 6 does not', () => {
     expect(lowSensitivityWarning('api', { withBaseline: 7, lowSensitivity: 4 }, 5, METHOD)).toEqual(
       {
         code: 'THRESHOLDS_LOW_SENSITIVITY',
         message:
           '4 of 7 endpoints detect only a slowdown of ×2 or more: their usual range in the thresholds run is wide (endpoints called once per pass, or a noisy environment).',
-        hint: 'Derive thresholds with more passes (run.passes.thresholds, now 5): more passes narrow the usual range of rarely called keys.',
+        hint: 'The thresholds run already used 1 worker, so the test environment itself is noisy or the endpoints are called rarely. Derive the thresholds on a quieter environment (a dedicated instance or a quieter time of day), or call these endpoints more often in the tests; more passes (run.passes.thresholds, now 5) help only endpoints called once or twice per pass.',
       },
     );
+    // 09-AC-47 since D-75: the hint starts from the workers of the thresholds run.
+    const one = lowSensitivityWarning('api', { withBaseline: 7, lowSensitivity: 4 }, 5, METHOD, 1);
+    expect(one?.hint).toMatch(/^The thresholds run already used 1 worker/u);
+    const eight = lowSensitivityWarning(
+      'api',
+      { withBaseline: 7, lowSensitivity: 4 },
+      5,
+      METHOD,
+      8,
+    );
+    expect(eight?.hint).toBe(
+      'The thresholds run used 8 workers in parallel: fewer workers load the test environment less and narrow the usual range. Lower workers in the Playwright config and derive the thresholds again; more passes (run.passes.thresholds, now 5) help only endpoints called once or twice per pass.',
+    );
+    for (const hint of [one?.hint, eight?.hint]) {
+      expect(hint?.indexOf('more passes')).toBeGreaterThan(hint?.indexOf('derive') ?? 0);
+    }
     expect(
       lowSensitivityWarning('api', { withBaseline: 6, lowSensitivity: 3 }, 5, METHOD),
     ).toBeNull();

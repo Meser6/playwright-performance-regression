@@ -250,8 +250,8 @@ function conditionsSection(report: RunReport): SafeHtml {
     rc.overriddenSettings.length === 0
       ? 'none'
       : rc.overriddenSettings.map((s, i) => html`${i > 0 ? ', ' : ''}<code>${s}</code>`);
-  // withPerf() overrides `workers` only to repeat the number of the thresholds run (04-REQ-77).
-  const workers = `${String(rc.workers)} (${rc.overriddenSettings.includes('workers') ? 'as in the thresholds run' : 'Playwright configuration'})`;
+  // The package sets the workers: forced or from the baseline (04-REQ-77, 11-REQ-46, D-75).
+  const workers = `${String(rc.workers)} (${rc.overriddenSettings.includes('workers') ? 'set by the package for measurement' : 'Playwright configuration'})`;
   const project = (p: RunReport['runConditions']['projects'][number]): SafeHtml =>
     join(
       html`<tr><th scope="row">${p.name === '' ? '(default)' : p.name}</th><td>${p.role}</td>`,

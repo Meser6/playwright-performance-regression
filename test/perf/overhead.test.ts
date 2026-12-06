@@ -1,8 +1,9 @@
 // 12-PERF-01: run-time overhead of perf mode on the demo suite (NF-01, 05-AC-10). The same
-// project and Playwright config (workers of the config, no thresholds file) run alternately
-// without perf mode (`playwright test`) and as one pass of a test run without confirmation
-// (`PW_PERF_MODE=test PW_PERF_CONFIRM=0 playwright test`), 5 rounds each; the medians of the
-// wall times are compared (12-D-04: the same workers, retries, artifacts and reporters).
+// project and Playwright config (no thresholds file) run alternately without perf mode
+// (`playwright test --workers=1`: the number of workers perf mode forces for browser tests, D-75)
+// and as one pass of a test run without confirmation (`PW_PERF_MODE=test PW_PERF_CONFIRM=0
+// playwright test`), 5 rounds each; the medians of the wall times are compared (12-D-04: the same
+// workers, retries, artifacts and reporters).
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
@@ -47,6 +48,7 @@ describe('12-PERF-01 run-time overhead', () => {
       INTEGRATION_OUT: join(workspace.dir, run),
       THRESHOLDS_DIR: join(workspace.dir, 'thresholds'),
     });
+    const plainArgs = [PLAYWRIGHT, 'test', '--workers=1'];
     const args = [PLAYWRIGHT, 'test'];
     const perfEnv = (run: string) => ({
       ...env(run),
@@ -54,13 +56,13 @@ describe('12-PERF-01 run-time overhead', () => {
       PW_PERF_CONFIRM: '0',
     });
     // Warm-up of both variants (browser start, file system caches), not counted.
-    await runNode(args, DEMO_PROJECT, env('warm-plain'));
+    await runNode(plainArgs, DEMO_PROJECT, env('warm-plain'));
     await runNode(args, DEMO_PROJECT, perfEnv('warm-perf'));
 
     const plain: number[] = [];
     const perf: number[] = [];
     for (let round = 0; round < ROUNDS; round++) {
-      const p = await runNode(args, DEMO_PROJECT, env(`plain-${String(round)}`));
+      const p = await runNode(plainArgs, DEMO_PROJECT, env(`plain-${String(round)}`));
       expect(p.status, p.output).toBe(0);
       plain.push(p.wallMs);
       const m = await runNode(args, DEMO_PROJECT, perfEnv(`perf-${String(round)}`));

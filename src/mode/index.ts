@@ -422,7 +422,7 @@ export { argvWarnings } from './argv-warnings.ts';
 export type { ArgvWarnings } from './argv-warnings.ts';
 export {
   configArgument,
-  hasWorkersFlag,
+  lastWorkersFlag,
   testArgsFromArgv,
   testFilters,
 } from './playwright-args.ts';

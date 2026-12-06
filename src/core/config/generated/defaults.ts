@@ -11,6 +11,7 @@ export const DEFAULT_CONFIG: DefaultConfigJson = {
     keepReporters: [],
     confirm: true,
     overrideSlowMo: false,
+    apiOnly: false,
   },
   measure: {
     api: true,

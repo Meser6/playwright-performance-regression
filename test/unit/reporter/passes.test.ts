@@ -526,8 +526,17 @@ describe('start banner (04-REQ-65, 04-REQ-66)', () => {
     );
     // 04-AC-74: the last run had 1 worker and 10 s per test; 4 workers give 2.5 s per test, so
     // 4 tests × 5 passes take 50 s (04-REQ-66, D-61).
-    expect(banner('thresholds', 4)).toContain('Estimate │ < 1 min (from the last run)');
+    // The source names both numbers (D-75).
+    expect(banner('thresholds', 4)).toContain(
+      'Estimate │ < 1 min (from the last run on 1 worker, adjusted to 4)',
+    );
     expect(banner('thresholds', 4)).toContain('Workers  │ 4 (Playwright config)');
+    // 04-AC-74: a last run on 5 workers and a run on 1 worker.
+    writeFileSync(
+      path,
+      JSON.stringify({ ...report, runConditions: { ...report.runConditions, workers: 5 } }),
+    );
+    expect(banner('thresholds', 1)).toContain('(from the last run on 5 workers, adjusted to 1)');
     rmSync(path);
     expect(banner()).toContain('Estimate │ unknown (run PW_PERF_MODE=check for an estimate)');
   });

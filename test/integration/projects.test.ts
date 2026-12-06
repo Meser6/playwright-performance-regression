@@ -285,9 +285,11 @@ describe('existing-project', () => {
     async () => {
       const run = await harness.run(dir, { env: { ...PERF, OUTER_WRAPPER: '1' }, args: SELECTED });
       // Workers are no run condition since 2.0: with thresholds, EVAL_WORKERS_DIFFER names the
-      // cause (09-REQ-45, D-61); without them the workers of the wrapper are used.
+      // cause (09-REQ-45, D-61); without them the workers of the wrapper are used, and browser
+      // tests on them give RUN_BROWSER_TESTS_PARALLEL (09-REQ-67, D-75).
       expect(warningCodes(run)).not.toContain('RUN_CONDITIONS_CHANGED');
       expect(run.report?.runConditions.workers).toBe(2);
+      expect(warningCodes(run)).toContain('RUN_BROWSER_TESTS_PARALLEL');
       expect(epKeys(run)).toEqual(MEASURED);
     },
     RUN_TIMEOUT,

@@ -1,4 +1,5 @@
-// Workers of perf mode from the baseline (01-REQ-44, 04-REQ-77, D-61, ADR-0017). With the check of
+// Workers of perf mode (01-REQ-44, 04-REQ-77, D-61, D-75, ADR-0017, ADR-0021): the number forced
+// by the package and the number of the baseline. With the check of
 // the thresholds files (01-REQ-45) the only I/O of withPerf() (01-REQ-09): in the main process of
 // a test or a check it reads generated.workers of the thresholds files once, and passes the result to the workers and to passes 2…N in
 // PW_PERF_BASELINE_WORKERS, so they read nothing and compute the same config.
@@ -9,16 +10,39 @@ import { thresholdsFileName } from '../core/thresholds/file-name.ts';
 import { configArgument, testArgsFromArgv } from '../mode/index.ts';
 import type { Kind } from '../core/types/index.ts';
 
-/** What withPerf() found about the workers of the run, for the reporter (04-REQ-65, 09-REQ-45). */
-export interface BaselineWorkers {
-  /** W_b: workers of the thresholds run; null without a number (first run, manual file). */
-  baseline: number | null;
-  /** R: CPU cores available to the process (os.availableParallelism()). */
-  cores: number;
-  /** Global workers set by withPerf(), min(W_b, R); null: workers of the config stay. */
-  workers: number | null;
-  /** W_b comes from a 1.x thresholds file (D-62); false when only the variable was read. */
-  legacy: boolean;
+/**
+ * A workers value resolved like Playwright does (01-REQ-44, 04-REQ-77, 04-REQ-80): an integer
+ * >= 1 (also as text, from --workers), a percentage 'N%' of the CPU cores rounded down with a
+ * minimum of 1; null for any other value (Playwright reports it itself).
+ */
+export function resolveWorkers(value: unknown, cores: number): number | null {
+  if (typeof value === 'number') return Number.isInteger(value) && value >= 1 ? value : null;
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (/^[0-9]+$/u.test(text)) {
+    const n = Number(text);
+    return n >= 1 ? n : null;
+  }
+  const percent = /^([0-9]+(?:\.[0-9]+)?)%$/u.exec(text);
+  if (percent === null) return null;
+  return Math.max(1, Math.floor((cores * Number(percent[1])) / 100));
+}
+
+/**
+ * W_c (01-REQ-44): workers of the Playwright config; without a valid value half of the CPU cores
+ * rounded down, at least 1, like Playwright.
+ */
+export function configuredWorkers(value: unknown, cores: number): number {
+  return resolveWorkers(value, cores) ?? Math.max(1, Math.floor(cores / 2));
+}
+
+/**
+ * W_f (04-REQ-77, D-75): the number of workers perf mode forces without a baseline and in a
+ * thresholds run: 1 for a run with browser tests (any run without run.apiOnly), min(W_c, R) for
+ * API-only tests.
+ */
+export function forcedWorkers(apiOnly: boolean, configured: number, cores: number): number {
+  return apiOnly ? Math.max(1, Math.min(configured, cores)) : 1;
 }
 
 /** Where the thresholds files of the run are (09-REQ-01). */

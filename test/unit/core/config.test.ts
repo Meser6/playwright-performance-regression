@@ -834,6 +834,24 @@ describe('options after the new comparison method (03-REQ-32 – 03-REQ-34, D-63
   });
 });
 
+describe('run.apiOnly (03-REQ-36, D-75)', () => {
+  test('03-AC-28 the default is false, the option is public and a value other than a boolean is CONFIG_INVALID_TYPE', () => {
+    expect(DEFAULT_CONFIG.run.apiOnly).toBe(false);
+    expect(resolved({}).config.run.apiOnly).toBe(false);
+    expect(resolved({ run: { apiOnly: true } }).config.run.apiOnly).toBe(true);
+    expect(PUBLIC_OPTIONS).toContain('run.apiOnly');
+    const schema = JSON.parse(
+      readFileSync(join(import.meta.dirname, '../../../schemas/config.schema.json'), 'utf8'),
+    ) as { properties: { run: { properties: Record<string, Record<string, unknown>> } } };
+    const option = schema.properties.run.properties.apiOnly;
+    expect(option).toMatchObject({ type: 'boolean', default: false });
+    expect(option).not.toHaveProperty('x-internal');
+    const list = issues({ run: { apiOnly: 'yes' } });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ code: 'CONFIG_INVALID_TYPE', path: 'run.apiOnly' });
+  });
+});
+
 /** Leaves of the options of 03-REQ-33, in schema order. */
 const INTERNAL_LEAVES = [
   ...['api', 'step'].flatMap((kind) =>
@@ -874,6 +892,7 @@ const PUBLIC_OPTIONS = [
   'run.grep',
   'run.keepReporters',
   'run.overrideSlowMo',
+  'run.apiOnly',
   'measure',
   'keys',
   'checks.time.median.enabled',

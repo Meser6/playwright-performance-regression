@@ -7,7 +7,8 @@
 │                                                                              │
 │ 1. Derive the thresholds on CI, on the environment where the tests will run  │
 │    (times from a laptop do not carry over). It can take several hours for a  │
-│    large suite: your test command runs 5 times in a row.                     │
+│    large suite: your test command runs 5 times in a row, on 1 worker for     │
+│    browser tests.                                                            │
 │    PW_PERF_MODE=thresholds npm run e2e:qa                                    │
 │                                                                              │
 │ 2. Download the thresholds files from the CI artifacts: the thresholds run   │

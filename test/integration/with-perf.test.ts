@@ -146,8 +146,8 @@ describe('withPerf with real Playwright', () => {
       const run = runPlaywright('esm-ts', { PW_PERF_MODE: 'test' });
       expect(run.status, run.output).toBe(0);
       expect(run.main.sameObject).toBe(false);
-      // No thresholds file: the workers of the Playwright config stay (01-REQ-44, D-61).
-      expect(run.main.workers).toBe(2);
+      // No thresholds file: 1 worker for browser tests (01-REQ-44, 04-REQ-77, D-75).
+      expect(run.main.workers).toBe(1);
       // No project is removed and every project runs once per pass (D-39, D-44); retries: 1 of
       // the Playwright config stays (D-38).
       expect(run.main.projects.map((p) => [p.name, p.repeatEach, p.retries, p.trace])).toEqual([
@@ -190,7 +190,8 @@ describe('withPerf with real Playwright', () => {
       expect(run.main.registry).toEqual({
         ...registry,
         runConditions: {
-          overridden: ['trace'],
+          // workers: 2 of the config → 1 for browser tests (D-75).
+          overridden: ['workers', 'trace'],
           removedReporters: ['junit', 'html'],
           replacedReporters: ['list'],
         },

@@ -161,6 +161,7 @@
         "rawUrls": false
       },
       "run": {
+        "apiOnly": false,
         "confirm": true,
         "env": null,
         "grep": null,
@@ -1329,6 +1330,7 @@
         "rawUrls": false
       },
       "run": {
+        "apiOnly": false,
         "confirm": true,
         "env": null,
         "grep": null,

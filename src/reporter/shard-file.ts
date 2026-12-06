@@ -6,6 +6,7 @@
 import type { ResolvedConfigJson } from '../core/config/index.ts';
 import type { ShardTimeChecks } from '../core/evaluate/index.ts';
 import type { Issue, RunReport } from '../core/types/index.ts';
+import type { RegisteredWorkers } from '../registry/index.ts';
 import type { RunConditionsReport } from './begin.ts';
 import type { PassCounters, PassEntry, TestCounts } from './pass-file.ts';
 
@@ -50,6 +51,11 @@ export interface ShardFile {
   host: RunReport['host'];
   ci: RunReport['ci'];
   runConditions: RunConditionsReport;
+  /**
+   * The workers withPerf() set on the machine of the shard and their source (01-REQ-44), for the
+   * declaration check of the merge (09-REQ-67); absent without withPerf().
+   */
+  workers?: RegisteredWorkers;
   tests: TestCounts;
   counters: PassCounters;
   /** Warnings and tool errors of onBegin of pass 1 (config, run conditions). */

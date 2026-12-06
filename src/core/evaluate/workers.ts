@@ -1,14 +1,17 @@
-// EVAL_WORKERS_DIFFER (09-REQ-45, D-61): a measurement run with another number of workers than
-// the thresholds run. The run takes the number from the baseline (04-REQ-77, 01-REQ-44), so a
-// difference has a cause, which the hint names. It does not block (09-D-30).
+// EVAL_WORKERS_DIFFER (09-REQ-45, D-61, D-75): a measurement run with another number of workers
+// than the thresholds run. The run takes the number from the baseline (04-REQ-77, 01-REQ-44) and
+// the thresholds run writes the number the package forces, so a difference has a cause (another
+// machine, another shard split, a wrapper after withPerf()), which the hint names. It does not
+// block (09-D-30).
 import type { Issue, Kind } from '../types/index.ts';
 import { KINDS } from '../types/index.ts';
 import type { LoadedThresholds } from './types.ts';
 
-/** What the reporter knows about the workers of the run (01-REQ-44, 04-REQ-61). */
+/**
+ * What the reporter knows about the workers of the run (01-REQ-44). Since D-75 --workers with
+ * another number stops the run before the tests (04-REQ-80), so it is no cause here.
+ */
 export interface WorkersCause {
-  /** --workers or -j in the arguments of Playwright. */
-  flag: boolean;
   /** CPU cores of the machine (R of 01-REQ-44); null when not known. */
   cores: number | null;
 }
@@ -61,15 +64,13 @@ export function workersDifferWarning(
   let hint: string;
   if (!workersDiffer) {
     hint = '';
-  } else if (cause.flag) {
-    hint =
-      'Remove --workers from the measurement command, or derive the thresholds again with this number of workers.';
   } else if (numbers.size > 1) {
     hint = 'Derive the thresholds of endpoints and steps in one thresholds run.';
   } else if (cause.cores !== null && workers === cause.cores && cause.cores < first) {
     hint = `This machine has ${String(cause.cores)} CPU ${cause.cores === 1 ? 'core' : 'cores'}. Run the measurement on a machine like the one of the thresholds run, or derive the thresholds on this one.`;
   } else {
-    hint = 'Check what changes workers after withPerf() in the Playwright config.';
+    hint =
+      'Check what changes workers after withPerf() in the Playwright config or in the test command.';
   }
   const effect =
     'the backend load differs, so timings are noisier and false alarms are more likely.';

@@ -41,7 +41,7 @@ const en = {
   noShort: 'n',
   stepTests: 'Which tests',
   testsLesson:
-    'A measurement run is 1 pass of your test command, up to 3 when something is slower than usual; a thresholds run is 5 passes; both with the workers of your Playwright config. Measure the tests that call the important backend endpoints.',
+    'A measurement run is 1 pass of your test command, up to 3 when something is slower than usual; a thresholds run is 5 passes; browser tests run on 1 worker in both. Measure the tests that call the important backend endpoints.',
   taggedFiles: 'Files with tests tagged @perf: {count}.',
   noTaggedMessage: 'No test is tagged @perf yet; all tests are measured.',
   noTaggedHint:
@@ -121,7 +121,7 @@ const en = {
   usageTitle: 'How to run it:',
   usageCommandPlaceholder: '<your test command>',
   usageThresholds:
-    'runs your tests 5 times with the workers of your Playwright config and writes the thresholds files;',
+    'runs your tests 5 times (browser tests on 1 worker) and writes the thresholds files;',
   usageCommit: 'commit the thresholds files to the repository;',
   usageTest: 'measures again and fails on a regression; use it locally and in CI.',
   usageCommand:
@@ -173,7 +173,7 @@ const en = {
   importantFixFirst:
     'First add the perf fixture (red box above): until then no endpoint is measured.',
   importantThresholds:
-    'Derive the thresholds on CI, on the environment where the tests will run (times from a laptop do not carry over). It can take several hours for a large suite: your test command runs 5 times in a row.',
+    'Derive the thresholds on CI, on the environment where the tests will run (times from a laptop do not carry over). It can take several hours for a large suite: your test command runs 5 times in a row, on 1 worker for browser tests.',
   importantDownload:
     'Download the thresholds files from the CI artifacts: the thresholds run also copies them to the report folder {dir}. CI recipes: docs/ci.md.',
   importantCommit: 'Commit them: {files}.',
@@ -228,7 +228,7 @@ const pl: Messages = {
   noShort: 'n',
   stepTests: 'Które testy',
   testsLesson:
-    'Pomiar to 1 przebieg polecenia testów, do 3, gdy coś jest wolniejsze niż zwykle; run progów to 5 przebiegów; oba z workerami z konfiguracji Playwrighta. Mierz testy, które wywołują ważne endpointy backendu.',
+    'Pomiar to 1 przebieg polecenia testów, do 3, gdy coś jest wolniejsze niż zwykle; run progów to 5 przebiegów; w obu testy z przeglądarką działają na 1 workerze. Mierz testy, które wywołują ważne endpointy backendu.',
   taggedFiles: 'Pliki z testami oznaczonymi @perf: {count}.',
   noTaggedMessage: 'Żaden test nie ma jeszcze tagu @perf; mierzone są wszystkie testy.',
   noTaggedHint:
@@ -309,7 +309,7 @@ const pl: Messages = {
   usageTitle: 'Jak uruchamiać:',
   usageCommandPlaceholder: '<twoje polecenie testów>',
   usageThresholds:
-    'wykonuje testy 5 razy z workerami z konfiguracji Playwrighta i zapisuje pliki progów;',
+    'wykonuje testy 5 razy (testy z przeglądarką na 1 workerze) i zapisuje pliki progów;',
   usageCommit: 'zacommituj pliki progów do repozytorium;',
   usageTest: 'mierzy ponownie i kończy się błędem przy regresji; używaj go lokalnie i w CI.',
   usageCommand:
@@ -361,7 +361,7 @@ const pl: Messages = {
   importantFixFirst:
     'Najpierw dodaj fixture perf (czerwona ramka wyżej): do tego czasu żaden endpoint nie jest mierzony.',
   importantThresholds:
-    'Wyznacz progi na CI, na tym środowisku, na którym będą uruchamiane testy (czasy z laptopa się nie przenoszą). Przy dużym zestawie może to potrwać kilka godzin: polecenie testów wykonuje się 5 razy z rzędu.',
+    'Wyznacz progi na CI, na tym środowisku, na którym będą uruchamiane testy (czasy z laptopa się nie przenoszą). Przy dużym zestawie może to potrwać kilka godzin: polecenie testów wykonuje się 5 razy z rzędu, na 1 workerze przy testach z przeglądarką.',
   importantDownload:
     'Ściągnij pliki progów z artefaktów CI: run progów kopiuje je też do folderu raportu {dir}. Przykłady dla CI: docs/ci.md.',
   importantCommit: 'Zacommituj je: {files}.',
@@ -414,7 +414,7 @@ const es: Messages = {
   noShort: 'n',
   stepTests: 'Qué tests',
   testsLesson:
-    'Una medición es 1 pasada de tu comando de tests, hasta 3 cuando algo va más lento de lo habitual; el cálculo de umbrales son 5 pasadas; ambos con los workers de tu configuración de Playwright. Mide los tests que llaman a los endpoints importantes del backend.',
+    'Una medición es 1 pasada de tu comando de tests, hasta 3 cuando algo va más lento de lo habitual; el cálculo de umbrales son 5 pasadas; en ambos los tests con navegador usan 1 worker. Mide los tests que llaman a los endpoints importantes del backend.',
   taggedFiles: 'Archivos con tests etiquetados @perf: {count}.',
   noTaggedMessage: 'Ningún test tiene aún la etiqueta @perf; se miden todos los tests.',
   noTaggedHint:
@@ -495,7 +495,7 @@ const es: Messages = {
   usageTitle: 'Cómo ejecutarlo:',
   usageCommandPlaceholder: '<tu comando de tests>',
   usageThresholds:
-    'ejecuta tus tests 5 veces con los workers de tu configuración de Playwright y escribe los archivos de umbrales;',
+    'ejecuta tus tests 5 veces (los tests con navegador en 1 worker) y escribe los archivos de umbrales;',
   usageCommit: 'haz commit de los archivos de umbrales en el repositorio;',
   usageTest: 'vuelve a medir y falla ante una regresión; úsalo en local y en CI.',
   usageCommand:
@@ -551,7 +551,7 @@ const es: Messages = {
   importantFixFirst:
     'Primero añade el fixture perf (recuadro rojo de arriba): hasta entonces no se mide ningún endpoint.',
   importantThresholds:
-    'Calcula los umbrales en CI, en el entorno donde se ejecutarán los tests (los tiempos medidos en un portátil no sirven). Con una suite grande puede tardar varias horas: tu comando de tests se ejecuta 5 veces seguidas.',
+    'Calcula los umbrales en CI, en el entorno donde se ejecutarán los tests (los tiempos medidos en un portátil no sirven). Con una suite grande puede tardar varias horas: tu comando de tests se ejecuta 5 veces seguidas, en 1 worker para los tests con navegador.',
   importantDownload:
     'Descarga los archivos de umbrales de los artefactos de CI: la ejecución de umbrales también los copia a la carpeta del informe {dir}. Ejemplos de CI: docs/ci.md.',
   importantCommit: 'Haz commit de ellos: {files}.',
@@ -605,7 +605,7 @@ const fr: Messages = {
   noShort: 'n',
   stepTests: 'Quels tests',
   testsLesson:
-    'Une mesure est 1 passe de votre commande de tests, jusqu’à 3 quand quelque chose est plus lent que d’habitude ; le calcul des seuils fait 5 passes ; les deux avec les workers de votre configuration Playwright. Mesurez les tests qui appellent les endpoints importants du backend.',
+    'Une mesure est 1 passe de votre commande de tests, jusqu’à 3 quand quelque chose est plus lent que d’habitude ; le calcul des seuils fait 5 passes ; dans les deux, les tests avec navigateur tournent sur 1 worker. Mesurez les tests qui appellent les endpoints importants du backend.',
   taggedFiles: 'Fichiers avec des tests marqués @perf : {count}.',
   noTaggedMessage: 'Aucun test n’est encore marqué @perf ; tous les tests sont mesurés.',
   noTaggedHint:
@@ -686,7 +686,7 @@ const fr: Messages = {
   usageTitle: 'Comment le lancer :',
   usageCommandPlaceholder: '<votre commande de tests>',
   usageThresholds:
-    'lance vos tests 5 fois avec les workers de votre configuration Playwright et écrit les fichiers de seuils ;',
+    'lance vos tests 5 fois (les tests avec navigateur sur 1 worker) et écrit les fichiers de seuils ;',
   usageCommit: 'commitez les fichiers de seuils dans le dépôt ;',
   usageTest: 'mesure à nouveau et échoue en cas de régression ; à utiliser en local et en CI.',
   usageCommand:
@@ -745,7 +745,7 @@ const fr: Messages = {
   importantFixFirst:
     'Ajoutez d’abord la fixture perf (cadre rouge ci-dessus) : jusque-là, aucun endpoint n’est mesuré.',
   importantThresholds:
-    'Calculez les seuils en CI, sur l’environnement où les tests seront lancés (les temps mesurés sur un portable ne sont pas transposables). Pour une grande suite, cela peut prendre plusieurs heures : votre commande de tests s’exécute 5 fois de suite.',
+    'Calculez les seuils en CI, sur l’environnement où les tests seront lancés (les temps mesurés sur un portable ne sont pas transposables). Pour une grande suite, cela peut prendre plusieurs heures : votre commande de tests s’exécute 5 fois de suite, sur 1 worker pour les tests avec navigateur.',
   importantDownload:
     'Téléchargez les fichiers de seuils depuis les artefacts de CI : l’exécution des seuils les copie aussi dans le dossier du rapport {dir}. Exemples de CI : docs/ci.md.',
   importantCommit: 'Commitez-les : {files}.',
@@ -799,7 +799,7 @@ const it: Messages = {
   noShort: 'n',
   stepTests: 'Quali test',
   testsLesson:
-    'Una misurazione è 1 passata del comando di test, fino a 3 quando qualcosa è più lento del solito; il calcolo delle soglie fa 5 passate; entrambi con i worker della configurazione di Playwright. Misura i test che chiamano gli endpoint importanti del backend.',
+    'Una misurazione è 1 passata del comando di test, fino a 3 quando qualcosa è più lento del solito; il calcolo delle soglie fa 5 passate; in entrambi i test con browser usano 1 worker. Misura i test che chiamano gli endpoint importanti del backend.',
   taggedFiles: 'File con test contrassegnati @perf: {count}.',
   noTaggedMessage: 'Nessun test ha ancora il tag @perf; vengono misurati tutti i test.',
   noTaggedHint:
@@ -880,7 +880,7 @@ const it: Messages = {
   usageTitle: 'Come eseguirlo:',
   usageCommandPlaceholder: '<il tuo comando di test>',
   usageThresholds:
-    'esegue i test 5 volte con i worker della configurazione di Playwright e scrive i file delle soglie;',
+    'esegue i test 5 volte (i test con browser su 1 worker) e scrive i file delle soglie;',
   usageCommit: 'fai commit dei file delle soglie nel repository;',
   usageTest: 'misura di nuovo e fallisce in caso di regressione; usalo in locale e in CI.',
   usageCommand:
@@ -935,7 +935,7 @@ const it: Messages = {
   importantFixFirst:
     'Prima aggiungi la fixture perf (riquadro rosso sopra): fino ad allora nessun endpoint viene misurato.',
   importantThresholds:
-    'Calcola le soglie in CI, nell’ambiente in cui verranno eseguiti i test (i tempi misurati su un portatile non sono confrontabili). Con una suite grande può richiedere diverse ore: il tuo comando di test viene eseguito 5 volte di seguito.',
+    'Calcola le soglie in CI, nell’ambiente in cui verranno eseguiti i test (i tempi misurati su un portatile non sono confrontabili). Con una suite grande può richiedere diverse ore: il tuo comando di test viene eseguito 5 volte di seguito, su 1 worker per i test con browser.',
   importantDownload:
     'Scarica i file delle soglie dagli artefatti di CI: l’esecuzione delle soglie li copia anche nella cartella del report {dir}. Esempi di CI: docs/ci.md.',
   importantCommit: 'Committali: {files}.',
@@ -989,7 +989,7 @@ const uk: Messages = {
   noShort: 'н',
   stepTests: 'Які тести',
   testsLesson:
-    'Вимірювання — це 1 прохід команди тестів, до 3, коли щось повільніше, ніж зазвичай; обчислення порогів — 5 проходів; обидва з воркерами з конфігурації Playwright. Вимірюйте тести, що викликають важливі ендпоінти бекенду.',
+    'Вимірювання — це 1 прохід команди тестів, до 3, коли щось повільніше, ніж зазвичай; обчислення порогів — 5 проходів; в обох тести з браузером працюють на 1 воркері. Вимірюйте тести, що викликають важливі ендпоінти бекенду.',
   taggedFiles: 'Файли з тестами з тегом @perf: {count}.',
   noTaggedMessage: 'Жоден тест ще не має тегу @perf; вимірюються всі тести.',
   noTaggedHint:
@@ -1069,7 +1069,7 @@ const uk: Messages = {
   usageTitle: 'Як запускати:',
   usageCommandPlaceholder: '<ваша команда тестів>',
   usageThresholds:
-    'виконує тести 5 разів із воркерами з конфігурації Playwright і записує файли порогів;',
+    'виконує тести 5 разів (тести з браузером на 1 воркері) і записує файли порогів;',
   usageCommit: 'закомітьте файли порогів у репозиторій;',
   usageTest: 'вимірює знову й завершується помилкою при регресії; локально і в CI.',
   usageCommand:
@@ -1122,7 +1122,7 @@ const uk: Messages = {
   importantFixFirst:
     'Спершу додайте фікстуру perf (червона рамка вище): доти жоден ендпоінт не вимірюється.',
   importantThresholds:
-    'Обчисліть пороги в CI, у тому середовищі, де запускатимуться тести (час, виміряний на ноутбуці, не переноситься). Для великого набору тестів це може тривати кілька годин: ваша команда тестів виконується 5 разів поспіль.',
+    'Обчисліть пороги в CI, у тому середовищі, де запускатимуться тести (час, виміряний на ноутбуці, не переноситься). Для великого набору тестів це може тривати кілька годин: ваша команда тестів виконується 5 разів поспіль, на 1 воркері для тестів із браузером.',
   importantDownload:
     'Завантажте файли порогів з артефактів CI: запуск порогів також копіює їх у папку звіту {dir}. Приклади для CI: docs/ci.md.',
   importantCommit: 'Закомітьте їх: {files}.',
@@ -1176,7 +1176,7 @@ const ru: Messages = {
   noShort: 'н',
   stepTests: 'Какие тесты',
   testsLesson:
-    'Измерение — это 1 проход команды тестов, до 3, когда что-то медленнее обычного; вычисление порогов — 5 проходов; оба с воркерами из конфигурации Playwright. Измеряйте тесты, которые вызывают важные эндпоинты бэкенда.',
+    'Измерение — это 1 проход команды тестов, до 3, когда что-то медленнее обычного; вычисление порогов — 5 проходов; в обоих тесты с браузером работают на 1 воркере. Измеряйте тесты, которые вызывают важные эндпоинты бэкенда.',
   taggedFiles: 'Файлы с тестами с тегом @perf: {count}.',
   noTaggedMessage: 'Ни у одного теста пока нет тега @perf; измеряются все тесты.',
   noTaggedHint:
@@ -1256,7 +1256,7 @@ const ru: Messages = {
   usageTitle: 'Как запускать:',
   usageCommandPlaceholder: '<ваша команда тестов>',
   usageThresholds:
-    'выполняет тесты 5 раз с воркерами из конфигурации Playwright и записывает файлы порогов;',
+    'выполняет тесты 5 раз (тесты с браузером на 1 воркере) и записывает файлы порогов;',
   usageCommit: 'закоммитьте файлы порогов в репозиторий;',
   usageTest: 'измеряет снова и завершается с ошибкой при регрессии; локально и в CI.',
   usageCommand:
@@ -1308,7 +1308,7 @@ const ru: Messages = {
   importantFixFirst:
     'Сначала добавьте фикстуру perf (красная рамка выше): до этого ни один эндпоинт не измеряется.',
   importantThresholds:
-    'Вычислите пороги в CI, в том окружении, где будут запускаться тесты (время, измеренное на ноутбуке, не переносится). Для большого набора тестов это может занять несколько часов: ваша команда тестов выполняется 5 раз подряд.',
+    'Вычислите пороги в CI, в том окружении, где будут запускаться тесты (время, измеренное на ноутбуке, не переносится). Для большого набора тестов это может занять несколько часов: ваша команда тестов выполняется 5 раз подряд, на 1 воркере для тестов с браузером.',
   importantDownload:
     'Скачайте файлы порогов из артефактов CI: запуск порогов также копирует их в папку отчёта {dir}. Примеры для CI: docs/ci.md.',
   importantCommit: 'Закоммитьте их: {files}.',

@@ -35,11 +35,8 @@ export interface RegisteredState {
    * the reporter reports them.
    */
   warnings: Issue[];
-  /**
-   * Workers from the baseline (01-REQ-44): W_b, the CPU cores and the global workers withPerf()
-   * set; absent in a thresholds run and without withPerf().
-   */
-  workers?: { baseline: number | null; cores: number; workers: number | null; legacy: boolean };
+  /** The workers withPerf() set and where the number comes from (01-REQ-44, 04-REQ-77). */
+  workers?: RegisteredWorkers;
   /**
    * withPerf() got the package config as its second argument; false warns about a config file
    * next to the Playwright config that is not passed (03-REQ-29). Unset counts as passed.
@@ -51,6 +48,32 @@ export interface RegisteredState {
    * again. Absent in a check, in workers, in passes 2…N and without withPerf().
    */
   thresholds?: RegisteredThresholds;
+}
+
+/**
+ * Workers of a perf run (01-REQ-44, 04-REQ-77, 04-REQ-80, D-75): the number withPerf() set, its
+ * source and the --workers flag of the command. Absent without withPerf().
+ */
+export interface RegisteredWorkers {
+  /** W_b: workers of the thresholds run; null without a number and in a thresholds run. */
+  baseline: number | null;
+  /** R: CPU cores available to the process (os.availableParallelism()). */
+  cores: number;
+  /** The global workers withPerf() set: min(W_b, R) with a baseline, else W_f. */
+  workers: number;
+  /** W_b comes from a 1.x thresholds file (D-62); false when only the variable was read. */
+  legacy: boolean;
+  /** W_f: 1 with browser tests, min(W_c, R) with run.apiOnly (04-REQ-77). */
+  forced: number;
+  /** run.apiOnly (03-REQ-36). */
+  apiOnly: boolean;
+  /** W_c: workers of the Playwright config resolved like Playwright does. */
+  configured: number;
+  /**
+   * The last --workers / -j of the command as written and its value, when it differs from
+   * `workers` (04-REQ-80); null otherwise, in workers and in passes 2…N.
+   */
+  flag: { text: string; value: number } | null;
 }
 
 /** Thresholds files of 01-REQ-45: `files` paths are relative to `configDir`. */

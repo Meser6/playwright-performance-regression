@@ -211,6 +211,10 @@ export interface PackageConfig {
      * Sets use.launchOptions.slowMo to 0 in every measured project in perf mode (03-REQ-27, D-45). slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected. Off by default because some tests are unstable without slowMo. false: slowMo stays, as part of the usual run conditions, and perf mode notes it (CONFIG_SLOW_MO). Changing it between the thresholds run and the measurement run shifts step timings: derive thresholds again.
      */
     overrideSlowMo?: boolean;
+    /**
+     * Declares that the measured tests use only APIRequestContext (the request fixture, page.request without a page, trackRequestContext()) and never open a browser (03-REQ-36, D-75). Perf runs set the number of workers: false (the default) counts the run as one with browser tests, measured on 1 worker, because parallel browsers drown slowdowns in the noise of a shared test environment; true measures on the workers of the Playwright config, at most the CPU cores of the machine. It applies to the whole run, not to a project. A measurement run with thresholds uses the number of workers of the thresholds run either way. Changing it changes the workers of the thresholds run: derive thresholds again.
+     */
+    apiOnly?: boolean;
   };
   /**
    * What the collector measures (05).

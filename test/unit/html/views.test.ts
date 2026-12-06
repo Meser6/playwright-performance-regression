@@ -969,3 +969,19 @@ describe('texts of core/describe in the report (11-REQ-65, D-64)', () => {
     expect(visible(html)).not.toMatch(/HARD limit|violations in/u);
   });
 });
+
+describe('the workers in Run & config (11-REQ-46, D-75)', () => {
+  test('the number set by the package and the one of the Playwright configuration', () => {
+    const report = fullRun();
+    const set = page({
+      ...report,
+      runConditions: { ...report.runConditions, workers: 1, overriddenSettings: ['workers'] },
+    });
+    expect(text(set)).toContain('1 (set by the package for measurement)');
+    const kept = page({
+      ...report,
+      runConditions: { ...report.runConditions, workers: 4, overriddenSettings: [] },
+    });
+    expect(text(kept)).toContain('4 (Playwright configuration)');
+  });
+});

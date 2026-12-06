@@ -107,6 +107,7 @@ export const packageConfig = obj({
     keepReporters: uniqueStrings(1),
     confirm: bool,
     overrideSlowMo: bool,
+    apiOnly: bool,
   }),
   measure: obj({
     api: bool,

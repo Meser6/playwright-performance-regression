@@ -6,26 +6,32 @@ import { docsUrl } from '../core/describe/issues.ts';
 import { ConfigError } from '../core/types/index.ts';
 import { PACKAGE_NAME } from '../core/types/index.ts';
 import type { Issue } from '../core/types/index.ts';
+import { WORKERS_FLAG_HINT, workersFlagMessage } from '../core/describe/workers.ts';
 import {
   BASELINE_WORKERS_ENV,
   RUN_ID_ENV,
   argvWarnings,
   generateRunId,
+  lastWorkersFlag,
   passesOverride,
   readModeState,
+  testArgsFromArgv,
 } from '../mode/index.ts';
 import type { PerfModeState } from '../mode/index.ts';
 import { setRegistered } from '../registry/index.ts';
-import type { RegisteredThresholds } from '../registry/index.ts';
+import type { RegisteredThresholds, RegisteredWorkers } from '../registry/index.ts';
 import { cachedThresholdsIo } from '../io/thresholds.ts';
 import type { SyncThresholdsIo } from '../io/thresholds.ts';
 import {
   configDirectory,
+  configuredWorkers,
   cpuCores,
+  forcedWorkers,
   nodeBaselineIo,
   readBaselineWorkers,
+  resolveWorkers,
 } from './baseline-workers.ts';
-import type { BaselineFiles, BaselineWorkers } from './baseline-workers.ts';
+import type { BaselineFiles } from './baseline-workers.ts';
 import {
   checksThresholdsFiles,
   invalidThresholdsIssues,
@@ -50,7 +56,9 @@ function invalid(issues: ConfigError['issues']): ConfigError {
  * runs. The returned config depends only on the arguments and the environment, so it is the same
  * in the main process and in the workers (01-REQ-09). Only in the main process it sets
  * PW_PERF_RUN_ID for the workers and warns about arguments (04-REQ-60, 04-REQ-61); in the first
- * pass of a test or a thresholds run it also checks the thresholds files (01-REQ-45).
+ * pass of a test or a thresholds run it also checks the thresholds files (01-REQ-45). The workers
+ * are set by the package (04-REQ-77, D-75); a --workers flag with another number stops a test or
+ * a thresholds run before the tests (04-REQ-80).
  */
 export function withPerf<T extends PlaywrightTestConfig>(
   config: T,
@@ -77,14 +85,16 @@ export function withPerf<T extends PlaywrightTestConfig>(
   // One reading of every thresholds file for the check and the workers (01-REQ-45, 01-REQ-44).
   const io = cachedThresholdsIo();
   const thresholds = thresholdsBeforeTests(state, perf, io);
-  const workers = baselineWorkers(state, perf, io);
+  const workers = runWorkers(state, perf, io, config.workers);
+  const flagIssue = workersFlag(state, workers);
 
   const plan = planPerfRun(config, {
     keepReporters: perf.run.keepReporters,
     grep: perf.run.grep,
     overrideSlowMo: perf.run.overrideSlowMo,
     reporterPath: reporterEntryPath(),
-    workers: workers?.workers ?? null,
+    workers: workers.workers,
+    configuredWorkers: workers.configured,
   });
   if (!plan.ok) throw invalid(plan.issues);
 
@@ -95,9 +105,9 @@ export function withPerf<T extends PlaywrightTestConfig>(
     packageVersion: version,
     measuredProjects: plan.value.measuredProjects,
     runConditions: plan.value.runConditions,
-    warnings: [...warnings, ...argvIssues],
+    warnings: [...warnings, ...argvIssues, ...(flagIssue === null ? [] : [flagIssue])],
     perfConfigPassed: perfConfig !== undefined,
-    ...(workers === null ? {} : { workers }),
+    workers,
     ...(thresholds === null ? {} : { thresholds }),
   });
   return plan.value.config;
@@ -131,25 +141,29 @@ function thresholdsBeforeTests(
 }
 
 /**
- * Workers of a test or a check from the baseline (01-REQ-44, D-61): min(W_b, R). The main process
- * reads W_b from the thresholds files once and sets PW_PERF_BASELINE_WORKERS (a number or none) for
- * the workers and passes 2…N, which only read the variable. Null in a thresholds run (04-REQ-77).
- * Updates `state` with the value, so the registered mode state carries it.
+ * Workers of a perf run (01-REQ-44, 04-REQ-77, D-61, D-75): in a test or a check min(W_b, R) with a
+ * baseline, else and in a thresholds run W_f (1 with browser tests, min(W_c, R) with run.apiOnly).
+ * The main process of a test or a check reads W_b from the thresholds files once and sets
+ * PW_PERF_BASELINE_WORKERS (a number or none) for the workers and passes 2…N, which only read the
+ * variable; W_f needs no I/O. Updates `state` with the value, so the registered mode state carries
+ * it. The --workers flag is filled in by workersFlag().
  */
-function baselineWorkers(
+function runWorkers(
   state: PerfModeState,
   perf: ResolvedConfig,
   io: SyncThresholdsIo,
-): BaselineWorkers | null {
-  if (state.mode === 'thresholds') return null;
-  let baseline: number | null;
+  configWorkers: unknown,
+): RegisteredWorkers {
+  const cores = cpuCores();
+  const configured = configuredWorkers(configWorkers, cores);
+  const forced = forcedWorkers(perf.run.apiOnly, configured, cores);
+  let baseline: number | null = null;
   let legacy = false;
-  if (state.baselineWorkers !== undefined) {
+  if (state.mode === 'thresholds') {
+    // The thresholds run does not read generated.workers (01-REQ-44).
+  } else if (state.baselineWorkers !== undefined) {
     baseline = state.baselineWorkers === 'none' ? null : state.baselineWorkers;
-  } else if (process.env.TEST_WORKER_INDEX !== undefined) {
-    // A worker without the variable (it did not reach the worker): the config stays.
-    baseline = null;
-  } else {
+  } else if (process.env.TEST_WORKER_INDEX === undefined) {
     const read = readBaselineWorkers(
       thresholdsFiles(perf),
       nodeBaselineIo((path) => {
@@ -163,14 +177,51 @@ function baselineWorkers(
     process.env[BASELINE_WORKERS_ENV] = baseline === null ? 'none' : String(baseline);
     state.baselineWorkers = baseline ?? 'none';
   }
-  const cores = cpuCores();
+  // A worker without the variable (it did not reach the worker) uses W_f, like the main process
+  // without a baseline.
   return {
     baseline,
     cores,
-    workers: baseline === null ? null : Math.min(baseline, cores),
+    workers: baseline === null ? forced : Math.min(baseline, cores),
     legacy,
+    forced,
+    apiOnly: perf.run.apiOnly,
+    configured,
+    flag: null,
   };
 }
+
+/**
+ * --workers / -j of the command (04-REQ-80): only in the main process of pass 1. A value that
+ * differs from the number withPerf() set throws RUN_WORKERS_FLAG in a test or a thresholds run; in
+ * a check it is a warning on stderr and in the registry, and the flag is kept for the start
+ * banner and the estimate. A value Playwright cannot use is left to Playwright.
+ */
+function workersFlag(state: PerfModeState, workers: RegisteredWorkers): Issue | null {
+  if (process.env.TEST_WORKER_INDEX !== undefined || state.pass !== undefined) return null;
+  const found = lastWorkersFlag(testArgsFromArgv(process.argv));
+  if (found === null) return null;
+  const value = resolveWorkers(found.value, workers.cores);
+  if (value === null || value === workers.workers) return null;
+  workers.flag = { text: found.text, value };
+  const issue: Issue = {
+    code: 'RUN_WORKERS_FLAG',
+    message: workersFlagMessage(state.mode, found.text, workers),
+    hint: WORKERS_FLAG_HINT,
+  };
+  if (state.mode !== 'check') throw new ConfigError([issue], docs, 'run');
+  const store = globalThis as Record<symbol, boolean | undefined>;
+  if (store[FLAG_PRINTED] !== true) {
+    store[FLAG_PRINTED] = true;
+    process.stderr.write(
+      `${PACKAGE_NAME}: warning ${issue.code}: ${issue.message}\n  Hint: ${issue.hint ?? ''}\n  Docs: ${docs(issue.code) ?? ''}\n`,
+    );
+  }
+  return issue;
+}
+
+/** Set once per process: the RUN_WORKERS_FLAG warning of a check is printed once. */
+const FLAG_PRINTED = Symbol.for('playwright-performance-regression.workersFlagPrinted');
 
 /** Set once per process: the config may be loaded more than once in the main process. */
 const SETUP_DONE = Symbol.for('playwright-performance-regression.mainProcessSetup');

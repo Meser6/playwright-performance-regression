@@ -13,8 +13,13 @@ export function formatDuration(ms: number): string {
 export interface EstimateInput {
   /** Measured tests selected by the arguments. */
   tests: number;
-  /** Workers of the check, the same as in a measurement run (04-REQ-77). */
+  /** Workers of a measurement run: the number the package sets (04-REQ-77, 04-REQ-80). */
   workers: number;
+  /**
+   * Workers of a thresholds run when they differ from `workers` (W_f, 04-REQ-51, D-75); absent:
+   * the same.
+   */
+  thresholdsWorkers?: number;
   /** thresholds.method.confirmationPasses with run.confirm; null: confirmation off. */
   confirmationPasses: number | null;
   passesThresholds: number;
@@ -29,13 +34,17 @@ export function estimateText(input: EstimateInput): string {
   const mean = input.meanMs;
   if (mean === null) return 'not available (no measured test ran)';
   const workers = Math.max(1, input.workers);
-  const run = (passes: number): number => passes * (input.setupMs + (input.tests * mean) / workers);
+  const thresholdsWorkers = Math.max(1, input.thresholdsWorkers ?? workers);
+  const run = (passes: number, w = workers): number =>
+    passes * (input.setupMs + (input.tests * mean) / w);
   const seconds = (Math.round(mean / 100) / 10).toFixed(1);
   const upTo =
     input.confirmationPasses === null
       ? ''
       : `, up to ≈ ${formatDuration(run(1 + input.confirmationPasses))} with confirmation`;
-  return `measurement run ≈ ${formatDuration(run(1))}${upTo} (${String(input.tests)} tests × ${seconds} s / ${String(workers)} ${workers === 1 ? 'worker' : 'workers'}), thresholds run ≈ ${formatDuration(run(input.passesThresholds))} (× ${String(input.passesThresholds)} passes)`;
+  const own = (w: number): string => `${String(w)} ${w === 1 ? 'worker' : 'workers'}`;
+  const thresholdsOn = thresholdsWorkers === workers ? '' : ` on ${own(thresholdsWorkers)}`;
+  return `measurement run ≈ ${formatDuration(run(1))}${upTo} (${String(input.tests)} tests × ${seconds} s / ${own(workers)}), thresholds run ≈ ${formatDuration(run(input.passesThresholds, thresholdsWorkers))} (× ${String(input.passesThresholds)} passes${thresholdsOn})`;
 }
 
 /**
@@ -92,6 +101,11 @@ export function startEstimate(input: {
   msPerTest: number | null;
   /** Test run with confirmation: thresholds.method.confirmationPasses (04-REQ-66, D-59). */
   confirmationPasses?: number;
+  /**
+   * The time of the last run was scaled from its workers to the workers of this run (04-REQ-66,
+   * D-75): the source names both numbers.
+   */
+  adjusted?: { from: number; to: number };
 }): string {
   if (input.msPerTest === null) return 'unknown (run PW_PERF_MODE=check for an estimate)';
   const approx = (ms: number): string => {
@@ -103,5 +117,10 @@ export function startEstimate(input: {
     input.confirmationPasses === undefined
       ? ''
       : `, up to ${approx(one * (1 + input.confirmationPasses))} with confirmation`;
-  return `${approx(one)}${upTo} (from the last run)`;
+  const adjusted = input.adjusted;
+  const source =
+    adjusted === undefined || adjusted.from === adjusted.to
+      ? 'from the last run'
+      : `from the last run on ${String(adjusted.from)} ${adjusted.from === 1 ? 'worker' : 'workers'}, adjusted to ${String(adjusted.to)}`;
+  return `${approx(one)}${upTo} (${source})`;
 }
