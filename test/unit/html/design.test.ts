@@ -143,7 +143,7 @@ describe('colour rules (11-REQ-70)', () => {
       '.wf .we rect, .wf g path',
       '.rt tr.blocking',
     ]);
-    expect(users('--warn')).toEqual(['.c-warn', '.act', '.s-warn', '.wf .ww rect']);
+    expect(users('--warn')).toEqual(['.c-warn', '.act', '.envb', '.s-warn', '.wf .ww rect']);
     expect(users('--ok')).toEqual(['.c-ok']);
     for (const soft of ['--ok-soft', '--warn-soft', '--mute-soft']) expect(users(soft)).toEqual([]);
   });

@@ -29,6 +29,7 @@ export function runReportNames(): string[] {
 
 /** Golden reports of the console that also have a golden page (11, chapter 15). */
 const CONSOLE_PAGES = [
+  'environment-slow',
   'failed-run',
   'legacy-1x',
   'passed',

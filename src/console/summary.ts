@@ -6,6 +6,7 @@
 import {
   describeRun,
   failedRows,
+  firstScreen,
   glossaryUrl,
   hasGlossaryLink,
   headerParts,
@@ -332,7 +333,7 @@ export function formatSummary(report: RunReport, opts: SummaryOptions): string {
     '',
     ...errorSection(report.toolErrors, issues),
     ...warningSections(
-      report,
+      firstScreen(report, run.environmentBanner),
       html ? 'details in the report (Warnings)' : 'details in report.json',
       issues,
     ),
@@ -373,8 +374,22 @@ export function formatSummary(report: RunReport, opts: SummaryOptions): string {
             indent,
           },
         ];
+  // The environment banner in the verdict box, Docs: under it (09-REQ-69).
+  const banner = run.environmentBanner;
+  const bannerLines: BoxLine[] =
+    banner === null
+      ? []
+      : [
+          { text: '' },
+          { text: `${m.warn} ${banner.headline}`, style: 'bold-yellow', indent },
+          { text: banner.body },
+        ];
   lines.push(
-    ...verdictBox(m[mark], run.verdict, run.reason, color, badge, frame, legacy),
+    ...verdictBox(m[mark], run.verdict, run.reason, color, badge, frame, [
+      ...legacy,
+      ...bannerLines,
+    ]),
+    ...(banner?.docs == null ? [] : [paint(`Docs: ${banner.docs}`, 'dim')]),
     ...reportLine(report, html, paint, opts.reportDir),
   );
   return `${lines.join('\n')}\n`;

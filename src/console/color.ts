@@ -5,7 +5,8 @@
 
 /** green: success/passed, red: error/blocking, yellow: warning, magenta: tool error (result not
  * trustworthy), cyan: step headers and command names, dim: explanations, hints and default
- * values, bold: headings and emphasis (questions, file names). The badges are bold text on a
+ * values, bold: headings and emphasis (questions, file names), bold-yellow: the environment banner
+ * (09-REQ-69). The badges are bold text on a
  * background of the verdict color (09-REQ-29). */
 export type ColorStyle =
   | 'green'
@@ -15,6 +16,7 @@ export type ColorStyle =
   | 'cyan'
   | 'dim'
   | 'bold'
+  | 'bold-yellow'
   | 'badge-green'
   | 'badge-yellow'
   | 'badge-red'
@@ -28,6 +30,7 @@ const ANSI: Record<ColorStyle, string> = {
   cyan: '\u001b[36m',
   dim: '\u001b[2m',
   bold: '\u001b[1m',
+  'bold-yellow': '\u001b[1;33m',
   // Black on the light backgrounds, bright white on the dark ones.
   'badge-green': '\u001b[1;30;42m',
   'badge-yellow': '\u001b[1;30;43m',

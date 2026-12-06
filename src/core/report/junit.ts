@@ -4,6 +4,7 @@ import {
   passCounts,
   describeKey,
   describeRun,
+  firstScreen,
   docsUrl,
   entryHead,
   groupIssues,
@@ -12,7 +13,7 @@ import {
   plural,
   samplesPerPass,
 } from '../describe/index.ts';
-import type { IssueEntry, KeyDescription } from '../describe/index.ts';
+import type { EnvironmentBanner, IssueEntry, KeyDescription } from '../describe/index.ts';
 import { buildOutcome } from '../evaluate/outcome.ts';
 import { formatMs } from '../format/violation.ts';
 import type { Aggregate, KeyEvaluation, Kind, RunReport } from '../types/index.ts';
@@ -259,9 +260,9 @@ function issueLines(entries: readonly IssueEntry[], report: RunReport): string[]
  * Warnings in the blocks "Requires action" and "Information", at most JUNIT_MAX_WARNINGS entries;
  * THRESHOLDS_METHOD_OUTDATED is the first and does not count (16-REQ-08, 16-REQ-22).
  */
-function warningLines(report: RunReport): string[] {
-  const { action, info } = groupedWarnings(report);
-  if (action.length + info.length === 0) return ['Warnings: none'];
+function warningLines(report: RunReport, banner: EnvironmentBanner | null): string[] {
+  const { action, info } = groupedWarnings(firstScreen(report, banner));
+  if (action.length + info.length === 0) return banner === null ? ['Warnings: none'] : [];
   const free = action.filter((e) => e.code === 'THRESHOLDS_METHOD_OUTDATED').length;
   const shownAction = action.slice(0, free + JUNIT_MAX_WARNINGS);
   const shownInfo = info.slice(0, free + JUNIT_MAX_WARNINGS - shownAction.length);
@@ -286,14 +287,23 @@ function runCase(report: RunReport, exitCode: number): TestCase {
   }
   const t = report.tests;
   const run = describeRun(report);
+  const banner = run.environmentBanner;
   const passes = passCounts(report.passes);
   const lines = [
     `Mode: ${report.mode}${report.env === null ? '' : ` (env ${report.env})`}`,
     `Tests: ${String(t.expected)} passed, ${String(t.unexpected)} failed, ${String(t.flaky)} flaky, ${String(t.skipped)} skipped; passes ${String(passes.planned)}/${String(report.passes.planned)}${passes.confirmation === 0 ? '' : `, confirmation passes ${String(passes.confirmation)}`}`,
     `${run.verdict} ${run.reason}`,
+    // The environment banner under the verdict, without a failure (16-REQ-23).
+    ...(banner === null
+      ? []
+      : [
+          `Warning: ${banner.headline}`,
+          `  ${banner.body}`,
+          ...(banner.docs === null ? [] : [`  docs: ${banner.docs}`]),
+        ]),
     ...run.lines.map((line) => `${line.label}: ${line.text}`),
     `Exit code: ${String(exitCode)}`,
-    ...warningLines(report),
+    ...warningLines(report, banner),
   ];
   children.push({ tag: 'system-out', text: lines.join('\n') });
   return { classname: 'pw-perf.run', name: 'measurement run', ms: 0, noTime: true, children };

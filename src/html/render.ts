@@ -14,7 +14,7 @@ import { formatDate, plural } from './format.ts';
 import { SCRIPT, SCRIPT_SHA256, STYLES, STYLES_SHA256 } from './generated/assets.ts';
 import { FAVICON_URI, icon, iconSprite, logo } from './icons.ts';
 import { emptyState, keyTable } from './keys.ts';
-import { overview, verdictCard } from './overview.ts';
+import { environmentCard, overview, verdictCard } from './overview.ts';
 import { issueCount, runTab, warningsTab } from './run.ts';
 import { testsTab } from './tests.ts';
 
@@ -224,6 +224,7 @@ export function renderHtmlReport(report: RunReport): string {
   const main = join(
     html`<main id="main" class="wrap">`,
     verdictCard(ctx),
+    environmentCard(report),
     tabBar(list),
     html`<p class="status-msg" id="status" role="status"></p>`,
     list.map(panel),

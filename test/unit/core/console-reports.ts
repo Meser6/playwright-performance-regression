@@ -13,6 +13,7 @@ import type {
   RunReport,
   StepAggregateStats,
   ThresholdsEntry,
+  ThresholdsFile,
 } from '../../../src/core/types/index.ts';
 import { loadCases } from '../../contract/golden.ts';
 import type { AggregateSpec } from './evaluate-helpers.ts';
@@ -26,7 +27,7 @@ import {
   options,
   SOURCE,
 } from './evaluate-helpers.ts';
-import { generated } from './thresholds-helpers.ts';
+import { GOLDEN_SET, generated } from './thresholds-helpers.ts';
 import { requestsPendingWarning } from '../../../src/reporter/session.ts';
 
 /** A key of the main pass: its spec, and the medians of confirmation passes 2 and 3. */
@@ -57,6 +58,8 @@ export interface ReportSpec {
   thresholdsRun?: boolean;
   /** Warnings of the run before those of the evaluation. */
   warnings?: Issue[];
+  /** typicalSpread of the endpoints file; default TYPICAL_SPREAD. */
+  typicalSpread?: ThresholdsFile['typicalSpread'];
   /** testBreakdown: tests with the keys they called (08-REQ-37). */
   breakdown?: { tests: (TestRef & { keys: string[] })[]; omitted?: number };
 }
@@ -171,7 +174,12 @@ export function buildReport(spec: ReportSpec): RunReport {
         entry === undefined ? [] : [[key, entry]],
       ),
     );
-  const file = loaded('api', entries(spec.keys), generated({ sourcePasses: 5, workers: 3, env }));
+  const file = loaded(
+    'api',
+    entries(spec.keys),
+    generated({ sourcePasses: 5, workers: 3, env }),
+    ...(spec.typicalSpread === undefined ? [] : [spec.typicalSpread]),
+  );
   if (env !== null) file.path = `pw-perf-thresholds.${env}.json`;
   const steps =
     spec.steps === undefined
@@ -376,7 +384,36 @@ export function stepOutsideSpec(
   };
 }
 
+/**
+ * 09-AC-78: run 4 of 08-AC-30 (every endpoint ×1.40 of its usual time, nothing over its limit) on
+ * the baselines of the golden set (08-AC-29), 8 samples per endpoint.
+ */
+export function environmentSlowSpec(config: PerfConfigInput = {}): ReportSpec {
+  const medians =
+    (
+      GOLDEN_SET as unknown as { tests: { run: number; medians: Record<string, number> }[] }
+    ).tests.find((r) => r.run === 4)?.medians ?? {};
+  const keys: Record<string, KeySpec> = {};
+  for (const [key, b] of Object.entries(GOLDEN_SET.baselines)) {
+    const { minDetectableChange: _, ...baseline } = b;
+    keys[key] = {
+      durations: [[8, medians[key] ?? b.center]],
+      entry: {
+        baseline: baseline as NonNullable<ThresholdsEntry['baseline']>,
+        maxErrorRate: 0.05,
+        maxNonSuccessRate: 0.05,
+      },
+    };
+  }
+  return { config, keys, typicalSpread: GOLDEN_SET.typicalSpread, confirmations: 0 };
+}
+
 export const CONSOLE_REPORTS: Record<string, { description: string; spec: ReportSpec }> = {
+  'environment-slow': {
+    description:
+      '09-AC-78, 11-AC-55, 16-AC-13, 19-AC-14: every endpoint ×1.40 slower (run 4 of 08-AC-30), nothing over its limit; the environment banner under PASSED.',
+    spec: environmentSlowSpec(),
+  },
   'step-outside-requests': {
     description:
       '09-AC-76, 11-AC-54: a step fails the run while the endpoints of its tests are as usual; a step with two usual times (09-AC-77) is not over its limit.',

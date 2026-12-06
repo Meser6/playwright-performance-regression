@@ -1,12 +1,14 @@
 // Description of a run in plain language (describeRun, 09-REQ-29, 09-REQ-58, 09-REQ-62, D-64):
 // the reason of the verdict, the summary lines Checked/Confirmation/Environment, the comparison
-// line of a thresholds run and the sentence of Next: (09-REQ-32 rows 7 and 7a).
+// line of a thresholds run, the environment banner (09-REQ-69) and the sentence of Next:
+// (09-REQ-32 rows 7 and 7a).
 import { DEFAULT_CONFIG } from '../config/index.ts';
 import { worseConfirmation } from '../evaluate/confirmation.ts';
 import type { ConfirmationStatus } from '../evaluate/confirmation.ts';
 import { ENV_FACTOR_MIN_KEYS } from '../stats/baseline.ts';
 import { KINDS } from '../types/index.ts';
 import type { Check, Kind, RunReport } from '../types/index.ts';
+import { docsUrl, issueGroup } from './issues.ts';
 import { isRate, isTime, unresolvedCause } from './key.ts';
 import {
   countPhrase,
@@ -35,7 +37,19 @@ export interface RunDescription {
   lines: { label: 'Checked' | 'Confirmation' | 'Environment'; text: string }[];
   /** "Compared with the previous thresholds:" of a thresholds run (09-REQ-62), without the label. */
   comparison: string | null;
+  /** The banner under the verdict while everything is slower (09-REQ-69, D-77); else null. */
+  environmentBanner: EnvironmentBanner | null;
 }
+
+export interface EnvironmentBanner {
+  headline: string;
+  body: string;
+  docs: string | null;
+}
+
+/** The fixed sentence of the environment banner (09-REQ-69). */
+export const ENVIRONMENT_BANNER_BODY =
+  'This may be a regression of the whole application (for example a backend upgrade, new middleware or logging), not only a busier test environment. The package compares each endpoint and step with the others, so a slowdown of everything is not reported per endpoint or step and does not fail the run. Check the load of the test environment and run again; if everything is still slower, look for a change that affects every request.';
 
 type Counts = Partial<Record<Kind, number>>;
 type KeyRow = { kind: Kind; key: string; checks: readonly Check[] };
@@ -289,6 +303,47 @@ function environmentText(report: RunReport): string | null {
   return `${items.join(', ')}${slowest} compared with the thresholds run.`;
 }
 
+/**
+ * The environment banner (09-REQ-69): a test run whose EVAL_ENVIRONMENT_SLOW requires action, with
+ * the factor of every slower kind without a 1.x file; after a merge the slowest shard (17-REQ-29).
+ */
+function environmentBanner(report: RunReport): EnvironmentBanner | null {
+  const code = 'EVAL_ENVIRONMENT_SLOW';
+  const warning = report.warnings.find((w) => w.code === code);
+  if (report.mode !== 'test' || warning === undefined || issueGroup(warning, report) !== 'action') {
+    return null;
+  }
+  const merged = report.shards !== null;
+  const parts: string[] = [];
+  for (const kind of KINDS) {
+    if (report.thresholdFiles.some((f) => f.kind === kind && f.legacy !== null)) continue;
+    const main = report.evaluation.environment.filter(
+      (e) => e.kind === kind && e.pass === 1 && (e.shard !== null) === merged,
+    );
+    if (!main.some((e) => e.slow)) continue;
+    parts.push(`${noun(kind, 2)} ${envTimes(Math.max(...main.map((e) => e.factor)))}`);
+  }
+  if (parts.length === 0) return null;
+  return {
+    headline: `Everything is slower than in the thresholds run: ${parts.join(', ')}${merged ? ' (slowest shard)' : ''}`,
+    body: ENVIRONMENT_BANNER_BODY,
+    docs: docsUrl(code, report.tool.version),
+  };
+}
+
+/**
+ * The warnings of the first screen (09-D-50): without EVAL_ENVIRONMENT_SLOW while the banner shows
+ * it, so the console, summary.md, the Overview and junit.xml do not repeat it.
+ */
+export function firstScreen<T extends Pick<RunReport, 'warnings'>>(
+  report: T,
+  banner: EnvironmentBanner | null,
+): T {
+  return banner === null
+    ? report
+    : { ...report, warnings: report.warnings.filter((w) => w.code !== 'EVAL_ENVIRONMENT_SLOW') };
+}
+
 /** The comparison line of a thresholds run (09-REQ-62); null without previous entries. */
 function comparisonText(report: RunReport, rows: readonly KeyRow[], mark: Mark): string | null {
   const previous = rows.some(
@@ -339,7 +394,14 @@ export function describeRun(report: RunReport, mark: Mark = noMark): RunDescript
       if (environment !== null) lines.push({ label: 'Environment', text: environment });
     }
   }
-  return { verdict, reason, legacy, lines, comparison };
+  return {
+    verdict,
+    reason,
+    legacy,
+    lines,
+    comparison,
+    environmentBanner: environmentBanner(report),
+  };
 }
 
 /**

@@ -34,7 +34,7 @@ export interface MethodSettings {
   fallbackSpread: number;
   /** Spread of an approximate baseline from a 1.x file, 0.1 (08-REQ-59, D-62). */
   approximateSpread: number;
-  /** Environment guard, 1.3 (09-REQ-45). */
+  /** Environment guard and banner, 1.25 (09-REQ-45, 09-REQ-69). */
   environmentWarnFactor: number;
   /** Low sensitivity: MDC at or above this factor, 2 (09-REQ-46). */
   lowSensitivityFactor: number;

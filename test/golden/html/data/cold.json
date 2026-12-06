@@ -174,7 +174,7 @@
         "method": {
           "approximateSpread": 0.1,
           "confirmationPasses": 2,
-          "environmentWarnFactor": 1.3,
+          "environmentWarnFactor": 1.25,
           "fallbackSpread": 0.2,
           "frequentMinSamplesPerPass": 3,
           "lowSensitivityFactor": 2,
@@ -1134,7 +1134,7 @@
         "method": {
           "approximateSpread": 0.1,
           "confirmationPasses": 2,
-          "environmentWarnFactor": 1.3,
+          "environmentWarnFactor": 1.25,
           "fallbackSpread": 0.2,
           "frequentMinSamplesPerPass": 3,
           "lowSensitivityFactor": 2,

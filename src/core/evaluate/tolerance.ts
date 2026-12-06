@@ -360,7 +360,7 @@ export function environmentSlowWarning(environment: readonly EnvironmentFactor[]
   return {
     code: 'EVAL_ENVIRONMENT_SLOW',
     message: `${head}${tail.join('')}: the whole environment or the whole application slowed down.`,
-    hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same and is not reported per key.',
+    hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same and is not reported per endpoint or step.',
   };
 }
 
