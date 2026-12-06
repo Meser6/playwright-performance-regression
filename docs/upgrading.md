@@ -58,25 +58,44 @@ is slower than usual; a thresholds run has 5 passes.
 
 A measurement run with thresholds files from 1.x does not fail because of the format. It warns
 with `THRESHOLDS_METHOD_OUTDATED` in every run, at the top of the warnings and in the verdict, until
-the files are derived again:
+the files are derived again. Until then a slowdown against the usual time is reported for
+**information only**: it does not fail the run.
 
 - each endpoint or step of a complete 1.x entry is compared with an **approximate usual time**:
-  its center is reconstructed from the old median limit (the +40 % margin taken back), with a
-  wide tolerance (a slowdown of about ×1.5 or more is detected with the `normal` preset);
-- locked and hand-written entries keep their old median limit as `maxMedian` (the raw median,
-  confirmed in 3 of 3 passes); limits of `percentile`, `p99`, Apdex and the share of slow
-  responses stop working;
-- the run uses 1 worker, as in 1.x: slower than after the migration, but not slower than 1.x,
-  because it has 1–3 passes instead of 5.
+  its center is reconstructed from the old median limit (the +40 % margin taken back). A key
+  clearly above it gets a row marked `ℹ` with "information only" in the console, `summary.md` and
+  the HTML report, but the run does not fail and no confirmation pass starts for it;
+- these still fail the run: locked and hand-written entries, which keep their old median limit as
+  `maxMedian` (the raw median, confirmed in 3 of 3 passes), the default limit of new endpoints,
+  failing responses (`maxErrorRate`, `maxNonSuccessRate`), and every check of a kind whose file
+  was already derived with 2.0 (for example steps derived again while endpoints still come from
+  1.x);
+- limits of `percentile`, `p99`, Apdex and the share of slow responses stop working;
+- the run uses 1 worker, as in 1.x, and usually has 1 pass: faster than 1.x.
 
-**Known limitation.** The reconstructed usual time is rather too high than too low: 1.x kept older,
-higher limits while new ones stayed within ±10 %, limits were rounded up, and files of 1.0.x do
-not say how many samples a key had. Until you derive the thresholds again there are fewer false
-alarms but a slightly lower sensitivity. Fast endpoints that are called rarely may get an alarm
-limit below their old limit. With thresholds from 1.1.x, endpoints called 2–5 times per pass (in
-the whole suite) with a slow first call (warning `STATS_COLD_SLOW`) may exceed their limit in
-every run until you derive the thresholds again, because 2.0 counts their first call in the
-median.
+Why: the approximate usual time gave false alarms. In the campaign before the release, 4 of 4
+identical runs on a 1.x file failed, each with 2–13 endpoints and steps "confirmed" in 3 of 3
+passes without any change in the application. So derive the thresholds right after the upgrade,
+before you rely on the result: until then the package does not fail a run on a slowdown against
+the usual time.
+
+Until then a slower endpoint looks like this in the console:
+
+```text
+│ ℹ │ GET /api/orders?status │ median: usually ≈500 ms, limit 746 ms → 760 ms (×1.5; main pass      │ information only │
+│   │                        │ only); called 3 times per pass instead of 15                         │                  │
+```
+
+and the verdict is green:
+
+```text
+│ ✅  PASSED  nothing too slow or failing (6 endpoints checked); 1 endpoint slower than the approximate usual time     │
+│             from 1.x (information only)                                                                              │
+```
+
+With thresholds from 1.1.x, endpoints called 2–5 times per pass (in the whole suite) with a slow
+first call (warning `STATS_COLD_SLOW`) may show up in these rows in every run until you derive the
+thresholds again, because 2.0 counts their first call in the median.
 
 #### The team updates together
 

@@ -295,8 +295,14 @@ describe('conversion of 1.x files (10-REQ-31, 10-REQ-32, 02-REQ-47)', () => {
 });
 
 describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
+  // One pass: only the informational check of orders?status is exceeded (09-REQ-70).
   const evaluation = (): Evaluation =>
-    evaluate(aggregates(LEGACY_RUN), files(loadedLegacy(LEGACY_1_1)), config(), options());
+    evaluate(
+      aggregates(LEGACY_RUN),
+      files(loadedLegacy(LEGACY_1_1)),
+      config(),
+      options({ confirmation: { enabled: true, passes: [] } }),
+    );
 
   test('09-AC-57 the golden 1.1.x file is evaluated with approximate baselines and one warning', () => {
     const e = evaluation();
@@ -321,7 +327,10 @@ describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
     const median = status?.checks.find((c) => c.rule === 'median');
     expect(median?.limit).toBe(746);
     expect(median?.passed).toBe(false);
-    expect(median?.rule === 'median' ? median.confirmation.status : null).toBe('confirmed');
+    // From D-78 informational: no confirmation pass, never blocks (09-AC-79 (a)).
+    expect(median?.rule === 'median' ? median.confirmation.status : null).toBe('single-pass');
+    expect(median?.blocking).toBe(false);
+    expect(e.status).toBe('passed');
     const order = e.perKey.api[ORDER]?.checks.find((c) => c.rule === 'median');
     expect(order?.limit).toBe(268.6);
     expect(order?.passed).toBe(true);
@@ -332,7 +341,7 @@ describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
     const outdated = e.warnings.filter((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED');
     expect(outdated).toHaveLength(1);
     expect(outdated[0]?.message).toContain(
-      'until you derive them again, 4 endpoints are compared with an approximate usual time and 1 with its old median limit; 1 had only limits that 2.0 no longer checks and uses the default limit.',
+      'until you derive them again, 4 endpoints are compared with an approximate usual time for information only (a slowdown there does not fail the run) and 1 with its old median limit; 1 had only limits that 2.0 no longer checks and uses the default limit.',
     );
     expect(outdated[0]?.hint).toContain('docs/upgrading.md#from-1x-to-20');
     expect(e.warnings.map((w) => w.code)).not.toContain('THRESHOLDS_FILE_OUTDATED');
@@ -354,7 +363,9 @@ describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
         },
         written: [],
       }),
-    ).toBe('derive the thresholds again with the 2.0 method: PW_PERF_MODE=thresholds npm run e2e');
+    ).toBe(
+      'derive the thresholds again with the 2.0 method, so that slowdowns fail the run: PW_PERF_MODE=thresholds npm run e2e',
+    );
   });
 
   test('09-AC-57 the console golden case of the 1.x run equals the report built from the golden file', () => {
@@ -419,7 +430,7 @@ describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
     );
     const warning = v4.warnings.find((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED');
     expect(warning?.message).toBe(
-      '3 endpoints still have an approximate usual time from 1.x thresholds: the last thresholds run did not call them.',
+      '3 endpoints still have an approximate usual time from 1.x thresholds for information only (a slowdown there does not fail the run): the last thresholds run did not call them.',
     );
     expect(warning?.hint).toContain('PW_PERF_PRUNE=1');
     const plain = evaluate(
@@ -542,7 +553,7 @@ describe('a thresholds run with a 1.x file (10-REQ-33, 10-REQ-34)', () => {
       diffPath: null,
     });
     const line =
-      'Migration from 1.x: 7 endpoints now have a measured usual time; 1 locked or hand-written entry keeps its 1.x median limit; 1 endpoint not seen in this run keeps an approximate usual time. Measurement runs will use 3 workers (1.x: 1).';
+      'Migration from 1.x: 7 endpoints now have a measured usual time; 1 locked or hand-written entry keeps its 1.x median limit; 1 endpoint not seen in this run keeps an approximate usual time (information only until a thresholds run calls them). Measurement runs will use 3 workers (1.x: 1).';
     expect(console.replace(/\n +/gu, ' ')).toContain(line);
     expect(console).toContain('(updated): 7 endpoints migrated from 1.x, ');
     expect(console).not.toContain('Workers:');
@@ -554,6 +565,41 @@ describe('a thresholds run with a 1.x file (10-REQ-33, 10-REQ-34)', () => {
       '| `GET /api/orders/:id` | 300 ms | 200 ms | usually 200 ms, limit 250 ms | ±3% |',
     );
     expect((markdown.match(/^\| `/gmu) ?? []).length).toBe(7);
+  });
+
+  test('10-AC-38 three unseen approximate entries: the migration line says information only', () => {
+    const doc = JSON.parse(goldenSetLegacy()) as { entries: Record<string, unknown> };
+    for (const key of ['GET /api/unseen2', 'GET /api/unseen3']) {
+      doc.entries[key] = doc.entries['GET /api/unseen'];
+    }
+    const { content, diff } = derive(loadedLegacy('', 'api', JSON.stringify(doc)));
+    const part =
+      '3 endpoints not seen in this run keep an approximate usual time (information only until a thresholds run calls them)';
+    const console = formatThresholdsDiff([diff], {
+      paths: ['pw-perf-thresholds.json'],
+      width: 400,
+      color: false,
+      prune: false,
+      diffPath: null,
+    });
+    expect(console.replace(/\n +/gu, ' ')).toContain(part);
+    expect(formatThresholdsDiffMarkdown([diff], ['pw-perf-thresholds.json'])).toContain(part);
+    expect(content.entries['GET /api/unseen3']?.baseline).toEqual({
+      approximate: true,
+      center: 500,
+      legacyMedian: 700,
+    });
+    // A test run with the written file: the approximate entry only informs (09-AC-79 (e)).
+    const e = evaluate(
+      aggregates({ 'GET /api/unseen': { durations: [[1, 900]] } }),
+      files(loaded('api', content.entries)),
+      config(),
+      options({ confirmation: { enabled: true, passes: [] } }),
+    );
+    const median = e.perKey.api['GET /api/unseen']?.checks.find((c) => c.rule === 'median');
+    expect(median).toMatchObject({ passed: false, blocking: false });
+    expect(median?.rule === 'median' ? median.confirmation.status : null).toBe('single-pass');
+    expect(e.status).toBe('passed');
   });
 
   test('10-AC-34 an approximate version 4 entry is replaced, kept when unseen and pruned', () => {

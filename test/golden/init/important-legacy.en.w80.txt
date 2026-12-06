@@ -1,9 +1,10 @@
 ╭─ ⚠ IMPORTANT ────────────────────────────────────────────────────────────────╮
 │ What to do next, in this order:                                              │
 │                                                                              │
-│ Your thresholds files come from version 1.x (pw-perf-thresholds.json).       │
-│ Version 2.0 compares with an approximate usual time until you derive them    │
-│ again (step 1 below); see docs/upgrading.md.                                 │
+│ Your thresholds files come from version 1.x (pw-perf-thresholds.json). Until │
+│ you derive them again (step 1 below), version 2.0 compares with an           │
+│ approximate usual time for information only: slowdowns there do not fail the │
+│ run; see docs/upgrading.md.                                                  │
 │                                                                              │
 │ 1. Derive the thresholds on CI, on the environment where the tests will run  │
 │    (times from a laptop do not carry over). It can take several hours for a  │

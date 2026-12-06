@@ -2,6 +2,9 @@
 // failed check, the effect on the run, the usual time and why a key was not checked. One source
 // for the console, the HTML report, junit.xml and summary.md (09-REQ-56).
 import { DEFAULT_CONFIG } from '../config/index.ts';
+import { isInformational } from '../evaluate/confirmation.ts';
+
+export { isInformational };
 import { compileStatusMatcher } from '../stats/classification.ts';
 import { REQUEST_KEY_PREFIX } from '../types/index.ts';
 import type { Aggregate, Check, Hint, Kind, RunReport } from '../types/index.ts';
@@ -79,6 +82,22 @@ export function isTime(check: Check): check is TimeCheck {
 /** A check of failing responses; every other rule, also those of 1.x, is about time. */
 export function isRate(check: Check): boolean {
   return check.rule === 'errors' || check.rule === 'nonSuccess';
+}
+
+/**
+ * Every failed check of the key is informational (09-REQ-70): the median rule on an approximate
+ * usual time from 1.x in a test run. False without failed checks.
+ */
+export function informationalOnly(
+  evaluation: Pick<KeyData['evaluation'], 'checks' | 'baseline'>,
+  ctx: Pick<DescribeContext, 'evaluation'>,
+): boolean {
+  const failed = evaluation.checks.filter((c) => !c.passed);
+  return (
+    ctx.evaluation.gateEnabled &&
+    failed.length > 0 &&
+    failed.every((c) => isInformational(c, evaluation.baseline))
+  );
 }
 
 /** Checks of a key in the order of the rules (09 chapter 5.2). */
@@ -246,6 +265,12 @@ function effectOf(
       long: `does not fail: new ${noun(kind, 2)} only warn (gate.defaultThresholds: warn)`,
     };
   }
+  if (informationalOnly(e, ctx)) {
+    return {
+      short: 'information only',
+      long: 'does not fail: compared with an approximate usual time from 1.x thresholds until they are derived again',
+    };
+  }
   if (!ctx.evaluation.gateEnabled) {
     return { short: 'informational', long: 'informational: a thresholds run does not fail' };
   }
@@ -310,7 +335,7 @@ export function unresolvedCause(ctx: Pick<DescribeContext, 'evaluation'>): strin
   return `${label} ${what[pass.status] ?? 'gave no data'}`;
 }
 
-function trailResult(check: TimeCheck, ctx: DescribeContext): string {
+function trailResult(check: TimeCheck, key: KeyData, ctx: DescribeContext): string {
   const c = check.confirmation;
   switch (c.status) {
     case 'confirmed':
@@ -320,8 +345,11 @@ function trailResult(check: TimeCheck, ctx: DescribeContext): string {
     case 'unresolved':
       return `could not be confirmed (${unresolvedCause(ctx)})`;
     case 'single-pass':
-      return ctx.evaluation.confirmation.mode === 'off'
-        ? 'checked in one pass only (confirmation off)'
+      if (ctx.evaluation.confirmation.mode === 'off') {
+        return 'checked in one pass only (confirmation off)';
+      }
+      return ctx.evaluation.gateEnabled && isInformational(check, key.evaluation.baseline)
+        ? 'checked in the main pass only (approximate usual time from 1.x, information only)'
         : 'checked in the main pass only';
     default:
       return check.rule === 'median' ? 'not slower than usual' : 'within the limit';
@@ -363,7 +391,7 @@ function trailOf(kind: Kind, check: TimeCheck, key: KeyData, ctx: DescribeContex
     caption: check.rule === 'median' ? 'compared with the usual time' : 'limit only',
     shard: c.shard,
     passes,
-    result: `Result: ${trailResult(check, ctx)}`,
+    result: `Result: ${trailResult(check, key, ctx)}`,
   };
 }
 

@@ -304,14 +304,16 @@ endpoint is left without a time to confirm, the run ends with
 
 ```text
 ⚠ THRESHOLDS_METHOD_OUTDATED: Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns …
-⚠ Thresholds from 1.x: compared with an approximate usual time until you derive them again
+⚠ Thresholds from 1.x: compared with an approximate usual time for information only until you derive them again
 ```
 
 **Why it happens**
 
 Your thresholds files come from version 1.x. They have no usual range, so the run works with an
-approximate usual time (`usually ≈500 ms`) until you derive the thresholds again. The warning
-repeats in every run. `SCHEMA_VERSION_TOO_NEW` is the other way round: a machine with an older
+approximate usual time (`usually ≈500 ms`) until you derive the thresholds again. A slowdown
+against it is for information only: rows marked `ℹ` with "information only", and the run does not
+fail because of them. Old median limits, new endpoints and failing responses still fail the run.
+The warning repeats in every run. `SCHEMA_VERSION_TOO_NEW` is the other way round: a machine with an older
 version of the package reads a file written by 2.0.
 
 **What to check**
@@ -1526,11 +1528,26 @@ entries that are not locked are recomputed. Mark entries you want to keep as the
 endpoint and step and confirms slowdowns before it fails a run; until you derive the thresholds
 again, keys are compared with an approximate usual time reconstructed from the old median limit,
 and locked or hand-written entries keep their old median limit. The warning repeats in every
-measurement run and does not change the result. Derive the thresholds again on the CI machines
-(`PW_PERF_MODE=thresholds npm run e2e`), review `thresholds-diff.md` and commit the files: see
-[From 1.x to 2.0](upgrading.md#from-1x-to-20). When a version 4 file still has approximate entries
-(keys the last thresholds run did not call), derive the thresholds with the tests that call them,
-or remove the entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thresholds npm run e2e`.
+measurement run and does not change the result. Example:
+
+```text
+⚠ THRESHOLDS_METHOD_OUTDATED: … until you derive them again, 4 endpoints are compared with an approximate usual time for information only (a slowdown there does not fail the run) and 1 with its old median limit; …
+  Hint: Derive the thresholds again so that slowdowns fail the run: PW_PERF_MODE=thresholds npm run e2e (on the CI machines, as before).
+```
+
+Until you derive the thresholds again, slowdowns are only reported. A key slower than its
+approximate usual time gets a row with "information only", no confirmation pass and no failed run,
+because the approximate usual time gave false alarms. These still fail the run:
+
+- the old median limit of locked and hand-written entries (`1.x limit`);
+- the default limit of new endpoints;
+- failing responses (`maxErrorRate`, `maxNonSuccessRate`);
+- every check of a kind whose thresholds file was already derived with 2.0.
+  Derive the thresholds again on the CI machines
+  (`PW_PERF_MODE=thresholds npm run e2e`), review `thresholds-diff.md` and commit the files: see
+  [From 1.x to 2.0](upgrading.md#from-1x-to-20). When a version 4 file still has approximate entries
+  (keys the last thresholds run did not call), derive the thresholds with the tests that call them,
+  or remove the entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thresholds npm run e2e`.
 
 Symptom: [A warning about thresholds from 1.x after upgrading](#a-warning-about-thresholds-from-1x-after-upgrading).
 

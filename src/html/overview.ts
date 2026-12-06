@@ -249,7 +249,9 @@ function statusCell(row: KeyRow): SafeHtml {
         ? 'does not fail'
         : name === 'unconfirmed'
           ? 'not confirmed'
-          : 'within the limit';
+          : name === 'info'
+            ? 'Information'
+            : 'within the limit';
   return html`<td class="st" role="cell">${statusIcon(name)}${sr(text)}</td>`;
 }
 

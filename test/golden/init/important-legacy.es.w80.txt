@@ -2,8 +2,9 @@
 │ Qué hacer ahora, en este orden:                                              │
 │                                                                              │
 │ Tus archivos de umbrales vienen de la versión 1.x (pw-perf-thresholds.json). │
-│ La versión 2.0 compara con una referencia aproximada hasta que los vuelvas a │
-│ calcular (paso 1 abajo); consulta docs/upgrading.md.                         │
+│ Hasta que los vuelvas a calcular (paso 1 abajo), la versión 2.0 compara con  │
+│ un tiempo habitual aproximado solo a título informativo: las ralentizaciones │
+│ no hacen fallar la ejecución; consulta docs/upgrading.md.                    │
 │                                                                              │
 │ 1. Calcula los umbrales en CI, en el entorno donde se ejecutarán los tests   │
 │    (los tiempos medidos en un portátil no sirven). Con una suite grande      │

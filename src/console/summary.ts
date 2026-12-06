@@ -54,8 +54,12 @@ export const MIN_KEY_WIDTH = 30;
 type Paint = Painter;
 const ROW_STYLE: readonly (ColorStyle | undefined)[] = [undefined, 'yellow', 'red'];
 
-/** Status mark and style of a row (09-REQ-27): the whole row in the color of its status. */
+/**
+ * Status mark and style of a row (09-REQ-27): the whole row in the color of its status; a row of
+ * informational checks only (09-REQ-70) has a dim ℹ and no color.
+ */
 function styled(row: KeyRow, m: Marks, cells: string[]): TableRow {
+  if (row.informational) return { cells: [m.info, ...cells], cellStyles: ['dim'] };
   const style = ROW_STYLE[row.rank];
   const mark = [m.ok, m.warn, m.error][row.rank] ?? '';
   return { cells: [mark, ...cells], ...(style === undefined ? {} : { style }) };

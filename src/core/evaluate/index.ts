@@ -16,6 +16,7 @@ export {
   confirmationLabel,
   confirmationMode,
   failedInConfirmationWarning,
+  isInformational,
   RETRY_HINT,
   worseConfirmation,
 } from './confirmation.ts';

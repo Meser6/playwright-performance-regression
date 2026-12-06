@@ -439,7 +439,7 @@ export function migrationText(diff: ThresholdsDiff): string | null {
         m.keptApproximate,
         `${one} not seen in this run keeps`,
         `${many} not seen in this run keep`,
-      ) + ' an approximate usual time',
+      ) + ' an approximate usual time (information only until a thresholds run calls them)',
     );
   }
   if (m.keptMaxMedian > 0) {

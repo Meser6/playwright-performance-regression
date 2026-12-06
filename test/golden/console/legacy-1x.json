@@ -233,7 +233,7 @@
       "unexpected": 0
     },
     "evaluation": {
-      "status": "failed",
+      "status": "passed",
       "gateEnabled": true,
       "counts": {
         "api": {
@@ -248,7 +248,7 @@
           "approximate": 4,
           "unseenThresholdEntries": 0,
           "violations": 1,
-          "blockingViolations": 1,
+          "blockingViolations": 0,
           "muted": 1
         },
         "step": {
@@ -282,82 +282,17 @@
             "baseline": 1,
             "run": 1
           }
-        },
-        {
-          "pass": 2,
-          "shard": null,
-          "kind": "api",
-          "keys": 4,
-          "medianLogRatio": 0.1839,
-          "logFactor": 0,
-          "factor": 1,
-          "applied": false,
-          "slow": false,
-          "workers": {
-            "baseline": 1,
-            "run": 1
-          }
-        },
-        {
-          "pass": 3,
-          "shard": null,
-          "kind": "api",
-          "keys": 4,
-          "medianLogRatio": 0.1839,
-          "logFactor": 0,
-          "factor": 1,
-          "applied": false,
-          "slow": false,
-          "workers": {
-            "baseline": 1,
-            "run": 1
-          }
         }
       ],
       "confirmation": {
         "mode": "extra-passes",
         "maxPasses": 2,
-        "passes": [
-          {
-            "pass": 2,
-            "shard": null,
-            "extra": true,
-            "status": "completed",
-            "keys": 1,
-            "exceeded": 1,
-            "tests": {
-              "expected": 1,
-              "unexpected": 0,
-              "flaky": 0,
-              "skipped": 0
-            },
-            "failedOnlyHere": 0,
-            "startedAt": "2026-11-18T10:05:00.000Z",
-            "finishedAt": "2026-11-18T10:10:00.000Z"
-          },
-          {
-            "pass": 3,
-            "shard": null,
-            "extra": true,
-            "status": "completed",
-            "keys": 1,
-            "exceeded": 1,
-            "tests": {
-              "expected": 1,
-              "unexpected": 0,
-              "flaky": 0,
-              "skipped": 0
-            },
-            "failedOnlyHere": 0,
-            "startedAt": "2026-11-18T10:05:00.000Z",
-            "finishedAt": "2026-11-18T10:10:00.000Z"
-          }
-        ],
+        "passes": [],
         "exceededInMainPass": 1,
-        "confirmed": 1,
+        "confirmed": 0,
         "notConfirmed": 0,
         "unresolved": 0,
-        "singlePass": 0
+        "singlePass": 1
       }
     },
     "thresholdFiles": [
@@ -453,8 +388,8 @@
     "warnings": [
       {
         "code": "THRESHOLDS_METHOD_OUTDATED",
-        "message": "Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns before it fails a run, which removes most false alarms. Your thresholds come from version 1.x (pw-perf-thresholds.json): until you derive them again, 4 endpoints are compared with an approximate usual time and 1 with its old median limit; 1 had only limits that 2.0 no longer checks and uses the default limit.",
-        "hint": "Derive the thresholds again: PW_PERF_MODE=thresholds <your test command> (on the CI machines, as before). What changed: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/upgrading.md#from-1x-to-20"
+        "message": "Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns before it fails a run, which removes most false alarms. Your thresholds come from version 1.x (pw-perf-thresholds.json): until you derive them again, 4 endpoints are compared with an approximate usual time for information only (a slowdown there does not fail the run) and 1 with its old median limit; 1 had only limits that 2.0 no longer checks and uses the default limit.",
+        "hint": "Derive the thresholds again so that slowdowns fail the run: PW_PERF_MODE=thresholds <your test command> (on the CI machines, as before). What changed: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/upgrading.md#from-1x-to-20"
       },
       {
         "code": "COLLECTOR_REQUESTS_PENDING",
@@ -857,30 +792,14 @@
               "observed": null,
               "limit": 746,
               "passed": false,
-              "blocking": true,
+              "blocking": false,
               "confirmation": {
-                "status": "confirmed",
-                "required": 3,
-                "exceeded": 3,
+                "status": "single-pass",
+                "required": 1,
+                "exceeded": 1,
                 "passes": [
                   {
                     "pass": 1,
-                    "actual": 760,
-                    "limit": 746,
-                    "factor": 1,
-                    "n": 3,
-                    "exceeded": true
-                  },
-                  {
-                    "pass": 2,
-                    "actual": 760,
-                    "limit": 746,
-                    "factor": 1,
-                    "n": 3,
-                    "exceeded": true
-                  },
-                  {
-                    "pass": 3,
                     "actual": 760,
                     "limit": 746,
                     "factor": 1,

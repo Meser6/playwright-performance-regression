@@ -2,8 +2,10 @@
 │ Que faire ensuite, dans cet ordre :                                          │
 │                                                                              │
 │ Vos fichiers de seuils viennent de la version 1.x (pw-perf-thresholds.json). │
-│ La version 2.0 compare avec une référence approximative jusqu’à ce que vous  │
-│ les recalculiez (étape 1 ci-dessous) ; voir docs/upgrading.md.               │
+│ Jusqu’à ce que vous les recalculiez (étape 1 ci-dessous), la version 2.0     │
+│ compare avec un temps habituel approximatif à titre d’information            │
+│ seulement : les ralentissements ne font pas échouer l’exécution ; voir       │
+│ docs/upgrading.md.                                                           │
 │                                                                              │
 │ 1. Calculez les seuils en CI, sur l’environnement où les tests seront lancés │
 │    (les temps mesurés sur un portable ne sont pas transposables). Pour une   │

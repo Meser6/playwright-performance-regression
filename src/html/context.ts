@@ -1,7 +1,7 @@
 // What every part of the page needs: the report, the embedded data, the informational percentile,
 // the texts of every key (core/describe), the default order of the keys and their positions
 // (11-REQ-09, 11-REQ-37).
-import { describeKey, slowerRows } from '../core/describe/index.ts';
+import { describeKey, isInformational, slowerRows } from '../core/describe/index.ts';
 import type { KeyDescription, KeyRow } from '../core/describe/index.ts';
 import type { RunReport } from '../core/types/index.ts';
 import { toHtmlReportData } from './data.ts';
@@ -38,13 +38,14 @@ export function compareText(a: string, b: string): number {
 
 /** Status class of a key (11-REQ-54). */
 export type RowClass =
-  'blocking' | 'violation' | 'muted' | 'unconfirmed' | 'pass' | 'not-evaluated';
+  'blocking' | 'violation' | 'muted' | 'info' | 'unconfirmed' | 'pass' | 'not-evaluated';
 
 /** Filter group of a class (11-REQ-13), also the order of the Result column. */
 export const ROW_GROUP: Record<RowClass, 0 | 1 | 2 | 3 | 4> = {
   blocking: 0,
   violation: 1,
   muted: 1,
+  info: 2,
   unconfirmed: 2,
   pass: 3,
   'not-evaluated': 4,
@@ -54,8 +55,11 @@ export const ROW_GROUP: Record<RowClass, 0 | 1 | 2 | 3 | 4> = {
 export function rowClass({ evaluation }: Pick<HtmlAggregate, 'evaluation'>): RowClass {
   const { checks, muted, result } = evaluation;
   if (checks.some((c) => c.blocking)) return 'blocking';
-  if (checks.some((c) => !c.passed)) {
-    return muted !== null && !muted.expired ? 'muted' : 'violation';
+  const failed = checks.filter((c) => !c.passed);
+  if (failed.length > 0) {
+    if (muted !== null && !muted.expired) return 'muted';
+    // Only informational checks (09-REQ-70, 11-REQ-73): the info icon, no warning color.
+    return failed.every((c) => isInformational(c, evaluation.baseline)) ? 'info' : 'violation';
   }
   const open = checks.some(
     (c) =>
