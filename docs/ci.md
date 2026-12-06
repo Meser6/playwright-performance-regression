@@ -50,6 +50,15 @@ changes; review the diff before committing.
   Azure `condition: always()`. In the thresholds job this folder also holds the copies of the
   thresholds files, so no other path is uploaded.
 - **Has a time limit** (60 minutes for measuring, 120 for thresholds, which use more passes).
+- **Passes no `--workers`.** Perf runs use 1 worker for browser tests and up to the CPU core count
+  for API-only tests (run.apiOnly); measurement runs use the number of the thresholds run. A perf
+  run with `--workers` (or `-j`) stops before the tests with
+  [`RUN_WORKERS_FLAG`](troubleshooting.md#run_workers_flag); if your usual npm script sets
+  `--workers`, add a separate script for perf runs, e.g. `"e2e:perf": "playwright test"` next to
+  `"e2e": "playwright test --workers=4"`, and use it in the perf jobs. On 1 worker a run of browser
+  tests takes several times longer than your normal run (about 3 times longer than on 5 workers):
+  run `PW_PERF_MODE=check` once to see the estimate and measure a subset (`--grep @perf`) if it
+  does not fit the time limit.
 
 ## Not ready to block builds?
 
@@ -295,6 +304,10 @@ Rules for sharded runs:
 - **Shards are the last resort.** Narrow the tests first (`--grep @perf`); split only when the
   estimate with confirmation (`up to … with confirmation`) exceeds the job limit. Each shard runs
   its own confirmation passes, so a shard job takes up to 3 passes.
+- **Each shard measures browser tests on 1 worker**, like a run without shards (API-only tests
+  with `run.apiOnly` on up to the CPU cores of the shard machine); `--workers` stops a shard run
+  too. 4 shards are 4 browsers at a time, which the thresholds file records as the number of
+  shards.
 - **Same machines and the same split.** Run all shards on the same machine type: differences
   between machines add noise (`MERGE_SHARDS_DIFFERENT_HOSTS`, with a table of the shards in the
   summary). Derive the thresholds with the same `--shard` split and machine type as the

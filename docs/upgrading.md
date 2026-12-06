@@ -34,8 +34,10 @@ confirms a slowdown in 3 passes of your test command before it fails a run, inst
 fixed +40 % margin to each limit. This removes most false alarms (in the campaign before the
 release, 2–9 % of identical runs had an alarm, against 32–75 % with 1.x). Only the median of each
 pass fails a run; p95, p99, Apdex and the share of slow responses are shown in the report but no
-longer checked. Measurement runs use the workers of your Playwright config, have 1 pass and up to
-2 confirmation passes when something is slower than usual; a thresholds run has 5 passes.
+longer checked. Browser tests are still measured on 1 worker, as in 1.x; API-only tests that
+declare `run: { apiOnly: true }` run on the workers of your Playwright config, at most the CPU
+cores of the machine. Measurement runs have 1 pass and up to 2 confirmation passes when something
+is slower than usual; a thresholds run has 5 passes.
 [Performance testing 101 for QA](performance-testing-101.md) explains the method in plain words.
 
 #### What to do
@@ -43,8 +45,10 @@ longer checked. Measurement runs use the workers of your Playwright config, have
 1. Update the package in every CI job and on every machine at once (see
    [the team updates together](#the-team-updates-together)).
 2. Run one thresholds run in CI with the same command as before:
-   `PW_PERF_MODE=thresholds <your test command>`. It takes longer than a measurement run, but it
-   uses the usual workers.
+   `PW_PERF_MODE=thresholds <your test command>`. It takes longer than a measurement run (5 passes;
+   browser tests on 1 worker). If the npm script of your perf runs sets `--workers` or `-j`, remove
+   it or add a separate script for perf runs: a perf run with another number of workers stops
+   before the tests with [`RUN_WORKERS_FLAG`](troubleshooting.md#run_workers_flag).
 3. Review `thresholds-diff.md`: instead of a list of changes it has one line,
    `Migration from 1.x: …`, and a collapsed table with the old median limit and the new usual
    time of every endpoint.

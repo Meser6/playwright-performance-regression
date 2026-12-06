@@ -4,7 +4,9 @@
 
 A thresholds run executes every measured test several times (5 passes by default), and a
 measurement run repeats a slower one up to twice to confirm it; both use the same number of
-workers, so the load on the backend and the timings are comparable. Why the passes are needed:
+workers, so the load on the backend and the timings are comparable. Browser tests run on 1 worker
+in perf runs, because parallel browsers drown smaller slowdowns in noise
+([Workers](cli.md#workers)). Why the passes are needed:
 [Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes).
 Measure a representative subset: tag tests with `@perf` and run
 `PW_PERF_MODE=test npx playwright test --grep @perf`, or select projects with `--project`. See [Choosing the tests to measure](adoption.md#choosing-the-tests-to-measure)

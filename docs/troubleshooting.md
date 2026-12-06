@@ -20,6 +20,7 @@ a code with a `Docs` link, that link leads straight to the section of the code u
 - [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change)
 - [Nothing was measured](#nothing-was-measured)
 - [The job summary or summary.md is missing](#the-job-summary-or-summarymd-is-missing)
+- [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run)
 - [A mocked or never-ending endpoint is measured](#a-mocked-or-never-ending-endpoint-is-measured)
 
 ### The run is red (exit code 2)
@@ -232,8 +233,11 @@ from about ×2.4–×3 ([details](performance-testing-101.md#why-some-endpoints-
 **What to check**
 
 1. Call the endpoint more often in the measured tests.
-2. Give the thresholds run more passes (`run.passes.thresholds`, for example 7).
-3. Use `thresholds.preset: 'strict'` only in a stable environment used only by your tests.
+2. With API-only tests on several workers (`run.apiOnly`), lower `workers` in the Playwright config;
+   browser tests already run on 1 worker, so derive the thresholds on a quieter environment.
+3. Give the thresholds run more passes (`run.passes.thresholds`, for example 7): this helps
+   endpoints called once or twice per pass.
+4. Use `thresholds.preset: 'strict'` only in a stable environment used only by your tests.
 
 **Codes:** [`THRESHOLDS_LOW_SENSITIVITY`](#thresholds_low_sensitivity)
 
@@ -392,6 +396,41 @@ No "Performance" section in the summary of the CI job, or no `reports/pw-perf/su
 2. Check the recipes in [Markdown summary](ci.md#markdown-summary).
 
 **Codes:** [`REPORT_SUMMARY_WRITE_FAILED`](#report_summary_write_failed)
+
+### The perf run takes much longer than a normal test run
+
+**What you see**
+
+```text
+│ Workers  │ 1 (browser tests, forced for measurement)                     │
+│ Estimate │ ≈ 15 min, up to ≈ 45 min with confirmation (from the last run on 5 workers, adjusted to 1) │
+```
+
+A measurement or thresholds run that takes several times longer than `npm run e2e`.
+
+**Why it happens**
+
+- Perf runs use 1 worker for browser tests and up to the CPU core count for API-only tests
+  (run.apiOnly); measurement runs use the number of the thresholds run. On a shared test
+  environment parallel browsers drown smaller slowdowns in noise, so browser tests always run on
+  1 worker; such a run takes about 3 times longer than on 5 workers.
+- A measurement run has 1–3 passes of your test command, a thresholds run 5
+  ([Why a slowdown must repeat in 3 passes](performance-testing-101.md#why-a-slowdown-must-repeat-in-3-passes)).
+- `--workers` is not the way out: a perf run with another number of workers stops before the
+  tests.
+
+**What to check**
+
+1. Measure a subset: `run: { grep: '@perf' }` in the perf config, or `--grep @perf` in the
+   command. `PW_PERF_MODE=check` shows the estimate first.
+2. If the measured tests never open a browser (only the `request` fixture), set
+   `run: { apiOnly: true }`: they then run on the workers of your Playwright config, at most the
+   CPU cores. The information `RUN_NO_BROWSER_TESTS` suggests it.
+3. Only when that is not enough, split the run across machines with `--shard`
+   ([Sharded runs](ci.md#sharded-runs)).
+
+**Codes:** [`RUN_WORKERS_FLAG`](#run_workers_flag), [`RUN_NO_BROWSER_TESTS`](#run_no_browser_tests),
+[`RUN_BROWSER_TESTS_PARALLEL`](#run_browser_tests_parallel)
 
 ### A mocked or never-ending endpoint is measured
 
@@ -781,10 +820,11 @@ run evaluated. Since 2.0.0 percentiles are shown in the report but not compared 
 compares with (`generated.workers` of the thresholds file): the load on the backend differs, so
 timings are noisier and false alarms are more likely. A measurement run takes the number of
 workers of the thresholds run (see [Workers](cli.md#workers)), so the hint names the cause:
-`--workers` in the command (remove it, or derive the thresholds again with that number), fewer
-CPU cores than the thresholds run had (measure on a similar machine, or derive the thresholds on
-this one), endpoints and steps files from different thresholds runs (derive both in one run), or
-something that changes `workers` after `withPerf()` in the Playwright config. It also appears
+fewer CPU cores than the thresholds run had (measure on a similar machine, or derive the
+thresholds on this one), endpoints and steps files from different thresholds runs (derive both in
+one run), or something that changes `workers` after `withPerf()` in the Playwright config or in the
+test command (`--workers` itself stops a perf run before the tests:
+[`RUN_WORKERS_FLAG`](#run_workers_flag)). It also appears
 when the measurement is split into another number of shards than the thresholds run
 (`generated.shards`): 4 shards with 3 workers each load the backend like 12 workers, so derive the
 thresholds with the same `--shard` split ([Sharded runs](ci.md#sharded-runs)). With a thresholds
@@ -1006,13 +1046,32 @@ Symptom: [The job summary or summary.md is missing](#the-job-summary-or-summarym
 **Error — the result is not trustworthy (exit code 3).** `report.json` could not be written to `report.dir`. Check that the
 directory is writable and the disk is not full.
 
+### RUN_BROWSER_TESTS_PARALLEL
+
+**Warning — requires action.** Tests opened a browser, but the run used more than 1 worker
+("3 tests opened a browser, but the run used 4 workers: …"). Parallel browsers load the test
+environment and the machine, so timings are noisier and smaller slowdowns go undetected; perf runs
+measure browser tests on 1 worker. The hint names the cause:
+
+- `run.apiOnly: true` in the perf config, but the tests open a browser: remove `run.apiOnly` and
+  derive the thresholds again;
+- a measurement run takes the number of a thresholds run made with `run.apiOnly` or by an earlier
+  pre-release version: derive the thresholds again;
+- something changes `workers` after `withPerf()` in the Playwright config or in the test command.
+
+A test that opens a browser without the package tracking its context is not counted. The warning
+does not change the result or the thresholds files.
+
+Symptom: [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run).
+
 ### RUN_CONDITIONS_CHANGED
 
 **Warning — requires action.** The run did not use the conditions perf mode sets: a `repeatEach` other than 1, or
 trace/video recorded. Common causes are `--repeat-each` on the command line, another config
 wrapper applied after `withPerf()`, and `test.use({ trace, video })` in test files, which override
 the config. Remove them for perf runs; a thresholds run sets its number of passes with
-`run.passes.thresholds` or `PW_PERF_PASSES`. Workers are no run condition since 2.0: see
+`run.passes.thresholds` or `PW_PERF_PASSES`. Workers are set by the package since 2.0: see
+[Workers](cli.md#workers), [`RUN_WORKERS_FLAG`](#run_workers_flag) and
 [`EVAL_WORKERS_DIFFER`](#eval_workers_differ). Retries are no deviation: the
 `retries` of your config apply and every attempt is measured. See [adoption.md](adoption.md).
 
@@ -1025,6 +1084,18 @@ failure limit stops the run (perf mode sets Playwright's own `globalTimeout` and
 0; a CI job time limit can still stop it).
 
 Symptom: [The run ended with an error (exit code 3)](#the-run-ended-with-an-error-exit-code-3).
+
+### RUN_NO_BROWSER_TESTS
+
+**Warning — information, nothing to do.** A thresholds run or a check ran on the 1 worker that
+perf runs use for browser tests, but no measured test opened a browser: the tests only called the
+`request` fixture or other `APIRequestContext` clients. The measurement is valid, only slower than
+it has to be. If these tests never open a browser, set `run: { apiOnly: true }` in the perf config:
+API-only tests run on the workers of your Playwright config, at most the CPU cores of the machine.
+Then derive the thresholds again. A check runs only the first test of each file, so it may miss
+browser tests in other tests of a file.
+
+Symptom: [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run).
 
 ### RUN_PASS_FAILED
 
@@ -1104,6 +1175,26 @@ Since 1.1.0 each shard writes a shard file and a separate merge job evaluates th
 
 **Warning — requires action.** The test command has `--ui`, `--ui-host`, `--ui-port` or `--debug`. Interactive runs
 are not measured reliably. Use a separate script without these options for the measurement.
+
+### RUN_WORKERS_FLAG
+
+**Error — the run did not start (Playwright exit code 1).** The test command (also one written in an
+npm script) has `--workers` or `-j` with another number than the package sets, for example:
+
+```text
+playwright-performance-regression: --workers=4 is not used in perf runs: this run measures on 1 worker (browser tests, forced for measurement); no test was run
+```
+
+Perf runs use 1 worker for browser tests and up to the CPU core count for API-only tests
+(run.apiOnly); measurement runs use the number of the thresholds run. Remove `--workers` (`-j`)
+from the perf command, or add a separate npm script for perf runs when your usual script sets it
+([CI](ci.md#what-every-recipe-does)). No report and no `outcome.json` are written; a CI recipe
+treats the missing file like exit code 3. `--workers` with the same number (for example
+`--workers=1` for browser tests) is accepted. In `PW_PERF_MODE=check` it is a warning under
+`Requires action`: the check runs with the flag and estimates the perf runs with the number the
+package sets.
+
+Symptom: [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run).
 
 ### SCHEMA_INVALID_JSON
 
@@ -1348,8 +1439,11 @@ not accept a regression before you commit them.
 
 **Warning — requires action.** More than half of the keys of a kind detect only a large slowdown (×2 or more): their
 pass medians varied widely in the thresholds run, typically because they are called once per pass
-or the environment was noisy. Derive the thresholds with more passes (`run.passes.thresholds`):
-more passes narrow the usual range of rarely called keys.
+or the environment was noisy. The hint starts from the load of the environment: with several
+workers (API-only tests) lower `workers` in the Playwright config and derive the thresholds again;
+when the thresholds run already used 1 worker, derive them on a quieter environment (a dedicated
+instance or a quieter time of day) or call the endpoints more often in the tests. More passes
+(`run.passes.thresholds`) help only keys called once or twice per pass.
 
 Symptom: [An endpoint detects only big slowdowns](#an-endpoint-detects-only-big-slowdowns).
 

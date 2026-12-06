@@ -182,6 +182,24 @@ export const NOTES = {
     description:
       'Optional, for editor support in a JSON config file: `"./node_modules/playwright-performance-regression/schemas/config.schema.json"`.',
   },
+  'run.apiOnly': {
+    after: [
+      'A project with API tests and browser tests in one Playwright config measures both on 1 worker. To measure the API tests on more workers, give them their own config (or set the option from an environment variable in the perf config) and run them as a separate perf run:',
+      '',
+      '```ts',
+      '// playwright.api.config.ts: only the API tests, which never open a browser',
+      "import { defineConfig } from '@playwright/test';",
+      "import { withPerf } from 'playwright-performance-regression/config';",
+      '',
+      'export default withPerf(',
+      "  defineConfig({ testDir: './tests/api', workers: 8 }),",
+      '  { run: { apiOnly: true } },',
+      ');',
+      '```',
+      '',
+      'After changing `run.apiOnly`, derive thresholds again: the thresholds run then uses another number of workers.',
+    ].join('\n'),
+  },
 };
 
 /**
@@ -733,9 +751,10 @@ export async function generate() {
     '',
   );
   for (const option of options) {
-    const note = /** @type {Record<string, { type?: string, description?: string }>} */ (NOTES)[
-      option.path
-    ];
+    const note =
+      /** @type {Record<string, { type?: string, description?: string, after?: string }>} */ (
+        NOTES
+      )[option.path];
     lines.push(`### \`${option.path}\``, '');
     const description = descriptionOf(option);
     if (description !== undefined) lines.push(description, '');
@@ -749,6 +768,7 @@ export async function generate() {
       const group = groupOf.get(option.path);
       if (group !== undefined) lines.push(`- Basics: [${group}](#${anchor(group)})`);
       lines.push('');
+      if (note?.after !== undefined) lines.push(note.after, '');
     } else {
       const children = Object.keys(option.node.properties)
         .filter((name) => !all.find((o) => o.path === `${option.path}.${name}`)?.internal)

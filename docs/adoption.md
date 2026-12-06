@@ -25,8 +25,9 @@ The package needs two things in your project:
 
 1. `playwright.config` is wrapped in `withPerf()`. Outside a measurement run this returns your
    config object unchanged; inside one it runs every test once per pass (`repeatEach: 1`; the
-   reporter runs your test command once per pass), takes the number of workers of the thresholds
-   run ([Workers](cli.md#workers)) and adds the package reporter.
+   reporter runs your test command once per pass), sets the number of workers (1 for browser
+   tests, the number of the thresholds run in a measurement run; [Workers](cli.md#workers)) and
+   adds the package reporter.
 2. The `test` object your browser tests use is wrapped in `withPerfFixtures()` (or the tests
    import the ready `test` from `playwright-performance-regression/test`). Outside a measurement
    run this only adds the `perf` fixture; Playwright's `page` and `context` are left alone.
@@ -163,10 +164,11 @@ called up to 5 times per pass keeps all its samples
 ([Cold samples](thresholds.md#5-cold-samples-the-first-call-is-set-apart)).
 
 Rough run time: `passes × (measured tests × average test time / workers + setup)`: the setup
-projects and the steps of your test script run once per pass. Both runs use your usual workers; a
-measurement run uses the number of workers of the thresholds run. With 20 tests of 6 s on 2
-workers a measurement run (1 pass) takes about 1 minute, up to about 3 with both confirmation
-passes. A thresholds run uses 5 passes by default (`run.passes.thresholds`), so it takes about 5
+projects and the steps of your test script run once per pass. Browser tests run on 1 worker in
+perf runs (API-only tests with `run.apiOnly` on the workers of your config, at most the CPU cores);
+a measurement run uses the number of workers of the thresholds run. With 20 tests of 6 s on 1
+worker a measurement run (1 pass) takes about 2 minutes, up to about 6 with both confirmation
+passes. A thresholds run uses 5 passes by default (`run.passes.thresholds`), so it takes about 10
 minutes. The start banner of every run shows an estimate.
 
 ## Start without blocking builds

@@ -70,8 +70,8 @@ describe('13-AC-23 README of 2.0.0', () => {
     );
   });
 
-  test('13-AC-23 no conditions of the 1.x method: 1 worker, 5 passes, margin, p95 as a rule', () => {
-    expect(README).not.toMatch(/\b1 worker\b/iu);
+  test('13-AC-23 no conditions of the 1.x method: 5 passes, margin, p95 as a rule', () => {
+    // Since D-75 the README says that browser tests are measured on 1 worker (13-REQ-38).
     expect(README).not.toMatch(/\b5 passes\b/iu);
     expect(README).not.toMatch(/\bmargins?\b/iu);
     for (const line of README.split('\n').filter((l) => l.includes('p95'))) {
