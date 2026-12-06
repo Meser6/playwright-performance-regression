@@ -13,14 +13,18 @@ export type StepsIssue = Issue & { code: StepsIssueCode };
 
 const LOCATIONS = 5;
 
+interface KeyGroup {
+  keys: string[];
+  quoted: boolean;
+}
+
 /**
- * STEPS_HIGH_CARDINALITY for every group of at least CARDINALITY_MIN_KEYS keys that differ only
- * in the word at one position (the same segment and word counts), and STEPS_TOO_MANY_KEYS for
- * more than MAX_KEYS_WARNING keys. Groups and examples are sorted (P-06).
+ * Groups of at least CARDINALITY_MIN_KEYS keys that differ only in the word at one position (the
+ * same segment and word counts), by template, sorted (06-REQ-26, P-06).
  */
-export function detectStepKeyExplosion(stepKeys: readonly string[]): StepsIssue[] {
+function stepKeyGroups(stepKeys: readonly string[]): [string, KeyGroup][] {
   const unique = [...new Set(stepKeys)].sort();
-  const groups = new Map<string, { keys: string[]; quoted: boolean }>();
+  const groups = new Map<string, KeyGroup>();
   for (const key of unique) {
     const words = key.split(' ');
     words.forEach((word, i) => {
@@ -34,10 +38,25 @@ export function detectStepKeyExplosion(stepKeys: readonly string[]): StepsIssue[
       }
     });
   }
+  return [...groups.entries()]
+    .filter(([, group]) => group.keys.length >= CARDINALITY_MIN_KEYS)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** Keys in the STEPS_HIGH_CARDINALITY groups of 06-REQ-26 (left out of 06-REQ-40 point 4). */
+export function highCardinalityStepKeys(stepKeys: readonly string[]): Set<string> {
+  return new Set(stepKeyGroups(stepKeys).flatMap(([, group]) => group.keys));
+}
+
+/**
+ * STEPS_HIGH_CARDINALITY for every group of at least CARDINALITY_MIN_KEYS keys that differ only
+ * in the word at one position (the same segment and word counts), and STEPS_TOO_MANY_KEYS for
+ * more than MAX_KEYS_WARNING keys. Groups and examples are sorted (P-06).
+ */
+export function detectStepKeyExplosion(stepKeys: readonly string[]): StepsIssue[] {
+  const unique = new Set(stepKeys);
   const issues: StepsIssue[] = [];
-  for (const template of [...groups.keys()].sort()) {
-    const group = groups.get(template);
-    if (group === undefined || group.keys.length < CARDINALITY_MIN_KEYS) continue;
+  for (const [template, group] of stepKeyGroups(stepKeys)) {
     const examples = group.keys.slice(0, EXAMPLES).join(', ');
     issues.push({
       code: 'STEPS_HIGH_CARDINALITY',
@@ -47,10 +66,10 @@ export function detectStepKeyExplosion(stepKeys: readonly string[]): StepsIssue[
       }.`,
     });
   }
-  if (unique.length > MAX_KEYS_WARNING) {
+  if (unique.size > MAX_KEYS_WARNING) {
     issues.push({
       code: 'STEPS_TOO_MANY_KEYS',
-      message: `The run has ${unique.length} step keys, more than ${MAX_KEYS_WARNING}.`,
+      message: `The run has ${unique.size} step keys, more than ${MAX_KEYS_WARNING}.`,
       hint: 'Measure fewer steps: keep measure.steps.categories at ["test.step"] or lower measure.steps.maxDepth.',
     });
   }
