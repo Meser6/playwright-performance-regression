@@ -209,7 +209,10 @@ example `(other endpoints ×1.04)`.
 3. Run the measurement again later.
 
 A change that slows down the whole application looks the same as a slow environment
-([Known limits](performance-testing-101.md#known-limits)).
+([Known limits](performance-testing-101.md#known-limits)). From ×1.25 the run shows the banner
+"Everything is slower than in the thresholds run" under the verdict, also when it passed: if
+everything is still slower after a second run, look for a change of the whole application
+([`EVAL_ENVIRONMENT_SLOW`](#eval_environment_slow)).
 
 **Codes:** [`EVAL_ENVIRONMENT_SLOW`](#eval_environment_slow),
 [`EVAL_WORKERS_DIFFER`](#eval_workers_differ)
@@ -813,12 +816,26 @@ Symptom: [The run takes 3 passes](#the-run-takes-3-passes).
 
 ### EVAL_ENVIRONMENT_SLOW
 
-**Warning — requires action, or information when another warning explains it.** Most endpoints (or steps) of this run are slower than in the thresholds run by the
-ratio in the message (`×1.35`), measured as the median over the keys that have a usual time. Each
-key is compared with limits adjusted by it, so a slower runner or environment does not fail every key at once.
-Check the load of the test environment and run again. The warning is only information when
-`EVAL_WORKERS_DIFFER` already explains it or the thresholds file comes from 1.x. A slowdown of the whole application looks
-the same and is not reported per key. The warning does not fail the run.
+**Warning — requires action, or information when another warning explains it.** From ×1.25
+(`thresholds.method.environmentWarnFactor`, an internal option) the warning is shown under the
+verdict as a banner, also when the run passed: in the console, `summary.md`, the HTML report and
+`junit.xml`, with the headline "Everything is slower than in the thresholds run: endpoints ×1.38".
+The package compares each endpoint and step with the others, so a slowdown of the whole application
+does not fail the run and no single endpoint is reported. In our tests, every endpoint ×1.5 slower
+gave "endpoints ×1.38" and a green run without any slower endpoint. What to do, in this order:
+
+1. Check the load of the test environment and run again.
+2. If everything is still slower, look for a change that affects every request: a backend upgrade,
+   new middleware, logging, another configuration of the environment. Compare with a run from before
+   the change (the ratio on the line `Environment:` and in the Environment table of Run & config in
+   the HTML report).
+
+Most endpoints (or steps) of this run are slower than in the thresholds run by the ratio in the
+message (`×1.35`), measured as the median over the keys that have a usual time. Each key is compared
+with limits adjusted by it, so a slower runner or environment does not fail every key at once. The
+warning is only information, without the banner, when `EVAL_WORKERS_DIFFER` already explains it or
+the thresholds file comes from 1.x: the known cause is the action. A smaller slowdown of everything
+(a ratio below ×1.25) gives no banner. The warning does not fail the run.
 
 Symptom: [Everything got slower](#everything-got-slower).
 

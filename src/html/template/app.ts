@@ -334,6 +334,15 @@ doc.addEventListener('click', (event) => {
     entry?.focus();
     return;
   }
+  // A section of another tab, e.g. Environment in Run & config from the environment card (11-REQ-72).
+  const tab = link.dataset['in'];
+  if (tab !== undefined) {
+    event.preventDefault();
+    selectTab(tab);
+    setHash(`#tab=${tab}`);
+    doc.getElementById(hash.slice(1))?.scrollIntoView();
+    return;
+  }
   if (/^#(?:tab-|key-)/u.test(hash)) {
     event.preventDefault();
     route(hash, link);

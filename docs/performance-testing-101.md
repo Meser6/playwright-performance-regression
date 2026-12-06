@@ -123,9 +123,11 @@ package compares all endpoints with their usual time and takes the typical chang
 "other endpoints ×1.07". It raises every limit by that factor before it compares a single endpoint.
 The console shows it on the line `Environment:`.
 
-The factor needs at least 5 endpoints with a usual time and is never below ×1.00. From ×1.3 the run
-warns with [`EVAL_ENVIRONMENT_SLOW`](troubleshooting.md#eval_environment_slow): the results of such a
-run say less.
+The factor needs at least 5 endpoints with a usual time and is never below ×1.00. From ×1.25 the run
+warns with [`EVAL_ENVIRONMENT_SLOW`](troubleshooting.md#eval_environment_slow), shown as a banner
+under the verdict, also when the run passed: the results of such a run say less, and the whole
+application may have become slower. For example, every endpoint ×1.5 slower gave "endpoints ×1.38"
+and a green run.
 
 A limit of this method: when a change slows down the whole application, it looks the same as a slow
 environment. See [Known limits](#known-limits). What to check:
@@ -288,8 +290,9 @@ There are no commands to lock or mute: you edit the thresholds file and commit i
 ## Known limits
 
 - A change that slows down the whole application looks the same as a slow environment: the
-  environment factor raises every limit. The factor is shown on `Environment:`; a large one warns
-  with [`EVAL_ENVIRONMENT_SLOW`](troubleshooting.md#eval_environment_slow).
+  environment factor raises every limit. The factor is shown on `Environment:`; from ×1.25 the
+  package shows a warning under the verdict, but does not fail the run
+  ([`EVAL_ENVIRONMENT_SLOW`](troubleshooting.md#eval_environment_slow)).
 - A slowdown smaller than the smallest detectable slowdown of an endpoint is not caught. Endpoints
   called 1–2 times per pass are watched only from about ×2.4–×3
   ([details](#why-some-endpoints-detect-only-big-slowdowns)).

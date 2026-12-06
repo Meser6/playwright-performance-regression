@@ -99,7 +99,7 @@ export const DEFAULT_CONFIG: DefaultConfigJson = {
       fallbackSpread: 0.2,
       approximateSpread: 0.1,
       confirmationPasses: 2,
-      environmentWarnFactor: 1.3,
+      environmentWarnFactor: 1.25,
       lowSensitivityFactor: 2,
       lowSensitivityShare: 0.5,
       minSamples: 5,

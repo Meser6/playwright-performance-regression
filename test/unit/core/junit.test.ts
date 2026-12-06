@@ -34,6 +34,8 @@ function inputOf(...path: string[]): RunReport {
 const CASES: Record<string, () => RunReport> = {
   'full-run': () => inputOf('run-report', 'valid', 'full-run.json'),
   'failed-run': () => inputOf('console', 'failed-run.json'),
+  // The environment banner under PASSED (16-AC-13).
+  'environment-slow': () => inputOf('console', 'environment-slow.json'),
   warned: warnedReport,
   'tool-error': () => inputOf('console', 'tool-error.json'),
   empty: () => inputOf('run-report', 'valid', 'empty-run.json'),

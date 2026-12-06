@@ -116,6 +116,15 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   report has `baseline.modes` and the hint `HINT_STEP_OUTSIDE_REQUESTS`. See
   [Steps with more than one usual time](docs/steps.md#steps-with-more-than-one-usual-time).
 
+- **Banner when everything got slower.** When a measurement run finds most endpoints or steps
+  ×1.25 or more slower than in the thresholds run (`EVAL_ENVIRONMENT_SLOW`, before ×1.3), the
+  console, `summary.md`, the HTML report and `junit.xml` show "Everything is slower than in the
+  thresholds run: endpoints ×1.38" under the verdict, also when the run passed: a slowdown of the
+  whole application does not fail the run. The banner replaces the entry in "Requires action"; it
+  is not shown when another number of workers or a 1.x thresholds file explains the slowdown. The
+  exit code does not change. See
+  [EVAL_ENVIRONMENT_SLOW](docs/troubleshooting.md#eval_environment_slow).
+
 ### Changed
 
 - **Calmer HTML report.** The verdict card uses the words of the console: the verdict, its reason, the

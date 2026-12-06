@@ -3,6 +3,7 @@
 import {
   describeRun,
   entryHead,
+  firstScreen,
   GLOSSARY_LINK_TEXT,
   generalNextStep,
   groupedWarnings,
@@ -196,6 +197,16 @@ export function verdictCard(ctx: Ctx): SafeHtml {
   );
 }
 
+/**
+ * The environment card under the verdict card, above the tabs (11-REQ-72): the banner of
+ * describeRun with its docs and a link to the Environment table of Run & config.
+ */
+export function environmentCard(report: RunReport): SafeHtml | null {
+  const banner = describeRun(report).environmentBanner;
+  if (banner === null) return null;
+  return html`<aside class="card envb" role="note" aria-labelledby="environment-banner-title">${icon('warn', 'warn')}<div>${sr('Warning')}<h2 id="environment-banner-title">${banner.headline}</h2><p>${banner.body}${banner.docs === null ? null : html` <a href="${banner.docs}" rel="noopener noreferrer">Docs</a>`} <a href="#environment-h" data-in="run">Environment in Run &amp; config →</a></p></div></aside>`;
+}
+
 /** Summary labels explained by the glossary (11-REQ-71). */
 const LABEL_TERM: Readonly<Record<string, GlossaryTerm>> = {
   Confirmation: 'confirmation',
@@ -317,7 +328,10 @@ function newKeys(ctx: Ctx): SafeHtml | null {
 function issues(ctx: Ctx): SafeHtml | null {
   const { report } = ctx;
   const errors = groupIssues(report.toolErrors);
-  const { action, info } = groupedWarnings(report);
+  // Without EVAL_ENVIRONMENT_SLOW while the environment card shows it (11-REQ-72).
+  const { action, info } = groupedWarnings(
+    firstScreen(report, describeRun(report).environmentBanner),
+  );
   if (errors.length + action.length + info.length === 0) return null;
   const more = info.length - INFO_MAX;
   return join(

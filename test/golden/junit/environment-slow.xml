@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="pw-perf" tests="8" failures="0" errors="0" time="300.000">
+  <testsuite name="pw-perf run" tests="1" failures="0" errors="0" skipped="0" time="0" timestamp="2026-11-18T10:00:00.000Z">
+    <properties>
+      <property name="pw-perf.runId" value="run-1"/>
+      <property name="pw-perf.mode" value="test"/>
+      <property name="pw-perf.env" value=""/>
+      <property name="pw-perf.toolVersion" value="2.0.0"/>
+      <property name="pw-perf.evaluation" value="passed"/>
+      <property name="pw-perf.exitCode" value="0"/>
+      <property name="pw-perf.passes" value="1/1"/>
+      <property name="pw-perf.confirmationPasses" value="0"/>
+      <property name="pw-perf.shards" value="0"/>
+      <property name="pw-perf.commit" value="3f2a91c0d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9"/>
+      <property name="pw-perf.branch" value="main"/>
+      <property name="pw-perf.buildUrl" value=""/>
+    </properties>
+    <testcase classname="pw-perf.run" name="measurement run" time="0">
+      <system-out>Mode: test
+Tests: 48 passed, 0 failed, 0 flaky, 0 skipped; passes 1/1
+PASSED nothing too slow or failing (7 endpoints checked)
+Warning: Everything is slower than in the thresholds run: endpoints ×1.40
+  This may be a regression of the whole application (for example a backend upgrade, new middleware or logging), not only a busier test environment. The package compares each endpoint and step with the others, so a slowdown of everything is not reported per endpoint or step and does not fail the run. Check the load of the test environment and run again; if everything is still slower, look for a change that affects every request.
+  docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#eval_environment_slow
+Checked: 7 endpoints: 7 compared with their usual time (1 detects only a slowdown of ×2 or more).
+Confirmation: not needed: nothing was slower than usual in the main pass.
+Environment: other endpoints ×1.40 compared with the thresholds run (limits adjusted).
+Exit code: 0</system-out>
+    </testcase>
+  </testsuite>
+  <testsuite name="pw-perf endpoints" tests="7" failures="0" errors="0" skipped="0" time="4.884" timestamp="2026-11-18T10:00:00.000Z">
+    <testcase classname="pw-perf.endpoints" name="GET /api/customers?search" time="0.637"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/orders/:id" time="0.283"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/ping" time="0.042"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/reports/:id" time="1.148"/>
+    <testcase classname="pw-perf.endpoints" name="GET /api/users/:id" time="0.210"/>
+    <testcase classname="pw-perf.endpoints" name="POST /api/export" time="2.100"/>
+    <testcase classname="pw-perf.endpoints" name="POST /api/invoices" time="0.464"/>
+  </testsuite>
+</testsuites>

@@ -4,6 +4,7 @@
 // orders, escapes and cuts them.
 import {
   describeRun,
+  firstScreen,
   diffChange,
   diffFileStatus,
   diffSentence,
@@ -23,7 +24,7 @@ import {
   slowerRows,
   sortedChanges,
 } from '../describe/index.ts';
-import type { IssueEntry, KeyRow, Verdict } from '../describe/index.ts';
+import type { EnvironmentBanner, IssueEntry, KeyRow, Verdict } from '../describe/index.ts';
 import { formatMs } from '../format/violation.ts';
 import {
   REPOSITORY_URL,
@@ -444,6 +445,13 @@ function heading(ctx: Ctx): string {
   return `## ❌ Performance thresholds ${written ? 'derived with errors' : 'not written'} — ${escapeMarkdown(run.reason)}`;
 }
 
+/** The environment banner as a quote (19-REQ-17): constants and numbers, no escaping. */
+function bannerQuote(banner: EnvironmentBanner | null): string | null {
+  if (banner === null) return null;
+  const docs = banner.docs === null ? '' : ` [Docs](${banner.docs})`;
+  return `> ⚠️ **${banner.headline}**<br>\n> ${banner.body}${docs}`;
+}
+
 function meta(ctx: Ctx, max = Infinity): string {
   const { tool } = ctx.report;
   const parts = [`${tool.name} ${tool.version}`, ...headerParts(ctx.report, markCode)];
@@ -489,7 +497,7 @@ function compose(ctx: Ctx): string {
   const { input, limits, report } = ctx;
   const thresholds = report.mode === 'thresholds';
   const run = describeRun(report, markCode);
-  const { action, info } = groupedWarnings(report);
+  const { action, info } = groupedWarnings(firstScreen(report, run.environmentBanner));
   const errors = groupIssues(report.toolErrors);
   return document([
     summaryMarker(report.mode, report.env),
@@ -497,6 +505,7 @@ function compose(ctx: Ctx): string {
     thresholds || run.legacy === null
       ? null
       : `> ⚠️ ${run.legacy.label}: ${escapeMarkdown(run.legacy.text)} ${codeSpan(input.thresholdsCommand)}`,
+    bannerQuote(run.environmentBanner),
     meta(ctx),
     input.next === null ? null : `**Next:** ${inline(input.next, ctx)}`,
     issueSection('❌ Errors', errors, limits.errors, ctx),
@@ -521,6 +530,7 @@ function minimal(ctx: Ctx): string {
   return document([
     summaryMarker(report.mode, report.env),
     heading(ctx),
+    bannerQuote(describeRun(report).environmentBanner),
     meta(ctx, 500),
     input.next === null ? null : `**Next:** ${inline(input.next, ctx, false, 2000)}`,
     ...describeRun(report)

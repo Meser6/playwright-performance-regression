@@ -882,7 +882,7 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
           if (!token) continue;
           const allowed = {
             ok: '.hero .status > .i',
-            warn: '.hero .act, .hero .status > .i, .wl .i, tr.violation, tr.muted, .rt .st, .trail .i, .wf .ww, .s-warn, .ck .i',
+            warn: '.hero .act, .envb, .hero .status > .i, .wl .i, tr.violation, tr.muted, .rt .st, .trail .i, .wf .ww, .s-warn, .ck .i',
             bad: '.hero.failed, tr.blocking, .n.bad, .wf .we, .s-bad',
           }[token];
           // The details of a key: only of one that fails the run.
@@ -914,6 +914,41 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
         expect(used, `${colorScheme} ${name}`).toEqual(name === 'passed' ? [] : ['bad', 'warn']);
         await page.context().close();
       }
+    }
+  });
+
+  test('11-AC-55 the environment card: --warn-mark edge under a --ok-mark verdict in both themes; its link opens Run & config', async () => {
+    const report = consoleCase('environment-slow');
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const { page, console: messages } = await open(report, { colorScheme });
+      const colours = (await page.evaluate(`(() => {
+        const root = getComputedStyle(document.documentElement);
+        const rgb = (name) => {
+          const hex = root.getPropertyValue(name).trim();
+          const n = (i) => parseInt(hex.slice(i, i + 2), 16);
+          return 'rgb(' + n(1) + ', ' + n(3) + ', ' + n(5) + ')';
+        };
+        const card = document.querySelector('aside.envb');
+        return {
+          ok: rgb('--ok-mark'),
+          warn: rgb('--warn-mark'),
+          verdict: getComputedStyle(document.querySelector('.hero .status > .i')).color,
+          edge: getComputedStyle(card).borderLeftColor,
+          icon: getComputedStyle(card.querySelector('.i')).color,
+          next: card.nextElementSibling.className,
+        };
+      })()`)) as Record<string, string>;
+      expect(colours.verdict, colorScheme).toBe(colours.ok);
+      expect(colours.edge, colorScheme).toBe(colours.warn);
+      expect(colours.icon, colorScheme).toBe(colours.warn);
+      expect(colours.next).toBe('tabs');
+      await pw(page.getByRole('note', { name: /Everything is slower/u })).toBeVisible();
+      await page.getByRole('link', { name: 'Environment in Run & config →' }).click();
+      await pw(page.locator('#tab-run')).toBeVisible();
+      await pw(page.locator('#environment-h')).toBeInViewport();
+      expect(page.url()).toContain('#tab=run');
+      expect(messages).toEqual([]);
+      await page.context().close();
     }
   });
 });

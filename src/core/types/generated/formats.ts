@@ -687,7 +687,7 @@ export interface PackageConfig {
        */
       confirmationPasses?: number;
       /**
-       * Internal: set by thresholds.preset. Slowdown of most keys at once from which the run warns EVAL_ENVIRONMENT_SLOW (09-REQ-45).
+       * Internal: set by thresholds.preset. Slowdown of most keys at once from which the run warns EVAL_ENVIRONMENT_SLOW (09-REQ-45, 09-REQ-69).
        */
       environmentWarnFactor?: number;
       /**

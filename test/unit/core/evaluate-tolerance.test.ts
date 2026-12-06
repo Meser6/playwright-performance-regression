@@ -213,7 +213,7 @@ describe('environment guard (09-REQ-45)', () => {
       code: 'EVAL_ENVIRONMENT_SLOW',
       message:
         'The other endpoints are ×1.40 slower than in the thresholds run (median of 7 endpoints): the whole environment or the whole application slowed down.',
-      hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same and is not reported per key.',
+      hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same and is not reported per endpoint or step.',
     });
     const run1 = evaluateKindTime(goldenRun(1)).environment;
     expect(environmentSlowWarning(run1 === null ? [] : [run1])).toBeNull();
@@ -222,9 +222,10 @@ describe('environment guard (09-REQ-45)', () => {
     expect(environmentSlowWarning(run5 === null ? [] : [run5])).toBeNull();
   });
 
-  test('×1.30 warns, ×1.29 does not; both kinds in one sentence', () => {
-    expect(environmentSlowWarning([env(1.3)])?.code).toBe('EVAL_ENVIRONMENT_SLOW');
-    expect(environmentSlowWarning([env(1.29)])).toBeNull();
+  test('09-AC-46 ×1.25 warns, ×1.24 does not (D-77); both kinds in one sentence', () => {
+    expect(METHOD.environmentWarnFactor).toBe(1.25);
+    expect(environmentSlowWarning([env(1.25)])?.code).toBe('EVAL_ENVIRONMENT_SLOW');
+    expect(environmentSlowWarning([env(1.24)])).toBeNull();
     expect(environmentSlowWarning([env(1.35, { kind: 'step', keys: 5 }), env(1.4)])?.message).toBe(
       'The other endpoints are ×1.40 slower than in the thresholds run (median of 7 endpoints) and the other steps ×1.35 (median of 5 steps): the whole environment or the whole application slowed down.',
     );

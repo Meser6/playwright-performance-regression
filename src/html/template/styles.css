@@ -412,6 +412,33 @@ main.wrap {
   margin-top: 4px;
 }
 
+/* Environment card under the verdict card (11-REQ-72) */
+.envb {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-left: 4px solid var(--warn-mark);
+  overflow-wrap: anywhere;
+}
+.envb .i {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.envb h2 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.envb p {
+  max-width: 110ch;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--fg-2);
+}
+
 /* Tabs (11-REQ-50, 11-D-26): a row of tabs over a full-width line; the selected tab has an accent
    underline (recognisable without colour) and a soft accent background; 44 px click targets. */
 .tabs {
