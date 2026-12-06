@@ -19,6 +19,7 @@ a code with a `Docs` link, that link leads straight to the section of the code u
 - [A warning about thresholds from 1.x after upgrading](#a-warning-about-thresholds-from-1x-after-upgrading)
 - [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change)
 - [Nothing was measured](#nothing-was-measured)
+- [Nothing was measured because a setup test failed (exit code 3)](#nothing-was-measured-because-a-setup-test-failed-exit-code-3)
 - [The job summary or summary.md is missing](#the-job-summary-or-summarymd-is-missing)
 - [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run)
 - [A step failed but its endpoints did not get slower](#a-step-failed-but-its-endpoints-did-not-get-slower)
@@ -107,7 +108,7 @@ Playwright then exits with code 1 and writes no `reports/pw-perf/outcome.json`; 
 **Codes:** [`TESTS_FAILED_TOO_MANY`](#tests_failed_too_many), [`RUN_INCOMPLETE`](#run_incomplete),
 [`EVAL_CONFIRMATION_INCOMPLETE`](#eval_confirmation_incomplete),
 [`CONFIG_UNKNOWN_OPTION`](#config_unknown_option),
-[`SCHEMA_VERSION_TOO_NEW`](#schema_version_too_new)
+[`SCHEMA_VERSION_TOO_NEW`](#schema_version_too_new), [`TESTS_NOT_RUN`](#tests_not_run)
 
 ### Confirmation could not finish (exit code 3)
 
@@ -371,6 +372,9 @@ limit. The old entries are not seen in the run any more.
 - No step was measured: the tests have no `test.step` blocks, or `measure.steps.include`,
   `exclude` or `categories` filter out every step. Then there is no steps thresholds file, and that
   is not a warning.
+- Tests failed before they made a request. Then the hint and `Next:` say to fix the failed tests
+  first. When a setup project failed and the tests that depend on it did not run at all, see
+  [Nothing was measured because a setup test failed](#nothing-was-measured-because-a-setup-test-failed-exit-code-3).
 
 **What to check**
 
@@ -381,6 +385,43 @@ limit. The old entries are not seen in the run any more.
 
 **Codes:** [`EVAL_NO_SAMPLES`](#eval_no_samples), [`RUN_PROJECT_NO_REQUESTS`](#run_project_no_requests),
 [`RUN_REPORTER_FLAG`](#run_reporter_flag)
+
+### Nothing was measured because a setup test failed (exit code 3)
+
+**What you see**
+
+```text
+❌ Errors (1)
+  ❌ TESTS_NOT_RUN: Nothing was measured: the setup project "setup" failed, so the 3 tests that depend on it did not
+    run.
+    Hint: Fix the failing setup test (see the Playwright output above), then run the measurement again.
+```
+
+**Why it happens**
+
+A test of a project that other projects name in `dependencies` (a login or a data setup) failed in
+all its attempts. Playwright then does not run the tests that depend on that project, so the
+package has nothing to measure for them. Until 2.0 such a run passed with "nothing was checked".
+
+- Measurement run: when nothing was measured, the run ends with the error `TESTS_NOT_RUN` (exit
+  code 3) and no confirmation pass. When only some measured projects depend on the failed setup,
+  `TESTS_NOT_RUN` is a warning under "Requires action": the tests that ran are checked as usual
+  (exit code 0 or 2; Playwright exits with 1 because of the failed setup test), and the endpoints of
+  the tests that did not run are listed as thresholds entries not seen in this run. Do not remove
+  those entries.
+- Thresholds run: the pass is left out with `RUN_PASS_NOT_MEASURED`, and the thresholds come from
+  the other passes. With fewer than 3 measured passes no thresholds file is written
+  (`THRESHOLDS_SOURCE_INCOMPLETE`).
+
+**What to check**
+
+1. The Playwright output above the summary: the first failed setup test.
+2. Whether it fails only sometimes, for example a login that times out: make it more reliable or
+   give it `retries` in the Playwright config.
+3. Run the measurement again.
+
+**Codes:** [`TESTS_NOT_RUN`](#tests_not_run), [`RUN_PASS_NOT_MEASURED`](#run_pass_not_measured),
+[`THRESHOLDS_SOURCE_INCOMPLETE`](#thresholds_source_incomplete), [`TESTS_FAILED`](#tests_failed)
 
 ### The job summary or summary.md is missing
 
@@ -798,6 +839,10 @@ The end of the message names the cause:
   manager is no longer on the path. Check that the test command runs on its own.
 - `had no samples of these endpoints`: the pass ran, but every test that calls these endpoints
   failed in it. `TESTS_FAILED_IN_CONFIRMATION` names the tests.
+- `did not run the tests that depend on the setup project "E2E-Setup", which failed`: a setup
+  project failed in that pass, so the pass was not measured (`RUN_PASS_NOT_MEASURED`). Without a
+  known cause: `did not run 12 of 60 measured tests`, or `had no samples` when the pass recorded
+  nothing.
 
 Why an error, and not a green run or exit code 2: the slowdown was neither confirmed nor ruled out.
 A green run would let a real slowdown pass unnoticed; exit code 2 would report a broken test
@@ -855,7 +900,9 @@ Symptom: [A slowdown was not confirmed](#a-slowdown-was-not-confirmed).
 **Warning — requires action.** The run recorded no samples, so nothing was evaluated. Tests must use the fixtures of
 a test object wrapped with `withPerfFixtures()`, and the `measure` options (`include`, `exclude`,
 `resourceTypes`) must not filter out every request. See also
-[`TESTS_NOT_INSTRUMENTED`](#tests_not_instrumented).
+[`TESTS_NOT_INSTRUMENTED`](#tests_not_instrumented). When tests failed, the hint says to fix them
+first: a test that fails before its requests records nothing. A failed setup project whose
+dependent tests did not run gives [`TESTS_NOT_RUN`](#tests_not_run) instead.
 
 Symptom: [Nothing was measured](#nothing-was-measured).
 
@@ -1184,6 +1231,27 @@ report, but the result is incomplete. Run the measurement again.
 
 Symptom: [Confirmation could not finish (exit code 3)](#confirmation-could-not-finish-exit-code-3).
 
+### RUN_PASS_NOT_MEASURED
+
+**Warning — requires action.** A pass ran but measured nothing, or some measured tests did not run
+in it, usually because a setup project failed in that pass:
+
+```text
+Pass 1 of 8 measured nothing: the setup project "E2E-Setup" failed, so the 52 tests that depend on it did not run. The thresholds use the 7 measured passes.
+```
+
+- Thresholds run: the pass is left out of the data, also when only some tests did not run, and the
+  thresholds come from the measured passes. With fewer than 3 measured passes no file is written
+  (`THRESHOLDS_SOURCE_INCOMPLETE`).
+- Confirmation pass of a measurement run: the slowdowns that needed this pass stay unresolved
+  ([`EVAL_CONFIRMATION_INCOMPLETE`](#eval_confirmation_incomplete)).
+
+The most common cause is a setup test that fails only sometimes, for example a login that times
+out: make it more reliable or give it `retries`. Without a known cause, read the Playwright output
+of that pass.
+
+Symptom: [Nothing was measured because a setup test failed (exit code 3)](#nothing-was-measured-because-a-setup-test-failed-exit-code-3).
+
 ### RUN_PASS_SPAWN_FAILED
 
 **Error — the result is not trustworthy (exit code 3).** The next pass could not be started, for example because the package
@@ -1373,6 +1441,8 @@ performance result decides the exit code. A test that fails early records fewer 
 the failing tests in your regular test run; a test that fails only in perf mode
 may be affected by the repetitions (for example tests that create the same data).
 
+Symptom: [Nothing was measured because a setup test failed (exit code 3)](#nothing-was-measured-because-a-setup-test-failed-exit-code-3).
+
 ### TESTS_FAILED_IN_CONFIRMATION
 
 **Warning — requires action.** Tests passed in the main pass but failed when the test command ran again for a
@@ -1406,6 +1476,28 @@ calls are measured only through the wrapped test object); see [adoption.md](adop
 durations, set `measure.api: false`: the warning is then not reported. When a worker process
 crashed, the message also says which tests lost their measurement that way. The warning is shown in
 every mode, also when deriving thresholds: these tests get no thresholds.
+
+### TESTS_NOT_RUN
+
+**Error — the result is not trustworthy (exit code 3) when nothing was measured. Warning — requires
+action, when only some measured tests did not run: the tests that ran are checked as usual (exit
+code 0 or 2).** Playwright does not run the tests of a project whose project in `dependencies` has
+a failed test, so the package does not measure them either. The message has one of these forms:
+
+- `Nothing was measured: the setup project "E2E-Setup" failed, so the 52 tests that depend on it did not run.`
+  Fix the failed setup test (the Playwright output above the summary) and run again.
+- `12 of 60 measured tests did not run: the setup project "CRC-Setup" failed. Endpoints and steps called only by these tests were not checked, so their thresholds entries show up as not seen in this run.`
+  The endpoints and steps of those tests were not checked and are listed by
+  [`THRESHOLDS_UNSEEN_ENTRIES`](#thresholds_unseen_entries): do not remove them with
+  `PW_PERF_PRUNE=1` before the setup is fixed.
+- `Nothing was measured: 52 measured tests did not run.` (no failed setup project): look for a
+  crashed worker or a failing global setup in the Playwright output.
+
+Why not a green run: until 2.0 a failed setup gave "PASSED nothing was checked", and a slowdown in
+the tests that did not run went unnoticed. In a sharded run the error is reported for a shard that
+measured nothing; a shard with some measured tests gives the warning.
+
+Symptom: [Nothing was measured because a setup test failed (exit code 3)](#nothing-was-measured-because-a-setup-test-failed-exit-code-3), [The run ended with an error (exit code 3)](#the-run-ended-with-an-error-exit-code-3).
 
 ### THRESHOLDS_COPY_FAILED
 
@@ -1592,7 +1684,12 @@ written. Run more passes
 
 **Error — the result is not trustworthy (exit code 3).** The source run was interrupted or timed out, or it has tool errors
 (the message lists their codes), so it is not a trustworthy base; no file was written. Fix the
-cause and derive again from a complete run.
+cause and derive again from a complete run. It is also reported when fewer than 3 passes were
+measured (`Only 2 of 5 passes were measured (passes 1, 4 and 5 were not: see the warnings); …`):
+the spread between passes cannot be learned from fewer. `RUN_PASS_NOT_MEASURED` and
+`RUN_PASS_FAILED` give the cause of each pass.
+
+Symptom: [Nothing was measured because a setup test failed (exit code 3)](#nothing-was-measured-because-a-setup-test-failed-exit-code-3).
 
 ### THRESHOLDS_SOURCE_MISMATCH
 
@@ -1620,6 +1717,8 @@ thresholds. Review the diff before committing, or fix the tests and derive again
 **Warning — information, nothing to do.** Entries in a thresholds file belong to keys that did not appear in this run. Either
 the run covered only part of the tests (a filter), or the endpoints are gone. Run the full
 measurement set, or remove stale entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thresholds npm run e2e`.
+With [`TESTS_NOT_RUN`](#tests_not_run) the entries usually belong to the tests that did not run:
+fix the setup first and do not remove them.
 
 Symptom: [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change).
 

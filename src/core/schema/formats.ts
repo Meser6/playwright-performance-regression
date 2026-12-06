@@ -1039,8 +1039,8 @@ const hostInfo = obj(
 const passesInfo = obj(
   {
     planned: int({ minimum: 1 }),
-    completed: int({ minimum: 1 }),
-    failed: arr(int({ minimum: 2 })),
+    completed: int({ minimum: 0 }),
+    failed: arr(int({ minimum: 1 })),
   },
   { required: ['planned', 'completed', 'failed'] },
 );

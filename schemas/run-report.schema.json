@@ -97,14 +97,14 @@
       "properties": {
         "planned": {"description": "Passes of the run (run.passes.<mode>, PW_PERF_PASSES).", "type": "integer", "minimum": 1},
         "completed": {
-          "description": "Passes whose data are in the report, including the first one.",
+          "description": "Passes whose data are in the report, including the first one; 0 only in a thresholds run without a measured pass (04-REQ-81).",
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
         },
         "failed": {
-          "description": "Numbers of passes without data (RUN_PASS_FAILED), ascending.",
+          "description": "Numbers of passes without data (RUN_PASS_FAILED) or not measured (RUN_PASS_NOT_MEASURED), ascending.",
           "type": "array",
-          "items": {"type": "integer", "minimum": 2}
+          "items": {"type": "integer", "minimum": 1}
         }
       }
     },
@@ -1489,7 +1489,7 @@
         "pass": {"type": "integer", "minimum": 2},
         "shard": {"description": "Merged sharded run (17-REQ-28); null otherwise.", "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
         "extra": {"description": "true: started for confirmation (test run); false: a regular pass of a thresholds run.", "type": "boolean"},
-        "status": {"description": "no-data: RUN_PASS_FAILED.", "enum": ["completed", "no-data", "interrupted", "spawn-failed"]},
+        "status": {"description": "no-data: RUN_PASS_FAILED or RUN_PASS_NOT_MEASURED.", "enum": ["completed", "no-data", "interrupted", "spawn-failed"]},
         "keys": {"description": "Keys with a check due in this pass.", "type": "integer", "minimum": 0},
         "exceeded": {"description": "Of them, keys exceeded again in this pass.", "type": "integer", "minimum": 0},
         "tests": {

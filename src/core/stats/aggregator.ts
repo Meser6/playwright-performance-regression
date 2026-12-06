@@ -85,8 +85,12 @@ export interface Aggregates {
   routed: Record<string, number>;
 }
 
-/** Kind of an input segment (08-REQ-48): a planned pass or a confirmation pass of a test run (D-59). */
-export type SegmentKind = 'pass' | 'confirmation';
+/**
+ * Kind of an input segment (08-REQ-48): a planned pass or a confirmation pass of a test run (D-59);
+ * `main` is a planned pass in the role of pass 1 when the passes before it were not measured
+ * (04-REQ-81).
+ */
+export type SegmentKind = 'pass' | 'confirmation' | 'main';
 
 /** Per-pass data of a closed pass by kind and key (09, chapter 10: PassTable). */
 export type PassKeys = Record<'api' | 'step', Record<string, PassData>>;
@@ -342,6 +346,10 @@ export class Aggregator {
   private segment = 0;
   /** Pass of the samples being added (08-REQ-48); the first segment is pass 1. */
   private pass = 1;
+  /** The pass in the role of pass 1 (04-REQ-81). */
+  private mainPass = 1;
+  /** Identities of tests that did not run in the main pass: out of the confirmation (08-REQ-48). */
+  readonly notRunInMain = new Set<string>();
   /** Per-pass data of the keys, filled by finalize() (08-REQ-48). */
   private readonly passes: Aggregates['passes'] = { api: {}, step: {} };
   /** Kind of the current segment (08-REQ-48). */
@@ -401,10 +409,13 @@ export class Aggregator {
     this.closeSegment();
     this.segment += 1;
     this.pass = pass ?? this.pass + 1;
-    this.segmentKind = kind;
+    this.segmentKind = kind === 'main' ? 'pass' : kind;
     this.segmentClosed = false;
     // Every shard starts with its own main pass (17-REQ-29).
-    if (kind === 'pass' && this.pass === 1) this.mainOutcome = new Map();
+    if (kind === 'main' || (kind === 'pass' && this.pass === 1)) {
+      this.mainPass = this.pass;
+      this.mainOutcome = new Map();
+    }
   }
 
   /**
@@ -415,12 +426,17 @@ export class Aggregator {
     if (this.segmentClosed) return;
     this.segmentClosed = true;
     if (this.segmentKind === 'confirmation') this.closeConfirmation();
-    else if (this.pass > 1) this.closeLaterPass();
+    else if (this.pass > this.mainPass) this.closeLaterPass();
   }
 
   /** A later pass of a thresholds run: a planned pass after pass 1 (08-REQ-48). */
   private get inLaterPass(): boolean {
-    return this.segmentKind === 'pass' && this.pass > 1;
+    return this.segmentKind === 'pass' && this.pass > this.mainPass;
+  }
+
+  /** No sample of a measured project so far (04-REQ-81, 09-REQ-71). */
+  get empty(): boolean {
+    return this.endpoints.size === 0 && this.steps.size === 0;
   }
 
   /** The kind of the current segment and its pass (08-REQ-48). */
@@ -627,7 +643,7 @@ export class Aggregator {
       recordOutcome(this.confirmationOutcome, meta);
       return;
     }
-    if (this.pass === 1) recordOutcome(this.mainOutcome, meta);
+    if (this.pass === this.mainPass) recordOutcome(this.mainOutcome, meta);
     else if (this.inLaterPass) {
       recordOutcome(this.laterOutcome, meta);
       if (meta.failed && !this.laterRefs.has(meta.identity)) {
@@ -688,6 +704,7 @@ export class Aggregator {
     duration: number,
     startedAt: number,
   ): void {
+    if (this.notRunInMain.has(test.identity)) return;
     this.confirmationSamples.push({
       kind,
       key,

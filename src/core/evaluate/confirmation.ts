@@ -34,6 +34,8 @@ export type PassTable = Record<number, PassKeys>;
 export type ConfirmationPassInput = Omit<ConfirmationPass, 'keys' | 'exceeded'> & {
   /** Exit code of the pass process, for EVAL_CONFIRMATION_INCOMPLETE (09-REQ-51); not in the report. */
   exitCode?: number | null;
+  /** A pass that was not measured (04-REQ-81): its cause for EVAL_CONFIRMATION_INCOMPLETE; not in the report. */
+  notMeasured?: string;
   /** A pass of a shard in the merge (17-REQ-29): its counts as the shard decided them. */
   keys?: number;
   exceeded?: number;
@@ -428,11 +430,15 @@ export const RETRY_HINT =
 function causeText(
   cause: UnresolvedCause,
   keys: readonly KeyRef[],
-  exitCode: number | null,
+  pass: ConfirmationPassInput | undefined,
 ): string {
+  const exitCode = pass?.exitCode ?? null;
   switch (cause.status) {
     case 'no-data':
-      return `produced no results (exit code ${exitCode === null ? 'unknown' : String(exitCode)})`;
+      return (
+        pass?.notMeasured ??
+        `produced no results (exit code ${exitCode === null ? 'unknown' : String(exitCode)})`
+      );
     case 'interrupted':
       return 'was interrupted';
     case 'spawn-failed':
@@ -451,7 +457,7 @@ function causeText(
 export function confirmationIncompleteErrors(
   unresolved: readonly (KeyRef & { cause: UnresolvedCause })[],
   maxPasses: number,
-  exitCode: (cause: UnresolvedCause) => number | null,
+  passOf: (cause: UnresolvedCause) => ConfirmationPassInput | undefined,
 ): Issue[] {
   const groups = new Map<string, { cause: UnresolvedCause; keys: KeyRef[] }>();
   for (const item of unresolved) {
@@ -477,7 +483,7 @@ export function confirmationIncompleteErrors(
           : `shard ${String(cause.shard)}: ${confirmationLabel(cause.pass, maxPasses)}`;
       return {
         code: 'EVAL_CONFIRMATION_INCOMPLETE',
-        message: `${countPhrase(counts(sorted))} slower than usual in the main pass could not be confirmed: ${where.replace('confirmation', 'confirmation pass')} ${causeText(cause, sorted, exitCode(cause))}: ${listPhrase(sorted.map((k) => k.key))}.`,
+        message: `${countPhrase(counts(sorted))} slower than usual in the main pass could not be confirmed: ${where.replace('confirmation', 'confirmation pass')} ${causeText(cause, sorted, passOf(cause))}: ${listPhrase(sorted.map((k) => k.key))}.`,
         hint: `${RETRY_HINT} Then run the measurement again.`,
       };
     });
@@ -528,7 +534,7 @@ export function confirmationSummary(
   return {
     mode,
     maxPasses,
-    passes: used.map(({ exitCode: _exitCode, keys, exceeded, ...pass }) => {
+    passes: used.map(({ keys, exceeded, ...pass }) => {
       const due = new Set<string>();
       const again = new Set<string>();
       for (const { kind, key, confirmation } of checks) {

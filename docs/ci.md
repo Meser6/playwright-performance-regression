@@ -44,7 +44,11 @@ changes; review the diff before committing.
   WebKit projects, add `--project <name>` for the Chromium projects to the measurement command.
 - **Reads the exit code from `reports/pw-perf/outcome.json`**: Playwright itself exits with 0 or 1,
   so the run step removes the file first, runs the command and exits with `exitCode` from the
-  file (3 when it is missing: the measurement did not run).
+  file (3 when it is missing: the measurement did not run). Exit code 3 while Playwright exits with 1 may
+  mean a failed setup project: its dependent tests did not run
+  ([troubleshooting](troubleshooting.md#nothing-was-measured-because-a-setup-test-failed-exit-code-3)).
+  When the setup of only some projects failed, the result is 0 or 2 with a warning, and the job is
+  red anyway through the failed setup test.
 - **Uploads `reports/pw-perf/` always**, also when the run fails, because that is when you need the
   report: GitHub `if: always()`, GitLab `artifacts: when: always`, Jenkins `post { always { ... } }`,
   Azure `condition: always()`. In the thresholds job this folder also holds the copies of the

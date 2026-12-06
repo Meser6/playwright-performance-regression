@@ -241,9 +241,10 @@ describe('withPerf with real Playwright', () => {
         undefined,
         ['--project', 'firefox'],
       );
-      // The tests of this project record no samples, so the derivation refuses (10-REQ-13).
+      // The tests of this project record no samples, so no pass is measured and the derivation
+      // refuses (04-REQ-81, 10-REQ-13).
       expect(run.status, run.output).toBe(1);
-      expect(run.output).toContain('THRESHOLDS_EMPTY_REPORT');
+      expect(run.output).toContain('THRESHOLDS_SOURCE_INCOMPLETE: No pass of 3 was measured');
       // Three passes: the setup project and the firefox test run once in each; --project reaches
       // passes 2 and 3 too.
       expect([count(run, 'setup'), count(run, 'firefox'), count(run, 'chromium')]).toEqual([

@@ -17,7 +17,13 @@ import {
   confirmationResultText,
   confirmationStartText,
   countPhrase,
+  notMeasuredCause,
+  notMeasuredConfirmationCause,
+  passNotMeasuredWarning,
+  testsNotRunIssue,
 } from '../core/describe/index.ts';
+import type { NotRun } from '../core/describe/index.ts';
+import { isMeasured, measuredSamples, notRunWarnings, testsNotRun } from './not-run.ts';
 import type {
   ConfirmationPassInput,
   DueCheck,
@@ -70,6 +76,7 @@ import {
   addKeyedApiRequest,
   addKeyedRequest,
   resultId,
+  testIdentity,
   trafficIssues,
 } from '../core/stats/index.ts';
 import type { TestMeta } from '../core/stats/index.ts';
@@ -143,7 +150,7 @@ import {
   shardOutcomeLine,
 } from '../console/shard-summary.ts';
 import type { RunConditionsReport } from './begin.ts';
-import { hasTraceOrVideo, projectName, sampleAttachments, testMeta } from './samples.ts';
+import { hasTraceOrVideo, projectName, sampleAttachments, testMeta, testTitle } from './samples.ts';
 import type {
   ConfigLike,
   FullResultLike,
@@ -384,6 +391,12 @@ export class RunSession {
   private ciInfo: RunReport['ci'];
   /** The shard merge this session finishes (17-REQ-15); null in a Playwright run. */
   private merging: MergeState | null = null;
+  /** The test tree of onBegin, for the tests that did not run (09-REQ-71). */
+  private rootSuite: RootSuiteLike | null = null;
+  /** testsNotRun of the main pass of a test run (09-REQ-71). */
+  private mainNotRun: NotRun | null = null;
+  /** The pass in the role of pass 1 of a thresholds run (04-REQ-81). */
+  private mainPass = 1;
 
   constructor(host: ReporterHost, settings: RunSettings, options: SessionOptions = {}) {
     this.host = host;
@@ -561,6 +574,7 @@ export class RunSession {
     this.beginWarnings = this.warnings.length;
     this.beginToolErrors = this.toolErrors.length;
     this.passTests = measuredTestCount(suite.allTests(), this.measured);
+    this.rootSuite = suite;
     // A shard keeps the inputs of all its passes for the shard file (17-REQ-10).
     if (this.passes > 1 || this.sharded || this.confirmsInExtraPasses) {
       this.aggregator.journal = [];
@@ -578,6 +592,16 @@ export class RunSession {
     const overridden = overriddenLine(this.settings.runConditions);
     if (overridden !== null) this.info(overridden);
     this.host.stdout.write(this.startBanner(suite));
+  }
+
+  /** testsNotRun of the main pass from pass-1.json, for a confirmation pass (04-REQ-81). */
+  private passOneNotRun(): NotRun | null {
+    try {
+      const text = this.host.io.readTextFileSync(this.passPath(1));
+      return text === null ? null : ((JSON.parse(text) as { notRun?: NotRun }).notRun ?? null);
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -920,6 +944,44 @@ export class RunSession {
     return tests;
   }
 
+  /**
+   * testsNotRun of this pass (09-REQ-71): null unless it ended passed or failed without stopping at
+   * maxFailures.
+   */
+  private notRunOf(status: FullResultLike['status']): NotRun | null {
+    const suite = this.rootSuite;
+    if (suite === null || (status !== 'passed' && status !== 'failed')) return null;
+    if (this.maxFailures > 0 && this.ownTests().unexpected >= this.maxFailures) return null;
+    return testsNotRun(
+      suite.allTests().map((t) => ({
+        project: projectName(t),
+        results: t.results?.length ?? 1,
+        outcome: t.outcome(),
+      })),
+      this.configLike?.projects ?? [],
+      this.measured,
+    );
+  }
+
+  /**
+   * TESTS_NOT_RUN of the main pass (09-REQ-71): an error when nothing was measured, else a warning
+   * whose tests stay out of the confirmation passes (D-82, 08-REQ-48).
+   */
+  private addNotRun(status: FullResultLike['status']): void {
+    const n = this.notRunOf(status);
+    this.mainNotRun = n;
+    if (n === null || n.notRun === 0) return;
+    const empty = this.aggregator.empty;
+    const { error, issue } = testsNotRunIssue(n, empty, this.sharded ? this.shard : null);
+    (error ? this.toolErrors : this.warnings).push(issue);
+    if (error) return;
+    for (const t of this.rootSuite?.allTests() ?? []) {
+      if ((t.results?.length ?? 1) > 0 || !this.measured.has(projectName(t))) continue;
+      const file = this.host.io.relativeSlashPath(this.configDir, t.location.file);
+      this.aggregator.notRunInMain.add(testIdentity(projectName(t), file, testTitle(t)));
+    }
+  }
+
   /** Test counts of the run: the sum over the merged passes (02-REQ-37). */
   private testsResult(status: FullResultLike['status']): RunReport['tests'] {
     const own = this.ownTests();
@@ -1048,10 +1110,14 @@ export class RunSession {
     // A shard without tests still writes its file, so the merge does not miss it (17-REQ-06).
     const emptyShard = this.sharded && !this.host.argv.includes('--list');
     if (this.testsStarted === 0 && !emptyShard) return undefined;
-    if (this.check) return this.endCheck(result);
+    if (this.check) {
+      this.addNotRun(result.status);
+      return this.endCheck(result);
+    }
     let status = result.status;
     let outcome: Outcome;
     try {
+      if (this.mode === 'test') this.addNotRun(status);
       if (this.passes > 1) status = await this.runPasses(result);
       if (this.confirmsInExtraPasses) await this.runConfirmation(status);
       outcome = this.sharded ? await this.finishShard({ status }) : await this.finish({ status });
@@ -1080,6 +1146,7 @@ export class RunSession {
 
   /** Data of this pass for the first pass (02-REQ-36). */
   private passFile(status: FullResultLike['status'], finishedAt: Date): PassFile {
+    const notRun = this.notRunOf(status);
     return {
       format: 'pw-perf-pass',
       schemaVersion: 1,
@@ -1090,6 +1157,7 @@ export class RunSession {
       finishedAt: finishedAt.toISOString(),
       status,
       tests: this.ownTests(),
+      ...(notRun === null ? {} : { notRun }),
       counters: {
         testsStarted: this.testsStarted,
         notInstrumented: { ...this.notInstrumented },
@@ -1130,7 +1198,12 @@ export class RunSession {
       return undefined;
     }
     const samples = file.entries.filter((e) => e[0] === 'r' || e[0] === 's').length;
-    this.info(`${label} done: ${plural(this.testsStarted, 'test')}, ${plural(samples, 'sample')}.`);
+    const main = this.isConfirmationPass ? this.passOneNotRun() : null;
+    const measured = isMeasured(file.notRun, measuredSamples(file.entries, this.measured), main);
+    const not = measured ? '' : ` — not measured (${notMeasuredCause(file.notRun ?? null)})`;
+    this.info(
+      `${label} done: ${plural(this.testsStarted, 'test')}, ${plural(samples, 'sample')}${not}.`,
+    );
     return undefined;
   }
 
@@ -1257,7 +1330,21 @@ export class RunSession {
     if (!this.sharded) this.aggregator.journal = null;
     const total = this.passes;
     const { command, shown } = this.passCommandOf();
-    const confirming = Math.min(total, 1 + this.maxConfirmationPasses);
+    // Passes not measured leave the data; the first measured pass has the role of pass 1 and the
+    // next ones confirm it (04-REQ-81).
+    const notMeasured: { index: number; n: NotRun | null; samples: boolean; failed: number }[] = [];
+    let main: number | null = 1;
+    const first = this.notRunOf(status) ?? undefined;
+    if (!isMeasured(first, this.aggregator.empty ? 0 : 1, null)) {
+      const samples = !this.aggregator.empty;
+      notMeasured.push({ index: 1, n: first ?? null, samples, failed: this.ownTests().unexpected });
+      this.failedPasses.push(1);
+      this.completedPasses = 0;
+      this.aggregator = this.createAggregator();
+      if (this.sharded) this.aggregator.journal = [];
+      main = null;
+    }
+    let used = 0;
     for (let index = 2; index <= total; index += 1) {
       const label = `pass ${String(index)}/${String(total)}`;
       this.info(`${label}: ${shown}`);
@@ -1266,7 +1353,22 @@ export class RunSession {
           ? `passes ${String(index + 1)}–${String(total)} did not run`
           : 'it was the last pass';
       const ran = await this.runOnePass(command, index, total, label, rest);
-      if (index <= confirming) {
+      const file = ran.file;
+      const samples = file === null ? 0 : measuredSamples(file.entries, this.measured);
+      if (file !== null && !isMeasured(file.notRun, samples, null)) {
+        notMeasured.push({
+          index,
+          n: file.notRun ?? null,
+          samples: samples > 0,
+          failed: file.tests.unexpected,
+        });
+        this.failedPasses.push(index);
+        this.mergeData({ ...file, entries: [] });
+        status = worseStatus(status, file.status);
+        continue;
+      }
+      if (main !== null && used < this.maxConfirmationPasses) {
+        used += 1;
         this.confirmationPasses.push({
           pass: index,
           shard: null,
@@ -1283,9 +1385,17 @@ export class RunSession {
       if (ran.file === null) continue;
       // Each pass starts the application again: its first calls are cold (08-REQ-41); its
       // samples belong to pass `index` (08-REQ-48).
-      this.aggregator.newSegment(index);
+      this.aggregator.newSegment(index, main === null ? 'main' : 'pass');
+      main ??= index;
       this.mergePass(ran.file);
       status = worseStatus(status, ran.file.status);
+    }
+    this.mainPass = main ?? 1;
+    const measured = this.completedPasses;
+    const end = measured >= 3 ? ` The thresholds use the ${String(measured)} measured passes.` : '';
+    for (const p of notMeasured) {
+      const label = `Pass ${String(p.index)} of ${String(total)}`;
+      this.warnings.push(passNotMeasuredWarning(label, p.n, p.samples, p.failed, end));
     }
     return status;
   }
@@ -1376,6 +1486,29 @@ export class RunSession {
         if (ran.status === 'no-data') {
           this.info(confirmationNoDataText(label, ran.exitCode, uniqueDue(before)));
         }
+        return;
+      }
+      // A confirmation pass that was not measured leaves the checks unresolved (04-REQ-81).
+      const samples = measuredSamples(ran.file.entries, this.measured);
+      if (!isMeasured(ran.file.notRun, samples, this.mainNotRun)) {
+        const n = ran.file.notRun ?? null;
+        Object.assign(record, {
+          status: 'no-data',
+          tests: null,
+          notMeasured: notMeasuredConfirmationCause(n),
+        });
+        this.failedPasses.push(index);
+        this.warnings.push(...ran.file.warnings);
+        this.toolErrors.push(...ran.file.toolErrors);
+        this.warnings.push(
+          passNotMeasuredWarning(
+            label.replace('confirmation', 'Confirmation pass'),
+            n,
+            samples > 0,
+            ran.file.tests.unexpected,
+            ' Slowdowns that needed this pass could not be confirmed.',
+          ),
+        );
         return;
       }
       this.aggregator.newSegment(index, 'confirmation');
@@ -1537,6 +1670,7 @@ export class RunSession {
       startedAt: this.startedAt.toISOString(),
       // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
       passes: this.mode === 'test' ? 1 : this.completedPasses,
+      mainPass: this.mainPass,
       workers: this.conditions.workers,
       toolVersion: this.settings.packageVersion,
       workersCause: { cores: this.settings.workers?.cores ?? null },
@@ -1554,8 +1688,13 @@ export class RunSession {
     });
     const missingShard = (this.merging?.input.missing.length ?? 0) > 0;
     warnings.push(
-      ...evaluation.warnings.filter(
-        (issue) => !missingShard || !MISSING_SHARD_WARNINGS.has(issue.code),
+      ...notRunWarnings(
+        evaluation.warnings.filter(
+          (issue) => !missingShard || !MISSING_SHARD_WARNINGS.has(issue.code),
+        ),
+        warnings,
+        toolErrors,
+        tests.unexpected,
       ),
     );
     toolErrors.push(...evaluation.toolErrors);
@@ -1731,6 +1870,7 @@ export class RunSession {
       startedAt: this.startedAt.toISOString(),
       // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
       passes: this.mode === 'test' ? 1 : this.completedPasses,
+      mainPass: this.mainPass,
       workers: this.conditions.workers,
       confirmation: { enabled: cfg.run.confirm, passes: [...this.confirmationPasses] },
     });

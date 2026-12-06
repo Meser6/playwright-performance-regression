@@ -132,15 +132,17 @@ describe('passes of the test script (04-REQ-63, 04-REQ-64)', () => {
   );
 
   test(
-    '04-AC-43 a setup step that fails in the second run gives RUN_PASS_FAILED and 2 of 3 passes',
+    '04-AC-43 a setup step that fails in the second run gives RUN_PASS_FAILED and 3 of 4 passes',
     async () => {
+      // 4 passes: 3 measured passes are the minimum of a thresholds file (10-REQ-13).
       const result = await run(npm, ['run', 'e2e'], {
         PW_PERF_MODE: 'thresholds',
+        PW_PERF_PASSES: '4',
         PREP_FAIL_AT: '2',
       });
-      expect(prepRuns(), result.output).toBe(3);
-      expect(result.report?.passes).toEqual({ planned: 3, completed: 2, failed: [2] });
-      expect(result.report?.tests.expected).toBe(4);
+      expect(prepRuns(), result.output).toBe(4);
+      expect(result.report?.passes).toEqual({ planned: 4, completed: 3, failed: [2] });
+      expect(result.report?.tests.expected).toBe(6);
       expect(result.report?.warnings.map((w) => w.code)).toContain('RUN_PASS_FAILED');
       expect(result.status, result.output).toBe(0);
     },

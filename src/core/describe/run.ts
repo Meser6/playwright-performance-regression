@@ -10,6 +10,7 @@ import { KINDS } from '../types/index.ts';
 import type { Check, Kind, RunReport } from '../types/index.ts';
 import { docsUrl, issueGroup } from './issues.ts';
 import { isRate, isTime, unresolvedCause } from './key.ts';
+import { notRunErrorCause, notRunSuffix } from './not-run.ts';
 import {
   countPhrase,
   envTimes,
@@ -139,7 +140,8 @@ function errorCauses(report: Pick<RunReport, 'tests' | 'toolErrors'>): string[] 
   const causes: string[] = [];
   let other = 0;
   for (const issue of report.toolErrors) {
-    const cause = named[issue.code];
+    const cause =
+      issue.code === 'TESTS_NOT_RUN' ? notRunErrorCause(issue.message) : named[issue.code];
     if (cause === undefined) other += 1;
     else if (!causes.includes(cause)) causes.push(cause);
   }
@@ -166,11 +168,14 @@ function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string
       `${what} compared with the previous thresholds (informational)`,
     ];
   }
-  if (status === 'failed') return ['FAILED', `${failingParts(rows, true).join(', ')}${policy}`];
+  const notRun = notRunSuffix(report);
+  if (status === 'failed') {
+    return ['FAILED', `${failingParts(rows, true).join(', ')}${policy}${notRun}`];
+  }
   if (status === 'warned') {
     return [
       'PASSED WITH WARNINGS',
-      `${failingParts(rows, false, false).join(', ')}; none fails the run${policy}${infoSuffix(rows)}`,
+      `${failingParts(rows, false, false).join(', ')}; none fails the run${policy}${infoSuffix(rows)}${notRun}`,
     ];
   }
   const checked: Counts = {};
@@ -180,9 +185,11 @@ function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string
   }
   return [
     'PASSED',
-    total(checked) === 0
-      ? 'nothing was checked'
-      : `nothing too slow or failing (${countPhrase(checked)} checked)${infoSuffix(rows)}`,
+    `${
+      total(checked) === 0
+        ? 'nothing was checked'
+        : `nothing too slow or failing (${countPhrase(checked)} checked)${infoSuffix(rows)}`
+    }${notRun}`,
   ];
 }
 

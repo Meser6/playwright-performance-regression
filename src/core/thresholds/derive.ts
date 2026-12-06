@@ -190,6 +190,18 @@ function refusal(
       },
     ];
   }
+  // Fewer than 3 measured passes (D-80): the spread between passes is not known.
+  const { planned, completed, failed } = report.passes;
+  if (report.mode === 'thresholds' && completed < 3 && failed.length > 0) {
+    const not = `${failed.length === 1 ? 'pass' : 'passes'} ${listPhrase(failed.map(String), failed.length)} ${failed.length === 1 ? 'was' : 'were'} not`;
+    return [
+      {
+        code: 'THRESHOLDS_SOURCE_INCOMPLETE',
+        message: `${completed === 0 ? `No pass of ${String(planned)} was measured (see the warnings)` : `Only ${String(completed)} of ${String(planned)} passes ${completed === 1 ? 'was' : 'were'} measured (${not}: see the warnings)`}; at least 3 are needed to learn how much timings vary between passes. No thresholds file was written.`,
+        hint: 'Fix the cause given for these passes, then run the thresholds run again.',
+      },
+    ];
+  }
   if (KINDS.every((kind) => Object.keys(aggregatesOf(report, kind)).length === 0)) {
     return [
       {

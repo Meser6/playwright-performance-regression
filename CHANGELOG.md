@@ -243,6 +243,11 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
 ### Fixed
 
 - HTML report: a step key in the table "What got slower" no longer wraps after every letter.
+- A failed setup project no longer gives a green run without a measurement: when nothing was
+  measured, `TESTS_NOT_RUN` ends the run with exit code 3; when only some measured tests did not
+  run, it is a warning and the measured part is checked as usual (a confirmed slowdown gives exit
+  code 2). A pass of a thresholds run that measured nothing is reported (`RUN_PASS_NOT_MEASURED`)
+  and left out, and fewer than 3 measured passes write no thresholds file.
 
 ## [1.1.1] - 2026-11-28
 

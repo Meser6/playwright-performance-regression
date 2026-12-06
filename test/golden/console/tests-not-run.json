@@ -1,0 +1,297 @@
+{
+  "description": "A setup project failed and the measured tests did not run: TESTS_NOT_RUN error, no samples, ERROR result (09-REQ-71).",
+  "input": {
+    "ci": null,
+    "config": {
+      "advanced": {
+        "maxSamplesPerKey": 5000,
+        "seed": 1
+      },
+      "checks": {
+        "errors": {
+          "enabled": true,
+          "limit": {
+            "api": 0.05,
+            "step": 0.05
+          },
+          "margin": {
+            "add": 0.02,
+            "factor": 1.5,
+            "min": 0.05
+          },
+          "statuses": [
+            "5xx",
+            "FAILED",
+            "PENDING"
+          ]
+        },
+        "slowShare": {
+          "t": {
+            "api": {
+              "max": 2000,
+              "medianFactor": 2,
+              "min": 500
+            },
+            "step": {
+              "min": 1000,
+              "max": 10000,
+              "medianFactor": 2
+            }
+          }
+        },
+        "time": {
+          "median": {
+            "enabled": true,
+            "limit": {
+              "api": 2000,
+              "step": 10000
+            }
+          },
+          "percentile": {
+            "level": "p95"
+          }
+        },
+        "nonSuccess": {
+          "enabled": true,
+          "limit": {
+            "api": null
+          },
+          "margin": {
+            "add": 0.02,
+            "factor": 1.5,
+            "min": 0.05
+          }
+        }
+      },
+      "gate": {
+        "defaultThresholds": "block",
+        "maxFailedTestShare": 0.1,
+        "tolerance": 0
+      },
+      "keys": {
+        "dropQueryParams": [],
+        "extraIdPatterns": [],
+        "idPatterns": {
+          "email": true,
+          "hex": true,
+          "mixed": true,
+          "number": true,
+          "token": true,
+          "uuid": true
+        },
+        "keepQueryValues": [],
+        "origins": {},
+        "query": "names"
+      },
+      "measure": {
+        "exclude": [
+          "/socket.io/"
+        ],
+        "excludeKnownThirdParty": true,
+        "ignoreExtensions": [
+          ".js",
+          ".mjs",
+          ".css",
+          ".map",
+          ".html",
+          ".png",
+          ".jpg",
+          ".jpeg",
+          ".gif",
+          ".svg",
+          ".webp",
+          ".avif",
+          ".ico",
+          ".woff",
+          ".woff2",
+          ".ttf",
+          ".otf",
+          ".eot"
+        ],
+        "include": [],
+        "pendingTimeoutMs": 2000,
+        "resourceTypes": [
+          "document",
+          "xhr",
+          "fetch"
+        ],
+        "successStatuses": [
+          "2xx",
+          "3xx"
+        ],
+        "steps": {
+          "enabled": false,
+          "include": [],
+          "exclude": [],
+          "maxDepth": 3,
+          "categories": [
+            "test.step"
+          ],
+          "groupBy": "step",
+          "normalizeTitles": true,
+          "redactQuotedValues": false
+        },
+        "coldSamples": 0
+      },
+      "report": {
+        "dir": "reports/pw-perf",
+        "html": true,
+        "rawUrls": false
+      },
+      "run": {
+        "env": null,
+        "keepReporters": [],
+        "grep": null,
+        "passes": {
+          "thresholds": 10
+        }
+      },
+      "thresholds": {
+        "preset": "normal",
+        "dir": ".",
+        "filePrefix": "pw-perf-thresholds",
+        "hysteresis": {
+          "ratio": 0.01,
+          "relative": 0.1
+        },
+        "loosenWarnRelative": 0.5,
+        "update": "all",
+        "workloadShift": {
+          "factor": 2
+        }
+      }
+    },
+    "configDir": "/work/app",
+    "endpoints": {},
+    "steps": {},
+    "env": null,
+    "evaluation": {
+      "counts": {
+        "api": {
+          "blockingViolations": 0,
+          "fileEntriesNotEvaluated": 0,
+          "fromDefaults": 0,
+          "fromFile": 0,
+          "keys": 0,
+          "muted": 0,
+          "notEvaluated": 0,
+          "tooFewSamples": 0,
+          "unseenThresholdEntries": 0,
+          "violations": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0,
+          "approximate": 0
+        },
+        "step": {
+          "blockingViolations": 0,
+          "fileEntriesNotEvaluated": 0,
+          "fromDefaults": 0,
+          "fromFile": 0,
+          "keys": 0,
+          "muted": 0,
+          "notEvaluated": 0,
+          "tooFewSamples": 0,
+          "unseenThresholdEntries": 0,
+          "violations": 0,
+          "withBaseline": 0,
+          "lowSensitivity": 0,
+          "approximate": 0
+        }
+      },
+      "gateEnabled": true,
+      "status": "passed",
+      "environment": [],
+      "confirmation": {
+        "mode": "extra-passes",
+        "maxPasses": 2,
+        "passes": [],
+        "exceededInMainPass": 0,
+        "confirmed": 0,
+        "notConfirmed": 0,
+        "unresolved": 0,
+        "singlePass": 0
+      }
+    },
+    "finishedAt": "2026-11-18T10:05:00.000Z",
+    "host": {
+      "arch": "x64",
+      "ci": false,
+      "cpuCount": 4,
+      "cpuModel": "AMD EPYC 7763",
+      "nodeVersion": "v22.18.0",
+      "platform": "linux"
+    },
+    "mode": "test",
+    "normalization": "0a3f9c21d47b6e",
+    "stepNormalization": null,
+    "origins": [],
+    "playwright": {
+      "version": "1.57.0"
+    },
+    "passes": {
+      "planned": 1,
+      "completed": 1,
+      "failed": []
+    },
+    "shards": null,
+    "runConditions": {
+      "overriddenSettings": [
+        "retries"
+      ],
+      "projects": [
+        {
+          "browserName": "chromium",
+          "name": "chromium",
+          "repeatEach": 5,
+          "retries": 0,
+          "role": "measured"
+        }
+      ],
+      "workers": 1
+    },
+    "runId": "2026-11-18T10-00-00-a1b2",
+    "schemaVersion": 6,
+    "startedAt": "2026-11-18T10:00:00.000Z",
+    "tests": {
+      "expected": 9,
+      "flaky": 0,
+      "skipped": 0,
+      "status": "failed",
+      "unexpected": 1
+    },
+    "thresholdFiles": [
+      {
+        "generated": null,
+        "kind": "api",
+        "path": "pw-perf-thresholds.json",
+        "status": "missing",
+        "unseenKeys": [],
+        "legacy": null
+      }
+    ],
+    "tool": {
+      "name": "playwright-performance-regression",
+      "version": "0.1.0"
+    },
+    "toolErrors": [
+      {
+        "code": "TESTS_NOT_RUN",
+        "message": "Nothing was measured: the setup project \"setup\" failed, so the 3 tests that depend on it did not run.",
+        "hint": "Fix the failing setup test (see the Playwright output above), then run the measurement again."
+      }
+    ],
+    "warnings": [
+      {
+        "code": "TESTS_FAILED",
+        "message": "1 of 10 test executions failed; their samples are counted and the performance result still decides.",
+        "hint": "Fix the failing tests in your regular test run: a test that fails early records fewer samples."
+      }
+    ],
+    "testBreakdown": {
+      "tests": [],
+      "omitted": 0,
+      "waterfalls": []
+    }
+  },
+  "name": "tool-error"
+}
