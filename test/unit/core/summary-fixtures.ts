@@ -177,6 +177,11 @@ export const SUMMARY_CASES: Record<string, () => SummaryInput> = {
   'step-outside-requests': () =>
     summaryInput(onCi(golden('console', 'step-outside-requests.json'))),
   'environment-slow': () => summaryInput(onCi(golden('console', 'environment-slow.json'))),
+  // 19-AC-16: EVAL_CONFIRMATION_INCOMPLETE as a warning beside a confirmed regression, and as an error.
+  'confirmation-incomplete': () =>
+    summaryInput(onCi(golden('console', 'confirmation-incomplete.json'))),
+  'confirmation-incomplete-error': () =>
+    summaryInput(onCi(golden('console', 'confirmation-incomplete-error.json'))),
   'thresholds-multimodal': () =>
     thresholdsInput(
       runReport({

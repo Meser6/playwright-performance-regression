@@ -79,6 +79,9 @@ removed); `gate.tolerance` and `gate.defaultThresholds: 'warn'` soften the gate 
 | 2    | performance regression                        | GitHub: job fails. GitLab: `allow_failure: exit_codes: 2` (warning). Jenkins: build `UNSTABLE`. Azure: the bash step turns 2 into "succeeded with issues". |
 | 3    | tool or config error, or an untrustworthy run | job fails on every platform                                                                                                                                |
 
+A confirmation that could not finish gives code 3 only when nothing else fails the run; beside a
+confirmed slowdown the run ends with code 2 and a warning, so the regression is not hidden.
+
 On Azure, `continueOnError` is not used on purpose: it would also soften code 3, which means the
 measurement did not work. See [exit codes](cli.md#exit-codes) for all codes.
 

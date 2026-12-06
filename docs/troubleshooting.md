@@ -45,6 +45,11 @@ a code with a `Docs` link, that link leads straight to the section of the code u
 - A new endpoint has no entry in the thresholds file yet and was slower than the default limit.
 - The muting of an endpoint has expired, so it fails the run again.
 
+When the verdict ends with `; 1 endpoint could not be confirmed`, the slowdown above is still
+certain: another endpoint was slower in the main pass, but a confirmation pass gave no time for it.
+The warning [`EVAL_CONFIRMATION_INCOMPLETE`](#eval_confirmation_incomplete) under "Requires action"
+says why; fix that too, because a slowdown of that endpoint is not checked until then.
+
 **What to check**
 
 1. Read the `Next:` line and the table with "what changed": each row says what was usual, the limit
@@ -125,27 +130,36 @@ Playwright then exits with code 1 and writes no `reports/pw-perf/outcome.json`; 
 An endpoint was slower than usual in the main pass, so the package ran your tests again to confirm
 it. That confirmation pass gave no time for the endpoint:
 
+- A test that passed in the main pass failed in that pass, often a flaky test ("had no samples of
+  these endpoints, and 2 tests that passed in the main pass failed in it").
+- The tests did not call the endpoint in that pass, usually because the test data changed ("the
+  tests did not call them in this pass").
 - A step of your test script before Playwright failed in that pass, for example seeding test data.
   The pass then "produced no results".
-- The pass was stopped ("was interrupted"), for example by Ctrl+C or a cancelled CI job.
+- The pass was stopped ("was interrupted"), for example by Ctrl+C, a hung step or a CI job that ran
+  out of time.
 - The pass "could not be started", for example because the package manager is no longer on the path.
-- Every test that calls the endpoint failed in that pass, so there was no time to compare ("had no
-  samples of these endpoints").
+- A setup project failed in that pass ("did not run the tests that depend on the setup project").
 
 Why an error and not a green or red run: the slowdown was neither confirmed nor ruled out. A green
 run could hide a real slowdown. A red run (exit code 2) would blame the application for a broken
-test environment.
+test environment. When another endpoint is confirmed slower (or returns failing responses), the run
+is red anyway (exit code 2) and `EVAL_CONFIRMATION_INCOMPLETE` is a warning under "Requires action":
+the missing passes could only add slowdowns, so the red result is certain.
 
 **What to check**
 
 1. Find the confirmation pass in the log. It starts with a line like
    `Running confirmation 1 of 2 to rule out chance: npm run e2e`; the output of that pass is below it.
-2. Run the measurement through the npm script that prepares your test data, so every pass starts
-   from the same state
+2. The hint of `EVAL_CONFIRMATION_INCOMPLETE` depends on the cause: the table in
+   [its section](#eval_confirmation_incomplete) says what to do for each.
+3. A test that failed only in the confirmation pass: if it fails only sometimes, make it more
+   reliable or set `retries`; if it fails every time the tests run again, run the measurement
+   through the npm script that prepares your test data, so every pass starts from the same state
    ([why](performance-testing-101.md#why-every-pass-repeats-your-whole-test-script)).
-3. Look for the warnings `TESTS_FAILED_IN_CONFIRMATION` and `RUN_PASS_FAILED` in the same run: they
+4. Look for the warnings `TESTS_FAILED_IN_CONFIRMATION` and `RUN_PASS_FAILED` in the same run: they
    name the tests or the pass that failed.
-4. Run the measurement again.
+5. Run the measurement again.
 
 **Codes:** [`EVAL_CONFIRMATION_INCOMPLETE`](#eval_confirmation_incomplete),
 [`TESTS_FAILED_IN_CONFIRMATION`](#tests_failed_in_confirmation),
@@ -283,20 +297,24 @@ More: [Why does the run take so long?](faq.md#why-does-the-run-take-so-long)
 
 **Why it happens**
 
-Every pass repeats your whole test command, not single tests. A test that creates data without
-preparing it first (a user that must not exist yet, an order with a fixed number) can pass the
-first time and fail the second. Flaky tests fail in a confirmation pass too.
+Every pass repeats your whole test command, not single tests. The most common cause is a flaky
+test: it fails now and then in any pass, and a confirmation pass is just another chance to fail. A
+test that creates data without preparing it first (a user that must not exist yet, an order with a
+fixed number) can also pass the first time and fail every time after.
 
 **What to check**
 
-1. Run the measurement through the npm script that prepares the test data, so every pass starts
-   from the same state ([why](performance-testing-101.md#why-every-pass-repeats-your-whole-test-script)).
-2. Make such tests create unique data or clean up after themselves.
-3. For flaky tests, set `retries` in the Playwright config.
+1. A test that fails only sometimes: make it more reliable, or set `retries` in the Playwright
+   config.
+2. A test that fails every time the tests run again: run the measurement through the npm script that
+   prepares the test data, so every pass starts from the same state
+   ([why](performance-testing-101.md#why-every-pass-repeats-your-whole-test-script)).
+3. Make such tests create unique data or clean up after themselves.
 
 The run keeps the test results of the main pass, so this warning alone does not fail it. When an
 endpoint is left without a time to confirm, the run ends with
-[exit code 3](#confirmation-could-not-finish-exit-code-3).
+[exit code 3](#confirmation-could-not-finish-exit-code-3), or with exit code 2 when another
+endpoint is confirmed slower.
 
 **Codes:** [`TESTS_FAILED_IN_CONFIRMATION`](#tests_failed_in_confirmation)
 
@@ -858,35 +876,38 @@ Symptom: [The run ended with an error (exit code 3)](#the-run-ended-with-an-erro
 
 ### EVAL_CONFIRMATION_INCOMPLETE
 
-**Error — the result is not trustworthy (exit code 3).** An endpoint (or step) was slower than
-usual in the main pass, but a confirmation pass gave no time for it. The message says which pass
-and why, for example:
+**Error — the result is not trustworthy (exit code 3) when nothing else fails the run. Warning —
+requires action, when the run already fails because of a confirmed slowdown or failing responses
+(exit code 2).** An endpoint (or step) was slower than usual in the main pass, but a confirmation
+pass gave no time for it. The message says which pass and why, for example:
 
 ```text
 2 endpoints slower than usual in the main pass could not be confirmed: confirmation pass 1 of 2 produced no results (exit code 1): GET /api/orders/:id and GET /api/search?q.
 ```
 
-The end of the message names the cause:
+The exit code depends on the rest of the run. When another endpoint is confirmed slower in all 3
+passes, or returns failing responses, the run is red (exit code 2) and this entry is a warning that
+ends with "The run fails anyway; they may be slower too.": the missing passes could only add
+slowdowns, so the red result is certain. Otherwise the slowdown was neither confirmed nor ruled out
+and the result is not trustworthy (exit code 3): a green run would let a real slowdown pass
+unnoticed, and exit code 2 would report a broken test environment as a slowdown of the application.
+A pass that was interrupted or could not be started follows the same rule, also in a sharded run
+where another shard confirmed a slowdown.
 
-- `produced no results (exit code N)`: the pass ended without results. Usually a step of the test
-  script before Playwright failed in that pass, for example seeding test data. Read the output of
-  that pass in the log; `RUN_PASS_FAILED` may name it too.
-- `was interrupted`: the pass was stopped by a signal, for example Ctrl+C or a cancelled CI job.
-  Run the measurement again.
-- `could not be started`: the command of the pass did not start, for example because the package
-  manager is no longer on the path. Check that the test command runs on its own.
-- `had no samples of these endpoints`: the pass ran, but every test that calls these endpoints
-  failed in it. `TESTS_FAILED_IN_CONFIRMATION` names the tests.
-- `did not run the tests that depend on the setup project "E2E-Setup", which failed`: a setup
-  project failed in that pass, so the pass was not measured (`RUN_PASS_NOT_MEASURED`). Without a
-  known cause: `did not run 12 of 60 measured tests`, or `had no samples` when the pass recorded
-  nothing.
+The end of the message names the cause; each cause has its own hint:
 
-Why an error, and not a green run or exit code 2: the slowdown was neither confirmed nor ruled out.
-A green run would let a real slowdown pass unnoticed; exit code 2 would report a broken test
-environment as a slowdown of the application. Fix the cause, then run the measurement again. Tests
-that fail only when the test command runs again usually need their data prepared again: run the
-measurement through the npm script that prepares the test data.
+| End of the message                                                                         | What to check and do                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `had no samples of these endpoints, and 2 tests that passed in the main pass failed in it` | A test failed only in this pass (`TESTS_FAILED_IN_CONFIRMATION` names it). If it fails only sometimes, make it more reliable or set `retries` in the Playwright config; if it fails every time the tests run again, run the measurement through the npm script that prepares the test data. |
+| `had no samples of these endpoints (the tests did not call them in this pass)`             | The tests called the endpoints in the main pass but not in this pass, usually because the path depends on the test data. Run the measurement through the npm script that prepares the test data.                                                                                            |
+| `produced no results (exit code 1)`                                                        | The test command ended before the tests produced results, usually because a step before them failed (for example seeding test data). Read the output of that pass in the log; `RUN_PASS_FAILED` names it too.                                                                               |
+| `was interrupted`                                                                          | The pass was stopped by a signal. If nobody stopped it, a step probably hung or the CI job ran out of time. Run the measurement again.                                                                                                                                                      |
+| `could not be started`                                                                     | The command of the pass did not start, for example because the package manager is no longer on the path. Check that the test command runs on its own.                                                                                                                                       |
+| `did not run the tests that depend on the setup project "E2E-Setup", which failed`         | A setup project failed in that pass, so the pass was not measured (`RUN_PASS_NOT_MEASURED`). Fix the setup test; give it `retries` if it fails only sometimes.                                                                                                                              |
+| `did not run 12 of 60 measured tests`                                                      | Tests did not run in that pass without a failed setup project: look for a crashed worker or a failing global setup in the output of that pass.                                                                                                                                              |
+| `had no samples`                                                                           | The pass recorded nothing: look for failed tests or an error before the tests in the output of that pass.                                                                                                                                                                                   |
+
+Fix the cause, then run the measurement again.
 
 Symptom: [Confirmation could not finish (exit code 3)](#confirmation-could-not-finish-exit-code-3), [The run ended with an error (exit code 3)](#the-run-ended-with-an-error-exit-code-3).
 
@@ -1263,9 +1284,15 @@ Symptom: [Confirmation could not finish (exit code 3)](#confirmation-could-not-f
 
 ### RUN_PASS_INTERRUPTED
 
-**Error — the result is not trustworthy (exit code 3).** The process of a pass ended by a signal (or with exit code 130 or
+**Error — the result is not trustworthy (exit code 3) when nothing else fails the run. Warning —
+requires action, when a confirmation pass stopped and the run already fails because of a confirmed
+slowdown (exit code 2).** The process of a pass ended by a signal (or with exit code 130 or
 143), so the following passes did not start. The evaluation of the completed passes is in the
-report, but the result is incomplete. Run the measurement again.
+report, but the result is incomplete. Run the measurement again. In a measurement run every pass
+after the main one is a confirmation pass: when the run fails anyway (a slowdown confirmed, for
+example in another shard, or failing responses), the entry is a warning that ends with "The run
+fails anyway." and the run ends with exit code 2. An interrupted pass of a thresholds run is always
+an error.
 
 Symptom: [Confirmation could not finish (exit code 3)](#confirmation-could-not-finish-exit-code-3).
 
@@ -1292,9 +1319,13 @@ Symptom: [Nothing was measured because a setup test failed (exit code 3)](#nothi
 
 ### RUN_PASS_SPAWN_FAILED
 
-**Error — the result is not trustworthy (exit code 3).** The next pass could not be started, for example because the package
+**Error — the result is not trustworthy (exit code 3) when nothing else fails the run. Warning —
+requires action, when a confirmation pass stopped and the run already fails because of a confirmed
+slowdown (exit code 2).** The next pass could not be started, for example because the package
 manager of the script is no longer on the path. The message shows the command. Check that the test
-command runs on its own, or turn the confirmation passes off (`PW_PERF_CONFIRM=0`).
+command runs on its own, or turn the confirmation passes off (`PW_PERF_CONFIRM=0`). As with
+[`RUN_PASS_INTERRUPTED`](#run_pass_interrupted), a confirmation pass that could not be started is a
+warning with exit code 2 when the run fails anyway.
 
 Symptom: [Confirmation could not finish (exit code 3)](#confirmation-could-not-finish-exit-code-3).
 
@@ -1506,10 +1537,11 @@ Symptom: [Nothing was measured because a setup test failed (exit code 3)](#nothi
 
 **Warning — requires action.** Tests passed in the main pass but failed when the test command ran again for a
 confirmation pass. Their samples from that pass are left out of the confirmation, and the run
-keeps the test results of the main pass, so these failures alone do not fail the run. The usual
-cause is test data that the tests change and nothing prepares again: run the measurement through
-the npm script that prepares the data, so every pass starts from the same state. For flaky tests,
-set `retries` in the Playwright config. See [cli.md](cli.md#passes).
+keeps the test results of the main pass, so these failures alone do not fail the run. The most
+common cause is a flaky test: if it fails only sometimes, make it more reliable or set `retries` in
+the Playwright config. A test that fails every time the tests run again usually changes test data
+that nothing prepares again: run the measurement through the npm script that prepares the data, so
+every pass starts from the same state. See [cli.md](cli.md#passes).
 
 Symptom: [Confirmation could not finish (exit code 3)](#confirmation-could-not-finish-exit-code-3), [Tests fail only in a confirmation pass](#tests-fail-only-in-a-confirmation-pass).
 

@@ -38,6 +38,9 @@ const CASES: Record<string, () => RunReport> = {
   'environment-slow': () => inputOf('console', 'environment-slow.json'),
   warned: warnedReport,
   'tool-error': () => inputOf('console', 'tool-error.json'),
+  // 16-AC-15: EVAL_CONFIRMATION_INCOMPLETE as a warning beside a confirmed regression, and as an error.
+  'confirmation-incomplete': () => inputOf('console', 'confirmation-incomplete.json'),
+  'confirmation-incomplete-error': () => inputOf('console', 'confirmation-incomplete-error.json'),
   empty: () => inputOf('run-report', 'valid', 'empty-run.json'),
   steps: stepsRun,
   // A merge of two shards (17-REQ-17, 16-REQ-13: pw-perf.shards).
@@ -631,5 +634,26 @@ describe('1.1.0 in junit.xml (16-REQ-21)', () => {
     expect(unescape(status?.body ?? '')).toContain(
       'Usual: usually ≈500 ms (approximate, from the 1.x median limit 700 ms); detects a slowdown of ×',
     );
+  });
+});
+
+describe('a confirmed regression beside an unresolved confirmation (16-REQ-25, D-81)', () => {
+  test('16-AC-15 G19: one failure, measurement run without error, the entry under Requires action', () => {
+    const xml = buildJunitXml(CASES['confirmation-incomplete']?.() as RunReport);
+    const failures = [...xml.matchAll(/<testcase [^>]*name="([^"]+)"[^>]*>\s*<failure /gu)].map(
+      (m) => m[1],
+    );
+    expect(failures).toEqual(['GET /api/orders/:id']);
+    const run = /<testcase classname="pw-perf.run" name="measurement run"[^]*?<\/testcase>/u.exec(
+      xml,
+    )?.[0];
+    expect(run).toBeDefined();
+    expect(run).not.toContain('<error');
+    expect(run).toContain('FAILED 1 endpoint too slow; 1 endpoint could not be confirmed');
+    const action = run?.slice(run.indexOf('Requires action:')) ?? '';
+    expect(action).toContain('EVAL_CONFIRMATION_INCOMPLETE: 1 endpoint slower than usual');
+    expect(action).toContain('hint: If this test fails only sometimes');
+    const error = buildJunitXml(CASES['confirmation-incomplete-error']?.() as RunReport);
+    expect(error).toContain('<error type="EVAL_CONFIRMATION_INCOMPLETE"');
   });
 });

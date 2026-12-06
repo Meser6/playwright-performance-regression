@@ -4,6 +4,7 @@ import {
   groupedWarnings,
   notMeasuredReason,
   passCounts,
+  shortPassCause,
 } from '../core/describe/index.ts';
 import type { IssueEntry, IssueGroup } from '../core/describe/index.ts';
 import type { Kind, RunReport, ThresholdFileInfo } from '../core/types/index.ts';
@@ -312,6 +313,7 @@ function confirmationSection(report: RunReport): SafeHtml {
             'Pass',
             ...(report.shards === null ? [] : ['#Shard']),
             'Status',
+            'Why',
             '#Keys checked again',
             '#Still over the limit',
             '#Tests failed only here',
@@ -320,7 +322,7 @@ function confirmationSection(report: RunReport): SafeHtml {
           c.passes.map((p) =>
             join(
               html`<tr><td>${p.pass}</td>${report.shards === null ? null : html`<td class="num">${p.shard ?? DASH}</td>`}`,
-              html`<td>${PASS_STATUS[p.status]}</td><td class="num">${p.keys}</td><td class="num">${p.exceeded}</td><td class="num">${p.failedOnlyHere}</td>`,
+              html`<td>${PASS_STATUS[p.status]}</td><td>${shortPassCause(p.cause)}</td><td class="num">${p.keys}</td><td class="num">${p.exceeded}</td><td class="num">${p.failedOnlyHere}</td>`,
               html`<td class="num">${p.startedAt === null || p.finishedAt === null ? DASH : formatRunDuration(p.startedAt, p.finishedAt)}</td></tr>`,
             ),
           ),

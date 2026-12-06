@@ -2,13 +2,17 @@
 // failed check, the effect on the run, the usual time and why a key was not checked. One source
 // for the console, the HTML report, junit.xml and summary.md (09-REQ-56).
 import { DEFAULT_CONFIG } from '../config/index.ts';
-import { isInformational } from '../evaluate/confirmation.ts';
-
-export { isInformational };
+import { confirmationLabel, isInformational } from '../evaluate/confirmation.ts';
+import { shortPassCause, unresolvedEnding, unresolvedKind } from '../evaluate/unresolved.ts';
+import type { UnresolvedKind } from '../evaluate/unresolved.ts';
 import { compileStatusMatcher } from '../stats/classification.ts';
 import { REQUEST_KEY_PREFIX } from '../types/index.ts';
-import type { Aggregate, Check, Hint, Kind, RunReport } from '../types/index.ts';
+import type { Aggregate, Check, ConfirmationPass, Hint, Kind, RunReport } from '../types/index.ts';
 import { envTimes, ms, noun, pct, plural, times } from './text.ts';
+
+export { isInformational };
+/** The column "Why" of the confirmation passes in the HTML report (11-REQ-74). */
+export { shortPassCause };
 
 /** The fields of a key aggregate the description reads (endpoints and steps). */
 export type KeyData = Pick<Aggregate, 'count' | 'successCount' | 'errorCount' | 'statuses'> & {
@@ -321,21 +325,55 @@ function notEvaluatedText(kind: Kind, key: KeyData, ctx: DescribeContext): strin
   return `not checked: only ${plural(n, unit)}, ${String(min)} needed`;
 }
 
-/** Why checks could not be confirmed (09-REQ-51), from the confirmation passes. */
-export function unresolvedCause(ctx: Pick<DescribeContext, 'evaluation'>): string {
-  const { maxPasses, passes } = ctx.evaluation.confirmation;
-  const pass = passes.find((p) => p.status !== 'completed');
-  if (pass === undefined) return 'no responses in a confirmation pass';
-  const label = `confirmation ${String(pass.pass - 1)} of ${String(maxPasses)}`;
-  const what: Record<string, string> = {
-    'no-data': 'produced no results',
-    interrupted: 'was interrupted',
-    'spawn-failed': 'could not be started',
-  };
-  return `${label} ${what[pass.status] ?? 'gave no data'}`;
+/** The confirmation pass that left a time check unresolved (09-REQ-51, 09-REQ-72 point 4). */
+function unresolvedPass(
+  check: TimeCheck,
+  ctx: Pick<DescribeContext, 'evaluation'>,
+): ConfirmationPass | undefined {
+  const c = check.confirmation;
+  const empty = c.passes.find((o) => o.pass > 1 && o.actual === null);
+  const pass = empty?.pass ?? Math.max(...c.passes.map((o) => o.pass)) + 1;
+  return ctx.evaluation.confirmation.passes.find((p) => p.pass === pass && p.shard === c.shard);
 }
 
-function trailResult(check: TimeCheck, key: KeyData, ctx: DescribeContext): string {
+/**
+ * Why checks could not be confirmed (09-REQ-58, 09-REQ-72 point 4): `confirmation pass 2 of 2 had
+ * no samples of this endpoint, …`, one part per pass and cause of the keys, joined by `; `.
+ * `keys` are the unresolved time checks of the keys (one per key).
+ */
+export function unresolvedCause(
+  ctx: Pick<DescribeContext, 'evaluation'>,
+  keys: readonly { kind: Kind; check: TimeCheck }[],
+): string {
+  const { maxPasses } = ctx.evaluation.confirmation;
+  const groups = new Map<
+    string,
+    { pass: ConfirmationPass; kind: UnresolvedKind; keys: { kind: Kind }[] }
+  >();
+  for (const { kind: keyKind, check } of keys) {
+    const pass = unresolvedPass(check, ctx);
+    if (pass === undefined) continue;
+    const kind = unresolvedKind(pass);
+    const id = `${String(pass.shard)}\u0000${String(pass.pass)}\u0000${kind}`;
+    const group = groups.get(id) ?? { pass, kind, keys: [] };
+    group.keys.push({ kind: keyKind });
+    groups.set(id, group);
+  }
+  if (groups.size === 0) return 'no responses in a confirmation pass';
+  return [...groups.values()]
+    .sort((a, b) => (a.pass.shard ?? 0) - (b.pass.shard ?? 0) || a.pass.pass - b.pass.pass)
+    .map(({ pass, kind, keys: list }) => {
+      const label = confirmationLabel(pass.pass, maxPasses).replace(
+        'confirmation',
+        'confirmation pass',
+      );
+      const where = pass.shard === null ? label : `${label} of shard ${String(pass.shard)}`;
+      return `${where} ${unresolvedEnding(kind, pass, list)}`;
+    })
+    .join('; ');
+}
+
+function trailResult(kind: Kind, check: TimeCheck, key: KeyData, ctx: DescribeContext): string {
   const c = check.confirmation;
   switch (c.status) {
     case 'confirmed':
@@ -343,7 +381,7 @@ function trailResult(check: TimeCheck, key: KeyData, ctx: DescribeContext): stri
     case 'not-confirmed':
       return 'not confirmed (probably chance)';
     case 'unresolved':
-      return `could not be confirmed (${unresolvedCause(ctx)})`;
+      return `could not be confirmed (${unresolvedCause(ctx, [{ kind, check }])})`;
     case 'single-pass':
       if (ctx.evaluation.confirmation.mode === 'off') {
         return 'checked in one pass only (confirmation off)';
@@ -391,7 +429,7 @@ function trailOf(kind: Kind, check: TimeCheck, key: KeyData, ctx: DescribeContex
     caption: check.rule === 'median' ? 'compared with the usual time' : 'limit only',
     shard: c.shard,
     passes,
-    result: `Result: ${trailResult(check, key, ctx)}`,
+    result: `Result: ${trailResult(kind, check, key, ctx)}`,
   };
 }
 

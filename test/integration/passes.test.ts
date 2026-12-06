@@ -274,4 +274,33 @@ describe('confirmation passes through the test script (04-REQ-76)', () => {
     },
     RUN_TIMEOUT,
   );
+
+  test(
+    '09-AC-81 (d) the same with an endpoint that returns 500: the run fails anyway, exit code 2',
+    async () => {
+      const result = await withLimit(() =>
+        run(npm, ['run', 'e2e', '--', '--grep', 'slow', '--repeat-each', '6'], {
+          PW_PERF_MODE: 'test',
+          SLOW_PAGE: '1',
+          FAILING_STATUS: '1',
+          PREP_FAIL_AT: '2',
+        }),
+      );
+      expect(prepRuns(), result.output).toBe(2);
+      expect(result.report?.toolErrors, result.output).toEqual([]);
+      const entry = result.report?.warnings.find((w) => w.code === 'EVAL_CONFIRMATION_INCOMPLETE');
+      expect(entry?.message).toContain(
+        'confirmation pass 1 of 2 produced no results (exit code 1)',
+      );
+      expect(entry?.message).toContain('The run fails anyway; it may be slower too.');
+      expect(entry?.hint).toMatch(/^The test command ended with exit code 1/u);
+      expect(result.report?.evaluation.confirmation.passes[0]?.cause).toMatchObject({
+        kind: 'no-results',
+        exitCode: 1,
+      });
+      expect(result.output).toContain('1 endpoint could not be confirmed');
+      expect(exitCode()).toBe(2);
+    },
+    RUN_TIMEOUT,
+  );
 });

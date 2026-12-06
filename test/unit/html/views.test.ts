@@ -1017,3 +1017,70 @@ describe('steps with several time modes in the HTML report (D-76)', () => {
     expect(shown).not.toContain('between passes); detects a slowdown of ×2.5');
   });
 });
+
+describe('a confirmed regression beside an unresolved confirmation (11-REQ-74, D-81)', () => {
+  /** Cells of the rows of a table in a section: status, key and the other cells as text. */
+  function rows(html: string, id: string): string[][] {
+    const body = /<tbody.*?<\/tbody>/su.exec(section(html, id))?.[0] ?? '';
+    return [...body.matchAll(/<tr.*?<\/tr>/gsu)].map((tr) =>
+      [...tr[0].matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/gsu)].map((m) => text(m[1] ?? '')),
+    );
+  }
+
+  test('11-AC-57 G19: FAILED card, the entry under Requires action, the order of What got slower and the Why column', () => {
+    const report = consoleCase('confirmation-incomplete');
+    const html = page(report);
+    expect(html).toBe(readFileSync(join(HTML_PAGE, 'confirmation-incomplete.html'), 'utf8'));
+    const card = hero(html);
+    expect(card).toContain(
+      '<p class="reason">1 endpoint too slow; 1 endpoint could not be confirmed</p>',
+    );
+    expect(card).toContain('Tool errors: none');
+    expect(card).not.toContain('class="verr"');
+    const panel = html.slice(html.indexOf('id="tab-warnings"'));
+    const tab = panel.slice(0, panel.indexOf('<section class="panel"'));
+    expect(tab).not.toContain('>Errors (');
+    expect(tab).toContain('Requires action (2)');
+    const entry = tab.slice(tab.indexOf('<code>EVAL_CONFIRMATION_INCOMPLETE</code>'));
+    expect(text(entry)).toContain('The run fails anyway; it may be slower too.');
+    expect(entry).toContain('docs/troubleshooting.md#eval_confirmation_incomplete"');
+    // Overview: the entry under Requires action, not in a block of tool errors.
+    expect(text(visible(html))).toContain(
+      'Requires action: EVAL_CONFIRMATION_INCOMPLETE1 endpoint slower than usual in the main pass could not be confirmed',
+    );
+    expect(rows(html, 'slow-h').map((r) => [r[1], r[3]])).toEqual([
+      ['GET /api/orders/:id', 'fails the run'],
+      ['GET /api/equipment/:id', 'could not be confirmed'],
+    ]);
+    const passes = rows(html, 'confirmation-h');
+    expect(section(html, 'confirmation-h')).toContain('<th scope="col">Why</th>');
+    expect(passes.map((r) => r[2])).toEqual(['', '']);
+
+    const error = page(consoleCase('confirmation-incomplete-error'));
+    expect(hero(error)).toContain('<p class="verr"><code>EVAL_CONFIRMATION_INCOMPLETE</code> ');
+    const errors = error.slice(error.indexOf('id="tab-warnings"'));
+    expect(errors.slice(0, errors.indexOf('<section class="panel"'))).toContain('Errors (1)');
+  });
+
+  test('11-REQ-74 the Why column names the cause of a pass without values', () => {
+    const report = consoleCase('confirmation-incomplete');
+    const [, third] = report.evaluation.confirmation.passes;
+    if (third === undefined) throw new Error('no pass 3');
+    Object.assign(third, {
+      status: 'no-data',
+      tests: null,
+      cause: {
+        kind: 'no-results',
+        exitCode: 1,
+        failedDependencies: [],
+        notRun: null,
+        measured: null,
+      },
+    });
+    const passes = rows(page(report), 'confirmation-h');
+    expect(passes.map((r) => [r[1], r[2]])).toEqual([
+      ['completed', ''],
+      ['no results', 'no results (exit code 1)'],
+    ]);
+  });
+});

@@ -421,6 +421,7 @@
               "skipped": 0
             },
             "failedOnlyHere": 0,
+            "cause": null,
             "startedAt": "2026-11-26T10:01:01.000Z",
             "finishedAt": "2026-11-26T10:01:31.000Z"
           }

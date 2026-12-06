@@ -4,7 +4,8 @@
 import type { PerfConfigInput } from '../../../src/core/config/index.ts';
 import { resolveConfig } from '../../../src/core/config/index.ts';
 import { evaluate } from '../../../src/core/evaluate/index.ts';
-import type { EvaluateOptions } from '../../../src/core/evaluate/index.ts';
+import { failedInConfirmationWarning } from '../../../src/core/evaluate/index.ts';
+import type { ConfirmationPassInput, EvaluateOptions } from '../../../src/core/evaluate/index.ts';
 import { buildRunReport } from '../../../src/core/report/index.ts';
 import type { TestCostStats } from '../../../src/core/stats/index.ts';
 import type {
@@ -54,6 +55,8 @@ export interface ReportSpec {
   env?: string | null;
   /** Number of confirmation passes that ran. */
   confirmations?: number;
+  /** Fields of confirmation pass k (2, 3) that differ from a completed pass, e.g. failedOnlyHere. */
+  passes?: Record<number, Partial<ConfirmationPassInput>>;
   /** A thresholds run of 5 passes; `later` holds the medians of passes 2 and 3. */
   thresholdsRun?: boolean;
   /** Warnings of the run before those of the evaluation. */
@@ -197,7 +200,9 @@ export function buildReport(spec: ReportSpec): RunReport {
       : { source: { ...SOURCE, stepNormalization: SOURCE.normalization } }),
     confirmation: {
       enabled: cfg.run.confirm,
-      passes: cfg.run.confirm ? numbers.map((pass) => confirmationPass(pass, { extra })) : [],
+      passes: cfg.run.confirm
+        ? numbers.map((pass) => confirmationPass(pass, { extra, ...spec.passes?.[pass] }))
+        : [],
     },
   } as EvaluateOptions);
   return buildRunReport({
@@ -408,7 +413,49 @@ export function environmentSlowSpec(config: PerfConfigInput = {}): ReportSpec {
   return { config, keys, typicalSpread: GOLDEN_SET.typicalSpread, confirmations: 0 };
 }
 
+const EQUIPMENT_TEST: TestRef = {
+  title: 'equipment › check equipment',
+  file: 'tests/equipment.spec.ts',
+  line: 31,
+};
+
+/**
+ * G19 (09-AC-81): orders slower in all 3 passes; GET /api/equipment/:id slower in passes 1 and 2
+ * and without a sample in pass 3, where its only test passed in the main pass but failed.
+ * `confirmed: false`: orders back to usual in pass 2 (09-AC-81 (b)).
+ */
+export function confirmationIncompleteSpec(confirmed = true): ReportSpec {
+  const run = smallRun({ durations: [[8, 900]], later: confirmed ? [880, 910] : [205] });
+  return {
+    ...run,
+    confirmations: 2,
+    keys: {
+      ...run.keys,
+      'GET /api/equipment/:id': {
+        durations: [[6, 700]],
+        later: [690],
+        entry: usual(200, 0.05),
+        tests: [EQUIPMENT_TEST],
+      },
+    },
+    passes: {
+      3: { failedOnlyHere: 1, tests: { expected: 47, unexpected: 1, flaky: 0, skipped: 0 } },
+    },
+    warnings: [failedInConfirmationWarning(3, 2, [EQUIPMENT_TEST]) as Issue],
+  };
+}
+
 export const CONSOLE_REPORTS: Record<string, { description: string; spec: ReportSpec }> = {
+  'confirmation-incomplete': {
+    description:
+      'G19, 09-AC-81 (a), 11-AC-57, 16-AC-15, 19-AC-16: orders confirmed in 3 of 3 passes, equipment without a sample in pass 3 (its test failed only there); the run fails with a warning.',
+    spec: confirmationIncompleteSpec(),
+  },
+  'confirmation-incomplete-error': {
+    description:
+      '09-AC-81 (b): as G19 with orders back to usual in pass 2; equipment could not be confirmed, a tool error.',
+    spec: confirmationIncompleteSpec(false),
+  },
   'environment-slow': {
     description:
       '09-AC-78, 11-AC-55, 16-AC-13, 19-AC-14: every endpoint ×1.40 slower (run 4 of 08-AC-30), nothing over its limit; the environment banner under PASSED.',

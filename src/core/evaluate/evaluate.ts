@@ -58,6 +58,7 @@ import { environmentSlowWarning, lowSensitivityWarning } from './tolerance.ts';
 import { workersDifferWarning } from './workers.ts';
 import { stepOutsideRequestsWarning, stepsOutsideRequests } from './steps-outside.ts';
 import type { BaselineEvaluation, KindTimeEvaluation, TimeCheck } from './tolerance.ts';
+import { failsAnyway } from './unresolved.ts';
 import { sourceForKind } from './types.ts';
 import type { EvaluateOptions, Evaluation, EvaluationStatus, LoadedThresholds } from './types.ts';
 import { entryNotTimedWarning, keyWorkload, workloadShiftWarning } from './workload.ts';
@@ -453,6 +454,8 @@ export function evaluate(
   const activeKinds = KINDS.filter((kind) =>
     kind === 'step' ? cfg.measure.steps.enabled : cfg.measure.api,
   );
+  const statusNow = (): EvaluationStatus =>
+    evaluationStatus(perKey, thresholds, opts.fatalToolError, activeKinds, opts.mode === 'test');
   for (const kind of activeKinds) {
     const file = thresholds[kind];
     if (file.kind !== kind) {
@@ -642,7 +645,12 @@ export function evaluate(
     });
     const passOf = (cause: UnresolvedCause): ConfirmationPassInput | undefined =>
       inputPasses.find((p) => p.pass === cause.pass && p.shard === cause.shard);
-    toolErrors.push(...confirmationIncompleteErrors(unresolved, maxPasses, passOf));
+    // A confirmed regression wins over an unresolved confirmation (09-REQ-72, D-81): the status
+    // is counted without this entry (unresolved checks are not in V), so the rule is not circular.
+    const warn = failsAnyway({ status: statusNow(), gateEnabled: true });
+    (warn ? warnings : toolErrors).push(
+      ...confirmationIncompleteErrors(unresolved, maxPasses, passOf, warn),
+    );
   }
 
   if (KINDS.every((kind) => Object.keys(byKind[kind]).length === 0)) {
@@ -670,13 +678,7 @@ export function evaluate(
   warnings.push(...mutingWarnings(mutedKeys, runDay));
 
   return {
-    status: evaluationStatus(
-      perKey,
-      thresholds,
-      opts.fatalToolError,
-      activeKinds,
-      opts.mode === 'test',
-    ),
+    status: statusNow(),
     gateEnabled: opts.mode === 'test',
     counts,
     environment,

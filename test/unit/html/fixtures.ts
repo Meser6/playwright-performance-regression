@@ -29,6 +29,9 @@ export function runReportNames(): string[] {
 
 /** Golden reports of the console that also have a golden page (11, chapter 15). */
 const CONSOLE_PAGES = [
+  // 11-AC-57: a confirmed regression beside an unresolved confirmation, and the tool error.
+  'confirmation-incomplete',
+  'confirmation-incomplete-error',
   'environment-slow',
   'failed-run',
   'legacy-1x',

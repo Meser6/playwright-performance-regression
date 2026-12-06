@@ -11,6 +11,8 @@ import {
   dueChecks,
   evaluate,
   failedInConfirmationWarning,
+  notMeasuredPassCause,
+  placeConfirmationStops,
 } from '../core/evaluate/index.ts';
 import {
   confirmationNoDataText,
@@ -18,7 +20,6 @@ import {
   confirmationStartText,
   countPhrase,
   notMeasuredCause,
-  notMeasuredConfirmationCause,
   passNotMeasuredWarning,
   testsNotRunIssue,
 } from '../core/describe/index.ts';
@@ -1492,11 +1493,7 @@ export class RunSession {
       const samples = measuredSamples(ran.file.entries, this.measured);
       if (!isMeasured(ran.file.notRun, samples, this.mainNotRun)) {
         const n = ran.file.notRun ?? null;
-        Object.assign(record, {
-          status: 'no-data',
-          tests: null,
-          notMeasured: notMeasuredConfirmationCause(n),
-        });
+        Object.assign(record, { status: 'no-data', tests: null, cause: notMeasuredPassCause(n) });
         this.failedPasses.push(index);
         this.warnings.push(...ran.file.warnings);
         this.toolErrors.push(...ran.file.toolErrors);
@@ -1707,6 +1704,13 @@ export class RunSession {
       ),
     );
     toolErrors.push(...evaluation.toolErrors);
+    // A confirmation pass that stopped does not hide a confirmed regression (09-REQ-72 point 2,
+    // D-82): its RUN_PASS_INTERRUPTED / RUN_PASS_SPAWN_FAILED are warnings when the run fails anyway.
+    if (this.mode === 'test') {
+      const placed = placeConfirmationStops(toolErrors, evaluation);
+      toolErrors.splice(0, toolErrors.length, ...placed.toolErrors);
+      warnings.push(...placed.warnings);
+    }
     const build = (): RunReport =>
       buildRunReport(
         this.reportInput(result.status, finishedAt, aggregates, evaluation, warnings, toolErrors),

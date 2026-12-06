@@ -205,8 +205,9 @@ describe('13-AC-22 symptoms before the codes', () => {
         expect(symptom, `${code} → ${anchor}`).toContain(`(#${anchor})`);
       }
     }
+    // Two kinds from D-81 (13-REQ-43): an error, or a warning when the run fails anyway.
     expect(codes.get('eval_confirmation_incomplete')).toMatch(
-      /^\*\*Error — the result is not trustworthy \(exit code 3\)\.\*\*/u,
+      /^\*\*Error — the result is not trustworthy \(exit code 3\) when nothing else fails the run\. Warning —/u,
     );
     expect(codes.get('report_summary_write_failed')).toMatch(
       /^\*\*Warning — requires action\.\*\*/u,

@@ -17,9 +17,21 @@ export {
   confirmationMode,
   failedInConfirmationWarning,
   isInformational,
-  RETRY_HINT,
   worseConfirmation,
 } from './confirmation.ts';
+export {
+  CONFIRMATION_STOP_CODES,
+  failedOnlyHereHint,
+  failsAnyway,
+  notMeasuredPassCause,
+  passCause,
+  placeConfirmationStops,
+  shortPassCause,
+  unresolvedEnding,
+  unresolvedHint,
+  unresolvedKind,
+} from './unresolved.ts';
+export type { UnresolvedKind } from './unresolved.ts';
 export type {
   ConfirmationOptions,
   ConfirmationPassInput,

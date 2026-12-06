@@ -1319,8 +1319,32 @@ export interface ConfirmationPass {
    * Tests passed in the main pass and failed in this pass (09-REQ-51).
    */
   failedOnlyHere: number;
+  /**
+   * Why the pass gave no values (09-REQ-72 point 4, D-81); null for a completed pass.
+   */
+  cause: ConfirmationPassCause | null;
   startedAt: string | null;
   finishedAt: string | null;
+}
+export interface ConfirmationPassCause {
+  kind:
+    'no-results' | 'interrupted' | 'spawn-failed' | 'setup-failed' | 'tests-not-run' | 'no-samples';
+  /**
+   * no-results: exit code of the pass process; otherwise null.
+   */
+  exitCode: number | null;
+  /**
+   * setup-failed: failed setup projects (09-REQ-71); otherwise empty.
+   */
+  failedDependencies: string[];
+  /**
+   * setup-failed, tests-not-run: measured tests that did not run; otherwise null.
+   */
+  notRun: number | null;
+  /**
+   * setup-failed, tests-not-run: measured tests of the pass; otherwise null.
+   */
+  measured: number | null;
 }
 export interface ThresholdFileInfo {
   /**

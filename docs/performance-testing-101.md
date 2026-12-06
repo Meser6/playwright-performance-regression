@@ -76,7 +76,12 @@ than usual in all 3 passes: "confirmed in this run (3 of 3 passes)". In the same
 an alarm in 2–9 % of runs without any change, against 32–75 % with version 1.x.
 
 When nothing is slower than usual in the main pass, there are no confirmation passes and the run
-takes as long as your normal test command. See also
+takes as long as your normal test command.
+
+Sometimes a confirmation pass gives no time for an endpoint, for example because a flaky test failed
+in it. That endpoint "could not be confirmed". When another endpoint is confirmed slower in all 3
+passes, the run still fails: the endpoint that could not be confirmed does not stop the red result,
+and a warning says why it was left open. See also
 [The run takes 3 passes](troubleshooting.md#the-run-takes-3-passes).
 
 ## Why a run can pass with a suspicious endpoint
@@ -364,7 +369,8 @@ See [Why a run can pass with a suspicious endpoint](#why-a-run-can-pass-with-a-s
 
 A confirmation pass did not finish, so the package cannot say whether the slowdown repeats. The run
 ends with the error [`EVAL_CONFIRMATION_INCOMPLETE`](troubleshooting.md#eval_confirmation_incomplete)
-(exit code 3).
+(exit code 3), or, when another endpoint is confirmed slower, fails with exit code 2 and this as a
+warning.
 
 ### Decision trail
 

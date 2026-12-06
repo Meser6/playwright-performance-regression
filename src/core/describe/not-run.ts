@@ -80,19 +80,6 @@ export function notMeasuredCause(n: NotRun | null): string {
 }
 
 /**
- * The cause in EVAL_CONFIRMATION_INCOMPLETE of a confirmation pass that was not measured
- * (09-REQ-71): `did not run the tests that depend on the setup project "A", which failed`.
- */
-export function notMeasuredConfirmationCause(n: NotRun | null): string {
-  if (n === null || n.notRun === 0) return 'had no samples';
-  if (n.failedDependencies.length === 0) {
-    return `did not run ${String(n.notRun)} of ${String(n.measured)} measured tests`;
-  }
-  const names = n.failedDependencies.map((p) => `"${p}"`);
-  return `did not run the tests that depend on the setup ${names.length === 1 ? 'project' : 'projects'} ${listPhrase(names, names.length)}, which failed`;
-}
-
-/**
  * RUN_PASS_NOT_MEASURED (04-REQ-81 point 3). `label` is `Pass 1 of 8` or `Confirmation pass 1 of 2`,
  * `samples` whether the pass has samples of measured projects, `end` the closing sentence.
  */

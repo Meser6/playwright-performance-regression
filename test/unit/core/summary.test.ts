@@ -496,3 +496,26 @@ describe('steps with several time modes in summary.md (D-76)', () => {
     expect(section).toContain(`[Docs](${DOCS}2.0.0/docs/troubleshooting.md#thresholds_multimodal)`);
   });
 });
+
+describe('a confirmed regression beside an unresolved confirmation in summary.md (19-REQ-19, D-81)', () => {
+  test('19-AC-16 G19: FAILED header with the suffix, the entry under Requires action, no Errors', () => {
+    const md = text('confirmation-incomplete');
+    expect(md).toContain(
+      '## ❌ Performance: FAILED — 1 endpoint too slow; 1 endpoint could not be confirmed',
+    );
+    expect(md).not.toContain('### ❌ Errors');
+    const action = md.slice(md.indexOf('### ⚠️ Requires action ('));
+    expect(action).toContain('- **EVAL_CONFIRMATION_INCOMPLETE**: 1 endpoint slower than usual');
+    expect(action).toContain('Hint: If this test fails only sometimes');
+    expect(action).toContain(
+      `[Docs](${DOCS}2.0.0/docs/troubleshooting.md#eval_confirmation_incomplete)`,
+    );
+    const orders = md.indexOf('| ❌ | `GET /api/orders/:id` |');
+    const equipment = md.indexOf('| ℹ️ | `GET /api/equipment/:id` |');
+    expect(orders).toBeGreaterThan(0);
+    expect(equipment).toBeGreaterThan(orders);
+    const error = text('confirmation-incomplete-error');
+    expect(error).toContain('## ❌ Performance: ERROR — slowdowns could not be confirmed');
+    expect(error).toContain('### ❌ Errors (1)');
+  });
+});
