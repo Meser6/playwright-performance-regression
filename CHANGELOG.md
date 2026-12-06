@@ -239,6 +239,14 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   code 3, whose message now says that these warnings are left out (the report data stays). The
   hints of `MERGE_SHARD_MISSING` and `MERGE_NO_SHARD_FILES` name a shard job that stopped before its
   tests, e.g. on an invalid thresholds file, as a cause of a missing shard file.
+- **`STEPS_HIGH_CARDINALITY` suggests `redactQuotedValues` for test data in quotes.** Values in
+  quotes that change between runs (`Create milestone "vapulus"`) gave new steps on the default
+  limit in every run without a hint. The warning now also fires when at least three new steps of a
+  test run differ from unseen entries of the steps thresholds file only by the text in quotes, or
+  when at least three steps of a thresholds run measured in only one pass differ from each other
+  that way. It suggests `measure.steps: { redactQuotedValues: true }` followed by a thresholds run,
+  and the hint of `THRESHOLDS_KEYS_ON_DEFAULTS` for steps points to it. New symptom in
+  `docs/troubleshooting.md`: "New steps show up in every run".
 
 ### Fixed
 

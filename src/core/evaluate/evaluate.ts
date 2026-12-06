@@ -1,6 +1,7 @@
 // Evaluation of all keys and the gate decision (09, chapters 4–7).
 import type { ResolvedConfig } from '../config/index.ts';
 import { SCHEMA_VERSIONS, schemaIssueToIssue } from '../schema/index.ts';
+import { QUOTED_KEYS_ON_DEFAULTS_NOTE } from '../describe/quoted.ts';
 import type { Aggregates, PassKeys } from '../stats/index.ts';
 import type {
   AggregateStats,
@@ -525,9 +526,19 @@ export function evaluate(
           .map(([key]) => key)
           .sort(compareText);
         if (onDefaults.length > 0) {
-          warnings.push(
-            keysOnDefaultsWarning(file.path, kind, onDefaults, opts.env, operationKeys),
+          const warning = keysOnDefaultsWarning(
+            file.path,
+            kind,
+            onDefaults,
+            opts.env,
+            operationKeys,
           );
+          // The quoted-values variant names some of these keys (06-REQ-40 point 6).
+          const quoted = new Set(kind === 'step' ? (opts.quotedStepKeys ?? []) : []);
+          if (onDefaults.some((key) => quoted.has(key))) {
+            warning.hint = `${warning.hint} ${QUOTED_KEYS_ON_DEFAULTS_NOTE}`;
+          }
+          warnings.push(warning);
         }
       }
       // 1.1.0: entries not timed (09-REQ-39) and workload shifts (09-REQ-41), test mode only.

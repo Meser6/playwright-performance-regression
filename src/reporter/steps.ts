@@ -2,15 +2,20 @@
 // samples of the aggregator. Raw titles stay in memory during onTestEnd only (06-REQ-37).
 import type { TestStep } from '@playwright/test/reporter';
 import type { ResolvedConfig } from '../core/config/index.ts';
-import type { Aggregator, TestMeta } from '../core/stats/index.ts';
+import { quotedValuesIssue } from '../core/describe/index.ts';
+import type { LoadedThresholdsFile } from '../core/evaluate/index.ts';
+import type { Aggregates, Aggregator, TestMeta } from '../core/stats/index.ts';
 import {
   collectWith,
   createStepTitleSanitizer,
   detectStepKeyExplosion,
   NO_STEPS_LINE,
+  quotedValues,
   secretRedactedIssue,
   stepNormalizationFingerprint,
   stepTestPrefix,
+  varyingKeysOfTestRun,
+  varyingKeysOfThresholdsRun,
 } from '../core/steps/index.ts';
 import type { Redaction, SanitizedTitle, StepNode } from '../core/steps/index.ts';
 import type { Issue } from '../core/types/index.ts';
@@ -119,5 +124,47 @@ export class StepRecorder {
     const secret = secretRedactedIssue(this.redactions);
     if (secret !== null) issues.push(secret);
     return issues;
+  }
+
+  /**
+   * STEPS_HIGH_CARDINALITY in its quoted-values variant (06-REQ-40), after the warnings of
+   * 06-REQ-26, with the keys it counts (for the THRESHOLDS_KEYS_ON_DEFAULTS note, 09-REQ-36);
+   * null when the variant does not apply (point 5) or with fewer than 3 varying keys.
+   */
+  quotedValues(
+    aggregates: Pick<Aggregates, 'steps' | 'passes'>,
+    run:
+      { mode: 'test'; file: LoadedThresholdsFile } | { mode: 'thresholds'; measuredPasses: number },
+  ): { issue: Issue; keys: string[] } | null {
+    const steps = this.cfg.measure.steps;
+    if (!steps.enabled || steps.redactQuotedValues || !steps.normalizeTitles) return null;
+    const runKeys = Object.keys(aggregates.steps);
+    const env = this.cfg.run.env;
+    if (run.mode === 'test') {
+      if (run.file.status !== 'loaded') return null;
+      const entryKeys = Object.keys(run.file.file.entries);
+      if (entryKeys.length === 0) return null;
+      const found = quotedValues(varyingKeysOfTestRun(runKeys, entryKeys), runKeys);
+      if (found === null) return null;
+      const issue = quotedValuesIssue({
+        run: 'test',
+        keys: found.keys.length,
+        shapes: found.shapes,
+        path: run.file.path,
+        env,
+      });
+      return { issue, keys: found.keys };
+    }
+    if (run.measuredPasses < 3) return null;
+    const single = runKeys.filter((key) => aggregates.passes.step[key]?.perPass.length === 1);
+    const found = quotedValues(varyingKeysOfThresholdsRun(single), runKeys);
+    if (found === null) return null;
+    const issue = quotedValuesIssue({
+      run: 'thresholds',
+      keys: found.keys.length,
+      shapes: found.shapes,
+      env,
+    });
+    return { issue, keys: found.keys };
   }
 }

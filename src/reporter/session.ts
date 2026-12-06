@@ -1628,6 +1628,14 @@ export class RunSession {
       ...detectKeyExplosion(Object.keys(aggregates.endpoints)),
       ...this.steps.issues(Object.keys(aggregates.steps)),
     );
+    // Quoted values that vary between runs or passes, after the 06-REQ-26 warnings (06-REQ-40).
+    const quoted = this.steps.quotedValues(
+      aggregates,
+      this.mode === 'test'
+        ? { mode: 'test', file: (await this.thresholds()).step }
+        : { mode: 'thresholds', measuredPasses: this.completedPasses },
+    );
+    if (quoted !== null) warnings.push(quoted.issue);
     const pending = this.pendingWarning();
     if (pending !== null) warnings.push(pending);
     // Mocked responses and long polling, right after the pending requests (09-REQ-66).
@@ -1675,6 +1683,7 @@ export class RunSession {
       toolVersion: this.settings.packageVersion,
       workersCause: { cores: this.settings.workers?.cores ?? null },
       confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
+      quotedStepKeys: quoted?.keys ?? [],
       ...(this.merging !== null && this.mode === 'test'
         ? {
             shardTimeChecks: this.merging.input.shards.map((shard) => ({

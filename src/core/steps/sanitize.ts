@@ -289,7 +289,7 @@ function privacy(s: Masked): RedactionRule[] {
 }
 
 /** Rule K2: the content of quote pairs becomes :value, the quotes stay (06-REQ-35). */
-function redactQuotes(s: Masked): void {
+function redactQuotes(s: Masked): number {
   const text = s.text;
   const replacements: Replacement[] = [];
   let i = 0;
@@ -321,6 +321,26 @@ function redactQuotes(s: Masked): void {
     }
   }
   s.apply(replacements);
+  return replacements.length;
+}
+
+const KEY_SEPARATOR_RE = / › | » /u;
+
+/**
+ * The key without the content of its quote pairs (06-REQ-40 point 1): rule K2 applied to every
+ * segment of a step key, the test-title segments of groupBy 'test' included; null for a key
+ * without a quote pair.
+ */
+export function redactQuotedKey(key: string): string | null {
+  let pairs = 0;
+  const separators = key.match(new RegExp(KEY_SEPARATOR_RE.source, 'gu')) ?? [];
+  const segments = key.split(KEY_SEPARATOR_RE).map((segment) => {
+    const s = new Masked(segment);
+    pairs += redactQuotes(s);
+    return s.text;
+  });
+  if (pairs === 0) return null;
+  return segments.reduce((text, segment, i) => `${text}${separators[i - 1] ?? ''}${segment}`);
 }
 
 /** Rule K3: dates and times, in one core or two words (06-REQ-35). */
