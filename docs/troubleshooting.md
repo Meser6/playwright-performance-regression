@@ -1150,6 +1150,12 @@ e.g. `PW_PERF_MODE=test npm run e2e` (see [cli.md](cli.md)).
 cannot be evaluated well. Replace the segment with `keys.extraIdPatterns` or a `keys.keyBuilder`
 function. See also [faq.md](faq.md).
 
+Page navigations (requests of type `document`) that differ only in a route name (`/assets`,
+`/buildings`, ...) do not count, so a single-page app with many routes gets no warning. A page path
+counts when the differing segment has a digit, a dot or another character other than a letter,
+`-` and `_`, or is longer than 32 characters (`/reports/2026-11-18`, `/users/jan.kowalski`). API
+requests (`xhr`, `fetch`) count as before.
+
 ### NORMALIZE_KEY_BUILDER_INVALID
 
 **Warning — requires action.** `keys.keyBuilder` returned something other than a non-empty string or `undefined`;

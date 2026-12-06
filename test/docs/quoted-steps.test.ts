@@ -1,5 +1,5 @@
-// Documentation of the quoted-values variant of STEPS_HIGH_CARDINALITY (13-REQ-44 points 1–3,
-// D-83): the symptom, the code section with the messages of core/describe, docs/steps.md.
+// Documentation of the quoted-values variant of STEPS_HIGH_CARDINALITY and of page navigation in
+// NORMALIZE_HIGH_CARDINALITY (13-REQ-44, D-83): the symptom, the code sections, docs/steps.md.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -19,7 +19,7 @@ function section(heading: string): string {
 }
 
 describe('13-REQ-44 quoted test data in step titles in the docs', () => {
-  test('13-AC-31 the symptom and STEPS_HIGH_CARDINALITY with the messages of core/describe (steps part)', () => {
+  test('13-AC-31 the symptom and STEPS_HIGH_CARDINALITY with the messages of core/describe', () => {
     expect(DOC).toContain(`(#${ANCHOR})`);
     const body = section('STEPS_HIGH_CARDINALITY');
     expect(body).toMatch(new RegExp(`^Symptom: .*\\(#${ANCHOR}\\)`, 'mu'));
@@ -35,6 +35,12 @@ describe('13-REQ-44 quoted test data in step titles in the docs', () => {
     expect(symptom).toContain(
       `⚠ STEPS_HIGH_CARDINALITY: ${quotedValuesIssue({ run: 'test', keys: 12, shapes: SHAPES, path, env: null }).message}`,
     );
+  });
+
+  test('13-AC-31 NORMALIZE_HIGH_CARDINALITY mentions page navigation (07-REQ-27)', () => {
+    const body = section('NORMALIZE_HIGH_CARDINALITY');
+    expect(body).toContain('Page navigations');
+    expect(body).toContain('`document`');
   });
 
   test('13-AC-31 docs/steps.md names STEPS_HIGH_CARDINALITY where it describes redactQuotedValues', () => {
