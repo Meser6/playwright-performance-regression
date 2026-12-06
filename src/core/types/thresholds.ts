@@ -421,8 +421,8 @@ const KIND_NOUNS: Record<Kind, [string, string]> = {
 
 /**
  * Migration line of the diff (10-REQ-33): `Migration from 1.x: 41 endpoints now have a measured
- * usual time; …. Measurement runs will use 6 workers (1.x: 1).`; parts with 0 are left out;
- * null without a migration.
+ * usual time; …. Measurement runs will use 6 workers (1.x: 1).`; parts with 0 are left out, the
+ * workers only when they differ; null without a migration or with nothing to say (D-86).
  */
 export function migrationText(diff: ThresholdsDiff): string | null {
   const m = diff.migration;
@@ -455,7 +455,8 @@ export function migrationText(diff: ThresholdsDiff): string | null {
         m.keptApproximate,
         `${one} not seen in this run keeps`,
         `${many} not seen in this run keep`,
-      ) + ' an approximate usual time (information only until a thresholds run calls them)',
+      ) +
+        ` an approximate usual time (information only until a thresholds run calls ${m.keptApproximate === 1 ? 'it' : 'them'})`,
     );
   }
   if (m.keptMaxMedian > 0) {
@@ -467,9 +468,12 @@ export function migrationText(diff: ThresholdsDiff): string | null {
       ) + ' 1.x median limit',
     );
   }
+  // The workers only when they change; no line when nothing is left to say (D-86).
   const workers =
-    m.workers === null
-      ? ''
-      : ` Measurement runs will use ${n(m.workers.after, 'worker', 'workers')} (1.x: ${String(m.workers.before)}).`;
-  return `Migration from 1.x${parts.length === 0 ? '.' : `: ${parts.join('; ')}.`}${workers}`;
+    m.workers === null || m.workers.after === m.workers.before
+      ? null
+      : `measurement runs will use ${n(m.workers.after, 'worker', 'workers')} (1.x: ${String(m.workers.before)}).`;
+  if (parts.length === 0) return workers === null ? null : `Migration from 1.x: ${workers}`;
+  const tail = workers === null ? '' : ` M${workers.slice(1)}`;
+  return `Migration from 1.x: ${parts.join('; ')}.${tail}`;
 }

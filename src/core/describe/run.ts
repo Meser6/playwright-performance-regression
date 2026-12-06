@@ -489,12 +489,16 @@ function comparisonText(report: RunReport, rows: readonly KeyRow[], mark: Mark):
 export function describeRun(report: RunReport, mark: Mark = noMark): RunDescription {
   const rows = keyRows(report);
   const [verdict, reason] = verdictOf(report, rows);
+  const legacyFiles = report.thresholdFiles.filter((f) => f.legacy !== null);
+  // Without approximate entries the 1.x limits are fixed and block (D-86).
+  const approximate = legacyFiles.some((f) => (f.legacy?.approximate ?? 0) > 0);
   const legacy =
-    report.warnings.some((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED') &&
-    report.thresholdFiles.some((f) => f.legacy !== null)
+    report.warnings.some((w) => w.code === 'THRESHOLDS_METHOD_OUTDATED') && legacyFiles.length > 0
       ? {
           label: 'Thresholds from 1.x',
-          text: 'compared with an approximate usual time for information only until you derive them again:',
+          text: approximate
+            ? 'compared with an approximate usual time for information only until you derive them again:'
+            : 'compared with fixed limits, not with a usual time, until you derive them again:',
         }
       : null;
   const lines: RunDescription['lines'] = [];

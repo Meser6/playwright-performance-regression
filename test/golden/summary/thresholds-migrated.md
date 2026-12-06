@@ -10,7 +10,7 @@ playwright-performance-regression 2.0.0 · mode: thresholds · 10 tests (10 pass
 
 2 endpoints migrated from 1.x, 1 new, 2 locked, 2 not seen in this run — review the diff before you commit.
 
-Migration from 1.x: 2 endpoints now have a measured usual time; 1 locked or hand-written entry keeps its 1.x median limit; 1 entry had only limits 2.0 no longer checks (default limit applies); 2 endpoints not seen in this run keep an approximate usual time (information only until a thresholds run calls them). Measurement runs will use 1 worker (1.x: 1).
+Migration from 1.x: 2 endpoints now have a measured usual time; 1 locked or hand-written entry keeps its 1.x median limit; 1 entry had only limits 2.0 no longer checks (default limit applies); 2 endpoints not seen in this run keep an approximate usual time (information only until a thresholds run calls them).
 
 Sensitivity: 0 of 3 endpoints detect only a slowdown of ×2 or more.
 

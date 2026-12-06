@@ -93,6 +93,8 @@ export interface EvaluateOptions {
   shardTimeChecks?: ShardTimeChecks[];
   /** Version of this package, for the docs link of THRESHOLDS_METHOD_OUTDATED (09-REQ-55). */
   toolVersion?: string;
+  /** Thresholds command of the project for the THRESHOLDS_METHOD_OUTDATED hint (09-REQ-55, D-86). */
+  thresholdsCommand?: string;
   /**
    * Step keys counted by the quoted-values variant of STEPS_HIGH_CARDINALITY (06-REQ-40): the
    * THRESHOLDS_KEYS_ON_DEFAULTS hint of the step file gets a note when it names one (09-REQ-36).

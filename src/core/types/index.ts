@@ -96,6 +96,7 @@ export {
   INIT_COMMAND,
   PACKAGE_NAME,
   PRUNE_COMMAND,
+  pruneCommand,
   REPOSITORY_URL,
   upgradingUrl,
   REQUEST_KEY_PREFIX,

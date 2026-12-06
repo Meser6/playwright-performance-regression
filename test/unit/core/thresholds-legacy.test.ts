@@ -26,6 +26,7 @@ import {
   formatThresholdsDiffMarkdown,
 } from '../../../src/core/thresholds/index.ts';
 import type { ThresholdsEntry, ThresholdsFile } from '../../../src/core/types/index.ts';
+import { migrationText } from '../../../src/core/types/index.ts';
 import { aggregates, config, evaluate, files, loaded, options } from './evaluate-helpers.ts';
 import {
   F3_1_0_1,
@@ -553,7 +554,7 @@ describe('a thresholds run with a 1.x file (10-REQ-33, 10-REQ-34)', () => {
       diffPath: null,
     });
     const line =
-      'Migration from 1.x: 7 endpoints now have a measured usual time; 1 locked or hand-written entry keeps its 1.x median limit; 1 endpoint not seen in this run keeps an approximate usual time (information only until a thresholds run calls them). Measurement runs will use 3 workers (1.x: 1).';
+      'Migration from 1.x: 7 endpoints now have a measured usual time; 1 locked or hand-written entry keeps its 1.x median limit; 1 endpoint not seen in this run keeps an approximate usual time (information only until a thresholds run calls it). Measurement runs will use 3 workers (1.x: 1).';
     expect(console.replace(/\n +/gu, ' ')).toContain(line);
     expect(console).toContain('(updated): 7 endpoints migrated from 1.x, ');
     expect(console).not.toContain('Workers:');
@@ -623,17 +624,77 @@ describe('a thresholds run with a 1.x file (10-REQ-33, 10-REQ-34)', () => {
     expect(derive(before, {}, true).content.entries['GET /api/gone']).toBeUndefined();
   });
 
-  test('10-AC-35 update: new-only keeps the converted entries and adds new keys', () => {
+  test('10-AC-35 update: new-only measures the entries from 1.x like new keys (D-86)', () => {
     const before = loadedLegacy('', 'api', goldenSetLegacy());
     if (before.status !== 'loaded') throw new Error('loaded');
-    const { content } = derive(before, { thresholds: { update: 'new-only' } });
-    for (const [key, entry] of Object.entries(before.file.entries)) {
-      expect(content.entries[key], key).toEqual(entry);
-    }
+    const all = derive(before);
+    const { content, diff } = derive(before, { thresholds: { update: 'new-only' } });
+    expect(content.entries).toEqual(all.content.entries);
+    expect(content.entries['GET /api/orders/:id']?.note).toBe('checked weekly');
+    expect(content.entries['GET /api/unseen']).toEqual(before.file.entries['GET /api/unseen']);
+    expect(content.entries['POST /api/payments']).toEqual(
+      before.file.entries['POST /api/payments'],
+    );
+    expect(diff.counts.migrated).toBe(7);
+    expect(diff.migration?.migrated).toBe(7);
+    // A version 4 file: the entry measured by 2.0 is kept, the approximate one is measured.
+    const measured = structuredClone(all.content.entries);
+    measured['GET /api/orders/:id'] = {
+      baseline: { approximate: true, center: 194, legacyMedian: 280 },
+    };
+    const v4 = loaded('api', measured, all.content.generated, all.content.typicalSpread);
+    const next = derive(v4, { thresholds: { update: 'new-only' } });
+    const kept = Object.keys(measured).filter((k) => k !== 'GET /api/orders/:id');
+    for (const key of kept) expect(next.content.entries[key], key).toEqual(measured[key]);
+    expect(next.content.entries['GET /api/orders/:id']?.baseline).toMatchObject({ center: 200 });
+    expect(next.diff.keys.find((k) => k.key === 'GET /api/orders/:id')?.category).toBe('migrated');
     const empty = loadedLegacy('', 'api', JSON.stringify({ ...read(LEGACY_1_1), entries: {} }));
     const result = derive(empty, { thresholds: { update: 'new-only' } });
     expect(Object.keys(result.content.entries).sort()).toEqual(
       Object.keys(GOLDEN_SET.baselines).sort(),
     );
+    expect(migrationText(result.diff)).toBeNull();
+  });
+
+  test('10-AC-41 the migration line: workers only when they change, no line for zeros (D-86)', () => {
+    const before = loadedLegacy('', 'api', goldenSetLegacy());
+    const { diff } = derive(before);
+    const line = (migration: Partial<NonNullable<typeof diff.migration>>): string | null =>
+      migrationText({
+        ...diff,
+        migration: {
+          fromSchemaVersion: 3,
+          migrated: 0,
+          absolute: 0,
+          noMedianLimit: 0,
+          keptApproximate: 0,
+          keptMaxMedian: 0,
+          workers: { before: 1, after: 1 },
+          ...migration,
+        },
+      });
+    expect(line({})).toBeNull();
+    expect(line({ fromSchemaVersion: null, workers: null })).toBeNull();
+    expect(line({ migrated: 11 })).toBe(
+      'Migration from 1.x: 11 endpoints now have a measured usual time.',
+    );
+    expect(line({ migrated: 11, workers: { before: 1, after: 6 } })).toBe(
+      'Migration from 1.x: 11 endpoints now have a measured usual time. Measurement runs will use 6 workers (1.x: 1).',
+    );
+    expect(line({ workers: { before: 1, after: 6 } })).toBe(
+      'Migration from 1.x: measurement runs will use 6 workers (1.x: 1).',
+    );
+    expect(line({ keptApproximate: 1 })).toBe(
+      'Migration from 1.x: 1 endpoint not seen in this run keeps an approximate usual time (information only until a thresholds run calls it).',
+    );
+    // A version 4 file whose only approximate entry, unseen, is pruned: no line anywhere.
+    const v4 = loaded('api', {
+      'GET /api/gone': { baseline: { approximate: true, center: 300, legacyMedian: 420 } },
+    });
+    const pruned = derive(v4, {}, true);
+    expect(pruned.content.entries['GET /api/gone']).toBeUndefined();
+    expect(migrationText(pruned.diff)).toBeNull();
+    const markdown = formatThresholdsDiffMarkdown([pruned.diff], ['pw-perf-thresholds.json']);
+    expect(markdown).not.toContain('Migration from 1.x');
   });
 });

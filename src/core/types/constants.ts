@@ -48,6 +48,18 @@ export const THRESHOLDS_COMMAND = 'PW_PERF_MODE=thresholds <your test command>';
 /** A thresholds run that removes unseen entries, in hints (10-REQ-10, 04-REQ-70). */
 export const PRUNE_COMMAND = 'PW_PERF_MODE=thresholds PW_PERF_PRUNE=1 <your test command>';
 
+/**
+ * The thresholds command with PW_PERF_PRUNE=1 (10-REQ-10): after the mode variable of a command
+ * that sets it, else in front of a script that sets the mode itself.
+ */
+export function pruneCommand(thresholds: string): string {
+  const mode = 'PW_PERF_MODE=thresholds';
+  const at = thresholds.indexOf(mode);
+  return at === -1
+    ? `PW_PERF_PRUNE=1 ${thresholds}`
+    : `${thresholds.slice(0, at + mode.length)} PW_PERF_PRUNE=1${thresholds.slice(at + mode.length)}`;
+}
+
 /** The guided setup in hints; it also runs in a project with the package installed (04-REQ-70). */
 export const INIT_COMMAND = 'npm init playwright-performance-regression';
 

@@ -102,10 +102,28 @@ const HINTS: Record<SchemaIssueCode, string> = {
     'Each kind has its own file (pw-perf-thresholds[.steps]…); move the entries to the right file or fix "kind".',
 };
 
+/**
+ * A JSON Pointer as a readable path for messages (02, chapter 10, D-86):
+ * `/entries/GET ~1api~1notes/median` → `entries["GET /api/notes"].median`.
+ */
+export function readablePath(pointer: string): string {
+  if (pointer === '') return '(root)';
+  return pointer
+    .slice(1)
+    .split('/')
+    .map((raw) => raw.replaceAll('~1', '/').replaceAll('~0', '~'))
+    .map((name, i) =>
+      /^\d+$/u.test(name)
+        ? `[${name}]`
+        : /^[A-Za-z_$][\w$]*$/u.test(name)
+          ? `${i === 0 ? '' : '.'}${name}`
+          : `[${JSON.stringify(name)}]`,
+    )
+    .join('');
+}
+
 function describeProblems(problems: Pick<Problem, 'pointer' | 'message'>[], more: boolean): string {
-  const list = problems
-    .map((p) => `${p.pointer === '' ? '(root)' : p.pointer} ${p.message}`)
-    .join('; ');
+  const list = problems.map((p) => `${readablePath(p.pointer)} ${p.message}`).join('; ');
   return more ? `${list}; …` : list;
 }
 

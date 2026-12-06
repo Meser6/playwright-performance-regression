@@ -35,7 +35,7 @@ const SHARDS_HINT =
  * One EVAL_WORKERS_DIFFER when generated.workers of a loaded thresholds file differs from the
  * workers of the run, or generated.shards from the shards of the run (17-REQ-30, 09-D-37), with
  * the numbers of both files when they differ; null otherwise. A file without generated.workers
- * (manual) gives nothing, and one without generated.shards nothing about shards.
+ * (manual) gives nothing, and one without generated.shards or from 1.x nothing about shards.
  */
 export function workersDifferWarning(
   thresholds: LoadedThresholds,
@@ -47,9 +47,11 @@ export function workersDifferWarning(
     const loaded = thresholds[kind];
     const generated = loaded.status === 'loaded' ? loaded.file.generated : undefined;
     const baseline = generated?.workers;
+    // A 1.x file does not record shards (10-REQ-31), so they are not compared (D-86).
+    const legacy = loaded.status === 'loaded' && loaded.legacy !== undefined;
     return baseline === undefined || baseline === null
       ? []
-      : [{ kind, baseline, shards: generated?.shards ?? null }];
+      : [{ kind, baseline, shards: legacy ? null : (generated?.shards ?? null) }];
   });
   const workersDiffer = byKind.some((b) => b.baseline !== workers);
   const baseShards = byKind.find((b) => b.shards !== null)?.shards ?? null;

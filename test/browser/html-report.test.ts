@@ -917,6 +917,25 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     }
   });
 
+  test('11-AC-58 the rows of What got slower, information rows too, stay table rows', async () => {
+    const { page } = await open(consoleCase('legacy-1x'), {
+      viewport: { width: 1280, height: 900 },
+    });
+    const rows =
+      (await page.evaluate(`[...document.querySelectorAll('section[aria-labelledby="slow-h"] table.rt tbody tr')].map((tr) => {
+      const head = tr.closest('table').querySelectorAll('thead th')[1].getBoundingClientRect();
+      const key = tr.querySelector('th.wk').getBoundingClientRect();
+      return { cls: tr.className, display: getComputedStyle(tr).display, left: Math.abs(key.left - head.left), width: key.width - head.width };
+    })`)) as { cls: string; display: string; left: number; width: number }[];
+    expect(rows.map((r) => r.cls)).toContain('info');
+    for (const r of rows) {
+      expect(r.display, r.cls).toBe('table-row');
+      expect(r.left, r.cls).toBeLessThan(1);
+      expect(Math.abs(r.width), r.cls).toBeLessThan(1);
+    }
+    await page.context().close();
+  });
+
   test('11-AC-55 the environment card: --warn-mark edge under a --ok-mark verdict in both themes; its link opens Run & config', async () => {
     const report = consoleCase('environment-slow');
     for (const colorScheme of ['light', 'dark'] as const) {

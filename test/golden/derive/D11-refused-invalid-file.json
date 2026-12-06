@@ -14,7 +14,7 @@
           {
             "code": "SCHEMA_VALIDATION_FAILED",
             "source": "pw-perf-thresholds.json",
-            "message": "pw-perf-thresholds.json: thresholds file does not match the format: /entries/GET ~1api~1tickets/maxMedian must be number",
+            "message": "pw-perf-thresholds.json: thresholds file does not match the format: entries[\"GET /api/tickets\"].maxMedian must be number",
             "problems": [{"pointer":"/entries/GET ~1api~1tickets/maxMedian","message":"must be number"}]
           }
         ]
@@ -23,6 +23,6 @@
   },
   "expected": {
     "ok": false,
-    "issues": [{"code":"SCHEMA_VALIDATION_FAILED","message":"pw-perf-thresholds.json: thresholds file does not match the format: /entries/GET ~1api~1tickets/maxMedian must be number"}]
+    "issues": [{"code":"SCHEMA_VALIDATION_FAILED","message":"pw-perf-thresholds.json: thresholds file does not match the format: entries[\"GET /api/tickets\"].maxMedian must be number"}]
   }
 }
