@@ -338,6 +338,8 @@ export class Aggregator {
   private outsideSamples = 0;
   private withoutBrowserTiming = 0;
   private readonly keysWithoutBrowserTiming = new Set<string>();
+  /** Endpoint keys by whether every sample so far was a page navigation (07-REQ-27). */
+  private readonly documentOnly = new Map<string, boolean>();
   private readonly testBreakdown = new TestBreakdownBuilder();
   /** Keys for STATS_COLD_SLOW (08-REQ-44), filled by finalize(). */
   private readonly coldSlow: { key: string; max: number; warmP50: number; ratio: number }[] = [];
@@ -511,6 +513,8 @@ export class Aggregator {
     browserName: string | null,
   ): void {
     if (!this.accept(sample.test)) return;
+    const document = sample.resourceType === 'document';
+    if (!document || this.documentOnly.get(key) !== false) this.documentOnly.set(key, document);
     if (this.segmentKind === 'confirmation') {
       const statusLabel = requestStatusLabel(sample);
       const successful = typeof sample.status === 'number' && this.isSuccess(statusLabel);
@@ -861,6 +865,14 @@ export class Aggregator {
         }
       }
     }
+  }
+
+  /**
+   * Keys whose samples in all passes were all resourceType "document" (07-REQ-27); later passes
+   * and shard merges replay their samples, so the set covers the whole run.
+   */
+  navigationKeys(): Set<string> {
+    return new Set([...this.documentOnly].filter(([, only]) => only).map(([key]) => key));
   }
 
   /** False for samples of projects that are not measured (08-REQ-31). */

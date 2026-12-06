@@ -33,18 +33,29 @@ function parseKey(key: string): ParsedKey | null {
   };
 }
 
+/** A digit, a character other than a letter, "-" or "_", or more than 32 code points (07-REQ-27). */
+function looksLikeValue(segment: string): boolean {
+  return /[0-9]|[^\p{L}_-]/u.test(segment) || [...segment].length > 32;
+}
+
 /**
  * NORMALIZE_HIGH_CARDINALITY for every group of at least CARDINALITY_MIN_KEYS keys that differ
  * only in the path segment at one position, and NORMALIZE_TOO_MANY_KEYS for more than
- * MAX_KEYS_WARNING keys (07-REQ-22). Groups and example keys are sorted.
+ * MAX_KEYS_WARNING keys (07-REQ-22). A navigation key (07-REQ-27) counts toward a group only
+ * when its differing segment looks like a value. Groups and example keys are sorted.
  */
-export function detectKeyExplosion(endpointKeys: readonly string[]): NormalizeIssue[] {
+export function detectKeyExplosion(
+  endpointKeys: readonly string[],
+  navigationKeys: ReadonlySet<string> = new Set(),
+): NormalizeIssue[] {
   const unique = [...new Set(endpointKeys)].sort();
   const groups = new Map<string, string[]>();
   for (const key of unique) {
     const parsed = parseKey(key);
     if (parsed === null) continue;
-    parsed.segments.forEach((_, i) => {
+    const navigation = navigationKeys.has(key);
+    parsed.segments.forEach((segment, i) => {
+      if (navigation && !looksLikeValue(segment)) return;
       const template = parsed.segments.map((s, j) => (j === i ? '*' : s)).join('/');
       const id = `${parsed.head}/${template}${parsed.query}`;
       const list = groups.get(id);

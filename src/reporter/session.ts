@@ -1622,7 +1622,7 @@ export class RunSession {
     const aggregates = this.aggregator.finalize();
     warnings.push(
       ...aggregates.issues,
-      ...detectKeyExplosion(Object.keys(aggregates.endpoints)),
+      ...detectKeyExplosion(Object.keys(aggregates.endpoints), this.aggregator.navigationKeys()),
       ...this.steps.issues(Object.keys(aggregates.steps)),
     );
     // Quoted values that vary between runs or passes, after the 06-REQ-26 warnings (06-REQ-40).
@@ -2214,7 +2214,7 @@ export class RunSession {
       ...this.runWarnings(),
       ...assessment.warnings,
       ...aggregates.issues,
-      ...detectKeyExplosion(Object.keys(aggregates.endpoints)),
+      ...detectKeyExplosion(Object.keys(aggregates.endpoints), this.aggregator.navigationKeys()),
       ...this.steps.issues(Object.keys(aggregates.steps)),
       // A check is where mocks and long polling show up first (04-REQ-52, 09-REQ-66).
       ...trafficIssues(aggregates.endpoints, aggregates.routed),
