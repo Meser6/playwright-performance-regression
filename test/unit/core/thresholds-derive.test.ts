@@ -453,6 +453,33 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(refused(runReport(cases[0]))[0]?.message).toContain('tests interrupted');
   });
 
+  test('10-AC-39 fewer than 3 measured passes give THRESHOLDS_SOURCE_INCOMPLETE, also with --prune', () => {
+    const lost = (completed: number, failed: number[]): RunReport => ({
+      ...runReport(SPEC),
+      passes: { planned: 5, completed, failed },
+    });
+    for (const prune of [false, true]) {
+      const issues = refused(
+        lost(2, [1, 4, 5]),
+        existing(file('api', { old: { maxMedian: 1 } })),
+        prune,
+      );
+      expect(issues).toEqual([
+        {
+          code: 'THRESHOLDS_SOURCE_INCOMPLETE',
+          message:
+            'Only 2 of 5 passes were measured (passes 1, 4 and 5 were not: see the warnings); at least 3 are needed to learn how much timings vary between passes. No thresholds file was written.',
+          hint: 'Fix the cause given for these passes, then run the thresholds run again.',
+        },
+      ]);
+    }
+    const none = { ...lost(0, [1, 2, 3, 4, 5]), endpoints: {} };
+    expect(refused(none)[0]?.message).toMatch(/^No pass of 5 was measured \(see the warnings\); /u);
+    const three = deriveThresholds(lost(3, [1, 4]), cfg(), existing(), deriveOptions({}));
+    if (!three.ok) throw new Error(JSON.stringify(three.issues));
+    expect(content(three.value).generated?.sourcePasses).toBe(3);
+  });
+
   test('an invalid existing thresholds file stops the derivation of every kind with its schema code', () => {
     const files = existing({
       status: 'invalid',

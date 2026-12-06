@@ -9,6 +9,7 @@ import type {
   SegmentKind,
   TestMeta,
 } from '../core/stats/index.ts';
+import type { NotRun } from '../core/describe/index.ts';
 import type { Issue, RunReport } from '../core/types/index.ts';
 
 export const PASS_FILE_FORMAT = 'pw-perf-pass';
@@ -65,6 +66,8 @@ export interface PassFile {
   finishedAt: string;
   status: RunReport['tests']['status'];
   tests: TestCounts;
+  /** testsNotRun of the pass (09-REQ-71); missing when the pass did not end passed or failed. */
+  notRun?: NotRun;
   counters: PassCounters;
   /** Warnings and tool errors found in this pass after onBegin. */
   warnings: Issue[];

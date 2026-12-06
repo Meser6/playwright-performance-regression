@@ -1121,11 +1121,11 @@ export interface Passes {
    */
   planned: number;
   /**
-   * Passes whose data are in the report, including the first one.
+   * Passes whose data are in the report, including the first one; 0 only in a thresholds run without a measured pass (04-REQ-81).
    */
   completed: number;
   /**
-   * Numbers of passes without data (RUN_PASS_FAILED), ascending.
+   * Numbers of passes without data (RUN_PASS_FAILED) or not measured (RUN_PASS_NOT_MEASURED), ascending.
    */
   failed: number[];
 }
@@ -1283,7 +1283,7 @@ export interface ConfirmationPass {
    */
   extra: boolean;
   /**
-   * no-data: RUN_PASS_FAILED.
+   * no-data: RUN_PASS_FAILED or RUN_PASS_NOT_MEASURED.
    */
   status: 'completed' | 'no-data' | 'interrupted' | 'spawn-failed';
   /**

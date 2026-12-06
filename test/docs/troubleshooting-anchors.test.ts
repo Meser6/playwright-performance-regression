@@ -84,6 +84,7 @@ const SYMPTOMS: readonly { anchor: string; codes: readonly string[] }[] = [
       'EVAL_CONFIRMATION_INCOMPLETE',
       'CONFIG_UNKNOWN_OPTION',
       'SCHEMA_VERSION_TOO_NEW',
+      'TESTS_NOT_RUN',
     ],
   },
   {
@@ -112,6 +113,15 @@ const SYMPTOMS: readonly { anchor: string; codes: readonly string[] }[] = [
   {
     anchor: 'nothing-was-measured',
     codes: ['EVAL_NO_SAMPLES', 'RUN_PROJECT_NO_REQUESTS', 'RUN_REPORTER_FLAG'],
+  },
+  {
+    anchor: 'nothing-was-measured-because-a-setup-test-failed-exit-code-3',
+    codes: [
+      'TESTS_NOT_RUN',
+      'RUN_PASS_NOT_MEASURED',
+      'THRESHOLDS_SOURCE_INCOMPLETE',
+      'TESTS_FAILED',
+    ],
   },
   { anchor: 'the-job-summary-or-summarymd-is-missing', codes: ['REPORT_SUMMARY_WRITE_FAILED'] },
   {
@@ -147,7 +157,7 @@ function sections(text: string): Map<string, string> {
 }
 
 describe('13-AC-22 symptoms before the codes', () => {
-  test('13-AC-22 the page has Symptoms before Codes and the 15 symptoms in their order', () => {
+  test('13-AC-22 the page has Symptoms before Codes and the 16 symptoms in their order', () => {
     const symptoms = DOC.indexOf('\n## Symptoms\n');
     expect(symptoms).toBeGreaterThan(0);
     expect(DOC.indexOf('\n## Codes\n')).toBeGreaterThan(symptoms);

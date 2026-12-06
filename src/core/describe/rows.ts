@@ -1,6 +1,7 @@
 // Rows of the tables "what got slower" and "new endpoints", the muted keys and the header line of a
 // run: which keys, in which order. Shared by the console and summary.md (09-REQ-19, 09-REQ-20,
 // 09-REQ-37, 19-REQ-05), so both list the same keys in the same order.
+import { measuredPassesText } from './not-run.ts';
 import { exceedance } from '../format/violation.ts';
 import { KINDS } from '../types/index.ts';
 import type { Aggregate, Check, Kind, RunReport } from '../types/index.ts';
@@ -183,6 +184,8 @@ export function headerParts(report: RunReport, mark: Mark = noMark): string[] {
   }
   if (report.env !== null) parts.push(`env: ${mark(report.env)}`);
   parts.push(`${plural(t.expected + t.unexpected + t.flaky, 'test')} (${details.join(', ')})`);
+  const measured = measuredPassesText(report);
+  if (measured !== null) parts.push(measured);
   const ci = report.ci;
   if (ci !== null && (ci.branch !== null || ci.commit !== null)) {
     const commit = ci.commit === null ? '' : `@${ci.commit.slice(0, 7)}`;

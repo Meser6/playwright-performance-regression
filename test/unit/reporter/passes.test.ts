@@ -258,20 +258,21 @@ describe('passes of the first pass (04-REQ-64)', () => {
   });
 
   test('04-AC-43 a pass without a pass file is RUN_PASS_FAILED; the other passes are evaluated', async () => {
+    // 4 passes: with 3 at least 3 are measured (10-REQ-13).
     const first = fakeHost(dir, { runPass: laterPasses([2]) });
     const s = session(
       first,
-      registered({ run: { passes: { thresholds: 3 } } }, { mode: 'thresholds', runId: RUN_ID }),
+      registered({ run: { passes: { thresholds: 4 } } }, { mode: 'thresholds', runId: RUN_ID }),
     );
     s.begin(fakeConfig(dir), { allTests: () => [] });
     runPass(s, 1);
     await s.end({ status: 'passed' });
     const report = readReport();
-    expect(report.passes).toEqual({ planned: 3, completed: 2, failed: [2] });
-    expect(report.tests.expected).toBe(6);
+    expect(report.passes).toEqual({ planned: 4, completed: 3, failed: [2] });
+    expect(report.tests.expected).toBe(9);
     const failed = report.warnings.filter((w) => w.code === 'RUN_PASS_FAILED');
     expect(failed.map((w) => w.message)).toEqual([
-      'pass 2/3 produced no results (exit code 1: no pass file was written), e.g. a setup step of the test script failed.',
+      'pass 2/4 produced no results (exit code 1: no pass file was written), e.g. a setup step of the test script failed.',
     ]);
     expect(report.toolErrors).toEqual([]);
   });

@@ -1,0 +1,17 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: test · 10 tests (9 passed, 1 failed)
+
+❌ Errors (1)
+  ❌ TESTS_NOT_RUN: Nothing was measured: the setup project "setup" failed, so the 3 tests that depend on it did not
+    run.
+    Hint: Fix the failing setup test (see the Playwright output above), then run the measurement again.
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#tests_not_run
+
+ℹ Information (1): TESTS_FAILED — details in the report (Warnings).
+
+Checked: nothing was measured.
+
+╭───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ❌  ERROR  nothing was measured (the setup project "setup" failed); the performance result is not trustworthy │
+╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+Report: /work/app/reports/pw-perf/report.html

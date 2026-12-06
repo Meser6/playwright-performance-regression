@@ -75,6 +75,8 @@ export interface EvaluateOptions {
   startedAt: string;
   /** Completed passes of the run, for the workload comparison (09-REQ-40); default 1. */
   passes?: number;
+  /** The pass in the role of pass 1 of a thresholds run: the first measured pass (04-REQ-81). */
+  mainPass?: number;
   /** Effective workers of the run (09-REQ-40); default 1. */
   workers?: number;
   /** Why the workers may differ from the baseline (09-REQ-45, 01-REQ-44); default: no cause known. */

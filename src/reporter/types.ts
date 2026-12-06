@@ -47,6 +47,8 @@ export type TestLike = Pick<
 > & {
   parent: SuiteLike;
   outcome(): ReturnType<TestCase['outcome']>;
+  /** TestCase.results, for the tests that did not run (09-REQ-71); optional in unit tests. */
+  results?: readonly unknown[];
 };
 
 export type ResultLike = Pick<TestResult, 'status' | 'retry' | 'startTime'> & {

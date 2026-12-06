@@ -330,6 +330,23 @@ describe('cold samples and failed tests of a thresholds run (08-REQ-42, 08-REQ-4
     expect(seven.endpoints[KEY]?.cold?.excluded).toBe(true);
   });
 
+  test('04-AC-81 (a) the first measured pass has the role of pass 1 when pass 1 is left out', () => {
+    const agg = new Aggregator(options());
+    // Pass 1 was not measured: the data start with pass 2 in the role of pass 1 (04-REQ-81).
+    agg.newSegment(2, 'main');
+    add(agg, testMeta('A', 2, false), [100]);
+    add(agg, testMeta('B', 2, false), [100, 102]);
+    agg.newSegment(3);
+    add(agg, testMeta('A', 3, true), [900]);
+    add(agg, testMeta('B', 3, false), [101, 103]);
+    const result = agg.finalize();
+    expect(result.passes.api[KEY]?.perPass).toEqual([
+      { pass: 2, n: 3, median: 100 },
+      { pass: 3, n: 2, median: 102 },
+    ]);
+    expect(agg.failedInLaterPasses().map((t) => t.title)).toEqual(['A']);
+  });
+
   test('08-AC-37 a later pass leaves out tests that passed in pass 1 and failed there', () => {
     const agg = new Aggregator(options());
     const plain = new Aggregator(options());

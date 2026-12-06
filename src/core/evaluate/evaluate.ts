@@ -42,6 +42,7 @@ import {
 } from './confirmation.ts';
 import type {
   ConfirmationMode,
+  ConfirmationPassInput,
   ConfirmedCheck,
   DueCheck,
   EvaluatedPass,
@@ -377,7 +378,7 @@ export function evaluate(
     time[kind] = kindTimeInPass(
       ctx,
       1,
-      table[1]?.[kind] ?? {},
+      table[opts.mainPass ?? 1]?.[kind] ?? {},
       mode === 'off',
       Object.keys(byKind[kind]),
     );
@@ -628,9 +629,9 @@ export function evaluate(
       if (!keyQualifies(perKey[kind][key], cfg.gate)) return [];
       return [{ kind, key, cause }];
     });
-    const exitCodes = (cause: UnresolvedCause): number | null =>
-      inputPasses.find((p) => p.pass === cause.pass && p.shard === cause.shard)?.exitCode ?? null;
-    toolErrors.push(...confirmationIncompleteErrors(unresolved, maxPasses, exitCodes));
+    const passOf = (cause: UnresolvedCause): ConfirmationPassInput | undefined =>
+      inputPasses.find((p) => p.pass === cause.pass && p.shard === cause.shard);
+    toolErrors.push(...confirmationIncompleteErrors(unresolved, maxPasses, passOf));
   }
 
   if (KINDS.every((kind) => Object.keys(byKind[kind]).length === 0)) {
