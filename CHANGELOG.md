@@ -46,6 +46,21 @@ Work towards 2.0.0 (new comparison method); not released yet.
   thresholds run, with a hint on the cause (`--workers`, fewer CPU cores, endpoints and steps
   files from different runs, a change after `withPerf()`). The thresholds diff shows
   `Workers: 3 → 6` when a thresholds run changes the number.
+- **Workers set by the package.** Perf runs use 1 worker for browser tests and up to the CPU core
+  count for API-only tests; measurement runs use the number of the thresholds run. A thresholds
+  run, and a measurement run or check without thresholds files, now forces 1 worker unless the new
+  option `run.apiOnly: true` declares that the measured tests never open a browser (then the
+  workers of the Playwright config, capped at the CPU cores). `--workers` or `-j` with another
+  number stops a measurement or thresholds run before the tests with the new error
+  `RUN_WORKERS_FLAG` (a warning in `PW_PERF_MODE=check`). After the run the new warnings
+  `RUN_BROWSER_TESTS_PARALLEL` (a test opened a browser on more than 1 worker) and
+  `RUN_NO_BROWSER_TESTS` (a run on 1 worker without browser tests; suggests `run.apiOnly`) check
+  the declaration. The `Workers` row of the start banner names the source of the number, the
+  estimate says when it was scaled from a run on other workers, the hint of
+  `THRESHOLDS_LOW_SENSITIVITY` starts from the workers, and `EVAL_WORKERS_DIFFER` no longer
+  names `--workers` as a cause. Reason: on a shared test environment parallel browsers hid typical
+  slowdowns (smallest detectable slowdown ×2.6 on 5 workers, ×1.3 on 1); a run of browser tests
+  takes about 3 times longer than on 5 workers.
 - **Thresholds from 1.x keep working until you derive them again.** A thresholds file of 1.x
   (format 1–3) is read and converted in memory: from the old median limit and its margin the
   package reconstructs an approximate usual time per endpoint, compared with a wider tolerance

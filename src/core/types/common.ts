@@ -26,31 +26,41 @@ export type IoIssue = Issue & { path: string };
 export class ConfigError extends Error {
   readonly issues: ConfigIssue[];
 
-  /** `docs` gives the link to the section of a code (09-REQ-61), or null. */
+  /**
+   * `docs` gives the link to the section of a code (09-REQ-61), or null. `subject` 'run' is one
+   * problem of the run itself (RUN_WORKERS_FLAG, 04-REQ-80): its message is the first line.
+   */
   constructor(
     issues: ConfigIssue[],
     docs: (code: string) => string | null = () => null,
-    subject: 'config' | 'thresholds' = 'config',
+    subject: 'config' | 'thresholds' | 'run' = 'config',
   ) {
     const count = `${issues.length} ${issues.length === 1 ? 'problem' : 'problems'}`;
-    const title =
-      subject === 'thresholds'
-        ? `${PACKAGE_NAME}: invalid thresholds ${issues.length === 1 ? 'file' : 'files'} (${count}); no test was run`
-        : `${PACKAGE_NAME}: invalid configuration (${count})`;
-    super(
-      [
-        title,
-        ...issues.flatMap((issue) => {
-          const url = docs(issue.code);
-          return [
-            `  - ${issue.message}`,
-            ...(issue.hint === undefined ? [] : [`    ${issue.hint}`]),
-            ...(url === null ? [] : [`    Docs: ${url}`]),
+    const lines =
+      subject === 'run'
+        ? issues.flatMap((issue) => {
+            const url = docs(issue.code);
+            return [
+              `${PACKAGE_NAME}: ${issue.message}; no test was run`,
+              ...(issue.hint === undefined ? [] : [`  ${issue.hint}`]),
+              ...(url === null ? [] : [`  Docs: ${url}`]),
+            ];
+          })
+        : [
+            subject === 'thresholds'
+              ? `${PACKAGE_NAME}: invalid thresholds ${issues.length === 1 ? 'file' : 'files'} (${count}); no test was run`
+              : `${PACKAGE_NAME}: invalid configuration (${count})`,
+            ...issues.flatMap((issue) => {
+              const url = docs(issue.code);
+              return [
+                `  - ${issue.message}`,
+                ...(issue.hint === undefined ? [] : [`    ${issue.hint}`]),
+                ...(url === null ? [] : [`    Docs: ${url}`]),
+              ];
+            }),
+            ...(subject === 'thresholds' ? [] : [`See ${DOCS_CONFIG_URL} for all options.`]),
           ];
-        }),
-        ...(subject === 'thresholds' ? [] : [`See ${DOCS_CONFIG_URL} for all options.`]),
-      ].join('\n'),
-    );
+    super(lines.join('\n'));
     this.name = 'ConfigError';
     this.issues = issues;
   }

@@ -23,8 +23,9 @@ Live demo reports of an example project: [a slow endpoint and a fast failure](ht
 ## How it works
 
 1. **Measures** the backend requests your browser makes (and the `request` calls of API tests)
-   and your `test.step` blocks while your existing tests run, on the usual workers of your
-   project, and groups the requests into endpoint keys such as `GET /api/orders/:id`.
+   and your `test.step` blocks while your existing tests run, and groups the requests into
+   endpoint keys such as `GET /api/orders/:id`. Browser tests are measured on 1 worker: parallel
+   browsers drown slowdowns in the noise of a shared test environment.
 2. **Learns the usual time**: a thresholds run (usually a CI job) runs your test command a few
    times and stores the usual time of every endpoint and step, and how much it varies, in JSON
    files that you review and commit like code.
@@ -173,7 +174,8 @@ jobs:
 
 Run the measure job on the same kind of runner as the thresholds job: the number of workers comes
 from the thresholds files, and a typical run is 1–3 passes of your test command (the confirmation
-passes run only when something was slower than usual).
+passes run only when something was slower than usual). Perf runs use 1 worker for browser tests and up to the CPU core count for API-only tests (run.apiOnly); measurement runs use the number of the thresholds run. Do not pass
+`--workers` to a perf run: it stops before the tests (`RUN_WORKERS_FLAG`).
 
 Not ready to block builds yet? Set `continue-on-error: true` on the measure job. The full recipes
 for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines read the exact exit code (**0** ok,
@@ -195,8 +197,9 @@ for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines read the exact exit c
   teardown projects. Chromium is supported; Firefox and WebKit are best effort, so select one engine
   with `--project`.
 - The perf runs are separate from your normal run and repeat your test command: a measurement
-  runs it once on the workers of the thresholds run plus up to 2 confirmation passes (usually 2–3
-  passes in all), a thresholds run 5 times, so they take several times longer than a normal run. Measure a
+  runs it once plus up to 2 confirmation passes (usually 2–3 passes in all), a thresholds run 5
+  times. Perf runs use 1 worker for browser tests and up to the CPU core count for API-only tests (run.apiOnly); measurement runs use the number of the thresholds run. Browser tests on 1 worker detect much smaller slowdowns on a
+  shared environment, but the runs take several times longer than a normal run. Measure a
   subset (`run: { grep: '@perf' }`, `--project`); split it across machines with `--shard` only
   when that is not enough ([Sharded runs](docs/ci.md#sharded-runs)).
 - The test command, with its setup steps, runs once per pass; tests that create data without such

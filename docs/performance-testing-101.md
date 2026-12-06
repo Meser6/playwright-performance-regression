@@ -152,6 +152,15 @@ thresholds run in CI, on the same machines and against the same environment as t
 runs, then commit the files from its artifacts. A measurement run uses the number of workers of
 the thresholds run, so both put the same load on the backend.
 
+**How many workers.** Perf runs use 1 worker for browser tests and up to the CPU core count for
+API-only tests (run.apiOnly); measurement runs use the number of the thresholds run. Browser tests
+always run on 1 worker: on a shared test environment, with 5 parallel browsers the package
+typically detected only a slowdown of about ×2.6, with 1 worker one of about ×1.3. The price is
+time: such a run takes about 3 times longer than on 5 workers, so measure a subset of tests. Tests
+that never open a browser can declare `run: { apiOnly: true }` and run on the `workers` of your
+Playwright config, at most as many as the machine has CPU cores. The thresholds file stores the
+number, and the measurement run takes it from there.
+
 ## Why every pass repeats your whole test script
 
 A pass is your whole test command, for example `npm run e2e:qa`, including the steps that prepare

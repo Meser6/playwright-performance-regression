@@ -115,6 +115,10 @@ const SYMPTOMS: readonly { anchor: string; codes: readonly string[] }[] = [
   },
   { anchor: 'the-job-summary-or-summarymd-is-missing', codes: ['REPORT_SUMMARY_WRITE_FAILED'] },
   {
+    anchor: 'the-perf-run-takes-much-longer-than-a-normal-test-run',
+    codes: ['RUN_WORKERS_FLAG', 'RUN_NO_BROWSER_TESTS', 'RUN_BROWSER_TESTS_PARALLEL'],
+  },
+  {
     anchor: 'a-mocked-or-never-ending-endpoint-is-measured',
     codes: ['COLLECTOR_RESPONSES_MOCKED', 'COLLECTOR_LONG_POLLING', 'COLLECTOR_REQUESTS_PENDING'],
   },
@@ -139,7 +143,7 @@ function sections(text: string): Map<string, string> {
 }
 
 describe('13-AC-22 symptoms before the codes', () => {
-  test('13-AC-22 the page has Symptoms before Codes and the 13 symptoms in their order', () => {
+  test('13-AC-22 the page has Symptoms before Codes and the 14 symptoms in their order', () => {
     const symptoms = DOC.indexOf('\n## Symptoms\n');
     expect(symptoms).toBeGreaterThan(0);
     expect(DOC.indexOf('\n## Codes\n')).toBeGreaterThan(symptoms);

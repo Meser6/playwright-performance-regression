@@ -95,15 +95,35 @@ shard file.
 
 ## Workers
 
-Perf mode keeps the `workers` of your Playwright config. A measurement run (and a check) uses the
-number of workers of the thresholds run it compares with, read from `generated.workers` of the
-endpoints thresholds file (else the steps file), capped at the CPU cores of the machine: the load
-on the backend is then the same as when the thresholds were derived. Without thresholds files the
-workers of the config are used. Thresholds from 1.x were measured on 1 worker, so a run with them
-uses 1 worker until the next thresholds run. `--workers` in the command still wins; a run with
-another number of workers than the thresholds run warns with
-[`EVAL_WORKERS_DIFFER`](troubleshooting.md#eval_workers_differ). A thresholds run with another
-number of workers than before says so in the thresholds diff (`Workers: 3 → 6`).
+Perf runs use 1 worker for browser tests and up to the CPU core count for API-only tests
+(run.apiOnly); measurement runs use the number of the thresholds run.
+
+- **Thresholds run:** the package sets the number of workers. Every run counts as one with browser
+  tests and gets 1 worker, because parallel browsers on a shared test environment drown smaller
+  slowdowns in noise. If your measured tests never open a browser (only the `request` fixture and
+  other `APIRequestContext` calls), set `run: { apiOnly: true }` in the perf config: the run then
+  uses the `workers` of your Playwright config, at most the CPU cores of the machine. The number is
+  written to `generated.workers` of the thresholds files; a thresholds run with another number than
+  before says so in the thresholds diff (`Workers: 5 → 1`).
+- **Measurement run and check:** the number of workers of the thresholds run they compare with,
+  read from `generated.workers` of the endpoints thresholds file (else the steps file), capped at
+  the CPU cores of the machine, so the load on the backend is the same as when the thresholds were
+  derived. Without thresholds files they use the number the package sets for a thresholds run.
+  Thresholds from 1.x were measured on 1 worker, so a run with them uses 1 worker until the next
+  thresholds run. Another number than in the thresholds run (another machine, another `--shard`
+  split) warns with [`EVAL_WORKERS_DIFFER`](troubleshooting.md#eval_workers_differ).
+- **`--workers` / `-j`:** a measurement or thresholds run with another number stops before the
+  tests with [`RUN_WORKERS_FLAG`](troubleshooting.md#run_workers_flag). If your usual npm script
+  sets `--workers`, add a separate script for perf runs. `PW_PERF_MODE=check` runs with the flag,
+  but warns and estimates the perf runs with the number the package sets.
+- After the run the package checks the declaration:
+  [`RUN_BROWSER_TESTS_PARALLEL`](troubleshooting.md#run_browser_tests_parallel) when a test opened a
+  browser on more than 1 worker, [`RUN_NO_BROWSER_TESTS`](troubleshooting.md#run_no_browser_tests)
+  when a thresholds run or a check on 1 worker had no browser test (then `run.apiOnly` makes the
+  runs faster).
+
+Browser tests on 1 worker make a perf run several times longer than a normal run; measure a subset
+(`run: { grep: '@perf' }`) and split it across machines with `--shard` only when that is not enough.
 
 ## Start banner
 

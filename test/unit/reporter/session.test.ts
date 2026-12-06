@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { parseOutcome, parseRunReport } from '../../../src/core/schema/index.ts';
 import type { Issue, Outcome, RunReport } from '../../../src/core/types/index.ts';
 import { generateRunId } from '../../../src/mode/index.ts';
+import { issueGroup } from '../../../src/core/describe/index.ts';
+import type { RegisteredState } from '../../../src/registry/index.ts';
 import { stripAnsi } from '../../../src/console/color.ts';
 import { renderHtmlReport } from '../../../src/html/index.ts';
 import { buildJunitXml, buildSummaryMarkdown } from '../../../src/core/report/index.ts';
@@ -1398,5 +1400,215 @@ describe('Next:, RUN_PROJECT_NO_REQUESTS and CONFIG_BASEURL_EMPTY (09-REQ-32, 09
         `(e.g. ${command}, see docs/dynamic-environments.md)`,
       );
     }
+  });
+});
+
+describe('the check of run.apiOnly after the run (09-REQ-67, D-75)', () => {
+  const API_CALL = {
+    method: 'GET',
+    url: 'http://app.test/api/a',
+    status: 200 as const,
+    startTime: 1_763_460_000_000,
+    duration: 120,
+    source: 'request' as const,
+  };
+  const workersInfo = (over: Partial<NonNullable<RegisteredState['workers']>> = {}) => ({
+    baseline: null,
+    cores: 10,
+    workers: 1,
+    legacy: false,
+    forced: 1,
+    apiOnly: false,
+    configured: 8,
+    flag: null,
+    ...over,
+  });
+  /** A run of `browser` tests with a browser batch and `api` tests with request calls only. */
+  const run = async (options: {
+    mode: 'test' | 'thresholds' | 'check';
+    workers: number;
+    apiOnly?: boolean;
+    browser: number;
+    api: number;
+    info?: Partial<NonNullable<RegisteredState['workers']>>;
+  }): Promise<{ report: RunReport | null; warnings: Issue[]; exitCode: number }> => {
+    const captured = fakeHost(dir);
+    const state = {
+      ...registered({ run: { apiOnly: options.apiOnly ?? false } }, { mode: options.mode }),
+      workers: workersInfo(options.info),
+    };
+    const s = session(captured, state);
+    s.begin(fakeConfig(dir, { workers: options.workers }), ROOT);
+    for (let i = 0; i < options.browser; i += 1) {
+      s.testBegin();
+      s.testEnd(fakeTest(dir), result([batch([request('/api/b', 50)])]));
+    }
+    for (let i = 0; i < options.api; i += 1) {
+      s.testBegin();
+      s.testEnd(
+        fakeTest(dir),
+        result([
+          batch([], {
+            collector: { browserName: null, name: 'playwright-js', version: '0.0.0' },
+            apiRequests: [API_CALL],
+          }),
+        ]),
+      );
+    }
+    const ended = await s.end({ status: 'passed' });
+    if (options.mode === 'check') {
+      const out = stripAnsi(captured.stdout.join(''));
+      const found = ['RUN_BROWSER_TESTS_PARALLEL', 'RUN_NO_BROWSER_TESTS']
+        .filter((code) => out.includes(code))
+        .map((code) => ({ code, message: out }));
+      return { report: null, warnings: found, exitCode: ended === undefined ? 0 : 1 };
+    }
+    const outcome = JSON.parse(
+      readFileSync(join(dir, 'reports/pw-perf', 'outcome.json'), 'utf8'),
+    ) as Outcome;
+    const report = JSON.parse(
+      readFileSync(join(dir, 'reports/pw-perf', 'report.json'), 'utf8'),
+    ) as RunReport;
+    return { report, warnings: report.warnings, exitCode: outcome.exitCode };
+  };
+  const of = (warnings: Issue[], code: string): Issue[] => warnings.filter((w) => w.code === code);
+
+  test('09-AC-75 browser tests on 4 workers with run.apiOnly: one RUN_BROWSER_TESTS_PARALLEL that requires action', async () => {
+    const { report, warnings, exitCode } = await run({
+      mode: 'thresholds',
+      workers: 4,
+      apiOnly: true,
+      browser: 3,
+      api: 0,
+      info: { apiOnly: true, forced: 4, workers: 4, configured: 4 },
+    });
+    expect(of(warnings, 'RUN_BROWSER_TESTS_PARALLEL')).toEqual([
+      {
+        code: 'RUN_BROWSER_TESTS_PARALLEL',
+        message:
+          '3 tests opened a browser, but the run used 4 workers: parallel browsers load the test environment and this machine, so timings are noisier and smaller slowdowns go undetected.',
+        hint: 'Remove run.apiOnly from the perf config (these tests open a browser) and derive the thresholds again: browser tests are measured on 1 worker.',
+      },
+    ]);
+    expect(issueGroup({ code: 'RUN_BROWSER_TESTS_PARALLEL' }, report as RunReport)).toBe('action');
+    // Right after RUN_PROJECT_NO_REQUESTS, before the other warnings of the end of the run.
+    expect(exitCode).toBe(0);
+    expect(existsSync(join(dir, 'pw-perf-thresholds.json'))).toBe(true);
+  });
+
+  test('09-AC-75 a test run from a baseline of 4 workers without run.apiOnly: derive the thresholds again', async () => {
+    const { warnings } = await run({
+      mode: 'test',
+      workers: 4,
+      browser: 2,
+      api: 0,
+      info: { baseline: 4, workers: 4 },
+    });
+    expect(of(warnings, 'RUN_BROWSER_TESTS_PARALLEL')[0]?.hint).toBe(
+      'Derive the thresholds again: the thresholds run measures browser tests on 1 worker.',
+    );
+    const other = await run({ mode: 'test', workers: 3, browser: 1, api: 0 });
+    expect(of(other.warnings, 'RUN_BROWSER_TESTS_PARALLEL')[0]).toMatchObject({
+      message: expect.stringMatching(/^1 test opened a browser, but the run used 3 workers/u),
+      hint: 'Check what changes workers after withPerf() in the Playwright config or in the test command.',
+    });
+  });
+
+  test('09-AC-75 1 worker or no browser test: no RUN_BROWSER_TESTS_PARALLEL', async () => {
+    const one = await run({ mode: 'test', workers: 1, browser: 3, api: 0 });
+    expect(codes(one.warnings)).not.toContain('RUN_BROWSER_TESTS_PARALLEL');
+    rmSync(join(dir, 'reports'), { recursive: true, force: true });
+    const none = await run({
+      mode: 'test',
+      workers: 4,
+      apiOnly: true,
+      browser: 0,
+      api: 3,
+      info: { apiOnly: true, workers: 4, forced: 4 },
+    });
+    expect(codes(none.warnings)).not.toContain('RUN_BROWSER_TESTS_PARALLEL');
+  });
+
+  test('09-AC-75 a thresholds run on the forced 1 worker with request calls only: RUN_NO_BROWSER_TESTS as information', async () => {
+    const { report, warnings, exitCode } = await run({
+      mode: 'thresholds',
+      workers: 1,
+      browser: 0,
+      api: 3,
+    });
+    expect(of(warnings, 'RUN_NO_BROWSER_TESTS')).toEqual([
+      {
+        code: 'RUN_NO_BROWSER_TESTS',
+        message: 'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
+        hint: 'If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on up to 8 workers (workers in the Playwright config, at most the CPU cores of this machine), which is faster. Then derive the thresholds again.',
+      },
+    ]);
+    expect(issueGroup({ code: 'RUN_NO_BROWSER_TESTS' }, report as RunReport)).toBe('info');
+    const order = codes(warnings);
+    expect(order.indexOf('RUN_NO_BROWSER_TESTS')).toBeGreaterThan(
+      order.indexOf('RUN_PROJECT_NO_REQUESTS'),
+    );
+    expect(exitCode).toBe(0);
+  });
+
+  test('09-AC-75 a browser test, a test run or run.apiOnly: no RUN_NO_BROWSER_TESTS', async () => {
+    for (const options of [
+      { mode: 'thresholds' as const, workers: 1, browser: 1, api: 3 },
+      { mode: 'test' as const, workers: 1, browser: 0, api: 3 },
+      {
+        mode: 'thresholds' as const,
+        workers: 1,
+        apiOnly: true,
+        browser: 0,
+        api: 3,
+        info: { apiOnly: true, forced: 1, configured: 1 },
+      },
+    ]) {
+      rmSync(join(dir, 'reports'), { recursive: true, force: true });
+      rmSync(join(dir, 'pw-perf-thresholds.json'), { force: true });
+      const { warnings } = await run(options);
+      expect(codes(warnings), JSON.stringify(options)).not.toContain('RUN_NO_BROWSER_TESTS');
+    }
+  });
+
+  test('09-AC-75 a check reports both warnings in its result', async () => {
+    const parallel = await run({ mode: 'check', workers: 4, browser: 2, api: 0 });
+    expect(codes(parallel.warnings)).toContain('RUN_BROWSER_TESTS_PARALLEL');
+    const none = await run({ mode: 'check', workers: 1, browser: 0, api: 2 });
+    expect(codes(none.warnings)).toEqual(['RUN_NO_BROWSER_TESTS']);
+  });
+});
+
+describe('a check with --workers (04-REQ-80, D-75)', () => {
+  test('04-AC-80 the check runs on the flag, warns in Requires action and estimates the runs on 1 worker', async () => {
+    const captured = fakeHost(dir);
+    const flagIssue = {
+      code: 'RUN_WORKERS_FLAG',
+      message:
+        '--workers=4 would stop the measurement and thresholds runs: they use 1 worker (browser tests, forced for measurement; no thresholds yet)',
+      hint: 'Remove --workers (-j) from the perf command or from the npm script it runs (for example, add a separate script for perf runs).',
+    };
+    const state: RegisteredState = {
+      ...registered({}, { mode: 'check' }),
+      warnings: [flagIssue],
+      workers: {
+        baseline: null,
+        cores: 10,
+        workers: 1,
+        legacy: false,
+        forced: 1,
+        apiOnly: false,
+        configured: 4,
+        flag: { text: '--workers=4', value: 4 },
+      },
+    };
+    const s = session(captured, state);
+    s.begin(fakeConfig(dir, { workers: 4 }), ROOT);
+    runTests(s, dir, 4, PATHS, steady);
+    await s.end({ status: 'passed' });
+    const out = stripAnsi(captured.stdout.join(''));
+    expect(out).toContain('Workers  │ 4 (--workers; perf runs use 1)');
+    expect(out).toMatch(/Requires action[\s\S]*RUN_WORKERS_FLAG/u);
+    expect(out).toMatch(/Estimate: measurement run .*\/ 1 worker\), thresholds run/u);
   });
 });

@@ -1,10 +1,11 @@
-// Workers from the baseline (D-61, ADR-0017): the workers row of the start banner (04-REQ-65),
+// Workers set by the package (D-61, D-75, ADR-0017, ADR-0021): the workers row of the start banner (04-REQ-65),
 // EVAL_WORKERS_DIFFER (09-REQ-45), the Workers line of the thresholds diff (10-REQ-30) and the
 // atomic test selection of a check with several workers (04-REQ-49).
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { checkRunsTest, checkStateDir } from '../../../src/collector/check-skip.ts';
 import { workersRow } from '../../../src/console/start-banner.ts';
+import type { WorkersInfo } from '../../../src/core/describe/index.ts';
 import { formatThresholdsDiff } from '../../../src/console/thresholds-diff.ts';
 import { workersDifferWarning } from '../../../src/core/evaluate/index.ts';
 import {
@@ -25,33 +26,63 @@ import {
 } from './thresholds-helpers.ts';
 
 describe('the workers row of the start banner (04-REQ-65)', () => {
+  const info = (over: Partial<WorkersInfo> = {}): WorkersInfo => ({
+    baseline: null,
+    cores: 10,
+    workers: 1,
+    legacy: false,
+    forced: 1,
+    apiOnly: false,
+    configured: 4,
+    ...over,
+  });
+
   test('04-AC-74 every variant of the row', () => {
-    const test = { mode: 'test' as const, flag: false };
-    expect(workersRow({ ...test, workers: 3, baseline: 3, cores: 8 })).toEqual({
-      text: '3 (as in the thresholds run)',
+    const row = (
+      mode: 'test' | 'thresholds' | 'check',
+      workers: number,
+      over: Partial<WorkersInfo> & { flag?: { text: string; value: number } | null } = {},
+    ) => workersRow({ mode, workers, info: { ...info(), ...over } });
+    // Thresholds run: the number the package forces (D-75).
+    expect(row('thresholds', 1)).toEqual({
+      text: '1 (browser tests, forced for measurement)',
       differs: false,
     });
-    expect(workersRow({ ...test, workers: 4, baseline: 8, cores: 4 })).toEqual({
+    const api = { apiOnly: true, forced: 8, workers: 8, configured: 8 };
+    expect(row('thresholds', 8, api).text).toBe('8 (API tests only, run.apiOnly)');
+    expect(
+      row('thresholds', 10, { apiOnly: true, forced: 10, workers: 10, configured: 12 }).text,
+    ).toBe('10 (API tests only, run.apiOnly; 10 CPU cores, config: 12)');
+    // Test run and check from the baseline.
+    expect(row('test', 1, { baseline: 1 })).toEqual({
+      text: '1 (as in the thresholds run)',
+      differs: false,
+    });
+    expect(row('test', 4, { baseline: 8, workers: 4, cores: 4 })).toEqual({
       text: '4 (thresholds run: 8; 4 CPU cores here)',
+      differs: false,
+    });
+    expect(row('test', 6, { baseline: 3, workers: 3 })).toEqual({
+      text: '6 (thresholds run: 3)',
       differs: true,
     });
-    expect(workersRow({ ...test, flag: true, workers: 6, baseline: 3, cores: 8 })).toEqual({
-      text: '6 (--workers; thresholds run: 3)',
-      differs: true,
-    });
-    expect(workersRow({ ...test, workers: 6, baseline: 3, cores: 8 }).text).toBe(
-      '6 (thresholds run: 3)',
-    );
-    expect(workersRow({ ...test, workers: 5, baseline: null, cores: 8 }).text).toBe(
-      '5 (Playwright config; no thresholds yet)',
-    );
-    expect(workersRow({ ...test, workers: 1, baseline: 1, legacy: true, cores: 8 }).text).toBe(
+    expect(row('test', 1, { baseline: 1, legacy: true }).text).toBe(
       '1 (thresholds from 1.x were measured on 1 worker)',
     );
-    expect(workersRow({ mode: 'thresholds', flag: false, workers: 5 }).text).toBe(
-      '5 (Playwright config)',
+    // Without a baseline: the forced number.
+    expect(row('test', 1).text).toBe(
+      '1 (browser tests, forced for measurement; no thresholds yet)',
     );
-    expect(workersRow({ mode: 'thresholds', flag: true, workers: 6 }).text).toBe('6 (--workers)');
+    expect(row('check', 8, api).text).toBe('8 (API tests only, run.apiOnly; no thresholds yet)');
+    // A check with --workers runs on the flag; perf runs use the number of the package.
+    expect(row('check', 4, { flag: { text: '--workers=4', value: 4 } })).toEqual({
+      text: '4 (--workers; perf runs use 1)',
+      differs: true,
+    });
+    // Another number after withPerf() in a thresholds run.
+    expect(row('thresholds', 5)).toEqual({ text: '5 (perf runs use 1)', differs: true });
+    // Without withPerf().
+    expect(workersRow({ mode: 'test', workers: 5 }).text).toBe('5 (Playwright config)');
   });
 });
 
@@ -61,7 +92,7 @@ describe('EVAL_WORKERS_DIFFER (09-REQ-45)', () => {
       loaded('api', {}, api === null ? null : generated({ workers: api })),
       step === undefined ? undefined : loaded('step', {}, generated({ workers: step })),
     );
-  const NO_CAUSE = { flag: false, cores: null };
+  const NO_CAUSE = { cores: null };
 
   test('09-AC-46 generated.workers 3 and a test run with 6 workers warn, with the hint of the cause', () => {
     const e = evaluate(aggregates({}), both(3), config(), options({ workers: 6 }));
@@ -70,13 +101,14 @@ describe('EVAL_WORKERS_DIFFER (09-REQ-45)', () => {
       code: 'EVAL_WORKERS_DIFFER',
       message:
         'This run uses 6 workers, the thresholds run used 3: the backend load differs, so timings are noisier and false alarms are more likely.',
-      hint: 'Check what changes workers after withPerf() in the Playwright config.',
+      hint: 'Check what changes workers after withPerf() in the Playwright config or in the test command.',
     });
     expect(e.status).toBe('passed');
-    expect(workersDifferWarning(both(3), 6, { flag: true, cores: 8 })?.hint).toBe(
-      'Remove --workers from the measurement command, or derive the thresholds again with this number of workers.',
+    // Since D-75 --workers stops the run before the tests (04-AC-80): no hint about it here.
+    expect(workersDifferWarning(both(3), 6, { cores: 8 })?.hint).toBe(
+      'Check what changes workers after withPerf() in the Playwright config or in the test command.',
     );
-    expect(workersDifferWarning(both(8), 4, { flag: false, cores: 4 })?.hint).toBe(
+    expect(workersDifferWarning(both(8), 4, { cores: 4 })?.hint).toBe(
       'This machine has 4 CPU cores. Run the measurement on a machine like the one of the thresholds run, or derive the thresholds on this one.',
     );
     const kinds = workersDifferWarning(both(3, 4), 3, NO_CAUSE);
@@ -102,7 +134,7 @@ describe('EVAL_WORKERS_DIFFER with shards (17-REQ-30)', () => {
     files(
       loaded('api', {}, generated({ workers: 3, ...(shards === undefined ? {} : { shards }) })),
     );
-  const NO_CAUSE = { flag: false, cores: null };
+  const NO_CAUSE = { cores: null };
 
   test('09-AC-61 a merged run of 4 shards against thresholds without shards warns once', () => {
     const e = evaluate(
@@ -133,10 +165,10 @@ describe('EVAL_WORKERS_DIFFER with shards (17-REQ-30)', () => {
   });
 
   test('09-AC-61 workers and shards differ: one warning with both causes', () => {
-    const w = workersDifferWarning(file3(1), 6, { flag: true, cores: 8 }, 4);
+    const w = workersDifferWarning(file3(1), 6, { cores: 8 }, 4);
     expect(w?.message).toContain('split into 4 shards with 6 workers each (24 in parallel)');
     expect(w?.hint).toBe(
-      'Remove --workers from the measurement command, or derive the thresholds again with this number of workers. Derive the thresholds with the same --shard split as the measurement (docs/ci.md#sharded-runs).',
+      'Check what changes workers after withPerf() in the Playwright config or in the test command. Derive the thresholds with the same --shard split as the measurement (docs/ci.md#sharded-runs).',
     );
   });
 });

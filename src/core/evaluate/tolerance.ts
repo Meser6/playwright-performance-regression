@@ -353,13 +353,17 @@ export function environmentSlowWarning(environment: readonly EnvironmentFactor[]
 /**
  * THRESHOLDS_LOW_SENSITIVITY (09-REQ-46): one warning per kind when more than
  * lowSensitivityShare of the keys with a baseline detect only a change of lowSensitivityFactor or
- * more. `sourcePasses` is generated.sourcePasses of the thresholds file.
+ * more. `sourcePasses` and `workers` are generated.sourcePasses and generated.workers of the
+ * thresholds file (or of the thresholds run, 10-REQ-29). Since D-75 the hint starts from the load
+ * of the environment: fewer workers with several, a quieter environment with 1; more passes only
+ * for rarely called keys.
  */
 export function lowSensitivityWarning(
   kind: Kind,
   counts: { withBaseline: number; lowSensitivity: number },
   sourcePasses: number | null,
   method: Pick<MethodSettings, 'lowSensitivityFactor' | 'lowSensitivityShare'>,
+  workers: number | null = null,
 ): Issue | null {
   const { withBaseline, lowSensitivity } = counts;
   if (withBaseline === 0 || !(lowSensitivity > method.lowSensitivityShare * withBaseline)) {
@@ -367,9 +371,13 @@ export function lowSensitivityWarning(
   }
   const many = noun(kind, 2);
   const now = sourcePasses === null ? '' : `, now ${String(sourcePasses)}`;
+  const passes = `more passes (run.passes.thresholds${now}) help only ${many} called once or twice per pass.`;
   return {
     code: 'THRESHOLDS_LOW_SENSITIVITY',
     message: `${String(lowSensitivity)} of ${String(withBaseline)} ${noun(kind, withBaseline)} ${lowSensitivity === 1 ? 'detects' : 'detect'} only a slowdown of ${formatThresholdFactor(method.lowSensitivityFactor)} or more: their usual range in the thresholds run is wide (${many} called once per pass, or a noisy environment).`,
-    hint: `Derive thresholds with more passes (run.passes.thresholds${now}): more passes narrow the usual range of rarely called keys.`,
+    hint:
+      workers !== null && workers > 1
+        ? `The thresholds run used ${String(workers)} workers in parallel: fewer workers load the test environment less and narrow the usual range. Lower workers in the Playwright config and derive the thresholds again; ${passes}`
+        : `The thresholds run already used 1 worker, so the test environment itself is noisy or the ${many} are called rarely. Derive the thresholds on a quieter environment (a dedicated instance or a quieter time of day), or call these ${many} more often in the tests; ${passes}`,
   };
 }

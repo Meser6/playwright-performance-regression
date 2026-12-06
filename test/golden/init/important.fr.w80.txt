@@ -4,7 +4,8 @@
 │ 1. Calculez les seuils en CI, sur l’environnement où les tests seront lancés │
 │    (les temps mesurés sur un portable ne sont pas transposables). Pour une   │
 │    grande suite, cela peut prendre plusieurs heures : votre commande de      │
-│    tests s’exécute 5 fois de suite.                                          │
+│    tests s’exécute 5 fois de suite, sur 1 worker pour les tests avec         │
+│    navigateur.                                                               │
 │    PW_PERF_MODE=thresholds npm run e2e:qa                                    │
 │                                                                              │
 │ 2. Téléchargez les fichiers de seuils depuis les artefacts de CI :           │

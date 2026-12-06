@@ -21,7 +21,8 @@
         "grep": null,
         "keepReporters": [],
         "confirm": true,
-        "overrideSlowMo": false
+        "overrideSlowMo": false,
+        "apiOnly": false
       },
       "measure": {
         "api": true,

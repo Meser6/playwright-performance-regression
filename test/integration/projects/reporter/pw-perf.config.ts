@@ -3,7 +3,8 @@ import { definePerfConfig } from '../../../../dist/config.js';
 const out = process.env.INTEGRATION_OUT ?? 'out';
 
 export default definePerfConfig({
-  run: { passes: { thresholds: 5 } },
+  // API_ONLY=1: run.apiOnly, the workers of the config (D-75); the tests still open a browser.
+  run: { passes: { thresholds: 5 }, apiOnly: process.env.API_ONLY === '1' },
   // FAILED_SHARE: gate.maxFailedTestShare of the run (09-REQ-24); one pass has only 4 tests.
   ...(process.env.FAILED_SHARE === undefined
     ? {}

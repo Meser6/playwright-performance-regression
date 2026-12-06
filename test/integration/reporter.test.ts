@@ -137,7 +137,9 @@ describe('reporter with real Playwright', () => {
       expect(run.outcome).toMatchObject({ runId: report.runId, exitCode: 0 });
       expect(run.outcome?.paths.reportJson).toBe(join(run.out, 'reports/pw-perf', 'report.json'));
       expect(run.output).toContain('Tests    │ 4 tests × 1 pass (up to 3 if something is slower)');
-      expect(run.output).toContain('Workers  │ 1 (Playwright config; no thresholds yet)');
+      expect(run.output).toContain(
+        'Workers  │ 1 (browser tests, forced for measurement; no thresholds yet)',
+      );
       expect(run.output).not.toContain('pass 2/');
       expect(run.output).toContain('PASSED');
     },
@@ -151,7 +153,7 @@ describe('reporter with real Playwright', () => {
       const derived = await runPlaywright({ PW_PERF_MODE: 'thresholds', THRESHOLDS_DIR: dir });
       expect(derived.status, derived.output).toBe(0);
       expect(derived.report?.passes).toEqual({ planned: 5, completed: 5, failed: [] });
-      expect(derived.output).toContain('Workers  │ 1 (Playwright config)');
+      expect(derived.output).toContain('Workers  │ 1 (browser tests, forced for measurement)');
       expect(readdirSync(dir).sort()).toEqual(['pw-perf-thresholds.json']);
       expect(derived.outcome?.paths.thresholds).toEqual([join(dir, 'pw-perf-thresholds.json')]);
       const diff = derived.outcome?.paths.thresholdsDiff ?? '';
@@ -186,34 +188,75 @@ describe('reporter with real Playwright', () => {
   );
 
   test(
-    '04-AC-74 a measurement run takes the workers of the thresholds run; --workers wins with EVAL_WORKERS_DIFFER',
+    '04-AC-74 browser tests get 1 worker; with run.apiOnly the thresholds run takes the workers of the config and the measurement run its number',
     async (context) => {
       if (availableParallelism() < 2) context.skip();
       const dir = join(scratch, 'workers');
+      // Browser tests: 1 worker, whatever the config says (D-75).
+      const browser = await runPlaywright({
+        PW_PERF_MODE: 'thresholds',
+        PW_PERF_PASSES: '3',
+        THRESHOLDS_DIR: join(scratch, 'workers-browser'),
+        INTEGRATION_WORKERS: '2',
+      });
+      expect(browser.status, browser.output).toBe(0);
+      expect(browser.output).toContain('Workers  │ 1 (browser tests, forced for measurement)');
+      expect(browser.report?.runConditions.workers).toBe(1);
+      expect(browser.output).toMatch(/perf mode overrides [^.]*workers/u);
+
       const derived = await runPlaywright({
         PW_PERF_MODE: 'thresholds',
         PW_PERF_PASSES: '3',
         THRESHOLDS_DIR: dir,
         INTEGRATION_WORKERS: '2',
+        API_ONLY: '1',
       });
       expect(derived.status, derived.output).toBe(0);
-      expect(derived.output).toContain('Workers  │ 2 (Playwright config)');
+      expect(derived.output).toContain('Workers  │ 2 (API tests only, run.apiOnly)');
       const file = JSON.parse(readFileSync(join(dir, 'pw-perf-thresholds.json'), 'utf8')) as {
         generated: { workers: number };
       };
       expect(file.generated.workers).toBe(2);
+      // These tests open a browser after all (09-REQ-67).
+      const parallel = derived.report?.warnings.find(
+        (w) => w.code === 'RUN_BROWSER_TESTS_PARALLEL',
+      );
+      expect(parallel?.hint, derived.output).toContain('Remove run.apiOnly');
 
       // The config now says 1 worker: the measurement run keeps the 2 of the thresholds run.
       const env = { PW_PERF_MODE: 'test', THRESHOLDS_DIR: dir, GATE_WARN_ONLY: '1' };
-      const same = await runPlaywright(env);
+      const same = await runPlaywright({ ...env, API_ONLY: '1' });
       expect(same.output).toContain('Workers  │ 2 (as in the thresholds run)');
       expect(same.report?.runConditions.workers).toBe(2);
       expect(codes(same.report?.warnings ?? [])).not.toContain('EVAL_WORKERS_DIFFER');
+    },
+    RUN_TIMEOUT,
+  );
 
-      const flag = await runPlaywright(env, ['--workers=1']);
-      expect(flag.output).toContain('Workers  │ 1 (--workers; thresholds run: 2)');
-      const differ = flag.report?.warnings.find((w) => w.code === 'EVAL_WORKERS_DIFFER');
-      expect(differ?.hint, flag.output).toContain('Remove --workers from the measurement command');
+  test(
+    '04-AC-80 --workers with another number stops a perf run before the tests; a check only warns',
+    async () => {
+      for (const args of [['--workers=4'], ['-j4']]) {
+        const run = await runPlaywright({ PW_PERF_MODE: 'thresholds' }, args);
+        expect(run.status, run.output).toBe(1);
+        expect(run.output).toContain(
+          `playwright-performance-regression: ${args[0] ?? ''} is not used in perf runs: this run measures on 1 worker (browser tests, forced for measurement); no test was run`,
+        );
+        expect(run.output).toContain('Remove --workers (-j) from the perf command');
+        expect(run.output).toMatch(/Docs: \S+#run_workers_flag/u);
+        expect(run.output).not.toContain('Workers  │');
+        expect(run.report).toBeNull();
+        expect(run.outcome).toBeNull();
+      }
+      const same = await runPlaywright({ PW_PERF_MODE: 'test' }, ['--workers=1']);
+      expect(same.status, same.output).toBe(0);
+      expect(same.output).not.toContain('RUN_WORKERS_FLAG');
+
+      const check = await runPlaywright({ PW_PERF_MODE: 'check' }, ['--workers=2']);
+      expect(check.status, check.output).toBe(0);
+      expect(check.output).toContain('Workers  │ 2 (--workers; perf runs use 1)');
+      expect(check.output).toMatch(/Requires action[\s\S]*RUN_WORKERS_FLAG/u);
+      expect(check.output).toMatch(/Estimate: measurement run .*\/ 1 worker\)/u);
     },
     RUN_TIMEOUT,
   );

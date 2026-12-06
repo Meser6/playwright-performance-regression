@@ -431,12 +431,12 @@ describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
     expect(plain.warnings.map((w) => w.code)).not.toContain('THRESHOLDS_METHOD_OUTDATED');
   });
 
-  test('09-AC-59 a 1.x file has a baseline of 1 worker: --workers=4 gives EVAL_WORKERS_DIFFER', () => {
+  test('09-AC-59 a 1.x file has a baseline of 1 worker: 4 workers after a wrapper give EVAL_WORKERS_DIFFER', () => {
     const e = evaluate(
       aggregates(LEGACY_RUN),
       files(loadedLegacy(LEGACY_1_1)),
       config(),
-      options({ workers: 4, workersCause: { flag: true, cores: null } }),
+      options({ workers: 4, workersCause: { cores: null } }),
     );
     expect(e.environment[0]?.workers.baseline).toBe(1);
     expect(e.warnings.map((w) => w.code)).toContain('EVAL_WORKERS_DIFFER');

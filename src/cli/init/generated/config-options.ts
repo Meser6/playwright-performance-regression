@@ -62,6 +62,13 @@ export const CONFIG_OPTIONS: readonly TemplateOption[] = [
     leaf: true,
     default: false,
   },
+  {
+    path: 'run.apiOnly',
+    description:
+      'Declares that the measured tests use only APIRequestContext (the request fixture, page.request without a page, trackRequestContext()) and never open a browser.',
+    leaf: true,
+    default: false,
+  },
   { path: 'measure', description: 'What the collector measures.', leaf: false },
   {
     path: 'measure.api',

@@ -11,7 +11,8 @@ export default withPerf(
     testDir: 'tests',
     outputDir: `${out}/test-results`,
     timeout: 20_000,
-    // Perf mode keeps the workers of the config (D-61); INTEGRATION_WORKERS changes them.
+    // The package sets the workers in perf mode (D-75): 1 for browser tests, the workers of the
+    // config with run.apiOnly (API_ONLY=1); INTEGRATION_WORKERS changes them.
     workers: Number(process.env.INTEGRATION_WORKERS ?? 1),
     reporter: [['list']],
     use: { baseURL: process.env.DEMO_URL },

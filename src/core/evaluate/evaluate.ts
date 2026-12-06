@@ -523,6 +523,7 @@ export function evaluate(
                 counts,
                 file.file.generated?.sourcePasses ?? null,
                 method,
+                file.file.generated?.workers ?? null,
               );
         if (sensitivity !== null) warnings.push(sensitivity);
         const shift = workloadShiftWarning(kind, perKey[kind], byKind[kind]);
@@ -582,7 +583,7 @@ export function evaluate(
     const differ = workersDifferWarning(
       thresholds,
       workers,
-      opts.workersCause ?? { flag: false, cores: null },
+      opts.workersCause ?? { cores: null },
       opts.source.shards ?? 1,
     );
     if (differ !== null) warnings.push(differ);

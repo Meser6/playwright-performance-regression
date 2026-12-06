@@ -48,6 +48,10 @@ export interface PassCounters {
   projectsWithRequests: string[];
   /** Measured projects with browser request samples (02-REQ-42); the rest had request calls only. */
   projectsWithBrowserRequests?: string[];
+  /** Ids of measured tests whose batch tracked a browser context (collector.browserName, 09-REQ-67). */
+  browserTests?: string[];
+  /** Calls of APIRequestContext in measured tests (09-REQ-67). */
+  requestCalls?: number;
   pending: Record<string, number>;
 }
 

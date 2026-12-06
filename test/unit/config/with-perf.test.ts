@@ -3,15 +3,22 @@ import type { PlaywrightTestConfig } from '@playwright/test';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, test, vi } from 'vitest';
 import { definePerfConfig, withPerf } from '../../../src/config/index.ts';
 import * as configEntry from '../../../src/entries/config.ts';
-import { ConfigError } from '../../../src/core/types/index.ts';
+import { ConfigError, PACKAGE_NAME } from '../../../src/core/types/index.ts';
 import { REGISTRY_KEY, getRegistered } from '../../../src/registry/index.ts';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configDirectory, fileWorkers } from '../../../src/config/baseline-workers.ts';
 import packageJson from '../../../package.json' with { type: 'json' };
 
 const EMPTY: PlaywrightTestConfig = {};
+
+// os.availableParallelism() of withPerf() (R of 01-REQ-44): the real value unless a test sets it.
+const cores = vi.hoisted(() => ({ value: null as number | null }));
+vi.mock('node:os', async (original) => {
+  const os = await original<typeof import('node:os')>();
+  return { ...os, availableParallelism: () => cores.value ?? os.availableParallelism() };
+});
 
 function clearRegistry(): void {
   Reflect.deleteProperty(globalThis, REGISTRY_KEY);
@@ -22,6 +29,10 @@ function clearRegistry(): void {
   Reflect.deleteProperty(
     globalThis,
     Symbol.for('playwright-performance-regression.thresholdsFiles'),
+  );
+  Reflect.deleteProperty(
+    globalThis,
+    Symbol.for('playwright-performance-regression.workersFlagPrinted'),
   );
 }
 
@@ -54,6 +65,7 @@ function thrown(run: () => unknown): ConfigError {
 }
 
 beforeEach(() => {
+  cores.value = 10;
   clearRegistry();
   for (const name of [
     'PW_PERF_MODE',
@@ -108,8 +120,8 @@ describe('withPerf in perf mode', () => {
     const result = withPerf(config, definePerfConfig({ run: { passes: { thresholds: 3 } } }));
     expect(result).not.toBe(config);
     expect(config.workers).toBe(4);
-    // A worker without PW_PERF_BASELINE_WORKERS keeps the workers of the config (01-REQ-44).
-    expect(result.workers).toBe(4);
+    // A worker without PW_PERF_BASELINE_WORKERS: the forced number, 1 with browser tests (D-75).
+    expect(result.workers).toBe(1);
     expect(result.projects?.map((p) => [p.name, p.repeatEach])).toEqual([
       ['setup', 1],
       ['chromium', 1],
@@ -126,7 +138,7 @@ describe('withPerf in perf mode', () => {
     expect(state?.config.run.passes.thresholds).toBe(3);
     expect(state?.snapshot.run.passes).toEqual({ thresholds: 3 });
     expect(state?.runConditions).toEqual({
-      overridden: [],
+      overridden: ['workers'],
       removedReporters: [],
       replacedReporters: [],
     });
@@ -329,6 +341,8 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
   const v4 = (workers: number | null, kind: 'api' | 'step' = 'api'): unknown =>
     v4File(kind, workers);
   const CONFIG = { workers: 6 };
+  // Since D-75 the values of 01-AC-09 hold for API-only tests on at least 6 CPU cores.
+  const API = { run: { apiOnly: true } };
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'pw-perf-workers-'));
     vi.stubEnv('PW_PERF_MODE', 'test');
@@ -344,9 +358,7 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
   test('01-AC-09 the api file gives the workers and PW_PERF_BASELINE_WORKERS', () => {
     write('pw-perf-thresholds.json', v4(3));
     write('pw-perf-thresholds.steps.json', v4(4, 'step'));
-    expect(withPerf(CONFIG, { measure: { steps: true } }).workers).toBe(
-      Math.min(3, availableParallelism()),
-    );
+    expect(withPerf(CONFIG, { measure: { steps: true } }).workers).toBe(3);
     expect(process.env.PW_PERF_BASELINE_WORKERS).toBe('3');
     expect(getRegistered()?.workers).toMatchObject({ baseline: 3, legacy: false });
     expect(getRegistered()?.mode.baselineWorkers).toBe(3);
@@ -354,8 +366,8 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
 
   test('01-AC-09 only the step file; more workers than CPU cores are capped', () => {
     write('pw-perf-thresholds.steps.json', v4(4000, 'step'));
-    expect(withPerf(CONFIG, { measure: { steps: true } }).workers).toBe(availableParallelism());
-    expect(getRegistered()?.workers?.cores).toBe(availableParallelism());
+    expect(withPerf(CONFIG, { measure: { steps: true } }).workers).toBe(10);
+    expect(getRegistered()?.workers?.cores).toBe(10);
   });
 
   test('01-AC-09 no file, invalid JSON (in a check) or generated null keep the config workers, without a message', () => {
@@ -371,7 +383,7 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
         vi.stubEnv('PW_PERF_BASELINE_WORKERS', undefined);
         rmSync(join(dir, 'pw-perf-thresholds.json'), { force: true });
         if (content !== null) write('pw-perf-thresholds.json', content);
-        expect(withPerf(CONFIG).workers).toBe(6);
+        expect(withPerf(CONFIG, API).workers).toBe(6);
         expect(process.env.PW_PERF_BASELINE_WORKERS).toBe('none');
         expect(getRegistered()?.runConditions.overridden).not.toContain('workers');
       }
@@ -393,9 +405,7 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
     mkdirSync(join(dir, 'e2e', 'perf'), { recursive: true });
     writeFileSync(join(dir, 'e2e', 'perf', 'pw-perf-thresholds.json'), JSON.stringify(v4(2)));
     process.argv = ['node', 'playwright', 'test', '-c', join(dir, 'e2e', 'playwright.config.ts')];
-    expect(withPerf(CONFIG, { thresholds: { dir: 'perf' } }).workers).toBe(
-      Math.min(2, availableParallelism()),
-    );
+    expect(withPerf(CONFIG, { thresholds: { dir: 'perf' } }).workers).toBe(2);
     expect(
       configDirectory({
         cwd: dir,
@@ -408,9 +418,9 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
   test('01-AC-09 a thresholds run reads no file and keeps the workers', () => {
     vi.stubEnv('PW_PERF_MODE', 'thresholds');
     write('pw-perf-thresholds.json', v4(3));
-    expect(withPerf(CONFIG).workers).toBe(6);
+    expect(withPerf(CONFIG, API).workers).toBe(6);
     expect(process.env.PW_PERF_BASELINE_WORKERS).toBeUndefined();
-    expect(getRegistered()?.workers).toBeUndefined();
+    expect(getRegistered()?.workers).toMatchObject({ baseline: null, workers: 6, forced: 6 });
   });
 
   test('01-AC-09 a set PW_PERF_BASELINE_WORKERS and a worker read no file', () => {
@@ -420,7 +430,7 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
     clearRegistry();
     vi.stubEnv('PW_PERF_BASELINE_WORKERS', undefined);
     vi.stubEnv('TEST_WORKER_INDEX', '0');
-    expect(withPerf(CONFIG).workers).toBe(6);
+    expect(withPerf(CONFIG, API).workers).toBe(6);
     expect(process.env.PW_PERF_BASELINE_WORKERS).toBeUndefined();
   });
 
@@ -434,6 +444,150 @@ describe('workers from the baseline (01-REQ-44, D-61)', () => {
     expect(fileWorkers(JSON.stringify({ generated: { workers: 0 } }))).toBeNull();
     expect(fileWorkers(JSON.stringify({ schemaVersion: 2, entries: {} }))).toBeNull();
     expect(fileWorkers('[')).toBeNull();
+  });
+});
+
+describe('the workers forced by the package (01-REQ-44, 04-REQ-77, 04-REQ-80, D-75)', () => {
+  const argv = process.argv;
+  let dir: string;
+  const API = { run: { apiOnly: true } };
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'pw-perf-forced-'));
+    vi.stubEnv('TEST_WORKER_INDEX', undefined);
+    vi.stubEnv('PW_PERF_THRESHOLDS_DIR', dir);
+    process.argv = ['node', 'playwright', 'test'];
+    cores.value = 10;
+  });
+  afterEach(() => {
+    process.argv = argv;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const run = (
+    mode: 'test' | 'thresholds' | 'check',
+    config: PlaywrightTestConfig,
+    perf?: Parameters<typeof withPerf>[1],
+  ): number | undefined => {
+    clearRegistry();
+    vi.stubEnv('PW_PERF_MODE', mode);
+    vi.stubEnv('PW_PERF_BASELINE_WORKERS', undefined);
+    return withPerf(config, perf).workers as number | undefined;
+  };
+
+  test('01-AC-11 browser tests get 1 worker; API-only tests min(workers of the config, cores)', () => {
+    expect(run('thresholds', { workers: 6 })).toBe(1);
+    expect(run('test', { workers: 6 })).toBe(1);
+    expect(getRegistered()?.workers).toMatchObject({ baseline: null, workers: 1, forced: 1 });
+    expect(process.env.PW_PERF_BASELINE_WORKERS).toBe('none');
+    expect(getRegistered()?.runConditions.overridden).toContain('workers');
+    expect(run('thresholds', { workers: 12 }, API)).toBe(10);
+    expect(run('thresholds', { workers: 4 }, API)).toBe(4);
+    expect(run('thresholds', { workers: '50%' }, API)).toBe(5);
+    expect(getRegistered()?.runConditions.overridden).not.toContain('workers');
+    expect(run('thresholds', {}, API)).toBe(5);
+    expect(getRegistered()?.workers).toEqual({
+      baseline: null,
+      cores: 10,
+      workers: 5,
+      legacy: false,
+      forced: 5,
+      apiOnly: true,
+      configured: 5,
+      flag: null,
+    });
+  });
+
+  test('01-AC-11 the same number in a worker and in passes 2…N; a baseline wins over run.apiOnly', () => {
+    vi.stubEnv('TEST_WORKER_INDEX', '0');
+    expect(run('thresholds', { workers: 12 }, API)).toBe(10);
+    expect(run('thresholds', { workers: 6 })).toBe(1);
+    vi.stubEnv('TEST_WORKER_INDEX', undefined);
+    vi.stubEnv('PW_PERF_PASS', '2/5');
+    expect(run('thresholds', { workers: 12 }, API)).toBe(10);
+    vi.stubEnv('PW_PERF_PASS', undefined);
+    writeFileSync(join(dir, 'pw-perf-thresholds.json'), JSON.stringify(v4File('api', 3)));
+    expect(run('test', { workers: 6 })).toBe(3);
+    expect(run('test', { workers: 6 }, API)).toBe(3);
+    expect(getRegistered()?.workers).toMatchObject({ baseline: 3, forced: 6, apiOnly: true });
+  });
+
+  test('03-AC-28 run.apiOnly true gives min(workers of the config, cores) in a thresholds run, false 1', () => {
+    cores.value = 8;
+    expect(run('thresholds', { workers: 6 }, { run: { apiOnly: true } })).toBe(6);
+    expect(run('thresholds', { workers: 6 }, { run: { apiOnly: false } })).toBe(1);
+  });
+
+  test('04-AC-80 --workers with another number stops a test or a thresholds run with RUN_WORKERS_FLAG', () => {
+    for (const mode of ['test', 'thresholds'] as const) {
+      for (const [args, flag] of [
+        [['--workers=4'], '--workers=4'],
+        [['--workers', '4'], '--workers 4'],
+        [['-j', '4'], '-j 4'],
+        [['-j4'], '-j4'],
+      ] as const) {
+        process.argv = ['node', 'playwright', 'test', ...args];
+        const error = thrown(() => run(mode, { workers: 6 }));
+        expect(error.issues.map((i) => i.code)).toEqual(['RUN_WORKERS_FLAG']);
+        const lines = error.message.split('\n');
+        expect(lines[0], `${mode} ${flag}`).toBe(
+          `${PACKAGE_NAME}: ${flag} is not used in perf runs: this run measures on 1 worker (browser tests, forced for measurement${mode === 'test' ? '; no thresholds yet' : ''}); no test was run`,
+        );
+        expect(lines[1]).toContain('Remove --workers (-j) from the perf command');
+        expect(lines[2]).toMatch(/^ {2}Docs: \S+troubleshooting\.md#run_workers_flag$/u);
+        expect(getRegistered()).toBeUndefined();
+      }
+    }
+  });
+
+  test('04-AC-80 the same number, the last flag and a value Playwright rejects run without a message', () => {
+    for (const args of [
+      ['--workers=1'],
+      ['--workers=2', '--workers=1'],
+      ['-j', '1'],
+      ['--workers=abc'],
+    ]) {
+      process.argv = ['node', 'playwright', 'test', ...args];
+      expect(run('thresholds', { workers: 6 }), args.join(' ')).toBe(1);
+      expect(getRegistered()?.workers?.flag).toBeNull();
+    }
+    // API-only tests on 8 of 10 cores: -j 80% is 8, -j 4 is another number.
+    process.argv = ['node', 'playwright', 'test', '-j', '80%'];
+    expect(run('thresholds', { workers: 8 }, API)).toBe(8);
+    process.argv = ['node', 'playwright', 'test', '-j', '4'];
+    expect(thrown(() => run('thresholds', { workers: 8 }, API)).message.split('\n')[0]).toBe(
+      `${PACKAGE_NAME}: -j 4 is not used in perf runs: this run measures on 8 workers (API tests only, run.apiOnly); no test was run`,
+    );
+  });
+
+  test('04-AC-80 a check with --workers warns on stderr and in the registry; workers and passes 2…N do not look', () => {
+    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      process.argv = ['node', 'playwright', 'test', '--workers=4'];
+      expect(run('check', { workers: 6 })).toBe(1);
+      const text = write.mock.calls.map((c) => String(c[0])).join('');
+      expect(text).toContain(
+        'warning RUN_WORKERS_FLAG: --workers=4 would stop the measurement and thresholds runs: they use 1 worker (browser tests, forced for measurement; no thresholds yet)',
+      );
+      const registered = getRegistered();
+      expect(registered?.warnings.map((w) => w.code)).toEqual(['RUN_WORKERS_FLAG']);
+      expect(registered?.workers?.flag).toEqual({ text: '--workers=4', value: 4 });
+      expect(registered?.workers).toMatchObject({ forced: 1, cores: 10, apiOnly: false });
+
+      vi.stubEnv('TEST_WORKER_INDEX', '0');
+      expect(run('test', { workers: 6 })).toBe(1);
+      expect(getRegistered()?.workers?.flag).toBeNull();
+      vi.stubEnv('TEST_WORKER_INDEX', undefined);
+      vi.stubEnv('PW_PERF_PASS', '2/3');
+      expect(run('test', { workers: 6 })).toBe(1);
+      expect(getRegistered()?.warnings.map((w) => w.code)).not.toContain('RUN_WORKERS_FLAG');
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  test('04-AC-80 RUN_REPORTER_FLAG comes first: one error', () => {
+    process.argv = ['node', 'playwright', 'test', '--reporter=junit', '--workers=4'];
+    const error = thrown(() => run('test', { workers: 6 }));
+    expect(error.issues.map((i) => i.code)).toEqual(['RUN_REPORTER_FLAG']);
   });
 });
 

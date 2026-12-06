@@ -186,6 +186,7 @@ Every option with its type, default and allowed values. Options marked "Basics" 
   - [`run.keepReporters`](#runkeepreporters)
   - [`run.confirm`](#runconfirm)
   - [`run.overrideSlowMo`](#runoverrideslowmo)
+  - [`run.apiOnly`](#runapionly)
 - [`measure`](#measure)
   - [`measure.api`](#measureapi)
   - [`measure.resourceTypes`](#measureresourcetypes)
@@ -263,7 +264,7 @@ Optional, for editor support in a JSON config file: `"./node_modules/playwright-
 
 How the measurement run is executed.
 
-Options: [`env`](#runenv), [`passes`](#runpasses), [`grep`](#rungrep), [`keepReporters`](#runkeepreporters), [`confirm`](#runconfirm), [`overrideSlowMo`](#runoverrideslowmo).
+Options: [`env`](#runenv), [`passes`](#runpasses), [`grep`](#rungrep), [`keepReporters`](#runkeepreporters), [`confirm`](#runconfirm), [`overrideSlowMo`](#runoverrideslowmo), [`apiOnly`](#runapionly).
 
 ### `run.env`
 
@@ -316,6 +317,27 @@ Sets use.launchOptions.slowMo to 0 in every measured project in perf mode. slowM
 
 - Type: boolean
 - Default: `false`
+
+### `run.apiOnly`
+
+Declares that the measured tests use only APIRequestContext (the request fixture, page.request without a page, trackRequestContext()) and never open a browser. Perf runs set the number of workers: false (the default) counts the run as one with browser tests, measured on 1 worker, because parallel browsers drown slowdowns in the noise of a shared test environment; true measures on the workers of the Playwright config, at most the CPU cores of the machine. It applies to the whole run, not to a project. A measurement run with thresholds uses the number of workers of the thresholds run either way. Changing it changes the workers of the thresholds run: derive thresholds again.
+
+- Type: boolean
+- Default: `false`
+
+A project with API tests and browser tests in one Playwright config measures both on 1 worker. To measure the API tests on more workers, give them their own config (or set the option from an environment variable in the perf config) and run them as a separate perf run:
+
+```ts
+// playwright.api.config.ts: only the API tests, which never open a browser
+import { defineConfig } from '@playwright/test';
+import { withPerf } from 'playwright-performance-regression/config';
+
+export default withPerf(defineConfig({ testDir: './tests/api', workers: 8 }), {
+  run: { apiOnly: true },
+});
+```
+
+After changing `run.apiOnly`, derive thresholds again: the thresholds run then uses another number of workers.
 
 ### `measure`
 

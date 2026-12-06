@@ -153,9 +153,18 @@ export function testArgsFromArgv(argv: readonly string[]): string[] {
   return at < 0 ? [] : argv.slice(at + 1);
 }
 
-/** --workers or -j in the arguments of Playwright (04-REQ-65, 09-REQ-45). */
-export function hasWorkersFlag(args: readonly string[]): boolean {
-  return scanPlaywrightArgs(args).options.some((o) => o.name === '--workers');
+/**
+ * The last --workers or -j in the arguments of Playwright (04-REQ-80; Playwright uses the last
+ * one): the flag as written (`--workers=4`, `--workers 4`, `-j4`, `-j 4`) and its value; null
+ * without one or without a value.
+ */
+export function lastWorkersFlag(args: readonly string[]): { text: string; value: string } | null {
+  const last = scanPlaywrightArgs(args)
+    .options.filter((o) => o.name === '--workers')
+    .at(-1);
+  const value = last?.values[0];
+  if (last === undefined || value === undefined) return null;
+  return { text: args.slice(last.index, last.index + (last.inline ? 1 : 2)).join(' '), value };
 }
 
 /** Value of the last -c / --config (01-REQ-44); null without it. */

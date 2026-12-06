@@ -106,7 +106,6 @@ import {
   readModeState,
   runShape,
   scriptEnv,
-  hasWorkersFlag,
   testArgsFromArgv,
   testFilters,
   writeModeState,
@@ -370,6 +369,9 @@ export class RunSession {
   private readonly projectsWithRequests = new Set<string>();
   /** Measured projects with browser samples; the others with requests are request only (02-REQ-42). */
   private readonly projectsWithBrowserRequests = new Set<string>();
+  /** Measured tests that opened a browser and the APIRequestContext calls (09-REQ-67). */
+  private readonly browserTests = new Set<string>();
+  private requestCalls = 0;
   private playwrightVersion = '';
   /** FullConfig.shard of a perf-mode run (17-REQ-01); null without --shard. */
   private shard: { current: number; total: number } | null = null;
@@ -620,12 +622,14 @@ export class RunSession {
   }
 
   /** Time per test execution of the last run report in report.dir (04-REQ-66), or null. */
-  private lastMsPerTest(): number | null {
+  private lastMsPerTest(): { ms: number; workers: number | null } | null {
     const path = this.host.io.resolvePath(this.reportDir(), 'report.json');
     const text = this.host.io.readTextFileSync(path);
     if (text === null) return null;
     const parsed = parseRunReport(text, path);
-    return parsed.ok ? scaledMsPerTest(parsed.value, this.conditions.workers) : null;
+    if (!parsed.ok) return null;
+    const ms = scaledMsPerTest(parsed.value, this.conditions.workers);
+    return ms === null ? null : { ms, workers: parsed.value.runConditions.workers };
   }
 
   /** The start banner (04-REQ-65). */
@@ -640,7 +644,8 @@ export class RunSession {
           ? 'report.html'
           : 'report.json';
     const { width, color } = this.terminal();
-    const lastMs = this.check ? null : this.lastMsPerTest();
+    const last = this.check ? null : this.lastMsPerTest();
+    const lastMs = last?.ms ?? null;
     return formatStartBanner(
       {
         packageName: 'pw-perf',
@@ -660,14 +665,7 @@ export class RunSession {
         workers: workersRow({
           mode: this.settings.mode.mode,
           workers: this.conditions.workers,
-          ...(this.settings.workers === undefined
-            ? {}
-            : {
-                baseline: this.settings.workers.baseline,
-                legacy: this.settings.workers.legacy,
-                cores: this.settings.workers.cores,
-              }),
-          flag: hasWorkersFlag(testArgsFromArgv(this.host.argv)),
+          ...(this.settings.workers === undefined ? {} : { info: this.settings.workers }),
         }),
         estimate: this.check
           ? null
@@ -678,6 +676,10 @@ export class RunSession {
               ...(this.confirmsInExtraPasses
                 ? { confirmationPasses: this.maxConfirmationPasses }
                 : {}),
+              // 04-REQ-66, D-75: the time of a run on other workers is scaled to this one.
+              ...(last?.workers === null || last?.workers === undefined
+                ? {}
+                : { adjusted: { from: last.workers, to: this.conditions.workers } }),
             }),
         // 17-REQ-25: a run without shards estimated above 2 hours could be split; with
         // confirmation the time with every confirmation pass counts (D-61).
@@ -777,6 +779,8 @@ export class RunSession {
       const requestCount = batch.requests.length + batch.apiRequests.length;
       if (measured && requestCount > 0) this.projectsWithRequests.add(project);
       if (measured && batch.requests.length > 0) this.projectsWithBrowserRequests.add(project);
+      if (measured && batch.collector.browserName !== null) this.browserTests.add(test.id);
+      if (measured) this.requestCalls += batch.apiRequests.length;
       if (measured) {
         const n = this.checkRun.requests.get(project) ?? 0;
         this.checkRun.requests.set(project, n + requestCount);
@@ -837,6 +841,8 @@ export class RunSession {
         hint: 'Check use.baseURL, withPerfFixtures and measure.include/exclude; API tests are measured when they import test from the wrapped test object, and clients from request.newContext() after trackRequestContext().',
       });
     }
+    // Right after RUN_PROJECT_NO_REQUESTS (09-REQ-67).
+    issues.push(...this.browserDeclarationWarnings());
     const notInstrumented = notInstrumentedWarning(this.notInstrumented, this.crashedTests);
     if (notInstrumented !== null) issues.push(notInstrumented);
     if (this.withArtifacts > 0) {
@@ -847,6 +853,60 @@ export class RunSession {
       });
     }
     return issues;
+  }
+
+  /**
+   * The check of run.apiOnly after the run (09-REQ-67, D-75): RUN_BROWSER_TESTS_PARALLEL when a
+   * test opened a browser in a run on more than 1 worker, RUN_NO_BROWSER_TESTS when a thresholds
+   * run or a check on the 1 worker forced for browser tests had no browser test but request calls.
+   * A shard run leaves it to the merge, which counts the batches of every shard.
+   */
+  private browserDeclarationWarnings(): Issue[] {
+    if (this.sharded) return [];
+    const workers = this.settings.workers ?? this.merging?.input.shards[0]?.workers;
+    const apiOnly = this.settings.config.run.apiOnly;
+    const browser = this.browserTests.size;
+    const w = this.conditions.workers;
+    if (browser > 0 && w > 1) {
+      const fromBaseline =
+        this.settings.mode.mode !== 'thresholds' &&
+        workers !== undefined &&
+        workers.baseline !== null &&
+        workers.workers > 1;
+      return [
+        {
+          code: 'RUN_BROWSER_TESTS_PARALLEL',
+          message: `${plural(browser, 'test')} opened a browser, but the run used ${String(w)} workers: parallel browsers load the test environment and this machine, so timings are noisier and smaller slowdowns go undetected.`,
+          hint: apiOnly
+            ? 'Remove run.apiOnly from the perf config (these tests open a browser) and derive the thresholds again: browser tests are measured on 1 worker.'
+            : fromBaseline
+              ? 'Derive the thresholds again: the thresholds run measures browser tests on 1 worker.'
+              : 'Check what changes workers after withPerf() in the Playwright config or in the test command.',
+        },
+      ];
+    }
+    const forcedForBrowser =
+      this.settings.mode.mode === 'thresholds' ||
+      (this.check && workers !== undefined && workers.baseline === null);
+    if (
+      !apiOnly &&
+      forcedForBrowser &&
+      w === 1 &&
+      (workers === undefined || workers.forced === 1) &&
+      browser === 0 &&
+      this.requestCalls > 0
+    ) {
+      const up = workers === undefined ? null : Math.min(workers.configured, workers.cores);
+      return [
+        {
+          code: 'RUN_NO_BROWSER_TESTS',
+          message:
+            'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
+          hint: `If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on ${up === null ? 'the' : `up to ${plural(up, 'worker')} (`}workers in the Playwright config, at most the CPU cores of this machine${up === null ? '' : ')'}, which is faster. Then derive the thresholds again.`,
+        },
+      ];
+    }
+    return [];
   }
 
   private pendingWarning(): Issue | null {
@@ -1038,6 +1098,8 @@ export class RunSession {
         instrumentedProjects: [...this.instrumentedProjects].sort(),
         projectsWithRequests: [...this.projectsWithRequests].sort(),
         projectsWithBrowserRequests: [...this.projectsWithBrowserRequests].sort(),
+        browserTests: [...this.browserTests].sort(),
+        requestCalls: this.requestCalls,
         pending: Object.fromEntries([...this.pending].sort((a, b) => (a[0] < b[0] ? -1 : 1))),
       },
       warnings: this.warnings.slice(this.beginWarnings),
@@ -1410,6 +1472,8 @@ export class RunSession {
     for (const p of c.instrumentedProjects) this.instrumentedProjects.add(p);
     for (const p of c.projectsWithRequests) this.projectsWithRequests.add(p);
     for (const p of c.projectsWithBrowserRequests ?? []) this.projectsWithBrowserRequests.add(p);
+    for (const id of c.browserTests ?? []) this.browserTests.add(id);
+    this.requestCalls += c.requestCalls ?? 0;
     for (const [key, n] of Object.entries(c.pending)) {
       this.pending.set(key, (this.pending.get(key) ?? 0) + n);
     }
@@ -1475,10 +1539,7 @@ export class RunSession {
       passes: this.mode === 'test' ? 1 : this.completedPasses,
       workers: this.conditions.workers,
       toolVersion: this.settings.packageVersion,
-      workersCause: {
-        flag: hasWorkersFlag(testArgsFromArgv(this.host.argv)),
-        cores: this.settings.workers?.cores ?? null,
-      },
+      workersCause: { cores: this.settings.workers?.cores ?? null },
       confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
       ...(this.merging !== null && this.mode === 'test'
         ? {
@@ -1749,6 +1810,7 @@ export class RunSession {
       ci: this.ciInfo,
       // Without requestOnly: the merge decides it from the counters of all shards (02-REQ-42).
       runConditions: structuredClone(this.conditions),
+      ...(this.settings.workers === undefined ? {} : { workers: this.settings.workers }),
       tests,
       counters: {
         testsStarted: this.testsStarted,
@@ -1758,6 +1820,8 @@ export class RunSession {
         instrumentedProjects: [...this.instrumentedProjects].sort(),
         projectsWithRequests: [...this.projectsWithRequests].sort(),
         projectsWithBrowserRequests: [...this.projectsWithBrowserRequests].sort(),
+        browserTests: [...this.browserTests].sort(),
+        requestCalls: this.requestCalls,
         pending: Object.fromEntries([...this.pending].sort((a, b) => (a[0] < b[0] ? -1 : 1))),
       },
       beginWarnings: this.warnings.slice(0, this.beginWarnings),
@@ -2165,9 +2229,14 @@ export class RunSession {
           thresholdsFiles,
           warnings: collapseIssues(warnings),
           toolErrors: collapseIssues(toolErrors),
+          // 04-REQ-51, 04-REQ-80: the runs use the workers the package sets, also when the check
+          // ran with --workers; a thresholds run uses W_f.
           estimate: estimateText({
             tests: c.selected,
-            workers: this.conditions.workers,
+            workers: this.settings.workers?.workers ?? this.conditions.workers,
+            ...(this.settings.workers === undefined
+              ? {}
+              : { thresholdsWorkers: this.settings.workers.forced }),
             confirmationPasses: cfg.run.confirm ? this.maxConfirmationPasses : null,
             passesThresholds: cfg.run.passes.thresholds,
             meanMs,

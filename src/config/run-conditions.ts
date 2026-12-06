@@ -17,10 +17,16 @@ export interface PerfRunInput {
   /** run.overrideSlowMo (03-REQ-27, D-45): slowMo 0 in every measured project. */
   overrideSlowMo?: boolean;
   /**
-   * Global workers from the baseline (01-REQ-44, D-61); null or absent: the workers of the config
-   * stay (thresholds run, no baseline).
+   * Global workers set by the package (01-REQ-44, 04-REQ-77, D-61, D-75); null or absent: the
+   * workers of the config stay.
    */
   workers?: number | null;
+  /**
+   * W_c, the workers of the config resolved like Playwright does: `workers` counts as overridden
+   * only when the number differs from it (01-REQ-37, 11-REQ-46); absent: compared with the
+   * config value as written.
+   */
+  configuredWorkers?: number;
 }
 
 export interface PerfRunPlan<T> {
@@ -172,13 +178,14 @@ function overriddenSettings(
   kept: readonly Project[],
   slowMoOverridden: boolean,
   workers: number | null,
+  configuredWorkers: number | undefined,
 ): string[] {
   const scopes: { use?: Use }[] = [config, ...kept];
   const repeatChanged = [config, ...kept].some(
     (scope) => scope.repeatEach !== undefined && scope.repeatEach !== 1,
   );
   const changed: [string, boolean][] = [
-    ['workers', workers !== null && config.workers !== workers],
+    ['workers', workers !== null && (configuredWorkers ?? config.workers) !== workers],
     ['repeatEach', repeatChanged],
     ['maxFailures', positive(config.maxFailures)],
     ['globalTimeout', positive(config.globalTimeout)],
@@ -193,7 +200,7 @@ function overriddenSettings(
 
 /**
  * The Playwright config of a perf mode run (01, chapter 4.4): every project (the test command
- * selects them, 04-REQ-18), the workers of the baseline or of the config (04-REQ-77, D-61), every
+ * selects them, 04-REQ-18), the workers set by the package (04-REQ-77, D-61, D-75), every
  * test once per pass (repeatEach 1, D-39), retries from the config (D-38), artifacts off, no run
  * limits, filtered reporters plus the package reporter; with run.overrideSlowMo, slowMo 0 in every
  * measured project (03-REQ-27).
@@ -253,7 +260,13 @@ export function planPerfRun<T extends PlaywrightTestConfig>(
       config: result as T,
       measuredProjects: measured,
       runConditions: {
-        overridden: overriddenSettings(source, kept, slowMoOverridden, workers),
+        overridden: overriddenSettings(
+          source,
+          kept,
+          slowMoOverridden,
+          workers,
+          input.configuredWorkers,
+        ),
         removedReporters: removed,
         replacedReporters: replaced,
       },

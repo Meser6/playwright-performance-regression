@@ -9,7 +9,7 @@
 │ 1. Calcola le soglie in CI, nell’ambiente in cui verranno eseguiti i test (i │
 │    tempi misurati su un portatile non sono confrontabili). Con una suite     │
 │    grande può richiedere diverse ore: il tuo comando di test viene eseguito  │
-│    5 volte di seguito.                                                       │
+│    5 volte di seguito, su 1 worker per i test con browser.                   │
 │    PW_PERF_MODE=thresholds npm run e2e:qa                                    │
 │                                                                              │
 │ 2. Scarica i file delle soglie dagli artefatti di CI: l’esecuzione delle     │

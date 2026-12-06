@@ -452,7 +452,13 @@ function deriveKind(
     written.typicalSpread ?? null,
     method,
   );
-  const lowSensitivity = lowSensitivityWarning(kind, sensitivity, passes, method);
+  const lowSensitivity = lowSensitivityWarning(
+    kind,
+    sensitivity,
+    passes,
+    method,
+    generated?.workers ?? null,
+  );
   if (lowSensitivity !== null) warnings.push(lowSensitivity);
   return {
     file: { kind, content: written, changed },

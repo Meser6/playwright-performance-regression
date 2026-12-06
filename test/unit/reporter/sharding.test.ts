@@ -112,6 +112,8 @@ async function runShard(
     failedIn?: Record<number, number>;
     /** Confirmation passes that exit without data. */
     broken?: number[];
+    /** FullConfig.workers of the shard (1 by default). */
+    workers?: number;
   } = {},
 ): Promise<ShardRun> {
   const dir = projectDir(name);
@@ -153,9 +155,16 @@ async function runShard(
   captured.host.host = { ...HOST_INFO, ...options.host };
   captured.host.ci = options.ci ?? null;
   const s = session(captured, registered(config, { mode: options.mode ?? 'test' }));
-  s.begin(fakeConfig(dir, { shard, maxFailures: options.maxFailures ?? 0 }), {
-    allTests: () => tests.flatMap((t) => Array.from({ length: t.count }, () => fakeTest(dir))),
-  });
+  s.begin(
+    fakeConfig(dir, {
+      shard,
+      maxFailures: options.maxFailures ?? 0,
+      workers: options.workers ?? 1,
+    }),
+    {
+      allTests: () => tests.flatMap((t) => Array.from({ length: t.count }, () => fakeTest(dir))),
+    },
+  );
   play(s, 1);
   const status = await s.end({ status: options.status ?? 'passed' });
   const path = join(dir, REPORTS, shardFileName(shard));
@@ -366,6 +375,26 @@ describe('the shard merge (17, chapter 7)', () => {
     expect(report.tests).toEqual(one.tests);
     expect(report.shards?.total).toBe(2);
     expect(one.shards).toBeNull();
+  });
+
+  test('09-AC-75 a shard does not check run.apiOnly; the merge counts the browser tests of every shard', async () => {
+    const s1 = await runShard('s1', { current: 1, total: 2 }, [A], { workers: 2 });
+    const s2 = await runShard('s2', { current: 2, total: 2 }, [B], { workers: 2 });
+    expect(codes(s1.file?.warnings ?? [])).not.toContain('RUN_BROWSER_TESTS_PARALLEL');
+    expect(s1.file?.counters.browserTests).toHaveLength(6);
+    const merged = await merge([s1, s2]);
+    const warning = readReport(merged.dir).warnings.find(
+      (w) => w.code === 'RUN_BROWSER_TESTS_PARALLEL',
+    );
+    expect(warning?.message).toBe(
+      '12 tests opened a browser, but the run used 2 workers: parallel browsers load the test environment and this machine, so timings are noisier and smaller slowdowns go undetected.',
+    );
+    // Shards on 1 worker each: the parallel machines are recorded in generated.shards instead.
+    rmSync(join(root, 'merge'), { recursive: true, force: true });
+    const one1 = await runShard('o1', { current: 1, total: 2 }, [A]);
+    const one2 = await runShard('o2', { current: 2, total: 2 }, [B]);
+    const mergedOne = await merge([one1, one2]);
+    expect(codes(readReport(mergedOne.dir).warnings)).not.toContain('RUN_BROWSER_TESTS_PARALLEL');
   });
 
   test('17-AC-11 08-AC-26 a key called in both shards has one cold sample per shard', async () => {
