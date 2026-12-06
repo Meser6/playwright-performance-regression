@@ -268,6 +268,10 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   run, it is a warning and the measured part is checked as usual (a confirmed slowdown gives exit
   code 2). A pass of a thresholds run that measured nothing is reported (`RUN_PASS_NOT_MEASURED`)
   and left out, and fewer than 3 measured passes write no thresholds file.
+- `NORMALIZE_HIGH_CARDINALITY` no longer warns about page navigations of a single-page app with
+  route names (`GET /assets`, `GET /buildings`, ...). Keys loaded only as pages count when the
+  differing path segment looks like a value (a digit, a dot or another character other than a
+  letter, `-` and `_`, or more than 32 characters); API requests count as before.
 
 ## [1.1.1] - 2026-11-28
 
