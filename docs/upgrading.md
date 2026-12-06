@@ -54,6 +54,11 @@ is slower than usual; a thresholds run has 5 passes.
    time of every endpoint.
 4. Commit the thresholds files it wrote.
 
+The thresholds run migrates the files also with `thresholds.update: 'new-only'`: entries from 1.x
+are measured like new endpoints, only thresholds derived by 2.0 are protected. Thresholds of 1.1.x
+derived with `--shard` do not record the split, so derive them in 2.0 with the same `--shard` split
+as before ([Sharded runs](ci.md#sharded-runs)).
+
 #### Until you derive the thresholds again
 
 A measurement run with thresholds files from 1.x does not fail because of the format. It warns
@@ -93,9 +98,9 @@ and the verdict is green:
 │             from 1.x (information only)                                                                              │
 ```
 
-With thresholds from 1.1.x, endpoints called 2–5 times per pass (in the whole suite) with a slow
-first call (warning `STATS_COLD_SLOW`) may show up in these rows in every run until you derive the
-thresholds again, because 2.0 counts their first call in the median.
+With thresholds from 1.1.x, endpoints and steps called twice per pass (in the whole suite) whose
+two calls take different times may show up in these rows until you derive the thresholds again:
+1.1.x left the first call out of the usual time, 2.0 counts it in the median.
 
 #### The team updates together
 

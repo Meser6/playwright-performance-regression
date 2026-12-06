@@ -1694,6 +1694,7 @@ export class RunSession {
       mainPass: this.mainPass,
       workers: this.conditions.workers,
       toolVersion: this.settings.packageVersion,
+      ...(this.mode === 'test' ? { thresholdsCommand: this.commands().thresholds } : {}),
       workersCause: { cores: this.settings.workers?.cores ?? null },
       confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
       quotedStepKeys: quoted?.keys ?? [],

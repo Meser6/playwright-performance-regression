@@ -436,7 +436,9 @@ function deriveKind(
       continue;
     }
     const fresh = derived(key, stats);
-    if (fresh === null || cfg.thresholds.update === 'new-only' || !hasBaseline(fresh)) {
+    // new-only keeps the entries measured by 2.0; an entry from 1.x is measured as a new key (D-86).
+    const keep = cfg.thresholds.update === 'new-only' && !migrates;
+    if (fresh === null || keep || !hasBaseline(fresh)) {
       entries[key] = structuredClone(old);
       continue;
     }

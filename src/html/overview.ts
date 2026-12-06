@@ -345,7 +345,7 @@ function issues(ctx: Ctx): SafeHtml | null {
       : html`<section aria-labelledby="oa-h">${heading('oa-h', `Requires action (${String(action.length)})`)}<ul class="wl">${action.slice(0, ACTION_MAX).map((e) => issueEntry(e, 'action', report))}</ul>${action.length > ACTION_MAX ? html`<p class="lead"><a href="#tab-warnings">All ${action.length} in Warnings →</a></p>` : null}</section>`,
     info.length === 0
       ? null
-      : html`<p class="info">${icon('info', 'dim')}<span>Information (${info.length}): ${info
+      : html`<p class="infol">${icon('info', 'dim')}<span>Information (${info.length}): ${info
           .slice(0, INFO_MAX)
           .map(
             (e, i) =>

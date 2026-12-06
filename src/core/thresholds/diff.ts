@@ -337,7 +337,8 @@ function migrationSummary(
   const rows = before.rows;
   const legacy = before.legacy !== undefined;
   const approximate = Object.values(before.file.entries).some(hasApproximateBaseline);
-  if (!legacy && !approximate) return null;
+  // An empty 1.x file has nothing to migrate: like an empty version 4 file (10-AC-35).
+  if ((!legacy && !approximate) || Object.keys(before.file.entries).length === 0) return null;
   const count = (test: (diff: KeyDiff) => boolean): number => diffs.filter(test).length;
   const rowOf = (diff: KeyDiff): number | undefined => rows?.[diff.key]?.row;
   return {

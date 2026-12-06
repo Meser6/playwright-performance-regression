@@ -1225,13 +1225,13 @@ td.tk2 > * {
 }
 
 /* Key details: a row under the key without the script, the dialog with it (11-REQ-60) */
-.drow > td {
+tr.drow > td {
   white-space: normal;
 }
-.js .drow {
+.js tr.drow {
   display: none;
 }
-.drow > td > details > summary {
+tr.drow > td > details > summary {
   cursor: pointer;
   color: var(--accent);
   font-weight: 500;
@@ -1694,7 +1694,7 @@ svg.bar text {
 .hint {
   color: var(--fg-2);
 }
-.info {
+.infol {
   display: flex;
   gap: 12px;
   margin-top: 24px;
@@ -1702,7 +1702,7 @@ svg.bar text {
   color: var(--fg-2);
   overflow-wrap: anywhere;
 }
-.info .i {
+.infol .i {
   margin-top: 3px;
 }
 
@@ -1939,7 +1939,7 @@ footer a {
   .js .panel[hidden] {
     display: block !important;
   }
-  .js .drow {
+  .js tr.drow {
     display: table-row;
   }
   .scroll,

@@ -1,6 +1,6 @@
 // Thresholds files: state, checks of the `generated` block and unseen entries (09, chapter 4).
 import type { Generated, Issue, Kind, ThresholdFileInfo } from '../types/index.ts';
-import { PRUNE_COMMAND, THRESHOLDS_COMMAND, upgradingUrl } from '../types/index.ts';
+import { PRUNE_COMMAND, THRESHOLDS_COMMAND, pruneCommand, upgradingUrl } from '../types/index.ts';
 import type { LoadedThresholdsFile, RunSource } from './types.ts';
 
 /** Code unit order, never localeCompare (02-REQ-04). */
@@ -265,12 +265,13 @@ const INFO_ONLY = ' for information only (a slowdown there does not fail the run
  * THRESHOLDS_METHOD_OUTDATED (09-REQ-55, D-62): one warning per test run while a thresholds file
  * of 1.x with entries is used (`legacy`, in kind order), or else while a version 4 file has
  * approximate entries (`approximate`: their number). Null when neither applies. `toolVersion`
- * picks the tag of the docs link.
+ * picks the tag of the docs link, `command` is the thresholds command of the project (D-86).
  */
 export function methodOutdatedWarning(
   legacy: readonly OutdatedFile[],
   approximate: { kind: Kind; count: number }[],
   toolVersion: string | null,
+  command: string = THRESHOLDS_COMMAND,
 ): Issue | null {
   if (legacy.length > 0) {
     const kinds = legacy.map((f) => f.kind);
@@ -303,7 +304,8 @@ export function methodOutdatedWarning(
     return {
       code: 'THRESHOLDS_METHOD_OUTDATED',
       message: `Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns before it fails a run, which removes most false alarms. Your thresholds come from version 1.x (${legacy.map((f) => f.path).join(', ')})${until}`,
-      hint: `Derive the thresholds again so that slowdowns fail the run: ${THRESHOLDS_COMMAND} (on the CI machines, as before). What changed: ${upgradingUrl(toolVersion, 'from-1x-to-20')}`,
+      // Without approximate entries the old limits block, so no "so that slowdowns fail" (D-86).
+      hint: `Derive the thresholds again ${approx > 0 ? 'so that slowdowns fail the run' : 'with the 2.0 method'}: ${command} (on the CI machines, as before). What changed: ${upgradingUrl(toolVersion, 'from-1x-to-20')}`,
     };
   }
   const count = approximate.reduce((total, a) => total + a.count, 0);
@@ -312,6 +314,6 @@ export function methodOutdatedWarning(
   return {
     code: 'THRESHOLDS_METHOD_OUTDATED',
     message: `${String(count)} ${kindsNoun(kinds, count)} still ${count === 1 ? 'has' : 'have'} an approximate usual time from 1.x thresholds${INFO_ONLY}: the last thresholds run did not call ${count === 1 ? 'it' : 'them'}.`,
-    hint: `Derive the thresholds with the tests that call ${count === 1 ? 'it' : 'them'}, or remove the ${count === 1 ? 'entry' : 'entries'}: ${PRUNE_COMMAND}.`,
+    hint: `Derive the thresholds with the tests that call ${count === 1 ? 'it' : 'them'}, or remove the ${count === 1 ? 'entry' : 'entries'}: ${pruneCommand(command)}.`,
   };
 }

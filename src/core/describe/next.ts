@@ -1,21 +1,10 @@
 // The `Next:` sentence from the report alone (nextStep, 09-REQ-32 rows 1, 2, 6, 6a, 6b, 7 and 7a): the
 // console and summary.md name the project's commands, the HTML report the general ones.
 import type { RunReport } from '../types/index.ts';
+import { pruneCommand } from '../types/index.ts';
 import { nextSentence } from './run.ts';
 import { noMark } from './text.ts';
 import type { Mark } from './text.ts';
-
-/**
- * The thresholds command with PW_PERF_PRUNE=1 (10-REQ-10): after the mode variable of a command
- * that sets it, else in front of a script that sets the mode itself.
- */
-export function pruneCommand(thresholds: string): string {
-  const mode = 'PW_PERF_MODE=thresholds';
-  const at = thresholds.indexOf(mode);
-  return at === -1
-    ? `PW_PERF_PRUNE=1 ${thresholds}`
-    : `${thresholds.slice(0, at + mode.length)} PW_PERF_PRUNE=1${thresholds.slice(at + mode.length)}`;
-}
 
 /** The report fields nextStep reads. */
 export type NextReport = Pick<
@@ -44,8 +33,10 @@ export function nextStep(
   }
   // Row 6a (D-62): thresholds of 1.x, also with a FAILED verdict.
   if (has('THRESHOLDS_METHOD_OUTDATED')) {
-    return (report.thresholdFiles ?? []).some((f) => f.legacy !== null)
-      ? `derive the thresholds again with the 2.0 method, so that slowdowns fail the run: ${mark(commands.thresholds)}`
+    const legacy = (report.thresholdFiles ?? []).filter((f) => f.legacy !== null);
+    const approximate = legacy.some((f) => (f.legacy?.approximate ?? 0) > 0);
+    return legacy.length > 0
+      ? `derive the thresholds again with the 2.0 method${approximate ? ', so that slowdowns fail the run' : ''}: ${mark(commands.thresholds)}`
       : `derive thresholds with the tests that call the approximate keys, or remove them: ${mark(pruneCommand(commands.thresholds))}`;
   }
   // Row 6b (D-82): some measured tests did not run.

@@ -291,6 +291,17 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
 - The environment factor of steps needs at least 20 steps with a usual time (endpoints still 5).
   A suite with a few long steps, such as an API suite, no longer gets the banner
   `EVAL_ENVIRONMENT_SLOW` or adjusted step limits from them.
+- HTML report: rows marked `ℹ` (information only) in "What got slower" and the key tables are
+  table rows again; a page-wide style of the "Information" line had turned them into flex boxes.
+- With thresholds from 1.x: a thresholds run with `thresholds.update: 'new-only'` measures the
+  entries from 1.x like new keys, so they fail the run again on a slowdown (before, they stayed
+  approximate and the test run said the thresholds run did not call them). The migration line
+  leaves out the workers when they do not change and is not shown when there is nothing to say.
+  `EVAL_WORKERS_DIFFER` no longer compares the shard split with a 1.x file, which does not record
+  it. The hint of `THRESHOLDS_METHOD_OUTDATED` names the project's command; a 1.x file with fixed
+  limits only is no longer described as "information only".
+- Errors of the file formats name the field as `entries["GET /api/notes"].median` instead of a JSON
+  Pointer (`problems[].pointer` is unchanged).
 
 ## [1.1.1] - 2026-11-28
 

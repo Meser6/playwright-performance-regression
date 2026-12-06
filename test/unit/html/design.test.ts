@@ -1,11 +1,12 @@
 // Visual design of the HTML report (11, chapter 8a, D-36): colour tokens and their contrast, the
 // layout parts of the full-run golden page, the icon sprite, empty states and warnings.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { RunReport } from '../../../src/core/types/index.ts';
 import { renderHtmlReport } from '../../../src/html/index.ts';
 import { ICON_NAMES } from '../../../src/html/icons.ts';
+import { ROW_GROUP } from '../../../src/html/context.ts';
 import { GOLDEN_DIR } from '../../contract/golden.ts';
 import { HTML_PAGE, fullRun, readCase, stepsRun } from './fixtures.ts';
 
@@ -146,6 +147,30 @@ describe('colour rules (11-REQ-70)', () => {
     expect(users('--warn')).toEqual(['.c-warn', '.act', '.envb', '.s-warn', '.wf .ww rect']);
     expect(users('--ok')).toEqual(['.c-ok']);
     for (const soft of ['--ok-soft', '--warn-soft', '--mute-soft']) expect(users(soft)).toEqual([]);
+  });
+});
+
+describe('row classes (11-REQ-73)', () => {
+  test('11-AC-58 a class of a table row is styled only together with tr', () => {
+    const rules = CSS.replace(/\/\*.*?\*\//gsu, '');
+    const selectors = [...rules.matchAll(/([^{}]+)\{/gu)].map((m) => (m[1] ?? '').trim());
+    const pages = readdirSync(HTML_PAGE).filter((f) => f.endsWith('.html'));
+    const rows = new Set<string>(Object.keys(ROW_GROUP));
+    for (const page of pages) {
+      const text = readFileSync(join(HTML_PAGE, page), 'utf8');
+      for (const m of text.matchAll(/<tr\b[^>]*\bclass="([^"]+)"/gu)) {
+        for (const c of (m[1] ?? '').split(/\s+/u)) rows.add(c);
+      }
+    }
+    expect(rows).toContain('info');
+    const loose: string[] = [];
+    for (const c of rows) {
+      const any = new RegExp(`(.?.?)\\.${c}(?![\\w-])`, 'gu');
+      for (const s of selectors) {
+        for (const m of s.matchAll(any)) if (m[1] !== 'tr') loose.push(s);
+      }
+    }
+    expect(loose).toEqual([]);
   });
 });
 

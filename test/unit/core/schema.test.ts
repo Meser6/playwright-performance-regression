@@ -16,6 +16,7 @@ import {
   migrate,
   migrateRunReportV3,
   parseVersioned,
+  readablePath,
   RUN_REPORT_FORMAT,
 } from '../../../src/core/schema/parse.ts';
 import type { VersionedFormat } from '../../../src/core/schema/parse.ts';
@@ -182,7 +183,7 @@ describe('thresholds file (02-REQ-22, 02-REQ-29)', () => {
       code: 'SCHEMA_VALIDATION_FAILED',
       source: 'pw-perf-thresholds.json',
       message:
-        'pw-perf-thresholds.json: thresholds file does not match the format: /entries/GET ~1api~1tickets/until must be an existing calendar date',
+        'pw-perf-thresholds.json: thresholds file does not match the format: entries["GET /api/tickets"].until must be an existing calendar date',
       problems: [
         {
           pointer: '/entries/GET ~1api~1tickets/until',
@@ -190,6 +191,23 @@ describe('thresholds file (02-REQ-22, 02-REQ-29)', () => {
         },
       ],
     });
+  });
+
+  test('02-AC-32 the message shows a readable path; the pointer stays a JSON Pointer', () => {
+    const doc = JSON.parse(text(muted('2026-01-01'))) as {
+      entries: Record<string, Record<string, unknown>>;
+    };
+    const entry = doc.entries['GET /api/tickets'] ?? {};
+    entry['maxMedian'] = 'fast';
+    const result = parseThresholdsFile(JSON.stringify(doc), 'pw-perf-thresholds.json', 'api');
+    const [issue] = result.ok ? [] : result.issues;
+    expect(issue?.message).toBe(
+      'pw-perf-thresholds.json: thresholds file does not match the format: entries["GET /api/tickets"].maxMedian must be number',
+    );
+    expect(issue?.problems[0]?.pointer).toBe('/entries/GET ~1api~1tickets/maxMedian');
+    expect(readablePath('/baseline/passMedians/2')).toBe('baseline.passMedians[2]');
+    expect(readablePath('')).toBe('(root)');
+    expect(readablePath('/a~0b')).toBe('["a~b"]');
   });
 
   test('02-AC-12 parseThresholdsFile rejects muting without gate, note or until and a bad gate', () => {
@@ -239,7 +257,7 @@ describe('thresholds file (02-REQ-22, 02-REQ-29)', () => {
 });
 
 describe('issue messages (02, chapter 10)', () => {
-  test('lists at most 5 problems with JSON pointers and the source', () => {
+  test('lists at most 5 problems with readable paths and the source', () => {
     const doc = {
       ...outcome,
       runId: '',
@@ -257,7 +275,8 @@ describe('issue messages (02, chapter 10)', () => {
     expect(issue?.message).toMatch(
       /^\/tmp\/outcome\.json: outcome file does not match the format: /,
     );
-    expect(issue?.message).toContain('/exitCode must be one of 0, 2, 3; /mode must be one of');
+    expect(issue?.message).toContain('exitCode must be one of 0, 2, 3; mode must be one of');
+    expect(issue?.problems.map((p) => p.pointer)).toContain('/exitCode');
     expect(issue?.message.endsWith('; …')).toBe(true);
   });
 

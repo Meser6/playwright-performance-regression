@@ -609,7 +609,12 @@ export function evaluate(
   // First in the warnings of the run (09-REQ-55); the report builder keeps it first.
   const methodOutdated =
     opts.mode === 'test'
-      ? methodOutdatedWarning(outdated, approximateEntries, opts.toolVersion ?? null)
+      ? methodOutdatedWarning(
+          outdated,
+          approximateEntries,
+          opts.toolVersion ?? null,
+          opts.thresholdsCommand,
+        )
       : null;
   if (methodOutdated !== null) warnings.unshift(methodOutdated);
   if (opts.mode === 'test') {
