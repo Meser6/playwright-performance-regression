@@ -13,8 +13,9 @@ no network calls. It is not a load testing tool: it times the traffic your funct
 already create.
 
 > **Upgrading from 1.x?** 2.0 compares each endpoint with its own usual time instead of a fixed
-> headroom. Thresholds files of 1.x keep working approximately, with a warning, until one
-> thresholds run derives them again: [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20).
+> headroom. Thresholds files of 1.x keep working with a warning until one thresholds run derives
+> them again; until then a slowdown against their approximate usual time is for information only
+> and does not fail the run: [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20).
 
 ![HTML report of a failed measurement run: the verdict, and the table "What got slower" with a slowdown confirmed in 3 of 3 passes and one not confirmed (probably chance)](docs/img/report.png)
 
@@ -243,8 +244,9 @@ Since `1.0.0`, a newer version reads and migrates the files of older versions, s
 changes nothing you have to fix by hand. The other direction does not work: an older version refuses files written by
 a newer one with `SCHEMA_VERSION_TOO_NEW` (for example, `1.x` refuses the thresholds files that
 `2.0.0` writes). Upgrade every machine and CI job that reads the thresholds files at the same time,
-before you commit new thresholds files. Thresholds files of `1.x` keep working approximately, with
-a warning, until they are derived again: [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20). Steps
+before you commit new thresholds files. Thresholds files of `1.x` keep working with a warning until
+they are derived again; until then a slowdown against their approximate usual time is for
+information only: [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20). Steps
 per release: [Upgrading](docs/upgrading.md); all changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation

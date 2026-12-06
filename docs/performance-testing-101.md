@@ -422,7 +422,9 @@ changed. See [Troubleshooting](troubleshooting.md#thresholds_workload_shift).
 ### Approximate usual time
 
 "usually ≈500 ms": the thresholds file comes from version 1.x, which did not store the usual time.
-The package estimates it from the old limit until you derive the thresholds again. See
+The package estimates it from the old limit until you derive the thresholds again. Until then it
+is for information only: an endpoint slower than its approximate usual time gets a row with
+"information only", but the run does not fail because of it. See
 [Upgrading](upgrading.md#from-1x-to-20).
 
 ### Thresholds run and measurement run

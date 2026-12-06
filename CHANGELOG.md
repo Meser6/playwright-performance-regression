@@ -64,8 +64,12 @@ Work towards 2.0.0 (new comparison method); not released yet.
 - **Thresholds from 1.x keep working until you derive them again.** A thresholds file of 1.x
   (format 1–3) is read and converted in memory: from the old median limit and its margin the
   package reconstructs an approximate usual time per endpoint, compared with a wider tolerance
-  (about ×1.5 with the `normal` preset); locked and hand-written entries keep their median limit
-  as `maxMedian`. Every measurement run shows the new warning `THRESHOLDS_METHOD_OUTDATED` first
+  (about ×1.5 with the `normal` preset). A slowdown against it is for information only: a row
+  marked `ℹ` with "information only", no confirmation pass and no failed run (`PASSED` with
+  "…; 1 endpoint slower than the approximate usual time from 1.x (information only)"), because the
+  approximate usual time gave false alarms; derive the thresholds right after the upgrade. Locked
+  and hand-written entries keep their median limit as `maxMedian`, which still fails the run, as do
+  the default limit of new endpoints and failing responses. Every measurement run shows the new warning `THRESHOLDS_METHOD_OUTDATED` first
   (console, last box, HTML verdict card, `junit.xml`) with the thresholds command and a link to
   [docs/upgrading.md](docs/upgrading.md#from-1x-to-20). The first thresholds run writes format 4
   and shows one `Migration from 1.x: …` line instead of a list of changes, with a collapsed table
