@@ -1,9 +1,10 @@
 ╭─ ⚠ WAŻNE ────────────────────────────────────────────────────────────────────╮
 │ Co dalej, w tej kolejności:                                                  │
 │                                                                              │
-│ Twoje pliki progów pochodzą z wersji 1.x (pw-perf-thresholds.json). Wersja   │
-│ 2.0 porównuje z przybliżonym punktem odniesienia, dopóki nie wyznaczysz ich  │
-│ ponownie (krok 1 poniżej); zobacz docs/upgrading.md.                         │
+│ Twoje pliki progów pochodzą z wersji 1.x (pw-perf-thresholds.json). Dopóki   │
+│ nie wyznaczysz ich ponownie (krok 1 poniżej), wersja 2.0 porównuje z         │
+│ przybliżonym zwykłym czasem tylko informacyjnie: spowolnienia nie oblewają   │
+│ runu; zobacz docs/upgrading.md.                                              │
 │                                                                              │
 │ 1. Wyznacz progi na CI, na tym środowisku, na którym będą uruchamiane testy  │
 │    (czasy z laptopa się nie przenoszą). Przy dużym zestawie może to potrwać  │

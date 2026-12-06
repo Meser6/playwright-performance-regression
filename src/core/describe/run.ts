@@ -3,7 +3,7 @@
 // line of a thresholds run, the environment banner (09-REQ-69) and the sentence of Next:
 // (09-REQ-32 rows 7 and 7a).
 import { DEFAULT_CONFIG } from '../config/index.ts';
-import { worseConfirmation } from '../evaluate/confirmation.ts';
+import { isInformational, worseConfirmation } from '../evaluate/confirmation.ts';
 import type { ConfirmationStatus } from '../evaluate/confirmation.ts';
 import { ENV_FACTOR_MIN_KEYS } from '../stats/baseline.ts';
 import { KINDS } from '../types/index.ts';
@@ -52,7 +52,13 @@ export const ENVIRONMENT_BANNER_BODY =
   'This may be a regression of the whole application (for example a backend upgrade, new middleware or logging), not only a busier test environment. The package compares each endpoint and step with the others, so a slowdown of everything is not reported per endpoint or step and does not fail the run. Check the load of the test environment and run again; if everything is still slower, look for a change that affects every request.';
 
 type Counts = Partial<Record<Kind, number>>;
-type KeyRow = { kind: Kind; key: string; checks: readonly Check[] };
+type KeyRow = {
+  kind: Kind;
+  key: string;
+  checks: readonly Check[];
+  /** The informational checks of the key (09-REQ-70). */
+  info: (check: Check) => boolean;
+};
 
 function keyRows(report: Pick<RunReport, 'endpoints' | 'steps'>): KeyRow[] {
   return KINDS.flatMap((kind) =>
@@ -60,8 +66,24 @@ function keyRows(report: Pick<RunReport, 'endpoints' | 'steps'>): KeyRow[] {
       kind,
       key,
       checks: a.evaluation.checks,
+      info: (check: Check) => isInformational(check, a.evaluation.baseline),
     })),
   );
+}
+
+/** Every failed check of the key is informational (09-REQ-70); false without failed checks. */
+function infoOnly(row: KeyRow): boolean {
+  const failed = row.checks.filter((c) => !c.passed);
+  return failed.length > 0 && failed.every(row.info);
+}
+
+/** "; 2 endpoints slower than the approximate usual time from 1.x (information only)" (09-REQ-29). */
+function infoSuffix(rows: readonly KeyRow[]): string {
+  const counts: Counts = {};
+  for (const row of rows) if (infoOnly(row)) add(counts, row.kind);
+  return total(counts) === 0
+    ? ''
+    : `; ${countPhrase(counts)} slower than the approximate usual time from 1.x (information only)`;
 }
 
 /** Worst confirmation status of the time checks of a key (09-REQ-50); null without them. */
@@ -79,12 +101,17 @@ function add(counts: Counts, kind: Kind): void {
   counts[kind] = (counts[kind] ?? 0) + 1;
 }
 
-/** Keys counted by kind: too slow (time) and with failing responses (09-REQ-29). */
-function failingParts(rows: readonly KeyRow[], blocking: boolean): string[] {
+/**
+ * Keys counted by kind: too slow (time) and with failing responses (09-REQ-29); `info: false`
+ * leaves the informational checks out (09-REQ-70).
+ */
+function failingParts(rows: readonly KeyRow[], blocking: boolean, info = true): string[] {
   const slow: Counts = {};
   const failing: Counts = {};
   for (const row of rows) {
-    const failed = row.checks.filter((c) => !c.passed && (!blocking || c.blocking));
+    const failed = row.checks.filter(
+      (c) => !c.passed && (!blocking || c.blocking) && (info || !row.info(c)),
+    );
     if (failed.length === 0) continue;
     add(failed.every(isRate) ? failing : slow, row.kind);
   }
@@ -143,7 +170,7 @@ function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string
   if (status === 'warned') {
     return [
       'PASSED WITH WARNINGS',
-      `${failingParts(rows, false).join(', ')}; none fails the run${policy}`,
+      `${failingParts(rows, false, false).join(', ')}; none fails the run${policy}${infoSuffix(rows)}`,
     ];
   }
   const checked: Counts = {};
@@ -155,7 +182,7 @@ function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string
     'PASSED',
     total(checked) === 0
       ? 'nothing was checked'
-      : `nothing too slow or failing (${countPhrase(checked)} checked)`,
+      : `nothing too slow or failing (${countPhrase(checked)} checked)${infoSuffix(rows)}`,
   ];
 }
 
@@ -174,7 +201,9 @@ function checkedKind(report: RunReport, kind: Kind): string | null {
         `${String(c.lowSensitivity)} ${c.lowSensitivity === 1 ? 'detects' : 'detect'} only a slowdown of ${times(factor)} or more`,
       );
     }
-    if (c.approximate > 0) inner.push(`${String(c.approximate)} approximate, from 1.x thresholds`);
+    if (c.approximate > 0) {
+      inner.push(`${String(c.approximate)} approximate, from 1.x thresholds: information only`);
+    }
     parts.push(
       `${String(c.withBaseline)} compared with ${c.withBaseline === 1 ? 'its' : 'their'} usual time${inner.length === 0 ? '' : ` (${inner.join('; ')})`}`,
     );
@@ -228,15 +257,23 @@ function requiredOf(report: RunReport, rows: readonly KeyRow[]): number {
 function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | null {
   const by: Partial<Record<ConfirmationStatus, Counts>> = {};
   let timed = false;
+  const info: Counts = {};
   for (const row of rows) {
     const status = keyStatus(row.checks);
     if (status === null) continue;
     timed = true;
-    add((by[status] ??= {}), row.kind);
+    // Exceeded only in informational checks of the main pass (09-REQ-70): not checked again.
+    const exceeded = row.checks.filter(
+      (c) => isTime(c) && c.confirmation.status !== 'not-exceeded',
+    );
+    const notAgain =
+      status === 'single-pass' &&
+      exceeded.every((c) => row.info(c) && isTime(c) && c.confirmation.status === 'single-pass');
+    add(notAgain ? info : (by[status] ??= {}), row.kind);
   }
   if (!timed) return null;
   const exceeded: Counts = {};
-  for (const [status, counts] of Object.entries(by)) {
+  for (const [status, counts] of [...Object.entries(by), ['info', info] as const]) {
     if (status === 'not-exceeded') continue;
     for (const kind of KINDS) exceeded[kind] = (exceeded[kind] ?? 0) + (counts[kind] ?? 0);
   }
@@ -262,6 +299,11 @@ function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | 
     parts.push(`${String(n('unresolved'))} could not be confirmed (${unresolvedCause(report)})`);
   }
   if (n('single-pass') > 0) parts.push(`${String(n('single-pass'))} checked in the main pass only`);
+  if (total(info) > 0) {
+    parts.push(
+      `${String(total(info))} not checked again (approximate usual time from 1.x, information only)`,
+    );
+  }
   return `${slower} in the main pass → ${parts.join(', ')}.`;
 }
 
@@ -351,10 +393,23 @@ function comparisonText(report: RunReport, rows: readonly KeyRow[], mark: Mark):
       (aggregatesOf(report, r.kind)[r.key]?.evaluation.thresholdSource ?? 'default') === 'file',
   );
   if (!previous) return null;
-  const confirmed = rows.filter((r) =>
-    r.checks.some((c) => isTime(c) && c.confirmation.status === 'confirmed'),
-  );
-  if (confirmed.length === 0) return 'nothing was slower than usual.';
+  const isConfirmed = (c: Check): boolean => isTime(c) && c.confirmation.status === 'confirmed';
+  // Keys confirmed only in informational checks are a part of their own (09-REQ-70).
+  const confirmed = rows.filter((r) => r.checks.some((c) => isConfirmed(c) && !r.info(c)));
+  const info: Counts = {};
+  for (const row of rows) {
+    if (!confirmed.includes(row) && row.checks.some(isConfirmed)) add(info, row.kind);
+  }
+  const n = total(info);
+  const infoPart =
+    n === 0
+      ? ''
+      : `${countPhrase(info)} ${was(info)} slower than ${n === 1 ? 'its' : 'their'} approximate usual time from 1.x (information only)`;
+  if (confirmed.length === 0) {
+    return n === 0
+      ? 'nothing was slower than usual.'
+      : `${infoPart}; a measurement run would not fail.`;
+  }
   const counts: Counts = {};
   for (const row of confirmed) add(counts, row.kind);
   const required = requiredOf(report, rows);
@@ -362,7 +417,7 @@ function comparisonText(report: RunReport, rows: readonly KeyRow[], mark: Mark):
     confirmed.map((r) => mark(r.key)),
     3,
     ' (see report)',
-  )}); a measurement run would fail.`;
+  )})${n === 0 ? '' : `; ${infoPart}`}; a measurement run would fail.`;
 }
 
 /** Plain-language description of the run (09-REQ-29, 09-REQ-58, 09-REQ-62). */
@@ -374,7 +429,7 @@ export function describeRun(report: RunReport, mark: Mark = noMark): RunDescript
     report.thresholdFiles.some((f) => f.legacy !== null)
       ? {
           label: 'Thresholds from 1.x',
-          text: 'compared with an approximate usual time until you derive them again:',
+          text: 'compared with an approximate usual time for information only until you derive them again:',
         }
       : null;
   const lines: RunDescription['lines'] = [];

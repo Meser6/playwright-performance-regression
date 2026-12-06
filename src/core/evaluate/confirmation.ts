@@ -99,6 +99,17 @@ export function confirmationLabel(pass: number, maxPasses: number): string {
   return `confirmation ${String(pass - 1)} of ${String(maxPasses)}`;
 }
 
+/**
+ * An informational check (09-REQ-70, D-78): the median rule of a key with an approximate baseline
+ * from 1.x. It never blocks, never starts a confirmation pass and is never unresolved.
+ */
+export function isInformational(
+  check: { rule: string },
+  baseline: { approximate: boolean } | null | undefined,
+): boolean {
+  return check.rule === 'median' && baseline?.approximate === true;
+}
+
 /** A key's entry may block the run (09-REQ-13, step 2): not on warn-only defaults, not muted. */
 export function keyQualifies(
   file: LoadedThresholdsFile,
@@ -224,14 +235,15 @@ export interface ConfirmedCheck {
  * Confirmation of one time check (09-REQ-49): the main pass, then every pass in which the check
  * was due, until it is no longer exceeded or cannot be evaluated. `passes` are the confirmation
  * passes in order; `qualified` checks start passes, the others are evaluated only in passes
- * started for other checks and stay `single-pass` without any.
+ * started for other checks and stay `single-pass` without any. An `informational` check of a test
+ * run (09-REQ-70) stays `single-pass` also when such a pass gave no value for it.
  */
 export function confirmCheck(
   main: TimeCheck,
   kind: Kind,
   key: string,
   passes: readonly EvaluatedPass[],
-  opts: { mode: ConfirmationMode; required: number; qualified: boolean },
+  opts: { mode: ConfirmationMode; required: number; qualified: boolean; informational?: boolean },
 ): ConfirmedCheck {
   const first = observation(main);
   const shard = passes[0]?.shard ?? null;
@@ -271,6 +283,8 @@ export function confirmCheck(
       ? result('unresolved', [first], opts.required)
       : result('single-pass', [first], 1);
   }
+  // Never unresolved (09-REQ-70 point 3): without a value in every pass it stays single-pass.
+  const keep = opts.informational === true && opts.mode === 'extra-passes';
   const list: [PassObservation, ...PassObservation[]] = [first];
   for (const pass of passes) {
     const check =
@@ -278,6 +292,7 @@ export function confirmCheck(
         ? pass.time?.[kind]?.perKey[key]?.checks.find((c) => c.rule === main.rule)
         : undefined;
     if (check === undefined) {
+      if (keep) return result('single-pass', [first], 1);
       list.push(emptyObservation(pass.pass));
       return result('unresolved', list, opts.required, {
         pass: pass.pass,
@@ -289,9 +304,8 @@ export function confirmCheck(
     list.push(obs);
     if (obs.exceeded !== true) return result('not-confirmed', list, opts.required);
   }
-  return list.length >= opts.required
-    ? result('confirmed', list, opts.required)
-    : result('unresolved', list, opts.required);
+  if (list.length >= opts.required) return result('confirmed', list, opts.required);
+  return keep ? result('single-pass', [first], 1) : result('unresolved', list, opts.required);
 }
 
 /** One time check due in the next confirmation pass (09-REQ-49). */
@@ -348,8 +362,11 @@ export function pendingChecks(
       const time = kindTimeInPass(ctx, pass, data[kind], false);
       if (time === null) continue;
       for (const key of Object.keys(time.perKey).sort(compareText)) {
-        for (const check of time.perKey[key]?.checks ?? []) {
+        const timed = time.perKey[key];
+        for (const check of timed?.checks ?? []) {
           if (!timeExceeded(check)) continue;
+          // An informational check starts no pass (09-REQ-70 point 3).
+          if (isInformational(check, timed?.baseline)) continue;
           const due = { kind, key, rule: check.rule, ratio: check.actual / check.limit };
           if (pass === 1) {
             if (keyQualifies(thresholds[kind], key, cfg.gate, runDay)) next.push(due);

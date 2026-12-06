@@ -186,9 +186,9 @@ describe('summary.md golden files', () => {
       `[Docs](${DOCS}2.0.0/docs/troubleshooting.md#thresholds_method_outdated)`,
     );
     expect(markdown.split('\n').slice(2, 5)).toEqual([
-      expect.stringMatching(/^## ❌ Performance: FAILED/u),
+      expect.stringMatching(/^## ✅ Performance: PASSED/u),
       '',
-      '> ⚠️ Thresholds from 1.x: compared with an approximate usual time until you derive them again: `PW_PERF_MODE=thresholds npm run e2e:qa`',
+      '> ⚠️ Thresholds from 1.x: compared with an approximate usual time for information only until you derive them again: `PW_PERF_MODE=thresholds npm run e2e:qa`',
     ]);
   });
 

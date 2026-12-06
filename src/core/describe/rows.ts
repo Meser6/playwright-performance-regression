@@ -4,7 +4,7 @@
 import { exceedance } from '../format/violation.ts';
 import { KINDS } from '../types/index.ts';
 import type { Aggregate, Check, Kind, RunReport } from '../types/index.ts';
-import { describeKey } from './key.ts';
+import { describeKey, informationalOnly } from './key.ts';
 import type { KeyDescription } from './key.ts';
 import { noMark, plural } from './text.ts';
 import type { Mark } from './text.ts';
@@ -25,14 +25,21 @@ export interface KeyRow {
   /** Failed checks. */
   failed: Check[];
   text: KeyDescription;
-  /** 2: a blocking check, 1: a failed check that does not block, 0: passed. */
+  /**
+   * 2: a blocking check, 1: a failed check that does not block, 0: passed or only informational
+   * failed checks (09-REQ-70), which sort last.
+   */
   rank: number;
+  /** Every failed check is informational (09-REQ-70): the row has the ℹ mark. */
+  informational: boolean;
 }
 
 function keyRow(report: RunReport, kind: Kind, key: string, aggregate: Aggregate): KeyRow {
   const failed = aggregate.evaluation.checks.filter((c) => !c.passed);
-  const rank = failed.some((c) => c.blocking) ? 2 : failed.length > 0 ? 1 : 0;
-  return { kind, key, aggregate, failed, text: describeKey(kind, aggregate, report, key), rank };
+  const informational = informationalOnly(aggregate.evaluation, report);
+  const rank = failed.some((c) => c.blocking) ? 2 : failed.length > 0 && !informational ? 1 : 0;
+  const text = describeKey(kind, aggregate, report, key);
+  return { kind, key, aggregate, failed, text, rank, informational };
 }
 
 /** Code unit order, never localeCompare (02-REQ-04). */

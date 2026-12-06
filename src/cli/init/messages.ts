@@ -169,7 +169,7 @@ const en = {
   importantTitle: 'IMPORTANT',
   importantIntro: 'What to do next, in this order:',
   importantLegacy:
-    'Your thresholds files come from version 1.x ({files}). Version 2.0 compares with an approximate usual time until you derive them again (step 1 below); see docs/upgrading.md.',
+    'Your thresholds files come from version 1.x ({files}). Until you derive them again (step 1 below), version 2.0 compares with an approximate usual time for information only: slowdowns there do not fail the run; see docs/upgrading.md.',
   importantFixFirst:
     'First add the perf fixture (red box above): until then no endpoint is measured.',
   importantThresholds:
@@ -357,7 +357,7 @@ const pl: Messages = {
   importantTitle: 'WAŻNE',
   importantIntro: 'Co dalej, w tej kolejności:',
   importantLegacy:
-    'Twoje pliki progów pochodzą z wersji 1.x ({files}). Wersja 2.0 porównuje z przybliżonym punktem odniesienia, dopóki nie wyznaczysz ich ponownie (krok 1 poniżej); zobacz docs/upgrading.md.',
+    'Twoje pliki progów pochodzą z wersji 1.x ({files}). Dopóki nie wyznaczysz ich ponownie (krok 1 poniżej), wersja 2.0 porównuje z przybliżonym zwykłym czasem tylko informacyjnie: spowolnienia nie oblewają runu; zobacz docs/upgrading.md.',
   importantFixFirst:
     'Najpierw dodaj fixture perf (czerwona ramka wyżej): do tego czasu żaden endpoint nie jest mierzony.',
   importantThresholds:
@@ -547,7 +547,7 @@ const es: Messages = {
   importantTitle: 'IMPORTANTE',
   importantIntro: 'Qué hacer ahora, en este orden:',
   importantLegacy:
-    'Tus archivos de umbrales vienen de la versión 1.x ({files}). La versión 2.0 compara con una referencia aproximada hasta que los vuelvas a calcular (paso 1 abajo); consulta docs/upgrading.md.',
+    'Tus archivos de umbrales vienen de la versión 1.x ({files}). Hasta que los vuelvas a calcular (paso 1 abajo), la versión 2.0 compara con un tiempo habitual aproximado solo a título informativo: las ralentizaciones no hacen fallar la ejecución; consulta docs/upgrading.md.',
   importantFixFirst:
     'Primero añade el fixture perf (recuadro rojo de arriba): hasta entonces no se mide ningún endpoint.',
   importantThresholds:
@@ -741,7 +741,7 @@ const fr: Messages = {
   importantTitle: 'IMPORTANT',
   importantIntro: 'Que faire ensuite, dans cet ordre :',
   importantLegacy:
-    'Vos fichiers de seuils viennent de la version 1.x ({files}). La version 2.0 compare avec une référence approximative jusqu’à ce que vous les recalculiez (étape 1 ci-dessous) ; voir docs/upgrading.md.',
+    'Vos fichiers de seuils viennent de la version 1.x ({files}). Jusqu’à ce que vous les recalculiez (étape 1 ci-dessous), la version 2.0 compare avec un temps habituel approximatif à titre d’information seulement : les ralentissements ne font pas échouer l’exécution ; voir docs/upgrading.md.',
   importantFixFirst:
     'Ajoutez d’abord la fixture perf (cadre rouge ci-dessus) : jusque-là, aucun endpoint n’est mesuré.',
   importantThresholds:
@@ -931,7 +931,7 @@ const it: Messages = {
   importantTitle: 'IMPORTANTE',
   importantIntro: 'Cosa fare ora, in questo ordine:',
   importantLegacy:
-    'I tuoi file delle soglie vengono dalla versione 1.x ({files}). La versione 2.0 confronta con un riferimento approssimato finché non li ricalcoli (passo 1 qui sotto); vedi docs/upgrading.md.',
+    'I tuoi file delle soglie vengono dalla versione 1.x ({files}). Finché non li ricalcoli (passo 1 qui sotto), la versione 2.0 confronta con un tempo abituale approssimato solo a titolo informativo: i rallentamenti non fanno fallire l’esecuzione; vedi docs/upgrading.md.',
   importantFixFirst:
     'Prima aggiungi la fixture perf (riquadro rosso sopra): fino ad allora nessun endpoint viene misurato.',
   importantThresholds:
@@ -1118,7 +1118,7 @@ const uk: Messages = {
   importantTitle: 'ВАЖЛИВО',
   importantIntro: 'Що робити далі, у такому порядку:',
   importantLegacy:
-    'Ваші файли порогів походять з версії 1.x ({files}). Версія 2.0 порівнює з приблизною точкою відліку, доки ви не обчислите їх знову (крок 1 нижче); див. docs/upgrading.md.',
+    'Ваші файли порогів походять з версії 1.x ({files}). Доки ви не обчислите їх знову (крок 1 нижче), версія 2.0 порівнює з приблизним звичайним часом лише для інформації: сповільнення не провалюють запуск; див. docs/upgrading.md.',
   importantFixFirst:
     'Спершу додайте фікстуру perf (червона рамка вище): доти жоден ендпоінт не вимірюється.',
   importantThresholds:
@@ -1304,7 +1304,7 @@ const ru: Messages = {
   importantTitle: 'ВАЖНО',
   importantIntro: 'Что делать дальше, в таком порядке:',
   importantLegacy:
-    'Ваши файлы порогов из версии 1.x ({files}). Версия 2.0 сравнивает с приблизительной точкой отсчёта, пока вы не рассчитаете их заново (шаг 1 ниже); см. docs/upgrading.md.',
+    'Ваши файлы порогов из версии 1.x ({files}). Пока вы не рассчитаете их заново (шаг 1 ниже), версия 2.0 сравнивает с приблизительным обычным временем только для информации: замедления не проваливают запуск; см. docs/upgrading.md.',
   importantFixFirst:
     'Сначала добавьте фикстуру perf (красная рамка выше): до этого ни один эндпоинт не измеряется.',
   importantThresholds:

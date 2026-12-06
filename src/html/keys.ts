@@ -53,6 +53,7 @@ export function statusIcon(cls: RowClass): SafeHtml | null {
       return icon('warn', 'warn');
     case 'muted':
       return icon('mute', 'dim');
+    case 'info':
     case 'unconfirmed':
       return icon('info', 'dim');
     default:

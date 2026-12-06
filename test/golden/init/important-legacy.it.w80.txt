@@ -2,8 +2,9 @@
 │ Cosa fare ora, in questo ordine:                                             │
 │                                                                              │
 │ I tuoi file delle soglie vengono dalla versione 1.x                          │
-│ (pw-perf-thresholds.json). La versione 2.0 confronta con un riferimento      │
-│ approssimato finché non li ricalcoli (passo 1 qui sotto); vedi               │
+│ (pw-perf-thresholds.json). Finché non li ricalcoli (passo 1 qui sotto), la   │
+│ versione 2.0 confronta con un tempo abituale approssimato solo a titolo      │
+│ informativo: i rallentamenti non fanno fallire l’esecuzione; vedi            │
 │ docs/upgrading.md.                                                           │
 │                                                                              │
 │ 1. Calcola le soglie in CI, nell’ambiente in cui verranno eseguiti i test (i │

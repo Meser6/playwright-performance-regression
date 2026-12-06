@@ -33,6 +33,7 @@ import {
   confirmationIncompleteErrors,
   confirmationMode,
   confirmationSummary,
+  isInformational,
   kindTimeInPass,
   mergeShardChecks,
   notConfirmedWarning,
@@ -86,7 +87,7 @@ function evaluateKey(
   runDay: string,
   run: WorkloadRun,
   minSamples: number,
-  confirm: (check: TimeCheck, qualified: boolean) => ConfirmedCheck,
+  confirm: (check: TimeCheck, qualified: boolean, informational: boolean) => ConfirmedCheck,
 ): EvaluatedKey {
   const file = thresholds[kind];
   if (file.status === 'invalid' || time === null) {
@@ -112,7 +113,11 @@ function evaluateKey(
   const qualified =
     entry === undefined ? cfg.gate.defaultThresholds !== 'warn' : !isMuteActive(muted);
   const checks: EvaluatedCheck[] = [
-    ...(timed?.checks ?? []).map((check) => timeCheck(check, confirm(check, qualified))),
+    ...(timed?.checks ?? []).map((check) => {
+      // An informational check may not block, so it starts no pass (09-REQ-70).
+      const info = isInformational(check, timed?.baseline);
+      return timeCheck(check, confirm(check, qualified && !info, info));
+    }),
     ...rates.checks,
   ];
   const applicable = (timed?.applicable ?? false) || rates.applicable;
@@ -231,10 +236,10 @@ function qualifies(evaluation: EvaluatedKey, gate: ResolvedConfig['gate']): bool
 
 /**
  * A failed check that may block (09-REQ-13, step 2): from 2.0.0 not a median check evaluated in
- * one pass without confirmation (09-REQ-52).
+ * one pass without confirmation (09-REQ-52), and not an informational check (09-REQ-70).
  */
-function qualifiedFailure(check: EvaluatedCheck): boolean {
-  if (check.passed) return false;
+function qualifiedFailure(check: EvaluatedCheck, evaluation: EvaluatedKey): boolean {
+  if (check.passed || isInformational(check, evaluation.baseline)) return false;
   return !(check.rule === 'median' && check.confirmation.status === 'single-pass');
 }
 
@@ -260,13 +265,15 @@ function applyGate(
   gate: ResolvedConfig['gate'],
 ): void {
   const all = KINDS.flatMap((kind) => Object.values(perKey[kind]));
-  const qualified = all.filter((e) => qualifies(e, gate) && e.checks.some(qualifiedFailure));
+  const qualified = all.filter(
+    (e) => qualifies(e, gate) && e.checks.some((c) => qualifiedFailure(c, e)),
+  );
   const evaluated = all.filter((e) => e.result !== 'not-evaluated').length;
   const overTolerance = qualified.length > allowedViolations(gate.tolerance, evaluated);
   for (const evaluation of qualified) {
     for (const check of evaluation.checks) {
       // No hard limit from 2.0.0 (09-REQ-14): over the tolerance every qualified failure blocks.
-      check.blocking = qualifiedFailure(check) && overTolerance;
+      check.blocking = qualifiedFailure(check, evaluation) && overTolerance;
     }
   }
 }
@@ -317,13 +324,17 @@ function evaluationStatus(
   thresholds: LoadedThresholds,
   fatalToolError: boolean,
   kinds: readonly Kind[],
+  gateEnabled: boolean,
 ): EvaluationStatus {
   if (fatalToolError || kinds.some((kind) => thresholds[kind].status === 'invalid')) {
     return 'error';
   }
-  const checks = KINDS.flatMap((kind) => Object.values(perKey[kind])).flatMap((e) => e.checks);
-  if (checks.some((c) => c.blocking)) return 'failed';
-  if (checks.some((c) => !c.passed)) return 'warned';
+  const keys = KINDS.flatMap((kind) => Object.values(perKey[kind]));
+  if (keys.some((e) => e.checks.some((c) => c.blocking))) return 'failed';
+  // An informational exceedance of a test run does not warn (09-REQ-70 point 4).
+  const warns = (e: EvaluatedKey, c: EvaluatedCheck): boolean =>
+    !c.passed && !(gateEnabled && isInformational(c, e.baseline));
+  if (keys.some((e) => e.checks.some((c) => warns(e, c)))) return 'warned';
   return 'passed';
 }
 
@@ -410,12 +421,17 @@ export function evaluate(
           runDay,
           run,
           method.minSamples,
-          (check, qualified) => {
+          (check, qualified, informational) => {
             // Extra passes start only for checks that may block (09-REQ-49, step 2); the others
             // are evaluated in the passes started for them.
             const confirmed =
               fromShards?.confirmed.get(`${key}\u0000${check.rule}`) ??
-              confirmCheck(check, kind, key, passes, { mode, required, qualified });
+              confirmCheck(check, kind, key, passes, {
+                mode,
+                required,
+                qualified,
+                informational,
+              });
             evaluated.push({ kind, key, check, confirmed });
             return confirmed;
           },
@@ -642,7 +658,13 @@ export function evaluate(
   warnings.push(...mutingWarnings(mutedKeys, runDay));
 
   return {
-    status: evaluationStatus(perKey, thresholds, opts.fatalToolError, activeKinds),
+    status: evaluationStatus(
+      perKey,
+      thresholds,
+      opts.fatalToolError,
+      activeKinds,
+      opts.mode === 'test',
+    ),
     gateEnabled: opts.mode === 'test',
     counts,
     environment,

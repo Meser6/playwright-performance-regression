@@ -43,7 +43,7 @@ export function nextStep(
   // Row 6a (D-62): thresholds of 1.x, also with a FAILED verdict.
   if (has('THRESHOLDS_METHOD_OUTDATED')) {
     return (report.thresholdFiles ?? []).some((f) => f.legacy !== null)
-      ? `derive the thresholds again with the 2.0 method: ${mark(commands.thresholds)}`
+      ? `derive the thresholds again with the 2.0 method, so that slowdowns fail the run: ${mark(commands.thresholds)}`
       : `derive thresholds with the tests that call the approximate keys, or remove them: ${mark(pruneCommand(commands.thresholds))}`;
   }
   // Rows 7 and 7a: one sentence without statistics (D-64).

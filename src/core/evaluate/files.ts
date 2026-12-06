@@ -258,6 +258,9 @@ function kindsNoun(kinds: readonly Kind[], n: number): string {
   return n === 1 ? KIND_NOUN[api ? 'api' : 'step'] : `${KIND_NOUN[api ? 'api' : 'step']}s`;
 }
 
+/** An approximate usual time only informs until the thresholds are derived again (09-REQ-70). */
+const INFO_ONLY = ' for information only (a slowdown there does not fail the run)';
+
 /**
  * THRESHOLDS_METHOD_OUTDATED (09-REQ-55, D-62): one warning per test run while a thresholds file
  * of 1.x with entries is used (`legacy`, in kind order), or else while a version 4 file has
@@ -279,7 +282,7 @@ export function methodOutdatedWarning(
     const compared: string[] = [];
     if (approx > 0) {
       compared.push(
-        `${String(approx)} ${kindsNoun(kinds, approx)} ${approx === 1 ? 'is' : 'are'} compared with an approximate usual time`,
+        `${String(approx)} ${kindsNoun(kinds, approx)} ${approx === 1 ? 'is' : 'are'} compared with an approximate usual time${INFO_ONLY}`,
       );
     }
     if (absolute > 0) {
@@ -300,7 +303,7 @@ export function methodOutdatedWarning(
     return {
       code: 'THRESHOLDS_METHOD_OUTDATED',
       message: `Version 2.0 learns the usual range of every endpoint and step and confirms slowdowns before it fails a run, which removes most false alarms. Your thresholds come from version 1.x (${legacy.map((f) => f.path).join(', ')})${until}`,
-      hint: `Derive the thresholds again: ${THRESHOLDS_COMMAND} (on the CI machines, as before). What changed: ${upgradingUrl(toolVersion, 'from-1x-to-20')}`,
+      hint: `Derive the thresholds again so that slowdowns fail the run: ${THRESHOLDS_COMMAND} (on the CI machines, as before). What changed: ${upgradingUrl(toolVersion, 'from-1x-to-20')}`,
     };
   }
   const count = approximate.reduce((total, a) => total + a.count, 0);
@@ -308,7 +311,7 @@ export function methodOutdatedWarning(
   const kinds = approximate.filter((a) => a.count > 0).map((a) => a.kind);
   return {
     code: 'THRESHOLDS_METHOD_OUTDATED',
-    message: `${String(count)} ${kindsNoun(kinds, count)} still ${count === 1 ? 'has' : 'have'} an approximate usual time from 1.x thresholds: the last thresholds run did not call ${count === 1 ? 'it' : 'them'}.`,
+    message: `${String(count)} ${kindsNoun(kinds, count)} still ${count === 1 ? 'has' : 'have'} an approximate usual time from 1.x thresholds${INFO_ONLY}: the last thresholds run did not call ${count === 1 ? 'it' : 'them'}.`,
     hint: `Derive the thresholds with the tests that call ${count === 1 ? 'it' : 'them'}, or remove the ${count === 1 ? 'entry' : 'entries'}: ${PRUNE_COMMAND}.`,
   };
 }

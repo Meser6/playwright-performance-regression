@@ -619,7 +619,9 @@ describe('1.1.0 in junit.xml (16-REQ-21)', () => {
       const lines = unescape(run?.body ?? '').split('\n');
       const first = lines.findIndex((l) => /^[A-Z_]+: /u.test(l));
       expect(lines[first]).toMatch(/^THRESHOLDS_METHOD_OUTDATED: Version 2\.0 learns/u);
-      expect(lines[first + 1]).toMatch(/^hint: Derive the thresholds again: /u);
+      expect(lines[first + 1]).toMatch(
+        /^hint: Derive the thresholds again so that slowdowns fail the run: /u,
+      );
       expect(lines[first + 1]).toContain('docs/upgrading.md#from-1x-to-20');
       expect(lines[first + 2]).toMatch(/^docs: .*#thresholds_method_outdated$/u);
     }

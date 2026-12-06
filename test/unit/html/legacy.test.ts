@@ -13,7 +13,9 @@ describe('HTML report with a 1.x thresholds file (11-REQ-64)', () => {
     const hero = page.slice(page.indexOf('<section class="card hero'), page.indexOf('</section>'));
     expect(hero).toContain('<div class="act" role="note">');
     expect(hero).toContain('Thresholds from 1.x:');
-    expect(hero).toContain('Derive the thresholds again: PW_PERF_MODE=thresholds');
+    expect(hero).toContain(
+      'Derive the thresholds again so that slowdowns fail the run: PW_PERF_MODE=thresholds',
+    );
     expect(hero).toContain('docs/upgrading.md#from-1x-to-20');
     expect(page.indexOf('THRESHOLDS_METHOD_OUTDATED')).toBeLessThan(
       page.indexOf('THRESHOLDS_WORKLOAD_SHIFT'),
