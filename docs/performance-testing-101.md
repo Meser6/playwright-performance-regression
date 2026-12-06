@@ -128,7 +128,9 @@ package compares all endpoints with their usual time and takes the typical chang
 "other endpoints ×1.07". It raises every limit by that factor before it compares a single endpoint.
 The console shows it on the line `Environment:`.
 
-The factor needs at least 5 endpoints with a usual time and is never below ×1.00. From ×1.25 the run
+The factor needs at least 5 endpoints with a usual time (20 steps for the factor of the steps, so a
+few long steps of an API suite do not count as the environment) and is never below ×1.00. From
+×1.25 the run
 warns with [`EVAL_ENVIRONMENT_SLOW`](troubleshooting.md#eval_environment_slow), shown as a banner
 under the verdict, also when the run passed: the results of such a run say less, and the whole
 application may have become slower. For example, every endpoint ×1.5 slower gave "endpoints ×1.38"

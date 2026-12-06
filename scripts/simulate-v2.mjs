@@ -555,7 +555,10 @@ function evaluatePass(base, pass, opts = {}) {
     const b = base.keys.get(id);
     if (b !== undefined) pairs[k.kind].push({ median: k.median, center: b.baseline.center });
   }
-  const env = { api: environmentFactor(pairs.api), step: environmentFactor(pairs.step) };
+  const env = {
+    api: environmentFactor(pairs.api, 'api'),
+    step: environmentFactor(pairs.step, 'step'),
+  };
   /** @type {Set<string>[]} */
   const exceeded = VARIANTS.map(() => new Set());
   const judge = opts.only ?? pass.keys.keys();
@@ -1276,7 +1279,7 @@ function goldenCheck() {
       median: k.median,
       center: evalOf(id)?.b.baseline.center ?? Number.NaN,
     }));
-    const env = environmentFactor(pairs);
+    const env = environmentFactor(pairs, 'api');
     const [lnF, F2, mlr, applied] = envWant[r] ?? [0, 0, null, false];
     eq(
       `08-AC-30 run ${String(r + 1)} lnF, F, applied`,

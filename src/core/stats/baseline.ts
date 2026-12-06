@@ -6,8 +6,11 @@ import { ceilTo, roundMs, roundRatio } from '../format/index.ts';
 import { LOG_FLOOR_MS, exp, ln, logMs } from './log.ts';
 import { percentile } from './percentile.ts';
 
-/** Fewest keys with a baseline in a pass for the environment factor to apply (P-13, 08-REQ-55). */
-export const ENV_FACTOR_MIN_KEYS = 5;
+/**
+ * Fewest keys of a kind with a baseline in a pass for the environment factor to apply (P-13,
+ * 08-REQ-55): steps need more, a suite with a few long steps moves them together (D-84).
+ */
+export const ENV_FACTOR_MIN_KEYS: Readonly<Record<'api' | 'step', number>> = { api: 5, step: 20 };
 /** Pass medians kept in a thresholds file entry (P-13, 02-REQ-45). */
 export const MAX_PASS_MEDIANS = 20;
 /** Gap between neighbouring pass medians that starts a new group (P-13, 08-REQ-57, 08-REQ-60). */
@@ -251,20 +254,22 @@ export interface EnvironmentFactorValue {
   logFactor: number;
   /** F, 2 decimals (report). */
   factor: number;
-  /** keys ≥ ENV_FACTOR_MIN_KEYS. */
+  /** keys ≥ ENV_FACTOR_MIN_KEYS of the kind. */
   applied: boolean;
 }
 
 /**
  * Environment factor F (08-REQ-55): median of the log ratios pass median / center over the keys
- * of a kind with a baseline, clamped at 0 from below, applied from ENV_FACTOR_MIN_KEYS keys.
+ * of a kind with a baseline, clamped at 0 from below, applied from ENV_FACTOR_MIN_KEYS keys of
+ * the kind.
  */
 export function environmentFactor(
   pairs: readonly { median: number; center: number }[],
+  kind: 'api' | 'step',
 ): EnvironmentFactorValue {
   const d = pairs.map((p) => logMs(p.median) - logMs(p.center)).sort((a, b) => a - b);
   const median = percentile(d, 50);
-  const applied = pairs.length >= ENV_FACTOR_MIN_KEYS;
+  const applied = pairs.length >= ENV_FACTOR_MIN_KEYS[kind];
   const logFactor = applied && median !== null ? roundRatio(Math.max(0, median)) : 0;
   return {
     keys: pairs.length,
