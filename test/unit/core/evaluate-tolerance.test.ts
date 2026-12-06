@@ -8,6 +8,7 @@ import {
   lowSensitivityWarning,
   maxMedianLimit,
 } from '../../../src/core/evaluate/index.ts';
+import { notMeasuredReason } from '../../../src/core/describe/index.ts';
 import type {
   EnvironmentFactor,
   KindTimeInput,
@@ -231,6 +232,31 @@ describe('environment guard (09-REQ-45)', () => {
     );
     // Confirmation passes do not warn.
     expect(environmentSlowWarning([env(1.5, { pass: 2 })])).toBeNull();
+  });
+
+  test('08-AC-39 steps need 20 keys for the factor and the guard, endpoints 5 (D-84)', () => {
+    const base = entryOf('GET /api/orders/:id');
+    /** n keys of the kind, each with the pass median 150 ms at the center 100 ms (×1.5). */
+    const slower = (kind: 'api' | 'step', n: number) => {
+      const keys: Record<string, TimeKeyInput> = {};
+      for (let i = 0; i < n; i += 1) {
+        keys[`key ${String(i)}`] = {
+          entry: { ...base, baseline: { ...base.baseline, center: 100 } } as TimeEntry,
+          pass: { pass: 1, n: 1, median: 150 },
+        };
+      }
+      return evaluateKindTime(goldenRun(1, { kind, keys })).environment;
+    };
+    const off = { logFactor: 0, factor: 1, applied: false, slow: false, medianLogRatio: 0.4055 };
+    const on = { logFactor: 0.4055, factor: 1.5, applied: true, slow: true };
+    expect(slower('step', 19)).toMatchObject({ keys: 19, ...off });
+    expect(slower('step', 20)).toMatchObject({ keys: 20, ...on });
+    expect(slower('api', 4)).toMatchObject({ keys: 4, ...off });
+    expect(slower('api', 5)).toMatchObject({ keys: 5, ...on });
+    const steps19 = slower('step', 19);
+    expect(environmentSlowWarning(steps19 === null ? [] : [steps19])).toBeNull();
+    expect(notMeasuredReason('step')).toBe('fewer than 20 steps with a usual time');
+    expect(notMeasuredReason('api')).toBe('fewer than 5 endpoints with a usual time');
   });
 });
 

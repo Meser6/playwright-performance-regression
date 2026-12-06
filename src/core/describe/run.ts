@@ -342,7 +342,7 @@ function confirmationText(report: RunReport, rows: readonly KeyRow[]): string | 
 
 /** Why the environment of a kind was not measured (08-REQ-55). */
 export function notMeasuredReason(kind: Kind): string {
-  return `fewer than ${String(ENV_FACTOR_MIN_KEYS)} ${noun(kind, 2)} with a usual time`;
+  return `fewer than ${String(ENV_FACTOR_MIN_KEYS[kind])} ${noun(kind, 2)} with a usual time`;
 }
 
 /** "Environment:" (09-REQ-58); null without keys with a usual time. */

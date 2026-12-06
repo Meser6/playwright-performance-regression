@@ -222,6 +222,7 @@ describe('evaluation of a pass (08-REQ-55, 08-REQ-56)', () => {
       );
       const env = environmentFactor(
         present.map(([key, median]) => ({ median, center: centerOf(key) })),
+        'api',
       );
       expect(env).toMatchObject(run.environment);
       const exceeded: string[] = [];
@@ -283,7 +284,7 @@ describe('evaluation of a pass (08-REQ-55, 08-REQ-56)', () => {
   });
 
   test('08-AC-30 no keys: the factor is not applied', () => {
-    expect(environmentFactor([])).toEqual({
+    expect(environmentFactor([], 'api')).toEqual({
       keys: 0,
       medianLogRatio: null,
       logFactor: 0,

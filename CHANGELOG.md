@@ -272,6 +272,11 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   route names (`GET /assets`, `GET /buildings`, ...). Keys loaded only as pages count when the
   differing path segment looks like a value (a digit, a dot or another character other than a
   letter, `-` and `_`, or more than 32 characters); API requests count as before.
+- `pass-1.json` keeps the samples of the main pass when a test run needs a second confirmation
+  pass; before, the file was written again with no samples.
+- The environment factor of steps needs at least 20 steps with a usual time (endpoints still 5).
+  A suite with a few long steps, such as an API suite, no longer gets the banner
+  `EVAL_ENVIRONMENT_SLOW` or adjusted step limits from them.
 
 ## [1.1.1] - 2026-11-28
 

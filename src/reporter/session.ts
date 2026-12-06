@@ -348,6 +348,8 @@ export class RunSession {
   private readonly mergedTests: TestCounts = { expected: 0, unexpected: 0, flaky: 0, skipped: 0 };
   /** Passes merged into the report and passes without data (02-REQ-37). */
   private completedPasses = 1;
+  /** pass-1.json as first written after the main pass; later writes only change due (02-REQ-36). */
+  private firstPassFile: PassFile | null = null;
   private readonly failedPasses: number[] = [];
   /** Passes used as confirmation (09-REQ-50): extra passes of a test run, passes 2–3 otherwise. */
   private readonly confirmationPasses: ConfirmationPassInput[] = [];
@@ -1297,15 +1299,17 @@ export class RunSession {
     return { status: 'completed', file: parsed.value, exitCode: exit.code, startedAt, finishedAt };
   }
 
-  /** pass-1.json of the first pass, for diagnosis and the confirmation passes (02-REQ-36). */
+  /**
+   * pass-1.json of the first pass, for diagnosis and the confirmation passes (02-REQ-36). The
+   * first write describes the main pass; later writes (before each further confirmation pass)
+   * keep it and only refresh due: the journal is off by then (D-84).
+   */
   private async writeFirstPassFile(
     status: FullResultLike['status'],
     due: DueCheck[] | null,
   ): Promise<void> {
-    const file: PassFile & { due?: { api: number; step: number } } = this.passFile(
-      status,
-      this.host.now(),
-    );
+    this.firstPassFile ??= this.passFile(status, this.host.now());
+    const file: PassFile & { due?: { api: number; step: number } } = { ...this.firstPassFile };
     if (due !== null) {
       const keys = (kind: 'api' | 'step'): number =>
         new Set(due.filter((d) => d.kind === kind).map((d) => d.key)).size;

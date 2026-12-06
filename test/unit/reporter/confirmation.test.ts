@@ -224,6 +224,39 @@ describe('confirmation passes (04-REQ-76)', () => {
     expect(report.passes).toEqual({ planned: 1, completed: 1, failed: [2] });
     expect(readOutcome().exitCode).toBe(3);
   });
+
+  test('02-AC-31 pass-1.json keeps the samples of the main pass after the second confirmation', async () => {
+    const path = join(dir, 'reports/pw-perf', 'pass-1.json');
+    const read = (): Record<string, unknown> =>
+      JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    const seen: { first?: Record<string, unknown> } = {};
+    const lines: string[] = [];
+    const input = { run: { confirm: true } };
+    const passes: PassSpec[] = [{ cart: 400 }, { cart: 420 }, { cart: 410 }];
+    const captured = fakeHost(dir, {
+      runPass: confirmationPasses(
+        dir,
+        (s, pass) => {
+          // The file as written after the main pass, before the first confirmation pass.
+          if (pass === 2) seen.first = read();
+          play(s, passes[pass - 1] ?? { cart: 100 });
+        },
+        { input, lines },
+      ),
+    });
+    const s = session(captured, registered(input, { mode: 'test' }));
+    s.begin(fakeConfig(dir), ROOT);
+    play(s, passes[0] ?? { cart: 100 });
+    await s.end({ status: 'passed' });
+    expect(captured.passes.map((p) => p.env['PW_PERF_PASS'])).toEqual(['2/3', '3/3']);
+    const last = read();
+    expect(seen.first).toBeDefined();
+    expect((last['entries'] as unknown[]).length).toBeGreaterThan(0);
+    expect(last['due']).toEqual({ api: 1, step: 0 });
+    const { due: _firstDue, ...firstRest } = seen.first ?? {};
+    const { due: _lastDue, ...lastRest } = last;
+    expect(lastRest).toEqual(firstRest);
+  });
 });
 
 describe('tests that fail in a confirmation pass (09-REQ-51)', () => {

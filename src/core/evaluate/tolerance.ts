@@ -231,7 +231,7 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
       ? []
       : [{ median: k.pass.median, center: baseline.center }];
   });
-  const env = environmentFactor(pairs);
+  const env = environmentFactor(pairs, input.kind);
   const environment: EnvironmentFactor | null =
     pairs.length === 0
       ? null
