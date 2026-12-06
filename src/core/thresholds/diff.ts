@@ -5,16 +5,17 @@ import { compareText } from '../evaluate/files.ts';
 import { dayOf, keyMuting } from '../evaluate/muting.ts';
 import { stringifyStable } from '../format/index.ts';
 import type { MethodSettings } from '../stats/index.ts';
-import { passExceedance, tolerance } from '../stats/index.ts';
-import type { AggregateStats, RunReport, ThresholdsEntry } from '../types/index.ts';
+import { passExceedance } from '../stats/index.ts';
+import type { AggregateStats, Kind, RunReport, ThresholdsEntry } from '../types/index.ts';
 import { aggregatesOf, fileSensitivity, kindDerivation } from './derive.ts';
 import {
-  baselineShrunkSpread,
+  baselineTolerance,
   changeDirection,
   grewMuch,
   hasApproximateBaseline,
   hasBaseline,
   limitsOf,
+  multimodalEntries,
 } from './entries.ts';
 import { fileBaseline, isDerivable } from './formulas.ts';
 import { LISTED_CATEGORIES } from '../types/index.ts';
@@ -172,7 +173,7 @@ export function diffThresholds(
         key,
         category: 'migrated',
         changes: [],
-        legacy: migratedValues(b, a, typicalAfter, method),
+        legacy: migratedValues(b, a, typicalAfter, method, kind),
       };
     } else if (
       b !== undefined &&
@@ -213,8 +214,8 @@ export function diffThresholds(
     const muting = entry === undefined ? null : keyMuting(entry, runDay);
     if (LISTED_CATEGORIES.has(diff.category)) {
       diff.usual = {
-        before: usualTime(b, typicalBefore, method),
-        after: usualTime(a, typicalAfter, method),
+        before: usualTime(b, typicalBefore, method, kind),
+        after: usualTime(a, typicalAfter, method, kind),
       };
     }
     if (muting !== null) diff.muted = { until: muting.until, expired: muting.expired };
@@ -227,6 +228,13 @@ export function diffThresholds(
   >;
   for (const diff of diffs) counts[diff.category] += 1;
   const migration = migrationSummary(before, after, diffs);
+  // 10-REQ-36: steps with several groups of pass medians; api is not checked (08-D-31).
+  const multimodal =
+    kind !== 'step' || after.content === null
+      ? []
+      : multimodalEntries(after.content.entries, aggregates, typicalAfter, method).map(
+          ({ key, passMedians, limit }) => ({ key, passMedians, limit }),
+        );
   return {
     kind,
     fileStatus:
@@ -256,8 +264,9 @@ export function diffThresholds(
     sensitivity:
       after.content === null
         ? null
-        : fileSensitivity(after.content.entries, aggregates, typicalAfter, method),
+        : fileSensitivity(after.content.entries, aggregates, typicalAfter, method, kind),
     migration,
+    ...(multimodal.length > 0 ? { multimodal } : {}),
   };
 }
 
@@ -289,12 +298,13 @@ function migratedValues(
   after: ThresholdsEntry,
   typical: TypicalSpreads | null,
   method: MethodSettings,
+  kind: Kind,
 ): NonNullable<KeyDiff['legacy']> {
   const values: NonNullable<KeyDiff['legacy']> = {
     median: legacyMedianOf(before),
     approximateCenter: approximateCenterOf(before),
   };
-  const usual = usualTime(after, typical, method);
+  const usual = usualTime(after, typical, method, kind);
   if (usual !== null) {
     const range = limitsOf(after, typical, method).range ?? 0;
     values.after = { center: usual.center, range, limit: usual.limit };
@@ -307,11 +317,13 @@ function usualTime(
   entry: ThresholdsEntry | undefined,
   typical: TypicalSpreads | null,
   method: MethodSettings,
+  kind: Kind,
 ): UsualTime | null {
   if (entry === undefined || !hasBaseline(entry)) return null;
   const b = entry.baseline;
-  const t = tolerance(baselineShrunkSpread(b, typical, method), b.seenInPasses, method);
-  const { limit } = passExceedance(0, b.center, t.threshold, 0, method.minChangeMs);
+  // A step with several groups of pass medians: L_eff from t_m (08-REQ-60).
+  const { threshold } = baselineTolerance(b, typical, method, kind);
+  const { limit } = passExceedance(0, b.center, threshold, 0, method.minChangeMs);
   return { center: b.center, limit };
 }
 

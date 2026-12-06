@@ -16,6 +16,7 @@ import type {
   TestCost,
   ThresholdFileInfo,
 } from '../types/index.ts';
+import { stepsOutsideRequests } from '../evaluate/steps-outside.ts';
 import { keyHints, withUsage } from './hints.ts';
 import { collapseIssues } from './issues.ts';
 
@@ -198,13 +199,24 @@ function buildAggregates(
 function buildStepAggregates(
   aggregates: Record<string, StepAggregateStats>,
   perKey: Record<string, EvaluatedKey>,
+  outside: ReadonlyMap<string, number>,
 ): Record<string, RunReportStepAggregate> {
   const common = buildAggregates('step', aggregates, perKey, false);
   const result: Record<string, RunReportStepAggregate> = {};
   for (const [key, aggregate] of Object.entries(common)) {
     const stats = aggregates[key];
+    // A failed step whose endpoints did not get slower (09-REQ-68, 11-REQ-34).
+    const endpoints = outside.get(key);
+    const hints =
+      endpoints === undefined
+        ? aggregate.hints
+        : [
+            ...aggregate.hints,
+            { code: 'HINT_STEP_OUTSIDE_REQUESTS' as const, params: { endpoints } },
+          ].slice(0, 3);
     result[key] = {
       ...aggregate,
+      hints: hints as RunReportStepAggregate['hints'],
       location: stats?.location == null ? null : { ...stats.location },
       stepErrorsFromFailedTests: stats?.stepErrorsFromFailedTests ?? 0,
     } as RunReportStepAggregate;
@@ -293,7 +305,11 @@ export function buildRunReport(input: RunReportInput): RunReport {
       .map((o) => ({ ...o }))
       .sort((a, b) => compareText(a.origin, b.origin)),
     endpoints,
-    steps: buildStepAggregates(aggregates.steps, evaluation.perKey.step),
+    steps: buildStepAggregates(
+      aggregates.steps,
+      evaluation.perKey.step,
+      new Map(stepsOutsideRequests(aggregates, evaluation).map((s) => [s.key, s.endpoints])),
+    ),
     testBreakdown: buildTestBreakdown(aggregates.testBreakdown, endpoints),
   };
 }

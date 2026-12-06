@@ -173,4 +173,21 @@ export const SUMMARY_CASES: Record<string, () => SummaryInput> = {
       existing(loadedLegacy(LEGACY_1_1)),
     ),
   oversized: () => summaryInput(oversizedReport()),
+  // 19-AC-13: EVAL_STEP_OUTSIDE_REQUESTS (09-AC-76) and THRESHOLDS_MULTIMODAL (10-AC-37).
+  'step-outside-requests': () =>
+    summaryInput(onCi(golden('console', 'step-outside-requests.json'))),
+  'thresholds-multimodal': () =>
+    thresholdsInput(
+      runReport({
+        passes: 5,
+        stepNormalization: '0a3f9c21d47b6e',
+        steps: {
+          A: passesSpec([870, 1870, 867, 1886, 871], 1),
+          B: passesSpec([205, 207, 206, 245, 213], 1),
+          C: passesSpec([4996, 4554, 8492, 4488, 4504], 1),
+        },
+      }),
+      existing(),
+      { measure: { steps: true } },
+    ),
 };

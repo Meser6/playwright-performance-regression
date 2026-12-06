@@ -663,6 +663,7 @@
             "usualRangePct": 2,
             "threshold": 0.0953,
             "minDetectableChange": 1.1,
+            "modes": null,
             "approximate": false,
             "legacy": null
           },
@@ -897,6 +898,7 @@
             "usualRangePct": 2,
             "threshold": 0.0953,
             "minDetectableChange": 1.1,
+            "modes": null,
             "approximate": false,
             "legacy": null
           },
@@ -1159,6 +1161,7 @@
             "usualRangePct": 2,
             "threshold": 0.0953,
             "minDetectableChange": 1.1,
+            "modes": null,
             "approximate": false,
             "legacy": null
           },

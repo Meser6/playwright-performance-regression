@@ -14,7 +14,10 @@ import type {
 import {
   approximateTolerance,
   environmentFactor,
+  minDetectableChange,
+  modesThreshold,
   passExceedance,
+  passModes,
   shrunkSpread,
   tolerance,
 } from '../stats/index.ts';
@@ -49,6 +52,11 @@ export interface BaselineEvaluation {
   usualRangePct: number | null;
   threshold: number;
   minDetectableChange: number;
+  /**
+   * A step entry with several groups of pass medians (08-REQ-60, D-76): `threshold` is then t_m;
+   * null for one group, kind api or an approximate baseline.
+   */
+  modes: { groups: number; low: number; high: number } | null;
   approximate: boolean;
   legacy: { median: number; smallSample: boolean | null } | null;
 }
@@ -150,12 +158,14 @@ export interface KindTimeEvaluation {
 /**
  * Baseline values of a key from its entry and the current preset (08-REQ-53, 08-REQ-54,
  * 08-REQ-59): shrunk spread with the typical spread of the entry's class, tolerance threshold,
- * minimum detectable change and usual range.
+ * minimum detectable change and usual range. A measured step entry with several groups of pass
+ * medians gets the threshold t_m (08-REQ-60, D-76).
  */
 export function baselineEvaluation(
   baseline: EntryBaseline,
   typical: TypicalSpreads | null,
   method: MethodSettings,
+  kind: Kind,
 ): BaselineEvaluation {
   if (baseline.approximate === true) {
     const t = approximateTolerance(method);
@@ -170,6 +180,7 @@ export function baselineEvaluation(
       usualRangePct: null,
       threshold: t.threshold,
       minDetectableChange: t.minDetectableChange,
+      modes: null,
       approximate: true,
       legacy: { median: baseline.legacyMedian, smallSample: baseline.smallSample },
     };
@@ -177,6 +188,8 @@ export function baselineEvaluation(
   const s0 = typical?.[baseline.class].value ?? method.fallbackSpread;
   const shrunk = shrunkSpread(baseline.spread, baseline.seenInPasses, s0, method.shrinkWeight);
   const t = tolerance(shrunk, baseline.seenInPasses, method);
+  const modes = kind === 'step' ? passModes(baseline.passMedians, method.minChangeMs) : null;
+  const threshold = modesThreshold(t.threshold, baseline.center, modes, method);
   return {
     center: baseline.center,
     seenInPasses: baseline.seenInPasses,
@@ -186,8 +199,9 @@ export function baselineEvaluation(
     fromTypicalSpread: baseline.spread === null,
     shrunkSpread: shrunk,
     usualRangePct: t.usualRangePct,
-    threshold: t.threshold,
-    minDetectableChange: t.minDetectableChange,
+    threshold,
+    minDetectableChange: modes === null ? t.minDetectableChange : minDetectableChange(threshold),
+    modes: modes === null ? null : { groups: modes.groups, low: modes.low, high: modes.high },
     approximate: false,
     legacy: null,
   };
@@ -243,7 +257,7 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
     const baseline =
       entry?.baseline === null || entry?.baseline === undefined
         ? null
-        : baselineEvaluation(entry.baseline, input.typicalSpread, method);
+        : baselineEvaluation(entry.baseline, input.typicalSpread, method, input.kind);
     const checks: TimeCheck[] = [];
     if (input.enabled && pass !== null && baseline !== null) {
       const result = passExceedance(

@@ -107,6 +107,15 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   change no result, entry or file format; troubleshooting has a new symptom "A mocked or
   never-ending endpoint is measured".
 
+- **Steps with more than one usual time.** A thresholds run warns with `THRESHOLDS_MULTIMODAL`
+  when the pass medians of a step fall into clearly separate groups (for example about 200 ms or
+  about 470 ms for a step done only "if needed"); the limit of such a step covers the slowest pass
+  and `thresholds-diff.md` lists these steps with their pass medians. A measurement run that fails
+  on a step whose tests' endpoints did not get slower adds `EVAL_STEP_OUTSIDE_REQUESTS` and a note
+  on the step (`endpoints of its tests as usual`): the extra time is outside requests. The run
+  report has `baseline.modes` and the hint `HINT_STEP_OUTSIDE_REQUESTS`. See
+  [Steps with more than one usual time](docs/steps.md#steps-with-more-than-one-usual-time).
+
 ### Changed
 
 - **Calmer HTML report.** The verdict card uses the words of the console: the verdict, its reason, the

@@ -774,7 +774,8 @@
             "HINT_MEDIAN_ONLY",
             "HINT_MUTED",
             "HINT_FAILED_TESTS",
-            "HINT_NEAR_LIMIT"
+            "HINT_NEAR_LIMIT",
+            "HINT_STEP_OUTSIDE_REQUESTS"
           ]
         },
         "params": {
@@ -801,7 +802,8 @@
               "apdex",
               "share",
               "t",
-              "n"
+              "n",
+              "endpoints"
             ]
           },
           "additionalProperties": {"oneOf": [{"type": "string"}, {"type": "number"}]}
@@ -1327,6 +1329,7 @@
         "usualRangePct",
         "threshold",
         "minDetectableChange",
+        "modes",
         "approximate",
         "legacy"
       ],
@@ -1348,6 +1351,22 @@
           "minimum": 0
         },
         "minDetectableChange": {"description": "exp(t), 2 decimal places (09-REQ-46).", "type": "number", "minimum": 1},
+        "modes": {
+          "description": "Groups of the pass medians of a step entry (08-REQ-60, D-76); the threshold is then t_m. null: one group, or kind api.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["groups", "low", "high"],
+              "properties": {
+                "groups": {"description": "Number of groups.", "type": "integer", "minimum": 2},
+                "low": {"description": "p50 of the lowest group.", "$ref": "common.schema.json#/$defs/ms"},
+                "high": {"description": "p50 of the highest group.", "$ref": "common.schema.json#/$defs/ms"}
+              }
+            },
+            {"type": "null"}
+          ]
+        },
         "approximate": {"description": "Center reconstructed from a 1.x limit (D-62).", "const": false},
         "legacy": {"description": "Only for an approximate baseline.", "type": "null"}
       }
@@ -1367,6 +1386,7 @@
         "usualRangePct",
         "threshold",
         "minDetectableChange",
+        "modes",
         "approximate",
         "legacy"
       ],
@@ -1381,6 +1401,7 @@
         "usualRangePct": {"type": "null"},
         "threshold": {"description": "t_a (08-REQ-59), 4 decimal places.", "type": "number", "minimum": 0},
         "minDetectableChange": {"description": "exp(t_a), 2 decimal places.", "type": "number", "minimum": 1},
+        "modes": {"type": "null"},
         "approximate": {"const": true},
         "legacy": {
           "type": "object",

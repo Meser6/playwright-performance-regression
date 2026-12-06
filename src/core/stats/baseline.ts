@@ -10,6 +10,8 @@ import { percentile } from './percentile.ts';
 export const ENV_FACTOR_MIN_KEYS = 5;
 /** Pass medians kept in a thresholds file entry (P-13, 02-REQ-45). */
 export const MAX_PASS_MEDIANS = 20;
+/** Gap between neighbouring pass medians that starts a new group (P-13, 08-REQ-57, 08-REQ-60). */
+export const MODE_GAP_FACTOR = 1.5;
 /** Fewest passes of a key for its spread to count in the typical spread (08-REQ-52). */
 const TYPICAL_MIN_PASSES = 3;
 
@@ -170,6 +172,73 @@ export function approximateTolerance(
     Math.max(ln(method.minChangeFactor), method.z * method.approximateSpread),
   );
   return { threshold, minDetectableChange: round2(exp(threshold)) };
+}
+
+/** Groups of the pass medians of a step entry (08-REQ-60, D-76). */
+export interface PassModes {
+  /** Number of groups, at least 2. */
+  groups: number;
+  /** p50 of the lowest group, 0.1 ms. */
+  low: number;
+  /** p50 of the highest group, 0.1 ms. */
+  high: number;
+  /** The slowest pass median. */
+  max: number;
+}
+
+/**
+ * Groups of the pass medians of an entry (08-REQ-60): sorted ascending, a value starts a new group
+ * when it is at least MODE_GAP_FACTOR times the previous one (floored at LOG_FLOOR_MS) and at least
+ * `minChangeMs` above it. Several modes when there are at least 2 groups and at least 2 values lie
+ * outside the largest one; null otherwise (one group, or one outlying pass). Only the first
+ * MAX_PASS_MEDIANS values count, as in a thresholds file (02-REQ-45).
+ */
+export function passModes(passMedians: readonly number[], minChangeMs: number): PassModes | null {
+  const values = passMedians.slice(0, MAX_PASS_MEDIANS).sort((a, b) => a - b);
+  const groups: number[][] = [];
+  let previous: number | null = null;
+  for (const v of values) {
+    const current = groups[groups.length - 1];
+    const gap =
+      previous !== null &&
+      v >= MODE_GAP_FACTOR * Math.max(previous, LOG_FLOOR_MS) &&
+      v - previous >= minChangeMs;
+    if (current === undefined || gap) groups.push([v]);
+    else current.push(v);
+    previous = v;
+  }
+  const largest = Math.max(0, ...groups.map((g) => g.length));
+  const first = groups[0];
+  const last = groups[groups.length - 1];
+  if (groups.length < 2 || largest > values.length - 2 || first === undefined || last === undefined)
+    return null;
+  return {
+    groups: groups.length,
+    low: roundMs(percentile(first, 50) ?? 0),
+    high: roundMs(percentile(last, 50) ?? 0),
+    max: last[last.length - 1] ?? 0,
+  };
+}
+
+/**
+ * Tolerance threshold of an entry with several modes (08-REQ-60):
+ * t_m = max(t, L(max) − L(c) + ln(minChangeFactor)), 4 decimals; `threshold` when modes is null.
+ */
+export function modesThreshold(
+  threshold: number,
+  center: number,
+  modes: PassModes | null,
+  method: Pick<MethodSettings, 'minChangeFactor'>,
+): number {
+  if (modes === null) return threshold;
+  return roundRatio(
+    Math.max(threshold, logMs(modes.max) - logMs(center) + ln(method.minChangeFactor)),
+  );
+}
+
+/** Minimum detectable change exp(t), 2 decimals (09-REQ-46). */
+export function minDetectableChange(threshold: number): number {
+  return round2(exp(threshold));
 }
 
 /** Environment factor of one kind in one pass (08-REQ-55). */

@@ -28,7 +28,14 @@ export function runReportNames(): string[] {
 }
 
 /** Golden reports of the console that also have a golden page (11, chapter 15). */
-const CONSOLE_PAGES = ['failed-run', 'legacy-1x', 'passed', 'thresholds-mode', 'tool-error'];
+const CONSOLE_PAGES = [
+  'failed-run',
+  'legacy-1x',
+  'passed',
+  'step-outside-requests',
+  'thresholds-mode',
+  'tool-error',
+];
 
 /** A golden report of the console (09, chapter 14). */
 export function consoleCase(name: string): RunReport {
@@ -222,6 +229,7 @@ export function referenceReport(retained = 100): RunReport {
           usualRangePct: 4,
           threshold: 0.1669,
           minDetectableChange: 1.18,
+          modes: null,
           approximate: false,
           legacy: null,
         },

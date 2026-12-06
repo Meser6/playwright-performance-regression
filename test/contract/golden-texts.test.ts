@@ -56,11 +56,11 @@ describe('12-AC-08 golden data has only texts of the current code', () => {
     expect(found).toEqual([]);
   });
 
-  test('12-AC-08 no golden file outside the migration data has a HINT_ code other than HINT_FAILED_TESTS', () => {
+  test('12-AC-08 no golden file outside the migration data has a HINT_ code other than HINT_FAILED_TESTS and HINT_STEP_OUTSIDE_REQUESTS', () => {
     const found = checked.flatMap(({ path, text }) =>
       [...text.matchAll(/HINT_[A-Z_]+/gu)]
         .map((m) => m[0])
-        .filter((code) => code !== 'HINT_FAILED_TESTS')
+        .filter((code) => code !== 'HINT_FAILED_TESTS' && code !== 'HINT_STEP_OUTSIDE_REQUESTS')
         .map((code) => `${path}: ${code}`),
     );
     expect(found).toEqual([]);

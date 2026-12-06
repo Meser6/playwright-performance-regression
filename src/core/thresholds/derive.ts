@@ -35,8 +35,10 @@ import {
   hasBaseline,
   keepClassSpread,
   loosenedMuch,
+  multimodalEntries,
   withinHysteresis,
 } from './entries.ts';
+import type { MultimodalEntry } from './entries.ts';
 import { deriveEntry, derivationSettings, isDerivable, keyPassesOf } from './formulas.ts';
 import type {
   DeriveOptions,
@@ -100,6 +102,7 @@ export function fileSensitivity(
   aggregates: Record<string, AggregateStats>,
   typical: TypicalSpreads | null,
   method: MethodSettings,
+  kind: Kind,
 ): FileSensitivity {
   const result: FileSensitivity = {
     withBaseline: 0,
@@ -110,11 +113,37 @@ export function fileSensitivity(
   for (const [key, entry] of Object.entries(entries)) {
     if (!hasBaseline(entry) || !Object.hasOwn(aggregates, key)) continue;
     result.withBaseline += 1;
-    const { minDetectableChange } = baselineTolerance(entry.baseline, typical, method);
+    // Steps with several groups of pass medians: MDC from t_m (08-REQ-60).
+    const { minDetectableChange } = baselineTolerance(entry.baseline, typical, method, kind);
     if (minDetectableChange >= method.lowSensitivityFactor) result.lowSensitivity += 1;
     if (entry.baseline.seenInPasses === 1) result.seenOnce += 1;
   }
   return result;
+}
+
+/** Steps named in THRESHOLDS_MULTIMODAL before "and N more" (10-REQ-36). */
+const MULTIMODAL_SHOWN = 5;
+
+/**
+ * THRESHOLDS_MULTIMODAL (10-REQ-36): one warning for the steps of the written file with several
+ * groups of pass medians, up to 5 named with the lowest and the highest group; null without any.
+ */
+export function multimodalWarning(list: readonly MultimodalEntry[]): Issue | null {
+  if (list.length === 0) return null;
+  const one = list.length === 1;
+  const named = list.map(
+    (e) =>
+      `"${e.key}" (about ${String(Math.round(e.modes.low))} ms or about ${String(Math.round(e.modes.high))} ms)`,
+  );
+  const steps = listPhrase(named, MULTIMODAL_SHOWN, ' (see thresholds-diff.md)');
+  const covers = one
+    ? 'Its limit covers the slower time, so it detects only big slowdowns'
+    : 'Their limits cover the slower time, so they detect only big slowdowns';
+  return {
+    code: 'THRESHOLDS_MULTIMODAL',
+    message: `${plural(list.length, 'step')} took clearly different times in different passes of this run: ${steps}. ${covers}, and a measurement run that hits a time not seen here can still fail.`,
+    hint: 'If a step\'s time depends on test data or on waiting in the test (for example a step done only "if needed"), make it take the same path in every run, exclude it (measure.steps.exclude), or give it a fixed limit: replace its entry in the thresholds file with "maxMedian" (ms), "locked": true and a "note".',
+  };
 }
 
 /** measure.coldSamples of the report's config snapshot; the schema default when missing. */
@@ -451,6 +480,7 @@ function deriveKind(
     aggregates,
     written.typicalSpread ?? null,
     method,
+    kind,
   );
   const lowSensitivity = lowSensitivityWarning(
     kind,
@@ -460,6 +490,13 @@ function deriveKind(
     generated?.workers ?? null,
   );
   if (lowSensitivity !== null) warnings.push(lowSensitivity);
+  // Steps with several groups of pass medians (10-REQ-36); api is not checked (08-D-31).
+  if (kind === 'step') {
+    const multimodal = multimodalWarning(
+      multimodalEntries(written.entries, aggregates, written.typicalSpread ?? null, method),
+    );
+    if (multimodal !== null) warnings.push(multimodal);
+  }
   return {
     file: { kind, content: written, changed },
     warnings,

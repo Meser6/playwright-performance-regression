@@ -21,6 +21,7 @@ a code with a `Docs` link, that link leads straight to the section of the code u
 - [Nothing was measured](#nothing-was-measured)
 - [The job summary or summary.md is missing](#the-job-summary-or-summarymd-is-missing)
 - [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run)
+- [A step failed but its endpoints did not get slower](#a-step-failed-but-its-endpoints-did-not-get-slower)
 - [A mocked or never-ending endpoint is measured](#a-mocked-or-never-ending-endpoint-is-measured)
 
 ### The run is red (exit code 2)
@@ -432,6 +433,36 @@ A measurement or thresholds run that takes several times longer than `npm run e2
 **Codes:** [`RUN_WORKERS_FLAG`](#run_workers_flag), [`RUN_NO_BROWSER_TESTS`](#run_no_browser_tests),
 [`RUN_BROWSER_TESTS_PARALLEL`](#run_browser_tests_parallel)
 
+### A step failed but its endpoints did not get slower
+
+**What you see**
+
+```text
+⚠ EVAL_STEP_OUTSIDE_REQUESTS: Step "Create order" got slower (usually 4920 ms → 12900 ms), but none of the 12 endpoints called by its tests got slower: the extra time is outside requests (waiting in the test, a different path for the test data, or the page itself).
+```
+
+A step confirmed slower in 3 of 3 passes fails the run, while every endpoint of its tests is as
+usual.
+
+**Why it happens**
+
+- The step's time depends on the test data or on waiting in the test: a step done only "if
+  needed", a retry after 1 s, a different path for the data. The data are the same in all passes
+  of a run, so confirmation does not filter it out.
+- The page itself got slower (rendering, scripts): that is also time outside requests.
+- An endpoint slowed down below its own smallest detectable slowdown also looks as usual.
+
+**What to check**
+
+1. In the HTML report open the step: "Usual time" says when the thresholds run saw two times, and
+   the decision trail shows each pass.
+2. Look at what the test waits for in this step and whether it depends on the data.
+3. Make the step take the same path in every run, exclude it with `measure.steps.exclude`, or give
+   it a fixed limit ([Steps with more than one usual time](steps.md#steps-with-more-than-one-usual-time)).
+
+**Codes:** [`EVAL_STEP_OUTSIDE_REQUESTS`](#eval_step_outside_requests),
+[`THRESHOLDS_MULTIMODAL`](#thresholds_multimodal)
+
 ### A mocked or never-ending endpoint is measured
 
 **What you see**
@@ -813,6 +844,25 @@ Symptom: [Nothing was measured](#nothing-was-measured).
 
 **Removed in 2.0.0.** In 1.x: the thresholds file was derived for another percentile than the one the
 run evaluated. Since 2.0.0 percentiles are shown in the report but not compared with limits.
+
+### EVAL_STEP_OUTSIDE_REQUESTS
+
+**Warning — requires action.** A step fails the run, but none of the endpoints called by its tests
+got slower, so the extra time is outside requests: waiting in the test, a different path for the
+test data, or the page itself. Example: `Step "Create order" got slower (usually 4920 ms → 12900 ms),
+but none of the 12 endpoints called by its tests got slower: …`. If the step's time depends on test
+data or on waiting in the test, make it take the same path in every run, exclude it
+(`measure.steps.exclude`) or give it a fixed limit
+([Steps with more than one usual time](steps.md#steps-with-more-than-one-usual-time)); otherwise
+look at what the step waits for. The step still fails the run.
+
+The rule is simple, so read it with care: it looks at all endpoints of the step's tests, not only
+those called during the step (an endpoint slowed down in another step of the same test holds the
+warning back); an endpoint slowed down less than it can detect counts as not slower; and traffic
+that is not measured (other resource types, `measure.exclude`, WebSocket) counts as outside
+requests.
+
+Symptom: [A step failed but its endpoints did not get slower](#a-step-failed-but-its-endpoints-did-not-get-slower).
 
 ### EVAL_WORKERS_DIFFER
 
@@ -1466,6 +1516,19 @@ measurement run and does not change the result. Derive the thresholds again on t
 or remove the entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thresholds npm run e2e`.
 
 Symptom: [A warning about thresholds from 1.x after upgrading](#a-warning-about-thresholds-from-1x-after-upgrading).
+
+### THRESHOLDS_MULTIMODAL
+
+**Warning — requires action.** In the thresholds run some steps took clearly different times in
+different passes, for example `"Check the list was refreshed" (about 875 ms or about 1879 ms)`. Their
+limits cover the slower time, so they detect only big slowdowns, and a measurement run that hits a
+time not seen here can still fail. The full list is in `thresholds-diff.md` ("Steps with several
+usual times"). If a step's time depends on test data or on waiting in the test, make it take the
+same path in every run, exclude it (`measure.steps.exclude`) or give it a fixed limit
+([Steps with more than one usual time](steps.md#steps-with-more-than-one-usual-time)). A `locked`
+entry is not reported again.
+
+Symptom: [A step failed but its endpoints did not get slower](#a-step-failed-but-its-endpoints-did-not-get-slower).
 
 ### THRESHOLDS_MUTED
 

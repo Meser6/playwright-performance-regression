@@ -179,6 +179,7 @@ describe('median rule (09-REQ-43, 09-REQ-48)', () => {
       usualRangePct: null,
       threshold: 0.4,
       minDetectableChange: 1.49,
+      modes: null,
       approximate: true,
       legacy: { median: 650, smallSample: false },
     });

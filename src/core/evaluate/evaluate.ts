@@ -53,6 +53,7 @@ import type { MutedKey } from './muting.ts';
 import { runRateRules } from './rules.ts';
 import { environmentSlowWarning, lowSensitivityWarning } from './tolerance.ts';
 import { workersDifferWarning } from './workers.ts';
+import { stepOutsideRequestsWarning, stepsOutsideRequests } from './steps-outside.ts';
 import type { BaselineEvaluation, KindTimeEvaluation, TimeCheck } from './tolerance.ts';
 import { sourceForKind } from './types.ts';
 import type { EvaluateOptions, Evaluation, EvaluationStatus, LoadedThresholds } from './types.ts';
@@ -183,6 +184,7 @@ function reportBaseline(baseline: BaselineEvaluation): KeyEvaluation['baseline']
       usualRangePct: null,
       threshold: baseline.threshold,
       minDetectableChange: baseline.minDetectableChange,
+      modes: null,
       approximate: true,
       legacy: baseline.legacy ?? { median: baseline.center, smallSample: null },
     };
@@ -201,6 +203,7 @@ function reportBaseline(baseline: BaselineEvaluation): KeyEvaluation['baseline']
     usualRangePct: baseline.usualRangePct ?? 0,
     threshold: baseline.threshold,
     minDetectableChange: baseline.minDetectableChange,
+    modes: baseline.modes,
     approximate: false,
     legacy: null,
   };
@@ -329,7 +332,7 @@ function evaluationStatus(
  * the reporter reads the files (09-REQ-01) and passes the result in `thresholds`.
  */
 export function evaluate(
-  aggregates: Pick<Aggregates, 'endpoints'> & Partial<Pick<Aggregates, 'steps'>>,
+  aggregates: Pick<Aggregates, 'endpoints'> & Partial<Pick<Aggregates, 'steps' | 'testBreakdown'>>,
   thresholds: LoadedThresholds,
   cfg: ResolvedConfig,
   opts: EvaluateOptions,
@@ -587,6 +590,15 @@ export function evaluate(
       opts.source.shards ?? 1,
     );
     if (differ !== null) warnings.push(differ);
+    // A failed step whose endpoints did not get slower (09-REQ-68), one warning per step.
+    for (const { key, endpoints } of stepsOutsideRequests(aggregates, { perKey, environment })) {
+      const step = perKey.step[key];
+      const median = step?.checks.find((c) => c.rule === 'median');
+      if (step?.baseline === null || step?.baseline === undefined || median === undefined) continue;
+      warnings.push(
+        stepOutsideRequestsWarning(key, endpoints, step.baseline.center, median.actual),
+      );
+    }
     if (mode === 'off') warnings.push(CONFIRMATION_OFF_WARNING);
     const notConfirmed = notConfirmedWarning(
       uniqueKeys(evaluated.filter((e) => e.confirmed.confirmation.status === 'not-confirmed')),

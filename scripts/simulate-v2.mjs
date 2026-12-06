@@ -510,8 +510,8 @@ function tolBaseline(passes) {
         group: k.group,
         family: k.family,
         baseline,
-        ev: VARIANTS.map((v) => baselineEvaluation(baseline, typicalSpread, v.method)),
-        approx: VARIANTS.map((v) => baselineEvaluation(approximate, null, v.method)),
+        ev: VARIANTS.map((v) => baselineEvaluation(baseline, typicalSpread, v.method, 'api')),
+        approx: VARIANTS.map((v) => baselineEvaluation(approximate, null, v.method, 'api')),
       });
     }
   }
@@ -1168,7 +1168,7 @@ function goldenCheck() {
     const b = base.keys.get(`api ${id}`);
     return b === undefined
       ? null
-      : { b, e: baselineEvaluation(b.baseline, base.typical.api, normal) };
+      : { b, e: baselineEvaluation(b.baseline, base.typical.api, normal, 'api') };
   };
   for (const [id, pm, c, K, n, cls, s, sp, t, mdc, range] of want) {
     const x = evalOf(id);
