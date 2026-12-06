@@ -212,6 +212,7 @@ describe('run report v6 (02-REQ-44)', () => {
           ...rest,
           withBaseline: 0,
           lowSensitivity: 0,
+          lowSensitivityFast: 0,
           approximate: 0,
         });
       }

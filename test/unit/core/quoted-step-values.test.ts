@@ -234,3 +234,16 @@ describe('06-AC-24 the quoted-values variant in a thresholds run', () => {
     ).toContain('for example: A ":value", B ":value", C ":value". The');
   });
 });
+
+describe('the line without test.step blocks (06-REQ-29)', () => {
+  test('06-AC-25 only a thresholds run that measured endpoints prints it', () => {
+    const steps = recorder();
+    const line = 'No test.step blocks found, so there are no step thresholds.\n';
+    expect(steps.noStepsLine([], 'thresholds', 3)).toBe(line);
+    expect(steps.noStepsLine(['open shop'], 'thresholds', 3)).toBeNull();
+    // A test run, and a thresholds run that measured nothing (failed setup, D-85).
+    expect(steps.noStepsLine([], 'test', 3)).toBeNull();
+    expect(steps.noStepsLine([], 'thresholds', 0)).toBeNull();
+    expect(recorder({ enabled: false }).noStepsLine([], 'thresholds', 3)).toBeNull();
+  });
+});

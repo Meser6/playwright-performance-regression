@@ -506,20 +506,32 @@ const UNRESOLVED_ORDER: readonly UnresolvedKind[] = [
   'no-samples',
 ];
 
+/**
+ * Tests that passed earlier and failed in a later pass (09-REQ-51, 10-REQ-15, D-85): `<file> ›
+ * <title>` sorted by file and title, at most 5, and "its"/"their" by the number.
+ */
+export function failedTestsText(tests: readonly { file: string; title: string }[]): {
+  their: string;
+  list: string;
+} {
+  const names = [...new Set(tests.map((t) => `${t.file} › ${t.title}`))].sort(compareText);
+  return { their: tests.length === 1 ? 'its' : 'their', list: listPhrase(names, 5) };
+}
+
 /** TESTS_FAILED_IN_CONFIRMATION (09-REQ-51): tests passed in the main pass, failed in a confirmation pass. */
 export function failedInConfirmationWarning(
   pass: number,
   maxPasses: number,
-  tests: readonly { file: string }[],
+  tests: readonly { file: string; title: string }[],
   shard: number | null = null,
 ): Issue | null {
   if (tests.length === 0) return null;
-  const files = [...new Set(tests.map((t) => t.file))].sort(compareText);
+  const { their, list } = failedTestsText(tests);
   const where = `${shard === null ? '' : `shard ${String(shard)}: `}${confirmationLabel(pass, maxPasses).replace('confirmation', 'confirmation pass')}`;
   const n = tests.length;
   return {
     code: 'TESTS_FAILED_IN_CONFIRMATION',
-    message: `${String(n)} ${n === 1 ? 'test' : 'tests'} passed in the main pass but failed in ${where}; their samples are not used to confirm slowdowns: ${listPhrase(files, 5)}.`,
+    message: `${String(n)} ${n === 1 ? 'test' : 'tests'} passed in the main pass but failed in ${where}; ${their} samples are not used to confirm slowdowns: ${list}.`,
     hint: failedOnlyHereHint(n),
   };
 }

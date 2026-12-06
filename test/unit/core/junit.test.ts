@@ -397,7 +397,7 @@ describe('junit.xml texts (16-REQ-08, 16-REQ-09)', () => {
     expect(text.split('\n')).toEqual([
       `${phrase} (fails the run)`,
       expect.stringMatching(
-        /^Usual: usually 200 ms \(±\d+% between passes\); detects a slowdown of ×1\.\d\d or more$/u,
+        /^Usual: usually 200 ms \(±\d+% between passes\); detects a slowdown of \+50 ms \(×1\.\d\d?\) or more$/u,
       ),
       'Slowest: 1240 ms in "orders › open order" (tests/orders.spec.ts:42)',
       'Details: report.html (key "GET /api/orders/:id")',

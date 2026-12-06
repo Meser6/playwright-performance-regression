@@ -689,7 +689,7 @@ function withV6AggregateFields(aggregate: unknown): unknown {
 function v6Counts(counts: unknown): unknown {
   if (!isRecord(counts)) return counts;
   const { medianOnly: _medianOnly, ...rest } = counts;
-  return { ...rest, withBaseline: 0, lowSensitivity: 0, approximate: 0 };
+  return { ...rest, withBaseline: 0, lowSensitivity: 0, lowSensitivityFast: 0, approximate: 0 };
 }
 
 /**
@@ -718,7 +718,7 @@ function withJobSummaryOff(config: unknown): unknown {
  * limit (its limit had the headroom built in) and limits.median becomes limits.maxMedian; the
  * checks percentile, p99, apdex and wilson stay with legacy: true and their hardLimitExceeded,
  * so result, blocking, the counts and the status stay consistent with the keys (02-REQ-15); the
- * counts lose medianOnly and get withBaseline, lowSensitivity and approximate 0;
+ * counts lose medianOnly and get withBaseline, lowSensitivity, lowSensitivityFast and approximate 0;
  * evaluation.environment is []. The maxMedian check gets a confirmation of one pass and
  * evaluation.confirmation mode off (02-REQ-48); thresholdFiles get legacy null (02-REQ-49); the
  * config snapshot gets report.jobSummary false (19-REQ-15).

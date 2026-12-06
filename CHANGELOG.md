@@ -274,6 +274,20 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   letter, `-` and `_`, or more than 32 characters); API requests count as before.
 - `pass-1.json` keeps the samples of the main pass when a test run needs a second confirmation
   pass; before, the file was written again with no samples.
+- The smallest detectable slowdown of a key includes the minimum of 50 ms: an endpoint of 10 ms
+  "detects a slowdown of +50 ms (×6) or more" instead of a factor it could not report. The
+  summary and the thresholds diff count such keys apart ("9 of them because they take 50 ms or
+  less", new report counter `lowSensitivityFast`), and `THRESHOLDS_LOW_SENSITIVITY` counts only
+  keys with a wide usual range.
+- A run that measured nothing because a setup project failed has one error: `TESTS_NOT_RUN` in a
+  test run, "No pass of 5 was measured" in a thresholds run (checked before the tool errors of the
+  source), with `TESTS_FAILED` as a warning instead of `TESTS_FAILED_TOO_MANY`.
+- Texts: the environment banner no longer says the run does not fail; the `Environment:` line of
+  a merge without a factor in any shard shows the factor of the endpoints called in several
+  shards; the first thresholds run says it has nothing to compare with; "No test.step blocks
+  found" appears only in a thresholds run that measured something; `TESTS_FAILED_IN_CONFIRMATION`
+  and `THRESHOLDS_SOURCE_TESTS_FAILED` name the tests (file › title) with "its samples" for one
+  test; `CONFIG_SLOW_MO` no longer claims that `slowMo` makes steps less sensitive.
 - The environment factor of steps needs at least 20 steps with a usual time (endpoints still 5).
   A suite with a few long steps, such as an API suite, no longer gets the banner
   `EVAL_ENVIRONMENT_SLOW` or adjusted step limits from them.

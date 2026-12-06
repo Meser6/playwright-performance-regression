@@ -191,7 +191,7 @@
         "after": {"frequent":{"value":0.02,"keys":3},"rare":{"value":0.2,"keys":0}}
       },
       "workers": {"before":1,"after":1,"shards":{"before":1,"after":1}},
-      "sensitivity": {"withBaseline":10,"lowSensitivity":0,"seenOnce":0,"factor":2},
+      "sensitivity": {"withBaseline":10,"lowSensitivity":0,"lowSensitivityFast":0,"seenOnce":0,"factor":2,"minChangeMs":50},
       "migration": null
     }
   ]

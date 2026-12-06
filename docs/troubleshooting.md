@@ -856,8 +856,8 @@ at the end of each test. Remove `"eventsource"` unless those requests finish ins
 
 **Warning — information, nothing to do.** `use.launchOptions.slowMo` is greater than 0 in a project measured in this run
 (projects outside the run and setup projects do not count). `slowMo` adds a fixed delay to every
-browser action, so step timings are less sensitive to a slower application; endpoint timings are
-not affected. The same `slowMo` in the thresholds run and the measurement gives no false alarms;
+browser action of a step; endpoint timings are not affected. It does not make steps less sensitive:
+the fixed part also makes their timings steadier between passes. The same `slowMo` in the thresholds run and the measurement gives no false alarms;
 after changing it, derive the thresholds again. To leave it out, remove `slowMo` for perf-mode runs, or set
 `run: { overrideSlowMo: true }` in the package config: perf mode then sets `slowMo` to 0 in every
 measured project (setup projects keep it). `slowMo` set with `test.use()` in a test file is not

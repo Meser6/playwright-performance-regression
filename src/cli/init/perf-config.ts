@@ -143,7 +143,7 @@ export const CONFIG_FILE_OPTIONS: readonly { option: string; text: string }[] = 
   },
   {
     option: 'run.overrideSlowMo',
-    text: 'true: slowMo is set to 0 in every measured project in perf mode. slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected. false: slowMo stays and perf mode notes it.',
+    text: 'true: slowMo is set to 0 in every measured project in perf mode. slowMo adds a fixed delay to every action of a step; keep the same value in the thresholds run and in measurement runs. Endpoint timings are not affected. false: slowMo stays and perf mode notes it.',
   },
   {
     option: 'measure.api',

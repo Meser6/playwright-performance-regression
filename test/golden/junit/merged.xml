@@ -21,7 +21,7 @@ Tests: 4 passed, 0 failed, 0 flaky, 0 skipped; passes 1/1
 PASSED nothing too slow or failing (3 endpoints checked)
 Checked: 3 endpoints: 3 compared with their usual time.
 Confirmation: 1 endpoint was slower than usual in the main pass → 1 not confirmed (probably chance).
-Environment: not measured (fewer than 5 endpoints with a usual time).
+Environment: not measured (fewer than 5 endpoints with a usual time in each shard).
 Exit code: 0
 Information:
 STATS_COLD_SLOW: 1 key is much slower on the first call (cold start): GET /api/tickets 1,400 ms vs warm p50 118 ms (×11.9).

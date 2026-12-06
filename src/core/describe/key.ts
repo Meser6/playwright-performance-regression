@@ -5,6 +5,7 @@ import { DEFAULT_CONFIG } from '../config/index.ts';
 import { confirmationLabel, isInformational } from '../evaluate/confirmation.ts';
 import { shortPassCause, unresolvedEnding, unresolvedKind } from '../evaluate/unresolved.ts';
 import type { UnresolvedKind } from '../evaluate/unresolved.ts';
+import { minDetectableChange } from '../stats/baseline.ts';
 import { compileStatusMatcher } from '../stats/classification.ts';
 import { REQUEST_KEY_PREFIX } from '../types/index.ts';
 import type { Aggregate, Check, ConfirmationPass, Hint, Kind, RunReport } from '../types/index.ts';
@@ -292,10 +293,14 @@ function effectOf(
 }
 
 /** The usual time of a key with a baseline (09-REQ-57). */
-function usualText(key: KeyData): string | null {
+function usualText(key: KeyData, ctx: DescribeContext): string | null {
   const b = key.evaluation.baseline;
   if (b === null) return null;
-  const detects = `detects a slowdown of ${times(b.minDetectableChange)} or more`;
+  // The minimum in ms binds: the MDC is above exp(t) (08-REQ-54, D-85).
+  const minChangeMs =
+    ctx.config.thresholds?.method?.minChangeMs ?? DEFAULT_CONFIG.thresholds.method.minChangeMs;
+  const byMs = b.minDetectableChange > minDetectableChange(b.threshold);
+  const detects = `detects a slowdown of ${byMs ? `+${ms(minChangeMs)} (${times(b.minDetectableChange)})` : times(b.minDetectableChange)} or more`;
   if (b.approximate) {
     return `usually ≈${ms(b.center)} (approximate, from the 1.x median limit ${ms(b.legacy.median)}); ${detects}`;
   }
@@ -522,7 +527,7 @@ export function describeKey(
     phrases: [...failedPhrases, ...openPhrases],
     description,
     effect,
-    usual: usualText(key),
+    usual: usualText(key, ctx),
     notEvaluated,
     summary,
     result:

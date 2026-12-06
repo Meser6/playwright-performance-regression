@@ -239,9 +239,17 @@ export function modesThreshold(
   );
 }
 
-/** Minimum detectable change exp(t), 2 decimals (09-REQ-46). */
+/** Relative minimum detectable change exp(t), 2 decimals (09-REQ-46): the noise of a key. */
 export function minDetectableChange(threshold: number): number {
   return round2(exp(threshold));
+}
+
+/**
+ * Minimum detectable change of a key (08-REQ-54, D-85): L_eff / c at F = 1, i.e.
+ * max(exp(t), 1 + minChangeMs / max(c, LOG_FLOOR_MS)), 2 decimals.
+ */
+export function detectableChange(threshold: number, center: number, minChangeMs: number): number {
+  return round2(Math.max(exp(threshold), 1 + minChangeMs / Math.max(center, LOG_FLOOR_MS)));
 }
 
 /** Environment factor of one kind in one pass (08-REQ-55). */

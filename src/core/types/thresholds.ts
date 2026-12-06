@@ -42,7 +42,7 @@ export interface DeriveOptions {
    * Tests that passed in pass 1 and failed in a later pass of the thresholds run, whose samples of
    * those passes are not in the baseline (08-REQ-48, 10-REQ-15); default none.
    */
-  failedInLaterPasses?: readonly { file: string }[];
+  failedInLaterPasses?: readonly { file: string; title: string }[];
 }
 
 export interface DerivedFile {
@@ -199,10 +199,14 @@ export interface FileSensitivity {
   withBaseline: number;
   /** Of these, entries whose minimum detectable change is at least lowSensitivityFactor. */
   lowSensitivity: number;
+  /** Of lowSensitivity, entries low only through minChangeMs (09-REQ-46, D-85). */
+  lowSensitivityFast: number;
   /** Of these, entries seen in one pass of the thresholds run only (seenInPasses 1). */
   seenOnce: number;
   /** thresholds.method.lowSensitivityFactor, for the text. */
   factor: number;
+  /** thresholds.method.minChangeMs, for the text (D-85). */
+  minChangeMs: number;
 }
 
 export interface ThresholdsDiff {
@@ -395,7 +399,19 @@ export function sensitivityText(diff: ThresholdsDiff): string | null {
     s.seenOnce === 0
       ? ''
       : `; ${String(s.seenOnce)} ${s.seenOnce === 1 ? 'was' : 'were'} seen in one pass only`;
-  return `Sensitivity: ${String(s.lowSensitivity)} of ${String(s.withBaseline)} ${noun ?? ''} ${verb} only a slowdown of ${factor} or more${once}.`;
+  const fast = fastPart(s.lowSensitivityFast, s.factor, s.minChangeMs);
+  return `Sensitivity: ${String(s.lowSensitivity)} of ${String(s.withBaseline)} ${noun ?? ''} ${verb} only a slowdown of ${factor} or more${fast}${once}.`;
+}
+
+/**
+ * `, 9 of them because they take 50 ms or less` (09-REQ-46, 10-REQ-29, D-85): keys whose low
+ * sensitivity comes only from minChangeMs; the ms are minChangeMs / (factor − 1).
+ */
+export function fastPart(fast: number, factor: number, minChangeMs: number): string {
+  if (fast === 0) return '';
+  const limit = factor > 1 ? Math.round(minChangeMs / (factor - 1)) : minChangeMs;
+  const they = fast === 1 ? 'it takes' : 'they take';
+  return `, ${String(fast)} of them because ${they} ${String(limit)} ms or less`;
 }
 
 const KIND_NOUNS: Record<Kind, [string, string]> = {

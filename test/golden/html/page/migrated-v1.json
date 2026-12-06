@@ -389,6 +389,7 @@
           "violations": 1,
           "withBaseline": 0,
           "lowSensitivity": 0,
+          "lowSensitivityFast": 0,
           "approximate": 0
         },
         "step": {
@@ -404,6 +405,7 @@
           "violations": 0,
           "withBaseline": 0,
           "lowSensitivity": 0,
+          "lowSensitivityFast": 0,
           "approximate": 0
         }
       },

@@ -313,7 +313,7 @@ Confirmation passes in a measurement run: when the main pass is slower than usua
 
 ### `run.overrideSlowMo`
 
-Sets use.launchOptions.slowMo to 0 in every measured project in perf mode. slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected. Off by default because some tests are unstable without slowMo. false: slowMo stays, as part of the usual run conditions, and perf mode notes it (CONFIG_SLOW_MO). Changing it between the thresholds run and the measurement run shifts step timings: derive thresholds again.
+Sets use.launchOptions.slowMo to 0 in every measured project in perf mode. slowMo adds a fixed delay to every action of a step; keep the same value in the thresholds run and in measurement runs. Endpoint timings are not affected. Off by default because some tests are unstable without slowMo. false: slowMo stays, as part of the usual run conditions, and perf mode notes it (CONFIG_SLOW_MO). Changing it between the thresholds run and the measurement run shifts step timings: derive thresholds again.
 
 - Type: boolean
 - Default: `false`

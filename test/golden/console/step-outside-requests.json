@@ -256,6 +256,7 @@
           "fileEntriesNotEvaluated": 0,
           "withBaseline": 12,
           "lowSensitivity": 0,
+          "lowSensitivityFast": 0,
           "approximate": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
@@ -271,6 +272,7 @@
           "fileEntriesNotEvaluated": 0,
           "withBaseline": 2,
           "lowSensitivity": 1,
+          "lowSensitivityFast": 0,
           "approximate": 0,
           "unseenThresholdEntries": 0,
           "violations": 1,
@@ -631,7 +633,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.5,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -816,7 +818,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.45,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -999,7 +1001,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.42,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -1174,7 +1176,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.38,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -1349,7 +1351,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.36,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -1524,7 +1526,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.33,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -1699,7 +1701,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.31,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -1874,7 +1876,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.29,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -2049,7 +2051,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.28,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -2224,7 +2226,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.26,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -2399,7 +2401,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.25,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -2574,7 +2576,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.24,
             "modes": null,
             "approximate": false,
             "legacy": null

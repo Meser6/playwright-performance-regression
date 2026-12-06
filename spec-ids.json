@@ -1,5 +1,5 @@
 {
-  "specCommit": "npm-spec@4f31d9f",
+  "specCommit": "npm-spec@72565f2",
   "ids": [
     {"id":"01-AC-01","kind":"AC"},
     {"id":"01-AC-02","kind":"AC"},
@@ -576,6 +576,7 @@
     {"id":"06-AC-22","kind":"AC"},
     {"id":"06-AC-23","kind":"AC"},
     {"id":"06-AC-24","kind":"AC"},
+    {"id":"06-AC-25","kind":"AC"},
     {"id":"06-D-01","kind":"D","withdrawn":true},
     {"id":"06-D-02","kind":"D","withdrawn":true},
     {"id":"06-D-03","kind":"D","withdrawn":true},
@@ -746,6 +747,7 @@
     {"id":"08-AC-37","kind":"AC"},
     {"id":"08-AC-38","kind":"AC"},
     {"id":"08-AC-39","kind":"AC"},
+    {"id":"08-AC-40","kind":"AC"},
     {"id":"08-D-01","kind":"D"},
     {"id":"08-D-02","kind":"D"},
     {"id":"08-D-03","kind":"D"},
@@ -778,6 +780,7 @@
     {"id":"08-D-30","kind":"D"},
     {"id":"08-D-31","kind":"D"},
     {"id":"08-D-32","kind":"D"},
+    {"id":"08-D-33","kind":"D"},
     {"id":"08-REQ-01","kind":"REQ"},
     {"id":"08-REQ-02","kind":"REQ"},
     {"id":"08-REQ-03","kind":"REQ"},
@@ -920,6 +923,8 @@
     {"id":"09-AC-80","kind":"AC"},
     {"id":"09-AC-81","kind":"AC"},
     {"id":"09-AC-82","kind":"AC"},
+    {"id":"09-AC-83","kind":"AC"},
+    {"id":"09-AC-84","kind":"AC"},
     {"id":"09-D-01","kind":"D"},
     {"id":"09-D-02","kind":"D"},
     {"id":"09-D-03","kind":"D"},
@@ -974,6 +979,7 @@
     {"id":"09-D-52","kind":"D"},
     {"id":"09-D-53","kind":"D"},
     {"id":"09-D-54","kind":"D"},
+    {"id":"09-D-55","kind":"D"},
     {"id":"09-REQ-01","kind":"REQ"},
     {"id":"09-REQ-02","kind":"REQ"},
     {"id":"09-REQ-03","kind":"REQ"},
@@ -1085,6 +1091,7 @@
     {"id":"10-AC-37","kind":"AC"},
     {"id":"10-AC-38","kind":"AC"},
     {"id":"10-AC-39","kind":"AC"},
+    {"id":"10-AC-40","kind":"AC"},
     {"id":"10-D-01","kind":"D"},
     {"id":"10-D-02","kind":"D"},
     {"id":"10-D-03","kind":"D"},
@@ -1779,7 +1786,8 @@
     {"id":"D-81","kind":"D"},
     {"id":"D-82","kind":"D"},
     {"id":"D-83","kind":"D"},
-    {"id":"D-84","kind":"D"}
+    {"id":"D-84","kind":"D"},
+    {"id":"D-85","kind":"D"}
   ],
   "issues": [
     {"code":"ATTACHMENT_DUPLICATE","group":"action"},

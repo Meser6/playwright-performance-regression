@@ -310,6 +310,7 @@
         "fileEntriesNotEvaluated",
         "withBaseline",
         "lowSensitivity",
+        "lowSensitivityFast",
         "approximate",
         "unseenThresholdEntries",
         "violations",
@@ -335,6 +336,10 @@
         },
         "lowSensitivity": {
           "description": "Of withBaseline, keys whose minimum detectable change is at least thresholds.method.lowSensitivityFactor (09-REQ-46).",
+          "$ref": "common.schema.json#/$defs/count"
+        },
+        "lowSensitivityFast": {
+          "description": "Of lowSensitivity, keys whose relative minimum detectable change exp(t) is below thresholds.method.lowSensitivityFactor: only minChangeMs makes them low (09-REQ-46, D-85).",
           "$ref": "common.schema.json#/$defs/count"
         },
         "approximate": {
@@ -1350,7 +1355,7 @@
           "type": "number",
           "minimum": 0
         },
-        "minDetectableChange": {"description": "exp(t), 2 decimal places (09-REQ-46).", "type": "number", "minimum": 1},
+        "minDetectableChange": {"description": "max(exp(t), 1 + minChangeMs / max(center, 1)), 2 decimal places (08-REQ-54, 09-REQ-46, D-85).", "type": "number", "minimum": 1},
         "modes": {
           "description": "Groups of the pass medians of a step entry (08-REQ-60, D-76); the threshold is then t_m. null: one group, or kind api.",
           "oneOf": [

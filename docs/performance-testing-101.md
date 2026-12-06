@@ -118,6 +118,12 @@ To make an endpoint more sensitive:
 - give the thresholds run more passes (`run.passes.thresholds`, for example 7);
 - in a stable environment used only by your tests, use `thresholds.preset: 'strict'`.
 
+Fast endpoints are a separate case. A slowdown must also add at least 50 ms, so an endpoint that
+usually takes 10 ms is reported only from 60 ms, a slowdown of ×6. Its usual time says so
+("detects a slowdown of +50 ms (×6) or more"), and the line above counts it apart: "(9 detect only
+a slowdown of ×2 or more, 9 of them because they take 50 ms or less)". This is on purpose and
+needs no action; such endpoints do not count towards `THRESHOLDS_LOW_SENSITIVITY`.
+
 See also [An endpoint detects only big slowdowns](troubleshooting.md#an-endpoint-detects-only-big-slowdowns).
 
 ## When everything got slower

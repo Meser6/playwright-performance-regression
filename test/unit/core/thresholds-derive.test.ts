@@ -8,6 +8,7 @@ import { evaluate } from './evaluate-helpers.ts';
 import type { LoadedThresholds } from '../../../src/core/evaluate/index.ts';
 import { stringifyStable } from '../../../src/core/format/index.ts';
 import { parseThresholdsFile } from '../../../src/core/schema/index.ts';
+import { sensitivityText } from '../../../src/core/types/index.ts';
 import { exp } from '../../../src/core/stats/index.ts';
 import { kindDerivation } from '../../../src/core/thresholds/derive.ts';
 import { baselineShrunkSpread } from '../../../src/core/thresholds/entries.ts';
@@ -480,6 +481,19 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(content(three.value).generated?.sourcePasses).toBe(3);
   });
 
+  test('10-AC-40 the measured passes are checked before the tool errors of the source', () => {
+    // A failed setup in every pass: TESTS_FAILED_TOO_MANY in the source (D-85).
+    const none: RunReport = {
+      ...runReport(SPEC),
+      endpoints: {},
+      passes: { planned: 5, completed: 0, failed: [1, 2, 3, 4, 5] },
+      toolErrors: [{ code: 'TESTS_FAILED_TOO_MANY', message: '5 of 5 failed', hint: 'fix' }],
+    };
+    const issues = refused(none);
+    expect(issues.map((i) => i.code)).toEqual(['THRESHOLDS_SOURCE_INCOMPLETE']);
+    expect(issues[0]?.message).toMatch(/^No pass of 5 was measured \(see the warnings\); /u);
+  });
+
   test('an invalid existing thresholds file stops the derivation of every kind with its schema code', () => {
     const files = existing({
       status: 'invalid',
@@ -691,16 +705,16 @@ describe('deriveThresholds (10, chapters 6–8)', () => {
     expect(r.value.files[0]?.changed).toBe(true);
   });
 
-  test('08-AC-37 THRESHOLDS_SOURCE_TESTS_FAILED names the tests that failed only in later passes', () => {
+  test('08-AC-37 10-AC-40 THRESHOLDS_SOURCE_TESTS_FAILED names the tests that failed only in later passes', () => {
     const report = runReport({ ...SPEC, passes: 3, tests: { unexpected: 2 } });
     const r = deriveThresholds(report, cfg(), existing(), {
       ...deriveOptions(),
-      failedInLaterPasses: [{ file: 'tests/orders.spec.ts' }],
+      failedInLaterPasses: [{ file: 'tests/orders.spec.ts', title: 'orders › lists orders' }],
     });
     if (!r.ok) throw new Error('refused');
     const warning = r.value.warnings.find((w) => w.code === 'THRESHOLDS_SOURCE_TESTS_FAILED');
     expect(warning?.message).toBe(
-      'The source report has 2 failed test executions; samples of failed tests may raise the thresholds. 1 test passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the usual time: tests/orders.spec.ts.',
+      'The source report has 2 failed test executions; samples of failed tests may raise the thresholds. 1 test passed in pass 1 but failed in later passes of the thresholds run; its samples from those passes are not used for the usual time: tests/orders.spec.ts › orders › lists orders.',
     );
     expect(warning?.hint).toMatch(/prepares the test data/u);
   });
@@ -815,14 +829,20 @@ describe('typical spread, spread hysteresis and sensitivity (10-REQ-18, 10-REQ-2
     expect(entry.note).toBe('SLA');
   });
 
-  test('10-AC-29 the golden set has 1 of 7 entries with an MDC ≥ 2 and no THRESHOLDS_LOW_SENSITIVITY', () => {
+  test('10-AC-29 the golden set has 2 of 7 entries with an MDC ≥ 2 (1 fast) and no THRESHOLDS_LOW_SENSITIVITY', () => {
     const d = derive(GOLDEN);
-    expect(diffOf(GOLDEN, d).sensitivity).toEqual({
+    const diff = diffOf(GOLDEN, d);
+    expect(diff.sensitivity).toEqual({
       withBaseline: 7,
-      lowSensitivity: 1,
+      lowSensitivity: 2,
+      lowSensitivityFast: 1,
       seenOnce: 1,
       factor: 2,
+      minChangeMs: 50,
     });
+    expect(sensitivityText(diff)).toBe(
+      'Sensitivity: 2 of 7 endpoints detect only a slowdown of ×2 or more, 1 of them because it takes 50 ms or less; 1 was seen in one pass only.',
+    );
     expect(codes(d)).not.toContain('THRESHOLDS_LOW_SENSITIVITY');
   });
 
@@ -834,7 +854,11 @@ describe('typical spread, spread hysteresis and sensitivity (10-REQ-18, 10-REQ-2
       endpoints[key] = passesSpec([100, 160, 70, 130, 210], 1);
     }
     const d = derive({ endpoints, passes: 5 });
-    expect(diffOf({ endpoints, passes: 5 }, d).sensitivity?.lowSensitivity).toBe(4);
+    // 4 noisy entries and the fast GET /api/ping (D-85): the warning counts the noisy ones.
+    expect(diffOf({ endpoints, passes: 5 }, d).sensitivity).toMatchObject({
+      lowSensitivity: 5,
+      lowSensitivityFast: 1,
+    });
     const warning = d.warnings.find((w) => w.code === 'THRESHOLDS_LOW_SENSITIVITY');
     expect(warning).toBeDefined();
     expect(warning?.message).toMatch(/^4 of 7 endpoints detect only a slowdown of ×2 or more/u);

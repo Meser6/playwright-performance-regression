@@ -48,6 +48,8 @@ afterEach(() => {
 /** One pass: whether the setup test fails and the timings of the measured projects. */
 interface Pass {
   setupFails?: boolean;
+  /** The setup project has only its 1 test (1 of 1 executions fails with setupFails). */
+  lone?: boolean;
   /** GET /api/cart of the api tests; null: the api tests call nothing. */
   cart?: number | null;
   /** GET /api/cart of the e2e tests too (they always call GET /api/items/1). */
@@ -68,7 +70,7 @@ function play(s: RunSession, spec: Pass, measured: readonly string[]): void {
   // 10 setup tests, 1 of them fails: within gate.maxFailedTestShare (09-REQ-24).
   const tests: { test: TestLike; calls: [string, number][] | null }[] = [
     { test: setup, calls: [] },
-    ...Array.from({ length: 9 }, (_, i) => ({
+    ...Array.from({ length: spec.lone === true ? 0 : 9 }, (_, i) => ({
       test: fakeTest(dir, {
         id: `s${String(i)}`,
         project: 'setup',
@@ -230,6 +232,17 @@ describe('the main pass of a test run (09-REQ-71, D-82)', () => {
     expect(nextStep(r.report, COMMANDS)).toBeNull();
     expect(r.outcome.exitCode).toBe(3);
     expect(r.captured.passes).toEqual([]);
+  });
+
+  test('09-AC-80 (a) the setup test as the only execution: one error, TESTS_FAILED a warning', async () => {
+    // 1 of 1 executions failed (above gate.maxFailedTestShare), D-85.
+    const r = await runWith([{ setupFails: true, lone: true }], { measured: ['e2e'] });
+    expect(codes(r.report.toolErrors)).toEqual(['TESTS_NOT_RUN']);
+    expect(codes(r.report.warnings)).toContain('TESTS_FAILED');
+    expect(describeRun(r.report).reason).toBe(
+      'nothing was measured (the setup project "setup" failed); the performance result is not trustworthy',
+    );
+    expect(r.outcome.exitCode).toBe(3);
   });
 
   test('09-AC-80 (b) 09-AC-82 (a) a partial measurement is a warning; the measured keys are checked', async () => {
@@ -434,6 +447,26 @@ describe('passes that were not measured in a thresholds run (04-REQ-81)', () => 
     expect(r.lines.join('')).toContain(
       'pass 3/4 done: 10 tests, 0 samples — not measured (the setup project "setup" failed).',
     );
+  });
+
+  test('10-AC-40 no pass measured because of a failed setup: one error naming the passes', async () => {
+    const before = readFileSync(join(dir, 'pw-perf-thresholds.json'), 'utf8');
+    const pass: Pass = { setupFails: true, lone: true };
+    const r = await runWith([pass, pass, pass, pass, pass], {
+      mode: 'thresholds',
+      measured: ['e2e'],
+    });
+    expect(codes(r.report.toolErrors)).toEqual(['THRESHOLDS_SOURCE_INCOMPLETE']);
+    expect(r.report.toolErrors[0]?.message).toMatch(
+      /^No pass of 5 was measured \(see the warnings\); /u,
+    );
+    expect(codes(r.report.warnings).filter((c) => c === 'RUN_PASS_NOT_MEASURED')).toHaveLength(5);
+    expect(codes(r.report.warnings)).toContain('TESTS_FAILED');
+    expect(codes(r.report.warnings)).not.toContain('EVAL_NO_SAMPLES');
+    expect(readFileSync(join(dir, 'pw-perf-thresholds.json'), 'utf8')).toBe(before);
+    expect(r.outcome.exitCode).toBe(3);
+    // 06-AC-25: nothing was measured, so no line about test.step blocks.
+    expect(r.captured.stdout.join('')).not.toContain('No test.step blocks found');
   });
 
   test('04-AC-81 (c) a pass without samples is not measured', async () => {

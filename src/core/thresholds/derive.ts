@@ -2,7 +2,7 @@
 import type { ResolvedConfig } from '../config/index.ts';
 import { DEFAULT_CONFIG } from '../config/generated/defaults.ts';
 import { listPhrase } from '../describe/text.ts';
-import { failedOnlyHereHint, sourceForKind } from '../evaluate/index.ts';
+import { failedOnlyHereHint, failedTestsText, sourceForKind } from '../evaluate/index.ts';
 import type { LoadedThresholds, LoadedThresholdsFile, RunSource } from '../evaluate/index.ts';
 import {
   COLD_SAMPLES_HINT,
@@ -15,8 +15,8 @@ import {
 import { floorTo, stringifyStable } from '../format/index.ts';
 import { SCHEMA_VERSIONS, schemaIssueToIssue } from '../schema/index.ts';
 import type { KeyBaseline, KeyPasses, MethodSettings } from '../stats/index.ts';
-import { kindBaselines } from '../stats/index.ts';
-import { lowSensitivityWarning } from '../evaluate/tolerance.ts';
+import { detectableChange, kindBaselines } from '../stats/index.ts';
+import { lowSensitivityWarning, sensitivityOf } from '../evaluate/tolerance.ts';
 import type {
   AggregateStats,
   Generated,
@@ -94,8 +94,8 @@ export function fileTypicalSpread(
 
 /**
  * Sensitivity of a file after the derivation (10-REQ-29): entries with a baseline whose key was
- * seen in the run, those with a minimum detectable change of at least lowSensitivityFactor, and
- * those seen in one pass only.
+ * seen in the run, those with a minimum detectable change of at least lowSensitivityFactor (and
+ * of these the ones low only through minChangeMs, D-85), and those seen in one pass only.
  */
 export function fileSensitivity(
   entries: Record<string, ThresholdsEntry>,
@@ -107,15 +107,20 @@ export function fileSensitivity(
   const result: FileSensitivity = {
     withBaseline: 0,
     lowSensitivity: 0,
+    lowSensitivityFast: 0,
     seenOnce: 0,
     factor: method.lowSensitivityFactor,
+    minChangeMs: method.minChangeMs,
   };
   for (const [key, entry] of Object.entries(entries)) {
     if (!hasBaseline(entry) || !Object.hasOwn(aggregates, key)) continue;
     result.withBaseline += 1;
-    // Steps with several groups of pass medians: MDC from t_m (08-REQ-60).
-    const { minDetectableChange } = baselineTolerance(entry.baseline, typical, method, kind);
-    if (minDetectableChange >= method.lowSensitivityFactor) result.lowSensitivity += 1;
+    // Steps with several groups of pass medians: MDC from t_m (08-REQ-60); minChangeMs (D-85).
+    const { threshold } = baselineTolerance(entry.baseline, typical, method, kind);
+    const mdc = detectableChange(threshold, entry.baseline.center, method.minChangeMs);
+    const low = sensitivityOf({ threshold, minDetectableChange: mdc }, method);
+    if (low !== null) result.lowSensitivity += 1;
+    if (low === 'fast') result.lowSensitivityFast += 1;
     if (entry.baseline.seenInPasses === 1) result.seenOnce += 1;
   }
   return result;
@@ -173,6 +178,19 @@ function refusal(
   cfg: ResolvedConfig,
   existing: LoadedThresholds,
 ): Issue[] | null {
+  // Fewer than 3 measured passes (D-80), checked first (D-85): the spread between passes is not
+  // known, and a failed setup in every pass also gives TESTS_FAILED_TOO_MANY in the source.
+  const { planned, completed, failed } = report.passes;
+  if (report.mode === 'thresholds' && completed < 3 && failed.length > 0) {
+    const not = `${failed.length === 1 ? 'pass' : 'passes'} ${listPhrase(failed.map(String), failed.length)} ${failed.length === 1 ? 'was' : 'were'} not`;
+    return [
+      {
+        code: 'THRESHOLDS_SOURCE_INCOMPLETE',
+        message: `${completed === 0 ? `No pass of ${String(planned)} was measured (see the warnings)` : `Only ${String(completed)} of ${String(planned)} passes ${completed === 1 ? 'was' : 'were'} measured (${not}: see the warnings)`}; at least 3 are needed to learn how much timings vary between passes. No thresholds file was written.`,
+        hint: 'Fix the cause given for these passes, then run the thresholds run again.',
+      },
+    ];
+  }
   const incomplete: string[] = [];
   if (report.tests.status === 'interrupted' || report.tests.status === 'timedout') {
     incomplete.push(`tests ${report.tests.status}`);
@@ -187,18 +205,6 @@ function refusal(
         code: 'THRESHOLDS_SOURCE_INCOMPLETE',
         message: `The source report is incomplete or untrustworthy (${incomplete.join('; ')}); no thresholds file was written.`,
         hint: `Fix the cause and derive again with \`${THRESHOLDS_COMMAND}\`: thresholds are derived from complete runs only.`,
-      },
-    ];
-  }
-  // Fewer than 3 measured passes (D-80): the spread between passes is not known.
-  const { planned, completed, failed } = report.passes;
-  if (report.mode === 'thresholds' && completed < 3 && failed.length > 0) {
-    const not = `${failed.length === 1 ? 'pass' : 'passes'} ${listPhrase(failed.map(String), failed.length)} ${failed.length === 1 ? 'was' : 'were'} not`;
-    return [
-      {
-        code: 'THRESHOLDS_SOURCE_INCOMPLETE',
-        message: `${completed === 0 ? `No pass of ${String(planned)} was measured (see the warnings)` : `Only ${String(completed)} of ${String(planned)} passes ${completed === 1 ? 'was' : 'were'} measured (${not}: see the warnings)`}; at least 3 are needed to learn how much timings vary between passes. No thresholds file was written.`,
-        hint: 'Fix the cause given for these passes, then run the thresholds run again.',
       },
     ];
   }
@@ -549,12 +555,12 @@ export function deriveThresholds(
   if (report.tests.unexpected > 0 || later.length > 0) {
     // 08-D-30: tests that failed only in passes 2…N are named apart; their samples of those
     // passes are not in the baseline (10-REQ-15).
-    const files = [...new Set(later.map((t) => t.file))].sort(compareText);
+    const { their, list } = failedTestsText(later);
     const n = later.length;
     const laterText =
       n === 0
         ? ''
-        : ` ${String(n)} ${n === 1 ? 'test' : 'tests'} passed in pass 1 but failed in later passes of the thresholds run; their samples from those passes are not used for the usual time: ${listPhrase(files)}.`;
+        : ` ${String(n)} ${n === 1 ? 'test' : 'tests'} passed in pass 1 but failed in later passes of the thresholds run; ${their} samples from those passes are not used for the usual time: ${list}.`;
     warnings.push({
       code: 'THRESHOLDS_SOURCE_TESTS_FAILED',
       message: `The source report has ${plural(report.tests.unexpected, 'failed test execution')}; samples of failed tests may raise the thresholds.${laterText}`,

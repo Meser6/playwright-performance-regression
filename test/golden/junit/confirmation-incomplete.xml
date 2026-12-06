@@ -24,7 +24,7 @@ Confirmation: 2 endpoints were slower than usual in the main pass → 1 confirme
 Environment: as fast as in the thresholds run (×1.00).
 Exit code: 2
 Requires action:
-TESTS_FAILED_IN_CONFIRMATION: 1 test passed in the main pass but failed in confirmation pass 2 of 2; their samples are not used to confirm slowdowns: tests/equipment.spec.ts.
+TESTS_FAILED_IN_CONFIRMATION: 1 test passed in the main pass but failed in confirmation pass 2 of 2; its samples are not used to confirm slowdowns: tests/equipment.spec.ts › equipment › check equipment.
 hint: If this test fails only sometimes, make it more reliable or set retries in the Playwright config. If it fails every time the test command runs again, run the measurement through the npm script that prepares the test data.
 docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#tests_failed_in_confirmation
 EVAL_CONFIRMATION_INCOMPLETE: 1 endpoint slower than usual in the main pass could not be confirmed: confirmation pass 2 of 2 had no samples of this endpoint, and 1 test that passed in the main pass failed in it: GET /api/equipment/:id. The run fails anyway; it may be slower too.
@@ -45,7 +45,7 @@ docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/do
     </testcase>
     <testcase classname="pw-perf.endpoints" name="GET /api/orders/:id" time="0.900">
       <failure type="median" message="median: usually 200 ms, limit 250 ms → 900 ms (×4.5; 3 of 3 passes); called 8 times per pass instead of 20">median: usually 200 ms, limit 250 ms → 900 ms (×4.5; 3 of 3 passes) (fails the run)
-Usual: usually 200 ms (±4% between passes); detects a slowdown of ×1.18 or more
+Usual: usually 200 ms (±4% between passes); detects a slowdown of +50 ms (×1.25) or more
 Slowest: 1240 ms in &quot;orders › open order&quot; (tests/orders.spec.ts:42)
 Details: report.html (key &quot;GET /api/orders/:id&quot;)</failure>
       <system-out>workload: called 8 times per pass instead of 20</system-out>
