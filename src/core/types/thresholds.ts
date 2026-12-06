@@ -227,6 +227,11 @@ export interface ThresholdsDiff {
   };
   /** 10-REQ-33: the existing file was 1.x or had approximate entries; null otherwise. */
   migration?: ThresholdsMigration | null;
+  /**
+   * 10-REQ-36 (D-76): steps of the written file with several groups of pass medians, in key
+   * order, with L_eff at F = 1 from t_m; empty or left out otherwise.
+   */
+  multimodal?: { key: string; passMedians: number[]; limit: number }[];
 }
 
 /** Short name of a value in the diff output (10, chapter 9.1). */

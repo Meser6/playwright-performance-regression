@@ -296,6 +296,9 @@ There are no commands to lock or mute: you edit the thresholds file and commit i
 - A problem in one part of the environment that lasts longer than the 3 passes of a run looks like a
   regression. That is why the result says "confirmed in this run", not "confirmed".
 - An endpoint whose time varies a lot has a low sensitivity.
+- A step whose time depends on the test data or on waiting in the test can fail with a confirmed
+  slowdown although no endpoint got slower: the data are the same in every pass of a run
+  ([Steps with more than one usual time](steps.md#steps-with-more-than-one-usual-time)).
 - For an endpoint called 2–5 times per pass the first (cold) call stays in the median, because too
   few calls would be left without it.
 

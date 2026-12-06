@@ -79,12 +79,35 @@ export function formatThresholdsDiffMarkdown(diffs: ThresholdsDiff[], paths: str
         `Entries marked with ! have a usual time that grew by more than the warning step; check that they do not accept a regression.`,
       );
     }
+    lines.push(...multimodalDetails(diff));
   });
   return `${lines.join('\n')}\n`;
 }
 
 function msText(value: number | null): string {
   return value === null ? '—' : `${String(value)} ms`;
+}
+
+/**
+ * Steps with several groups of pass medians in a collapsed section (10-REQ-36): the pass medians
+ * in pass order and the alarm limit at environment factor 1 from t_m.
+ */
+function multimodalDetails(diff: ThresholdsDiff): string[] {
+  const list = diff.multimodal ?? [];
+  if (list.length === 0) return [];
+  const lines = [
+    '',
+    '<details>',
+    `<summary>Steps with several usual times (${String(list.length)})</summary>`,
+    '',
+    '| Step | Pass medians (ms) | Limit at ×1.00 |',
+    '|---|---|---|',
+  ];
+  for (const e of list) {
+    lines.push(`| ${code(e.key)} | ${e.passMedians.map(String).join(', ')} | ${msText(e.limit)} |`);
+  }
+  lines.push('', '</details>');
+  return lines;
 }
 
 /**

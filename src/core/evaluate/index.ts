@@ -1,6 +1,16 @@
 // Evaluation of keys, gate policy and exit outcome (09).
 export { allowedViolations, dueChecks, evaluate } from './evaluate.ts';
 export { workersDifferWarning } from './workers.ts';
+export {
+  STEP_OUTSIDE_REQUESTS_HINT,
+  stepOutsideRequestsWarning,
+  stepsOutsideRequests,
+} from './steps-outside.ts';
+export type {
+  StepOutsideRequests,
+  StepsOutsideAggregates,
+  StepsOutsideEvaluation,
+} from './steps-outside.ts';
 export type { WorkersCause } from './workers.ts';
 export {
   confirmationLabel,

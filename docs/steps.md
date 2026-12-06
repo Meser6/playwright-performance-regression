@@ -127,12 +127,63 @@ A hand-set step threshold is an entry with `locked: true` in `pw-perf-thresholds
 { "checkout › pay": { "locked": true, "percentile": 3000 } }
 ```
 
+## Steps with more than one usual time
+
+Some steps take one of two (or more) clearly different times depending on the test data or on
+waiting in the test. Examples from real runs: a step done only "if needed" takes about 200 ms when
+there is nothing to do and about 470 ms when there is; a step that waits 1 s for a list to refresh
+takes about 870 ms or about 1870 ms.
+
+What the package does:
+
+- In a thresholds run, a step whose passes took clearly different times gets a limit that covers
+  the slower time, and the run warns with
+  [`THRESHOLDS_MULTIMODAL`](troubleshooting.md#thresholds_multimodal). Such a step detects only big
+  slowdowns.
+- In a measurement run, a step that fails the run while the endpoints called by its tests did not
+  get slower gets the warning
+  [`EVAL_STEP_OUTSIDE_REQUESTS`](troubleshooting.md#eval_step_outside_requests): the extra time is
+  outside requests.
+
+A time the thresholds run did not see can still fail a measurement run. Confirmation does not
+filter it out: the test data are the same in every pass of a run, so the step takes the slower
+path in all three passes.
+
+What to do, in this order:
+
+1. **Make the step stable.** The same path and the same test data in every run; wait for a
+   condition instead of a fixed time.
+2. **Exclude the step** from the measurement:
+
+   ```ts
+   // pw-perf.config.ts
+   export default definePerfConfig({
+     measure: { steps: { exclude: ['Expand the list if needed'] } },
+   });
+   ```
+
+3. **Give it a fixed limit.** Replace its entry in `pw-perf-thresholds.steps.json` with a manual
+   limit; the thresholds run keeps a `locked` entry as it is, and the step is then checked only
+   against `maxMedian`:
+
+   ```json
+   {
+     "orders › create order with invoice": {
+       "maxMedian": 15000,
+       "locked": true,
+       "note": "time depends on test data"
+     }
+   }
+   ```
+
 ## Warnings
 
-| Code                     | When                                          |
-| ------------------------ | --------------------------------------------- |
-| `STEPS_HIGH_CARDINALITY` | ten or more step keys differ only in one word |
-| `STEPS_TOO_MANY_KEYS`    | more than 1000 step keys                      |
-| `STEPS_SECRET_REDACTED`  | a step title contained a URL or a secret      |
+| Code                         | When                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| `STEPS_HIGH_CARDINALITY`     | ten or more step keys differ only in one word                              |
+| `STEPS_TOO_MANY_KEYS`        | more than 1000 step keys                                                   |
+| `STEPS_SECRET_REDACTED`      | a step title contained a URL or a secret                                   |
+| `THRESHOLDS_MULTIMODAL`      | steps took clearly different times in different passes of a thresholds run |
+| `EVAL_STEP_OUTSIDE_REQUESTS` | a step failed the run, but the endpoints of its tests did not get slower   |
 
 See [Troubleshooting](troubleshooting.md) for each code.

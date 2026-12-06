@@ -552,6 +552,7 @@
             "usualRangePct": null,
             "threshold": 0.4,
             "minDetectableChange": 1.49,
+            "modes": null,
             "approximate": true,
             "legacy": {
               "median": 421,
@@ -699,6 +700,7 @@
             "usualRangePct": null,
             "threshold": 0.4,
             "minDetectableChange": 1.49,
+            "modes": null,
             "approximate": true,
             "legacy": {
               "median": 280,
@@ -839,6 +841,7 @@
             "usualRangePct": null,
             "threshold": 0.4,
             "minDetectableChange": 1.49,
+            "modes": null,
             "approximate": true,
             "legacy": {
               "median": 700,
@@ -993,6 +996,7 @@
             "usualRangePct": null,
             "threshold": 0.4,
             "minDetectableChange": 1.49,
+            "modes": null,
             "approximate": true,
             "legacy": {
               "median": 2700,

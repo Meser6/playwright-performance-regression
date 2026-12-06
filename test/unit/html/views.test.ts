@@ -985,3 +985,35 @@ describe('the workers in Run & config (11-REQ-46, D-75)', () => {
     expect(text(kept)).toContain('4 (Playwright configuration)');
   });
 });
+
+describe('steps with several time modes in the HTML report (D-76)', () => {
+  const golden = readFileSync(join(HTML_PAGE, 'step-outside-requests.html'), 'utf8');
+  const shown = text(visible(golden))
+    .replace(/&quot;/gu, '"')
+    .replace(/&#39;/gu, "'")
+    .replace(/&amp;/gu, '&');
+
+  test('11-AC-54 the step outside requests: description, note and the warning with its hint and Docs', () => {
+    expect(golden).toBe(page(consoleCase('step-outside-requests')));
+    expect(shown).toContain(
+      'median: usually 4920 ms, limit 5412 ms → 12900 ms (×2.6; 3 of 3 passes); endpoints of its tests as usual',
+    );
+    expect(shown).toContain(
+      'None of the 12 endpoints called by the tests of this step got slower: the extra time is outside requests',
+    );
+    expect(shown).toContain(
+      'Requires action: EVAL_STEP_OUTSIDE_REQUESTSStep "Add offer" got slower (usually 4920 ms → 12900 ms)',
+    );
+    expect(shown).toContain(
+      "Hint: If the step's time depends on test data or on waiting in the test",
+    );
+    expect(golden).toContain('docs/troubleshooting.md#eval_step_outside_requests');
+  });
+
+  test('11-AC-54 the step with two usual times: the sentence instead of ±p%', () => {
+    expect(shown).toContain(
+      'Usual time What is this?Usually 210 ms; in the thresholds run some passes took about 205 ms and others about 475 ms, so the limit covers the slower time',
+    );
+    expect(shown).not.toContain('between passes); detects a slowdown of ×2.5');
+  });
+});

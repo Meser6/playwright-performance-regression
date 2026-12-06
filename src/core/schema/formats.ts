@@ -638,6 +638,7 @@ const BASELINE_EVALUATION_FIELDS = [
   'usualRangePct',
   'threshold',
   'minDetectableChange',
+  'modes',
   'approximate',
   'legacy',
 ];
@@ -655,6 +656,14 @@ const measuredBaselineEvaluation = obj(
     usualRangePct: int({ minimum: 0 }),
     threshold: num({ minimum: 0 }),
     minDetectableChange: num({ minimum: 1 }),
+    // 08-REQ-60, D-76: groups of the pass medians of a step entry.
+    modes: oneOf(
+      obj(
+        { groups: int({ minimum: 2 }), low: ms, high: ms },
+        { required: ['groups', 'low', 'high'] },
+      ),
+      nul,
+    ),
     approximate: constant(false),
     legacy: nul,
   },
@@ -674,6 +683,7 @@ const approximateBaselineEvaluation = obj(
     usualRangePct: nul,
     threshold: num({ minimum: 0 }),
     minDetectableChange: num({ minimum: 1 }),
+    modes: nul,
     approximate: constant(true),
     legacy: obj(
       { median: num({ exclusiveMinimum: 0 }), smallSample: oneOf(bool, nul) },
@@ -799,6 +809,7 @@ export const HINT_CODES = [
   'HINT_MUTED',
   'HINT_FAILED_TESTS',
   'HINT_NEAR_LIMIT',
+  'HINT_STEP_OUTSIDE_REQUESTS',
 ] as const;
 
 const HINT_PARAMS = [
@@ -822,6 +833,7 @@ const HINT_PARAMS = [
   'share',
   't',
   'n',
+  'endpoints',
 ];
 
 const hint = obj(

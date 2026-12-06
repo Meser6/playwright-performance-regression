@@ -140,7 +140,7 @@ function freshEntry(spec: ReportAggregateSpec, key = KEY): ThresholdsEntry {
 
 /** L_eff of a baseline at F = 1 (09-REQ-41): max(c × exp(t), c + minChangeMs), up to 0.1 ms. */
 function effectiveLimit(baseline: Baseline, typical: TypicalSpreads | null): number {
-  const { threshold } = baselineEvaluation(baseline, typical, NORMAL);
+  const { threshold } = baselineEvaluation(baseline, typical, NORMAL, 'api');
   const raw = Math.max(baseline.center * exp(threshold), baseline.center + NORMAL.minChangeMs);
   return Math.ceil(Math.round(raw * 1e6) / 1e5) / 10;
 }

@@ -1,8 +1,15 @@
 // Helpers on thresholds file entries shared by the derivation and the diff (10, chapters 6, 9).
 import type { ResolvedConfig } from '../config/index.ts';
-import type { MethodSettings, TypicalSpread } from '../stats/index.ts';
-import { shrunkSpread, tolerance } from '../stats/index.ts';
-import type { Baseline, ThresholdsEntry } from '../types/index.ts';
+import type { MethodSettings, PassModes, TypicalSpread } from '../stats/index.ts';
+import {
+  minDetectableChange,
+  modesThreshold,
+  passExceedance,
+  passModes,
+  shrunkSpread,
+  tolerance,
+} from '../stats/index.ts';
+import type { Baseline, Kind, ThresholdsEntry } from '../types/index.ts';
 import type { EntryLimits, LimitName, TypicalSpreads } from './types.ts';
 
 /** An entry with a measured baseline: written by the generator (10-REQ-08, 10-REQ-27). */
@@ -40,14 +47,66 @@ export function baselineShrunkSpread(
   );
 }
 
-/** Usual range ±p % and minimum detectable change of a baseline (08-REQ-53, 08-REQ-54). */
+/**
+ * Usual range ±p %, tolerance threshold and minimum detectable change of a baseline (08-REQ-53,
+ * 08-REQ-54); a step baseline with several groups of pass medians has the threshold t_m and its
+ * groups (08-REQ-60, D-76).
+ */
 export function baselineTolerance(
   baseline: Baseline,
   typical: TypicalSpreads | null,
   method: MethodSettings,
-): { usualRangePct: number; minDetectableChange: number } {
+  kind: Kind,
+): {
+  usualRangePct: number;
+  threshold: number;
+  minDetectableChange: number;
+  modes: PassModes | null;
+} {
   const shrunk = baselineShrunkSpread(baseline, typical, method);
-  return tolerance(shrunk, baseline.seenInPasses, method);
+  const t = tolerance(shrunk, baseline.seenInPasses, method);
+  const modes = kind === 'step' ? passModes(baseline.passMedians, method.minChangeMs) : null;
+  if (modes === null) return { ...t, modes };
+  const threshold = modesThreshold(t.threshold, baseline.center, modes, method);
+  return {
+    usualRangePct: t.usualRangePct,
+    threshold,
+    minDetectableChange: minDetectableChange(threshold),
+    modes,
+  };
+}
+
+/** A step entry with several groups of pass medians (10-REQ-36). */
+export interface MultimodalEntry {
+  key: string;
+  passMedians: number[];
+  modes: PassModes;
+  /** L_eff at F = 1 with t_m (08-REQ-56, 08-REQ-60), ms. */
+  limit: number;
+}
+
+/**
+ * Entries of a written step file with several groups of pass medians (10-REQ-36, 08-REQ-60): a
+ * measured baseline, not locked, key seen in the run; in key order (UTF-16 code units).
+ */
+export function multimodalEntries(
+  entries: Readonly<Record<string, ThresholdsEntry>>,
+  seen: Readonly<Record<string, unknown>>,
+  typical: TypicalSpreads | null,
+  method: MethodSettings,
+): MultimodalEntry[] {
+  const list: MultimodalEntry[] = [];
+  for (const key of Object.keys(entries).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const entry = entries[key];
+    if (entry === undefined || entry.locked === true || !hasBaseline(entry)) continue;
+    if (!Object.hasOwn(seen, key)) continue;
+    const b = entry.baseline;
+    const { threshold, modes } = baselineTolerance(b, typical, method, 'step');
+    if (modes === null) continue;
+    const { limit } = passExceedance(0, b.center, threshold, 0, method.minChangeMs);
+    list.push({ key, passMedians: [...b.passMedians], modes, limit });
+  }
+  return list;
 }
 
 /**
@@ -62,9 +121,9 @@ export function limitsOf(
   const baseline = entry.baseline;
   return {
     center: baseline?.center ?? null,
-    // An approximate baseline has no usual range (08-REQ-59).
+    // An approximate baseline has no usual range (08-REQ-59); the range does not depend on the kind.
     range: hasBaseline(entry)
-      ? baselineTolerance(entry.baseline, typical, method).usualRangePct
+      ? baselineTolerance(entry.baseline, typical, method, 'api').usualRangePct
       : null,
     maxErrorRate: entry.maxErrorRate ?? null,
     maxNonSuccessRate: entry.maxNonSuccessRate ?? null,

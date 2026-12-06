@@ -13,11 +13,15 @@ export type {
 export {
   ENV_FACTOR_MIN_KEYS,
   MAX_PASS_MEDIANS,
+  MODE_GAP_FACTOR,
   approximateTolerance,
   environmentFactor,
   keyBaseline,
   kindBaselines,
+  minDetectableChange,
+  modesThreshold,
   passExceedance,
+  passModes,
   shrunkSpread,
   tolerance,
   typicalSpread,
@@ -30,6 +34,7 @@ export type {
   MethodSettings,
   PassData,
   PassExceedance,
+  PassModes,
   TypicalSpread,
 } from './baseline.ts';
 export { ABORT_FAILURE_TEXTS, compileStatusMatcher, requestStatusLabel } from './classification.ts';

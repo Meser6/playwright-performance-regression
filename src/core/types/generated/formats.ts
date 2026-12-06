@@ -1818,6 +1818,23 @@ export interface MeasuredBaselineEvaluation {
    */
   minDetectableChange: number;
   /**
+   * Groups of the pass medians of a step entry (08-REQ-60, D-76); the threshold is then t_m. null: one group, or kind api.
+   */
+  modes: {
+    /**
+     * Number of groups.
+     */
+    groups: number;
+    /**
+     * Duration in milliseconds, rounded to 0.1 ms (02-REQ-07).
+     */
+    low: number;
+    /**
+     * Duration in milliseconds, rounded to 0.1 ms (02-REQ-07).
+     */
+    high: number;
+  } | null;
+  /**
    * Center reconstructed from a 1.x limit (D-62).
    */
   approximate: false;
@@ -1852,6 +1869,7 @@ export interface ApproximateBaselineEvaluation {
    * exp(t_a), 2 decimal places.
    */
   minDetectableChange: number;
+  modes: null;
   approximate: true;
   legacy: {
     /**
@@ -2187,7 +2205,8 @@ export interface Hint {
     | 'HINT_MEDIAN_ONLY'
     | 'HINT_MUTED'
     | 'HINT_FAILED_TESTS'
-    | 'HINT_NEAR_LIMIT';
+    | 'HINT_NEAR_LIMIT'
+    | 'HINT_STEP_OUTSIDE_REQUESTS';
   /**
    * Numbers and names for the text template; the fields per code are listed in 11-REQ-34.
    */

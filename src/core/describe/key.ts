@@ -213,7 +213,15 @@ function changeNotes(kind: Kind, key: KeyData, failed: readonly Check[]): string
   if (workload !== null) list.push(workload);
   const muted = key.evaluation.muted;
   if (muted?.expired === true) list.push(`muting expired on ${muted.until}`);
+  // A failed step whose endpoints did not get slower (09-REQ-68).
+  if (outsideRequests(key) !== null) list.push('endpoints of its tests as usual');
   return list;
+}
+
+/** N of HINT_STEP_OUTSIDE_REQUESTS of a step (09-REQ-68, 11-REQ-34); null without the hint. */
+function outsideRequests(key: KeyData): number | null {
+  const n = key.hints?.find((h) => h.code === 'HINT_STEP_OUTSIDE_REQUESTS')?.params['endpoints'];
+  return typeof n === 'number' ? n : null;
 }
 
 function effectOf(
@@ -263,6 +271,10 @@ function usualText(key: KeyData): string | null {
     return `usually ≈${ms(b.center)} (approximate, from the 1.x median limit ${ms(b.legacy.median)}); ${detects}`;
   }
   const once = b.fromTypicalSpread ? ' (seen in one pass only: noise of a typical endpoint)' : '';
+  // Two groups of pass medians: the usual range says nothing (08-REQ-60, D-76).
+  if (b.modes !== null) {
+    return `usually ${ms(b.center)}; in the thresholds run some passes took about ${ms(b.modes.low)} and others about ${ms(b.modes.high)}, so the limit covers the slower time; ${detects}${once}`;
+  }
   return `usually ${ms(b.center)} (±${String(b.usualRangePct)}% between passes); ${detects}${once}`;
 }
 
@@ -383,6 +395,15 @@ function operationsNote(
   return `This looks like ${api}: one key mixes all operations. Set keys.operations to get a key per operation (docs/configuration.md#operations).`;
 }
 
+/** Text of HINT_STEP_OUTSIDE_REQUESTS (11-REQ-34). */
+function outsideRequestsNote(endpoints: number): string {
+  const none =
+    endpoints === 1
+      ? 'The 1 endpoint called by the tests of this step did not get slower'
+      : `None of the ${String(endpoints)} endpoints called by the tests of this step got slower`;
+  return `${none}: the extra time is outside requests (waiting in the test, a different path for the test data, or the page itself). If the step's time depends on test data, exclude it (measure.steps.exclude) or give it a fixed limit (maxMedian with locked: true).`;
+}
+
 /** Notes of a key (09-REQ-64); hints of 1.x in migrated reports have no text. */
 function keyNotes(kind: Kind, name: string, key: KeyData, ctx: DescribeContext): string[] {
   const list: string[] = [];
@@ -390,6 +411,8 @@ function keyNotes(kind: Kind, name: string, key: KeyData, ctx: DescribeContext):
   if (typeof share === 'number') {
     list.push(`${pct(share)} of the samples come from failed tests: the results may be distorted.`);
   }
+  const endpoints = outsideRequests(key);
+  if (endpoints !== null) list.push(outsideRequestsNote(endpoints));
   const operations = operationsNote(kind, name, key.count, ctx.config);
   if (operations !== null) list.push(operations);
   return list;

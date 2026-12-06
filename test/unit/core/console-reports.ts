@@ -6,7 +6,9 @@ import { resolveConfig } from '../../../src/core/config/index.ts';
 import { evaluate } from '../../../src/core/evaluate/index.ts';
 import type { EvaluateOptions } from '../../../src/core/evaluate/index.ts';
 import { buildRunReport } from '../../../src/core/report/index.ts';
+import type { TestCostStats } from '../../../src/core/stats/index.ts';
 import type {
+  AggregateStats,
   Issue,
   RunReport,
   StepAggregateStats,
@@ -22,6 +24,7 @@ import {
   loaded,
   missing,
   options,
+  SOURCE,
 } from './evaluate-helpers.ts';
 import { generated } from './thresholds-helpers.ts';
 import { requestsPendingWarning } from '../../../src/reporter/session.ts';
@@ -31,6 +34,16 @@ export interface KeySpec extends Omit<AggregateSpec, 'perPass'> {
   entry?: ThresholdsEntry;
   later?: number[];
   slowest?: { ms: number; title: string; file: string; line: number };
+  /** Tests of the key (topTests, at most 5) and testCount when it differs from their number. */
+  tests?: TestRef[];
+  testCount?: number;
+}
+
+/** A test of project chromium (08-REQ-06). */
+export interface TestRef {
+  title: string;
+  file: string;
+  line: number;
 }
 
 export interface ReportSpec {
@@ -44,6 +57,41 @@ export interface ReportSpec {
   thresholdsRun?: boolean;
   /** Warnings of the run before those of the evaluation. */
   warnings?: Issue[];
+  /** testBreakdown: tests with the keys they called (08-REQ-37). */
+  breakdown?: { tests: (TestRef & { keys: string[] })[]; omitted?: number };
+}
+
+/** Sets topTests and testCount of the keys that name their tests. */
+function withTests(stats: Record<string, AggregateStats>, keys: Record<string, KeySpec>): void {
+  for (const [key, { tests, testCount }] of Object.entries(keys)) {
+    const aggregate = stats[key];
+    if (aggregate === undefined || tests === undefined) continue;
+    aggregate.topTests = tests.map((t) => ({
+      ...t,
+      project: 'chromium',
+      sampleCount: aggregate.count,
+    })) as AggregateStats['topTests'];
+    aggregate.testCount = testCount ?? tests.length;
+  }
+}
+
+/** TestCostStats of a test with the keys it called. */
+function testCost(test: TestRef & { keys: string[] }): TestCostStats {
+  const keys = [...test.keys].sort();
+  return {
+    ...test,
+    project: 'chromium',
+    executions: 1,
+    requestCount: keys.length,
+    errorCount: 0,
+    totalMs: 100 * keys.length,
+    maxRequestMs: 100,
+    keyCount: keys.length,
+    topKeys: keys
+      .slice(0, 3)
+      .map((key) => ({ key, count: 1, totalMs: 100 })) as TestCostStats['topKeys'],
+    keys,
+  };
 }
 
 /** Entry with a usual time from 5 passes. */
@@ -96,9 +144,15 @@ export function buildReport(spec: ReportSpec): RunReport {
       ]),
     ),
     origins: [{ origin: 'https://app.example', label: '', requestCount: 100 }],
-    testBreakdown: { tests: [], omitted: 0, waterfalls: [] },
+    testBreakdown: {
+      tests: (spec.breakdown?.tests ?? []).map(testCost),
+      omitted: spec.breakdown?.omitted ?? 0,
+      waterfalls: [],
+    },
     issues: [],
   };
+  withTests(data.endpoints, spec.keys);
+  withTests(data.steps, spec.steps ?? {});
   for (const [key, { slowest }] of Object.entries(spec.keys)) {
     const aggregate = data.endpoints[key];
     if (slowest === undefined || aggregate === undefined) continue;
@@ -129,6 +183,10 @@ export function buildReport(spec: ReportSpec): RunReport {
   const numbers = Array.from({ length: spec.confirmations ?? 2 }, (_, i) => i + 2);
   const evaluation = evaluate(data, files(file, steps), cfg, {
     ...options({ mode, env, passes: planned, workers: 3 }),
+    // The step file comes from a run with the same step normalization.
+    ...(spec.steps === undefined
+      ? {}
+      : { source: { ...SOURCE, stepNormalization: SOURCE.normalization } }),
     confirmation: {
       enabled: cfg.run.confirm,
       passes: cfg.run.confirm ? numbers.map((pass) => confirmationPass(pass, { extra })) : [],
@@ -248,7 +306,90 @@ export function smallRun(
   };
 }
 
+/** Test T of the step of 09-AC-76. */
+export const STEP_TEST: TestRef = {
+  title: 'offers › add offer',
+  file: 'tests/offers.spec.ts',
+  line: 12,
+};
+/** The 12 endpoints of T (09-AC-76). */
+export const STEP_ENDPOINTS = Array.from(
+  { length: 12 },
+  (_, i) => `GET /api/offers/e${String(i + 1).padStart(2, '0')}`,
+);
+
+/** A step entry of 5 passes whose pass medians fall into two groups (08-AC-38, 09-AC-77). */
+export function twoTimesEntry(): ThresholdsEntry {
+  return {
+    baseline: {
+      center: 210,
+      passMedians: [200, 205, 470, 480, 210],
+      seenInPasses: 5,
+      samples: 5,
+      class: 'rare',
+      spread: 0.02,
+    },
+    maxErrorRate: 0.05,
+    source: { count: 5, successCount: 5, passes: 5, share: 0.1, workers: 3 },
+  };
+}
+
+/**
+ * 09-AC-76: step "Add offer" of one test T (usually 4920 ms, now 12 900 / 12 700 / 13 100 ms), its
+ * 12 endpoints as usual (one slower only in the main pass, not confirmed), the environment ×1.00.
+ * `endpoint` replaces the spec of the first endpoint, `step` merges into the step's spec.
+ */
+export function stepOutsideSpec(
+  change: {
+    endpoint?: KeySpec;
+    step?: Partial<KeySpec>;
+    endpoints?: (center: number) => KeySpec;
+    extraSteps?: Record<string, KeySpec>;
+    breakdown?: ReportSpec['breakdown'];
+    config?: PerfConfigInput;
+  } = {},
+): ReportSpec {
+  const endpoint =
+    change.endpoints ?? ((c: number): KeySpec => ({ durations: [[20, c]], entry: usual(c) }));
+  const keys: Record<string, KeySpec> = Object.fromEntries(
+    STEP_ENDPOINTS.map((key, i) => [key, endpoint(100 + 10 * i)]),
+  );
+  keys[STEP_ENDPOINTS[1] ?? ''] = { durations: [[20, 400]], later: [110, 110], entry: usual(110) };
+  if (change.endpoint !== undefined) keys[STEP_ENDPOINTS[0] ?? ''] = change.endpoint;
+  return {
+    ...(change.config === undefined ? {} : { config: change.config }),
+    keys,
+    steps: {
+      'Add offer': {
+        durations: [[1, 12900]],
+        later: [12700, 13100],
+        entry: {
+          ...usual(4920),
+          source: { count: 5, successCount: 5, passes: 5, share: 0.1, workers: 3 },
+        },
+        tests: [STEP_TEST],
+        ...change.step,
+      },
+      ...change.extraSteps,
+    },
+    breakdown: change.breakdown ?? { tests: [{ ...STEP_TEST, keys: STEP_ENDPOINTS }] },
+  };
+}
+
 export const CONSOLE_REPORTS: Record<string, { description: string; spec: ReportSpec }> = {
+  'step-outside-requests': {
+    description:
+      '09-AC-76, 11-AC-54: a step fails the run while the endpoints of its tests are as usual; a step with two usual times (09-AC-77) is not over its limit.',
+    spec: stepOutsideSpec({
+      extraSteps: {
+        'Expand the list if needed': {
+          durations: [[1, 520]],
+          entry: twoTimesEntry(),
+          tests: [STEP_TEST],
+        },
+      },
+    }),
+  },
   'thresholds-mode': {
     description:
       'A thresholds run compared with the previous file: one endpoint slower in 3 of 3 passes, ten pending-request warnings (09-REQ-62).',

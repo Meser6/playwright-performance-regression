@@ -467,3 +467,32 @@ describe('summary.md formatting', () => {
     expect(summaryMarker('thresholds', 'qa')).toBe('<!-- pw-perf-summary:thresholds:qa -->');
   });
 });
+
+describe('steps with several time modes in summary.md (D-76)', () => {
+  /** The section "Requires action" up to the next heading or block. */
+  function action(markdown: string): string {
+    const start = markdown.indexOf('### ⚠️ Requires action');
+    return markdown.slice(start, markdown.indexOf('\n\n**', start) + 1 || undefined);
+  }
+
+  test('19-AC-13 the step row has its note and Requires action the warning with Hint and Docs', () => {
+    const md = text('step-outside-requests');
+    expect(md).toContain(
+      '| ❌ | `Add offer` | median: usually 4920 ms, limit 5412 ms → 12900 ms (×2.6; 3 of 3 passes); endpoints of its tests as usual | fails the run |',
+    );
+    const section = action(md);
+    expect(section).toContain('- **EVAL_STEP_OUTSIDE_REQUESTS**: Step "`Add offer`" got slower');
+    expect(section).toContain("Hint: If the step's time depends on test data");
+    expect(section).toContain(
+      `[Docs](${DOCS}2.0.0/docs/troubleshooting.md#eval_step_outside_requests)`,
+    );
+  });
+
+  test('19-AC-13 a thresholds run with a step of two times has THRESHOLDS_MULTIMODAL in Requires action', () => {
+    const section = action(text('thresholds-multimodal'));
+    expect(section).toContain(
+      '- **THRESHOLDS_MULTIMODAL**: 1 step took clearly different times in different passes of this run: "A" (about 870 ms or about 1878 ms).',
+    );
+    expect(section).toContain(`[Docs](${DOCS}2.0.0/docs/troubleshooting.md#thresholds_multimodal)`);
+  });
+});

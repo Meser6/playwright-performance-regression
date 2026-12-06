@@ -1,0 +1,32 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: test · 48 tests (48 passed, 0 failed) · main@3f2a91c
+
+⚠ Requires action (1)
+  ⚠ EVAL_STEP_OUTSIDE_REQUESTS: Step "Add offer" got slower (usually 4920 ms → 12900 ms), but none of the 12 endpoints
+    called by its tests got slower: the extra time is outside requests (waiting in the test, a different path for the
+    test data, or the page itself).
+    Hint: If the step's time depends on test data or on waiting in the test (for example a step done only "if needed"),
+          make it take the same path in every run, exclude it (measure.steps.exclude), or give it a fixed limit: replace
+          its entry in the thresholds file with "maxMedian" (ms), "locked": true and a "note". Otherwise look at what
+          the step waits for.
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#eval_step_outside_requests
+ℹ Information (1): EVAL_NOT_CONFIRMED — details in the report (Warnings).
+
+Checked: 12 endpoints: 12 compared with their usual time · 2 steps: 2 compared with their usual time (1 detects only a
+  slowdown of ×2 or more).
+Confirmation: 1 endpoint and 1 step were slower than usual in the main pass → 1 confirmed in this run (3 of 3 passes), 1
+  not confirmed (probably chance).
+Environment: endpoints ×1.00, steps not measured compared with the thresholds run.
+
+┌────┬───────────┬─────────────────────────────────────────────────────────────────────────────────────┬───────────────┐
+│    │ step      │ what changed                                                                        │ result        │
+├────┼───────────┼─────────────────────────────────────────────────────────────────────────────────────┼───────────────┤
+│ ❌ │ Add offer │ median: usually 4920 ms, limit 5412 ms → 12900 ms (×2.6; 3 of 3 passes); endpoints  │ fails the run │
+│    │           │ of its tests as usual                                                               │               │
+└────┴───────────┴─────────────────────────────────────────────────────────────────────────────────────┴───────────────┘
+Glossary: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/performance-testing-101.md#glossary
+
+╭─────────────────────────────╮
+│ ❌  FAILED  1 step too slow │
+╰─────────────────────────────╯
+Report: /home/ci/app/reports/pw-perf/report.html
