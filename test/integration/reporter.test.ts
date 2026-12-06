@@ -154,6 +154,8 @@ describe('reporter with real Playwright', () => {
       expect(derived.status, derived.output).toBe(0);
       expect(derived.report?.passes).toEqual({ planned: 5, completed: 5, failed: [] });
       expect(derived.output).toContain('Workers  │ 1 (browser tests, forced for measurement)');
+      // 06-AC-25: a thresholds run with endpoints and no steps says so (06-REQ-29).
+      expect(derived.output).toContain('No test.step blocks found');
       expect(readdirSync(dir).sort()).toEqual(['pw-perf-thresholds.json']);
       expect(derived.outcome?.paths.thresholds).toEqual([join(dir, 'pw-perf-thresholds.json')]);
       const diff = derived.outcome?.paths.thresholdsDiff ?? '';
@@ -178,7 +180,8 @@ describe('reporter with real Playwright', () => {
         ['api', 'loaded'],
         ['step', 'missing'],
       ]);
-      expect(evaluated.output).toContain('No test.step blocks found');
+      // 06-AC-25: only a thresholds run says so, not a test run (D-85).
+      expect(evaluated.output).not.toContain('No test.step blocks found');
       const keys = Object.keys(evaluated.report?.endpoints ?? {});
       expect(keys).toContain('GET /api/cart');
       expect(evaluated.report?.evaluation.counts.api.fromFile).toBe(keys.length);

@@ -43,7 +43,7 @@ docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/do
     <testcase classname="pw-perf.endpoints" name="GET /api/cart" time="0.128"/>
     <testcase classname="pw-perf.endpoints" name="GET /api/orders/:id" time="1.040">
       <failure type="median" message="median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes); other endpoints ×1.07">median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes) (fails the run)
-Usual: usually 200 ms (±4% between passes); detects a slowdown of ×1.18 or more
+Usual: usually 200 ms (±4% between passes); detects a slowdown of +50 ms (×1.25) or more
 Slowest: 1240 ms in &quot;orders › open order&quot; (tests/orders.spec.ts:42)
 Details: report.html (key &quot;GET /api/orders/:id&quot;)</failure>
     </testcase>
@@ -57,7 +57,7 @@ Details: report.html (key &quot;GET /api/orders/:id&quot;)</failure>
     </testcase>
     <testcase classname="pw-perf.endpoints" name="POST /api/orders" time="0.257">
       <failure type="nonSuccess" message="80% of responses were 401 (16 of 20; was 0%, limit 5%)">80% of responses were 401 (16 of 20; was 0%, limit 5%) (fails the run)
-Usual: usually 240 ms (±2% between passes); detects a slowdown of ×1.1 or more
+Usual: usually 240 ms (±2% between passes); detects a slowdown of +50 ms (×1.21) or more
 Details: report.html (key &quot;POST /api/orders&quot;)</failure>
     </testcase>
     <testcase classname="pw-perf.endpoints" name="POST /api/reports/export" time="2.150">

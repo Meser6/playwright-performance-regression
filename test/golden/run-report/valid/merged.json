@@ -319,6 +319,7 @@
           "fileEntriesNotEvaluated": 0,
           "withBaseline": 3,
           "lowSensitivity": 0,
+          "lowSensitivityFast": 0,
           "approximate": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
@@ -334,6 +335,7 @@
           "fileEntriesNotEvaluated": 0,
           "withBaseline": 0,
           "lowSensitivity": 0,
+          "lowSensitivityFast": 0,
           "approximate": 0,
           "unseenThresholdEntries": 0,
           "violations": 0,
@@ -663,7 +665,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.5,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -898,7 +900,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.5,
             "modes": null,
             "approximate": false,
             "legacy": null
@@ -1161,7 +1163,7 @@
             "shrunkSpread": 0.02,
             "usualRangePct": 2,
             "threshold": 0.0953,
-            "minDetectableChange": 1.1,
+            "minDetectableChange": 1.42,
             "modes": null,
             "approximate": false,
             "legacy": null

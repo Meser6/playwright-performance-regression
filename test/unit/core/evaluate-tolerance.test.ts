@@ -78,7 +78,8 @@ describe('median rule (09-REQ-43, 09-REQ-48)', () => {
       center: 200,
       usualRangePct: 3,
       threshold: 0.1442,
-      minDetectableChange: 1.16,
+      // exp(t) 1.16; 200 ms + 50 ms binds (08-AC-40, D-85).
+      minDetectableChange: 1.25,
       approximate: false,
       legacy: null,
     });
@@ -261,28 +262,41 @@ describe('environment guard (09-REQ-45)', () => {
 });
 
 describe('sensitivity (09-REQ-46)', () => {
-  test('golden set: 7 keys with a baseline, 1 with MDC ≥ ×2, no warning', () => {
+  test('09-AC-47 golden set: 7 keys with a baseline, 2 with MDC ≥ ×2 (1 fast), no warning', () => {
     const result = evaluateKindTime(goldenRun(1));
     expect(result.withBaseline).toBe(7);
-    expect(result.lowSensitivity).toBe(1);
+    // reports ×2.08 (noise) and ping ×2.67 (center 30 ms, minChangeMs, D-85).
+    expect(result.lowSensitivity).toBe(2);
+    expect(result.lowSensitivityFast).toBe(1);
     expect(lowSensitivityWarning('api', result, 5, METHOD)).toBeNull();
   });
 
   test('09-AC-47 4 of 7 warns with the passes of the thresholds run; 3 of 6 does not', () => {
-    expect(lowSensitivityWarning('api', { withBaseline: 7, lowSensitivity: 4 }, 5, METHOD)).toEqual(
-      {
-        code: 'THRESHOLDS_LOW_SENSITIVITY',
-        message:
-          '4 of 7 endpoints detect only a slowdown of ×2 or more: their usual range in the thresholds run is wide (endpoints called once per pass, or a noisy environment).',
-        hint: 'The thresholds run already used 1 worker, so the test environment itself is noisy or the endpoints are called rarely. Derive the thresholds on a quieter environment (a dedicated instance or a quieter time of day), or call these endpoints more often in the tests; more passes (run.passes.thresholds, now 5) help only endpoints called once or twice per pass.',
-      },
-    );
+    expect(
+      lowSensitivityWarning(
+        'api',
+        { withBaseline: 7, lowSensitivity: 4, lowSensitivityFast: 0 },
+        5,
+        METHOD,
+      ),
+    ).toEqual({
+      code: 'THRESHOLDS_LOW_SENSITIVITY',
+      message:
+        '4 of 7 endpoints detect only a slowdown of ×2 or more: their usual range in the thresholds run is wide (endpoints called once per pass, or a noisy environment).',
+      hint: 'The thresholds run already used 1 worker, so the test environment itself is noisy or the endpoints are called rarely. Derive the thresholds on a quieter environment (a dedicated instance or a quieter time of day), or call these endpoints more often in the tests; more passes (run.passes.thresholds, now 5) help only endpoints called once or twice per pass.',
+    });
     // 09-AC-47 since D-75: the hint starts from the workers of the thresholds run.
-    const one = lowSensitivityWarning('api', { withBaseline: 7, lowSensitivity: 4 }, 5, METHOD, 1);
+    const one = lowSensitivityWarning(
+      'api',
+      { withBaseline: 7, lowSensitivity: 4, lowSensitivityFast: 0 },
+      5,
+      METHOD,
+      1,
+    );
     expect(one?.hint).toMatch(/^The thresholds run already used 1 worker/u);
     const eight = lowSensitivityWarning(
       'api',
-      { withBaseline: 7, lowSensitivity: 4 },
+      { withBaseline: 7, lowSensitivity: 4, lowSensitivityFast: 0 },
       5,
       METHOD,
       8,
@@ -294,10 +308,20 @@ describe('sensitivity (09-REQ-46)', () => {
       expect(hint?.indexOf('more passes')).toBeGreaterThan(hint?.indexOf('derive') ?? 0);
     }
     expect(
-      lowSensitivityWarning('api', { withBaseline: 6, lowSensitivity: 3 }, 5, METHOD),
+      lowSensitivityWarning(
+        'api',
+        { withBaseline: 6, lowSensitivity: 3, lowSensitivityFast: 0 },
+        5,
+        METHOD,
+      ),
     ).toBeNull();
     expect(
-      lowSensitivityWarning('step', { withBaseline: 1, lowSensitivity: 1 }, null, METHOD)?.message,
+      lowSensitivityWarning(
+        'step',
+        { withBaseline: 1, lowSensitivity: 1, lowSensitivityFast: 0 },
+        null,
+        METHOD,
+      )?.message,
     ).toMatch(/^1 of 1 step detects only a slowdown of ×2 or more/u);
   });
 });

@@ -8,6 +8,11 @@ export interface RunAssessmentInput {
   tests: RunReport['tests'];
   /** FullConfig.maxFailures; 0 when not set. */
   maxFailures: number;
+  /**
+   * Nothing was measured because a dependency project failed (TESTS_NOT_RUN as an error, a
+   * thresholds run without a measured pass): failed tests are a warning only (09-REQ-24, D-85).
+   */
+  nothingMeasured?: boolean;
 }
 
 export interface RunAssessment {
@@ -35,7 +40,8 @@ export function assessRun(
   const share = executions === 0 ? 0 : tests.unexpected / executions;
   const failedText = `${tests.unexpected} of ${plural(executions, 'test execution')} failed`;
 
-  if (share > gate.maxFailedTestShare) {
+  // Without any measurement the error that names the cause is enough (D-85).
+  if (share > gate.maxFailedTestShare && input.nothingMeasured !== true) {
     toolErrors.push({
       code: 'TESTS_FAILED_TOO_MANY',
       message: `${failedText} (${percent(share)}, more than gate.maxFailedTestShare ${percent(gate.maxFailedTestShare)}); samples of a large part of the tests are missing, so the performance result is not trustworthy.`,

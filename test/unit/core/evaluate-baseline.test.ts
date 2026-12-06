@@ -85,7 +85,7 @@ describe('the golden set through evaluate (09-REQ-43, 09-REQ-45, 09-REQ-46)', ()
       center: 200,
       usualRangePct: 3,
       threshold: 0.1442,
-      minDetectableChange: 1.16,
+      minDetectableChange: 1.25,
     });
     expect(e.perKey.api['POST /api/export']?.baseline).toMatchObject({
       fromTypicalSpread: true,
@@ -146,9 +146,14 @@ describe('the golden set through evaluate (09-REQ-43, 09-REQ-45, 09-REQ-46)', ()
     expect(codes(five)).not.toContain('EVAL_ENVIRONMENT_SLOW');
   });
 
-  test('09-AC-47 the golden set counts 7 keys with a baseline, 1 with low sensitivity, without a warning', () => {
+  test('09-AC-47 the golden set counts 7 keys with a baseline, 2 with low sensitivity (1 fast), without a warning', () => {
     const e = goldenRun(1);
-    expect(e.counts.api).toMatchObject({ withBaseline: 7, lowSensitivity: 1 });
+    // GET /api/ping (30 ms) detects only +50 ms, ×2.67 (D-85).
+    expect(e.counts.api).toMatchObject({
+      withBaseline: 7,
+      lowSensitivity: 2,
+      lowSensitivityFast: 1,
+    });
     expect(codes(e)).not.toContain('THRESHOLDS_LOW_SENSITIVITY');
   });
 
@@ -159,14 +164,23 @@ describe('the golden set through evaluate (09-REQ-43, 09-REQ-45, 09-REQ-46)', ()
       rare: { value: 0.3, keys: 3 },
     };
     const e = goldenRun(1, wide);
-    expect(e.counts.api).toMatchObject({ withBaseline: 7, lowSensitivity: 4 });
+    // 4 noisy keys and the fast GET /api/ping; the warning counts only the noisy ones (D-85).
+    expect(e.counts.api).toMatchObject({
+      withBaseline: 7,
+      lowSensitivity: 5,
+      lowSensitivityFast: 1,
+    });
     const warning = e.warnings.filter((w) => w.code === 'THRESHOLDS_LOW_SENSITIVITY');
     expect(warning).toHaveLength(1);
     expect(warning[0]?.message).toMatch(/^4 of 7 endpoints/u);
     expect(warning[0]?.hint).toContain('run.passes.thresholds, now 5');
     const six = Object.keys(GOLDEN_SET.baselines).filter((k) => k !== 'GET /api/users/:id');
     const half = goldenRun(1, wide, six);
-    expect(half.counts.api).toMatchObject({ withBaseline: 6, lowSensitivity: 3 });
+    expect(half.counts.api).toMatchObject({
+      withBaseline: 6,
+      lowSensitivity: 4,
+      lowSensitivityFast: 1,
+    });
     expect(codes(half)).not.toContain('THRESHOLDS_LOW_SENSITIVITY');
   });
 });

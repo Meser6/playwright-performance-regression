@@ -15,6 +15,7 @@ export {
   MAX_PASS_MEDIANS,
   MODE_GAP_FACTOR,
   approximateTolerance,
+  detectableChange,
   environmentFactor,
   keyBaseline,
   kindBaselines,

@@ -397,7 +397,7 @@ describe('reporter session in test mode', () => {
       expect(await slowMoWarnings(inRun)).toEqual([
         expect.objectContaining({
           message:
-            'use.launchOptions.slowMo is greater than 0 in project "e2e": slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected.',
+            'use.launchOptions.slowMo is greater than 0 in project "e2e": slowMo adds a fixed delay to every action of a step; keep the same value in the thresholds run and in measurement runs. Endpoint timings are not affected.',
           hint: 'Remove slowMo from the Playwright config for the measurement run, or set run.overrideSlowMo: true in the package config.',
         }),
       ]);

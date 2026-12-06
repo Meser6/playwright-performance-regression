@@ -71,7 +71,8 @@ export function isMeasured(n: NotRun | undefined, samples: number, main: NotRun 
 }
 
 /**
- * Evaluation warnings with TESTS_NOT_RUN (09-REQ-71, 09-REQ-05): no EVAL_NO_SAMPLES beside it, the
+ * Evaluation warnings with TESTS_NOT_RUN (09-REQ-71, 09-REQ-05): no EVAL_NO_SAMPLES beside it (nor
+ * in a thresholds run without a measured pass, 10-REQ-13), the
  * EVAL_NO_SAMPLES hint about failed tests without it, and THRESHOLDS_UNSEEN_ENTRIES that says not
  * to remove the entries when only some measured tests did not run (D-82).
  */
@@ -80,12 +81,14 @@ export function notRunWarnings(
   warnings: readonly Issue[],
   toolErrors: readonly Issue[],
   failedTests: number,
+  noPassMeasured = false,
 ): Issue[] {
   const has = (list: readonly Issue[]): boolean => list.some((i) => i.code === 'TESTS_NOT_RUN');
   const partly = has(warnings);
   return issues.flatMap((issue): Issue[] => {
     if (issue.code === 'EVAL_NO_SAMPLES') {
-      if (partly || has(toolErrors)) return [];
+      // A thresholds run without a measured pass: RUN_PASS_NOT_MEASURED gives the cause (D-85).
+      if (partly || noPassMeasured || has(toolErrors)) return [];
       if (failedTests === 0) return [issue];
       const hint =
         'Some tests failed (see the Playwright output above): fix them, then run the measurement again. If nothing is measured after that, check the integration.';

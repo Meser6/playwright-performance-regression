@@ -21,7 +21,7 @@ playwright-performance-regression 2.0.0 · mode: test · 48 tests (48 passed, 0 
 
 ### ⚠️ Requires action (1)
 
-- **TESTS_FAILED_IN_CONFIRMATION**: 1 test passed in the main pass but failed in confirmation pass 2 of 2; their samples are not used to confirm slowdowns: tests/equipment.spec.ts.<br>
+- **TESTS_FAILED_IN_CONFIRMATION**: 1 test passed in the main pass but failed in confirmation pass 2 of 2; its samples are not used to confirm slowdowns: tests/equipment.spec.ts › equipment › check equipment.<br>
   Hint: If this test fails only sometimes, make it more reliable or set retries in the Playwright config. If it fails every time the test command runs again, run the measurement through the npm script that prepares the test data.<br>
   [Docs](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#tests_failed_in_confirmation)
 

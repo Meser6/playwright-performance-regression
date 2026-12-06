@@ -112,7 +112,7 @@ describe('environment banner in describeRun (09-REQ-69)', () => {
       docs: `https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/${ANCHOR}`,
     });
     expect(ENVIRONMENT_BANNER_BODY).toBe(
-      'This may be a regression of the whole application (for example a backend upgrade, new middleware or logging), not only a busier test environment. The package compares each endpoint and step with the others, so a slowdown of everything is not reported per endpoint or step and does not fail the run. Check the load of the test environment and run again; if everything is still slower, look for a change that affects every request.',
+      'This may be a regression of the whole application (for example a backend upgrade, new middleware or logging), not only a busier test environment. The package compares each endpoint and step with the others, so a slowdown of everything is not reported per endpoint or step. Check the load of the test environment and run again; if everything is still slower, look for a change that affects every request.',
     );
     // The words of the package (09-REQ-56).
     expect(`${HEADLINE} ${ENVIRONMENT_BANNER_BODY}`).not.toMatch(/factor|baseline|\bkeys?\b/u);

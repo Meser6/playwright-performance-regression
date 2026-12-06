@@ -296,6 +296,7 @@ function countKind(
     fileEntriesNotEvaluated: 0,
     withBaseline: time?.withBaseline ?? 0,
     lowSensitivity: time?.lowSensitivity ?? 0,
+    lowSensitivityFast: time?.lowSensitivityFast ?? 0,
     approximate: time?.approximate ?? 0,
     unseenThresholdEntries,
     violations: 0,

@@ -18,7 +18,7 @@ playwright-performance-regression 0.1.0 · mode: test · merged from 2 shards ·
 
 **Confirmation:** 1 endpoint was slower than usual in the main pass → 1 not confirmed (probably chance).
 
-**Environment:** not measured (fewer than 5 endpoints with a usual time).
+**Environment:** not measured (fewer than 5 endpoints with a usual time in each shard).
 
 ℹ️ **Information (2):** [STATS_COLD_SLOW](https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#stats_cold_slow), [EVAL_NOT_CONFIRMED](https://github.com/Meser6/playwright-performance-regression/blob/v0.1.0/docs/troubleshooting.md#eval_not_confirmed) — details in the HTML report.
 

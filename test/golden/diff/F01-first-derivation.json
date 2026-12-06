@@ -59,7 +59,7 @@
       "counts": {"migrated":0,"added":4,"removed":0,"loosened":0,"tightened":0,"mixed":0,"unchanged":0,"locked":0,"unseen":0,"skipped":1},
       "typicalSpread": {"before":null,"after":{"frequent":{"value":0.2,"keys":0},"rare":{"value":0.2,"keys":0}}},
       "workers": {"before":null,"after":1,"shards":{"before":null,"after":1}},
-      "sensitivity": {"withBaseline":4,"lowSensitivity":4,"seenOnce":4,"factor":2},
+      "sensitivity": {"withBaseline":4,"lowSensitivity":4,"lowSensitivityFast":0,"seenOnce":4,"factor":2,"minChangeMs":50},
       "migration": null
     }
   ]

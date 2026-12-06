@@ -208,7 +208,7 @@ export interface PackageConfig {
      */
     confirm?: boolean;
     /**
-     * Sets use.launchOptions.slowMo to 0 in every measured project in perf mode (03-REQ-27, D-45). slowMo adds a fixed delay to every action, so step timings are less sensitive to a slower application; endpoint timings are not affected. Off by default because some tests are unstable without slowMo. false: slowMo stays, as part of the usual run conditions, and perf mode notes it (CONFIG_SLOW_MO). Changing it between the thresholds run and the measurement run shifts step timings: derive thresholds again.
+     * Sets use.launchOptions.slowMo to 0 in every measured project in perf mode (03-REQ-27, D-45). slowMo adds a fixed delay to every action of a step; keep the same value in the thresholds run and in measurement runs. Endpoint timings are not affected. Off by default because some tests are unstable without slowMo. false: slowMo stays, as part of the usual run conditions, and perf mode notes it (CONFIG_SLOW_MO). Changing it between the thresholds run and the measurement run shifts step timings: derive thresholds again.
      */
     overrideSlowMo?: boolean;
     /**
@@ -1190,6 +1190,10 @@ export interface EvaluationCounts {
   /**
    * Non-negative integer counter.
    */
+  lowSensitivityFast: number;
+  /**
+   * Non-negative integer counter.
+   */
   approximate: number;
   /**
    * Non-negative integer counter.
@@ -1838,7 +1842,7 @@ export interface MeasuredBaselineEvaluation {
    */
   threshold: number;
   /**
-   * exp(t), 2 decimal places (09-REQ-46).
+   * max(exp(t), 1 + minChangeMs / max(center, 1)), 2 decimal places (08-REQ-54, 09-REQ-46, D-85).
    */
   minDetectableChange: number;
   /**

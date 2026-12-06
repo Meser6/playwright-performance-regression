@@ -70,6 +70,7 @@ import {
   baselineEvaluation,
   evaluateKindTime,
   lowSensitivityWarning,
+  sensitivityOf,
 } from '../src/core/evaluate/tolerance.ts';
 import { roundMs, roundRatio } from '../src/core/format/index.ts';
 import { parseRunReport } from '../src/core/schema/index.ts';
@@ -980,7 +981,7 @@ function crossValidate(passes, baselinePasses, confirmations, step) {
  * @param {number} v variant index
  */
 function mdcSummary(base, v) {
-  /** @type {Record<string, { keys: number, median: number, upTo2: number, k1: number, low: number }>} */
+  /** @type {Record<string, { keys: number, median: number, upTo2: number, k1: number, low: number, fast: number }>} */
   const out = {};
   const all = [...base.keys.values()];
   const method = VARIANTS[v]?.method ?? SHARED;
@@ -1003,6 +1004,10 @@ function mdcSummary(base, v) {
       upTo2: share(m.filter((x) => x <= 2).length, m.length),
       k1: list.filter((b) => b.baseline.seenInPasses === 1).length,
       low: m.filter((x) => x >= method.lowSensitivityFactor).length,
+      fast: list.filter((b) => {
+        const ev = b.ev[v];
+        return ev !== undefined && sensitivityOf(ev, method) === 'fast';
+      }).length,
     };
   }
   /** @type {Record<string, boolean>} */
@@ -1013,7 +1018,7 @@ function mdcSummary(base, v) {
       s !== undefined &&
       lowSensitivityWarning(
         kind,
-        { withBaseline: s.keys, lowSensitivity: s.low },
+        { withBaseline: s.keys, lowSensitivity: s.low, lowSensitivityFast: s.fast },
         base.passes,
         method,
       ) !== null;

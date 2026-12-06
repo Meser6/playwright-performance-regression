@@ -63,6 +63,7 @@ export {
   diffValuesText,
   limitLabel,
   limitValueText,
+  fastPart,
   sensitivityText,
   skippedReasonText,
   typicalSpreadText,

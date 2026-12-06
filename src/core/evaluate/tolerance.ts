@@ -13,6 +13,7 @@ import type {
 } from '../stats/index.ts';
 import {
   approximateTolerance,
+  detectableChange,
   environmentFactor,
   minDetectableChange,
   modesThreshold,
@@ -151,6 +152,8 @@ export interface KindTimeEvaluation {
   withBaseline: number;
   /** Of these, keys with an MDC ≥ lowSensitivityFactor (09-REQ-46). */
   lowSensitivity: number;
+  /** Of lowSensitivity, keys whose relative MDC exp(t) is below the factor (09-REQ-46, D-85). */
+  lowSensitivityFast: number;
   /** Of withBaseline, keys with an approximate baseline from a 1.x file (09-REQ-17, D-62). */
   approximate: number;
 }
@@ -179,7 +182,7 @@ export function baselineEvaluation(
       shrunkSpread: method.approximateSpread,
       usualRangePct: null,
       threshold: t.threshold,
-      minDetectableChange: t.minDetectableChange,
+      minDetectableChange: detectableChange(t.threshold, baseline.center, method.minChangeMs),
       modes: null,
       approximate: true,
       legacy: { median: baseline.legacyMedian, smallSample: baseline.smallSample },
@@ -200,7 +203,7 @@ export function baselineEvaluation(
     shrunkSpread: shrunk,
     usualRangePct: t.usualRangePct,
     threshold,
-    minDetectableChange: modes === null ? t.minDetectableChange : minDetectableChange(threshold),
+    minDetectableChange: detectableChange(threshold, baseline.center, method.minChangeMs),
     modes: modes === null ? null : { groups: modes.groups, low: modes.low, high: modes.high },
     approximate: false,
     legacy: null,
@@ -247,6 +250,7 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
   const perKey: Record<string, KeyTimeEvaluation> = {};
   let withBaseline = 0;
   let lowSensitivity = 0;
+  let lowSensitivityFast = 0;
   let approximate = 0;
   for (const key of keys) {
     const k = input.keys[key];
@@ -287,7 +291,9 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
       });
       withBaseline += 1;
       if (baseline.approximate) approximate += 1;
-      if (baseline.minDetectableChange >= method.lowSensitivityFactor) lowSensitivity += 1;
+      const low = sensitivityOf(baseline, method);
+      if (low !== null) lowSensitivity += 1;
+      if (low === 'fast') lowSensitivityFast += 1;
     }
     // Raw median, no environment factor (09-D-29); without confirmation minSamples is back.
     const enoughForLimit = pass !== null && (!input.singlePass || pass.n >= method.minSamples);
@@ -309,7 +315,20 @@ export function evaluateKindTime(input: KindTimeInput): KindTimeEvaluation {
       applicable: input.enabled && (baseline !== null || maxMedian !== null),
     };
   }
-  return { perKey, environment, withBaseline, lowSensitivity, approximate };
+  return { perKey, environment, withBaseline, lowSensitivity, lowSensitivityFast, approximate };
+}
+
+/**
+ * Low sensitivity of a key (09-REQ-46, D-85): null when its MDC is below lowSensitivityFactor;
+ * 'fast' when only the minimum in ms makes it low (relative MDC exp(t) below the factor), else
+ * 'noisy'.
+ */
+export function sensitivityOf(
+  b: { threshold: number; minDetectableChange: number },
+  method: Pick<MethodSettings, 'lowSensitivityFactor'>,
+): 'noisy' | 'fast' | null {
+  if (b.minDetectableChange < method.lowSensitivityFactor) return null;
+  return minDetectableChange(b.threshold) < method.lowSensitivityFactor ? 'fast' : 'noisy';
 }
 
 const KIND_NOUNS: Record<Kind, [string, string]> = {
@@ -367,19 +386,21 @@ export function environmentSlowWarning(environment: readonly EnvironmentFactor[]
 /**
  * THRESHOLDS_LOW_SENSITIVITY (09-REQ-46): one warning per kind when more than
  * lowSensitivityShare of the keys with a baseline detect only a change of lowSensitivityFactor or
- * more. `sourcePasses` and `workers` are generated.sourcePasses and generated.workers of the
+ * more because of their noise (not only minChangeMs, D-85). `sourcePasses` and `workers` are generated.sourcePasses and generated.workers of the
  * thresholds file (or of the thresholds run, 10-REQ-29). Since D-75 the hint starts from the load
  * of the environment: fewer workers with several, a quieter environment with 1; more passes only
  * for rarely called keys.
  */
 export function lowSensitivityWarning(
   kind: Kind,
-  counts: { withBaseline: number; lowSensitivity: number },
+  counts: { withBaseline: number; lowSensitivity: number; lowSensitivityFast: number },
   sourcePasses: number | null,
   method: Pick<MethodSettings, 'lowSensitivityFactor' | 'lowSensitivityShare'>,
   workers: number | null = null,
 ): Issue | null {
-  const { withBaseline, lowSensitivity } = counts;
+  // Keys whose low sensitivity comes only from minChangeMs are not noisy (D-85).
+  const { withBaseline } = counts;
+  const lowSensitivity = counts.lowSensitivity - counts.lowSensitivityFast;
   if (withBaseline === 0 || !(lowSensitivity > method.lowSensitivityShare * withBaseline)) {
     return null;
   }

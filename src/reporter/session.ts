@@ -1642,7 +1642,19 @@ export class RunSession {
     // Mocked responses and long polling, right after the pending requests (09-REQ-66).
     warnings.push(...trafficIssues(aggregates.endpoints, aggregates.routed));
     const tests = this.testsResult(result.status);
-    const assessment = assessRun({ tests, maxFailures: this.maxFailures }, cfg.gate);
+    // A run that measured nothing because of a failed dependency has one error (D-85).
+    const noPassMeasured =
+      this.merging === null &&
+      this.mode === 'thresholds' &&
+      this.completedPasses === 0 &&
+      this.failedPasses.length > 0;
+    const nothingMeasured =
+      this.merging === null &&
+      (noPassMeasured || toolErrors.some((issue) => issue.code === 'TESTS_NOT_RUN'));
+    const assessment = assessRun(
+      { tests, maxFailures: this.maxFailures, nothingMeasured },
+      cfg.gate,
+    );
     warnings.push(...assessment.warnings);
     toolErrors.push(...assessment.toolErrors);
     // maxFailures stops each shard on its own, so it is compared per shard (17-REQ-15).
@@ -1705,6 +1717,7 @@ export class RunSession {
         warnings,
         toolErrors,
         tests.unexpected,
+        noPassMeasured,
       ),
     );
     toolErrors.push(...evaluation.toolErrors);
@@ -1821,7 +1834,11 @@ export class RunSession {
         thresholdsCommand: commands.thresholds,
       }),
     );
-    const noSteps = this.steps.noStepsLine(Object.keys(aggregates.steps));
+    const noSteps = this.steps.noStepsLine(
+      Object.keys(aggregates.steps),
+      this.mode,
+      Object.keys(aggregates.endpoints).length,
+    );
     if (noSteps !== null) this.host.stdout.write(noSteps);
     if (diffs.length > 0) {
       this.host.stdout.write(
