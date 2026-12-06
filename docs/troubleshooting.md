@@ -24,6 +24,7 @@ a code with a `Docs` link, that link leads straight to the section of the code u
 - [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run)
 - [A step failed but its endpoints did not get slower](#a-step-failed-but-its-endpoints-did-not-get-slower)
 - [A mocked or never-ending endpoint is measured](#a-mocked-or-never-ending-endpoint-is-measured)
+- [New steps show up in every run](#new-steps-show-up-in-every-run)
 
 ### The run is red (exit code 2)
 
@@ -546,6 +547,43 @@ out of the time statistics anyway (`STATS_SAMPLES_WITHOUT_BROWSER_TIMING`).
 **Codes:** [`COLLECTOR_RESPONSES_MOCKED`](#collector_responses_mocked),
 [`COLLECTOR_LONG_POLLING`](#collector_long_polling),
 [`COLLECTOR_REQUESTS_PENDING`](#collector_requests_pending)
+
+### New steps show up in every run
+
+**What you see**
+
+```text
+⚠ STEPS_HIGH_CARDINALITY: 12 new steps differ from entries in pw-perf-thresholds.steps.json only by the text in quotes, for example: Create milestone ":value", Open project ":value". The quoted text is probably test data, so every run adds new steps.
+⚠ THRESHOLDS_KEYS_ON_DEFAULTS: 12 steps have no entry in pw-perf-thresholds.steps.json and are checked with the default limit: Create milestone "vapulus", Create milestone "zeta" and 10 others.
+```
+
+Every test run adds new steps on the default limit, and entries with the values of earlier runs
+are not seen (`THRESHOLDS_UNSEEN_ENTRIES`). A thresholds run does not help: the next run has new
+values again.
+
+**Why it happens**
+
+- Step titles hold test data, such as names from a data generator: `Create milestone "vapulus"`
+  in one run, `Create milestone "zeta"` in the next. Each value gives its own step.
+- In a thresholds run the same steps show up as steps measured in only one pass.
+- A one-time change of labels in a page object also gives new steps once; that is not this
+  symptom.
+
+**What to check**
+
+1. When the values are in quotes, set `measure.steps: { redactQuotedValues: true }`: the text in
+   quotes becomes `:value` and each step keeps one key. The step keys change, so derive the step
+   thresholds again with `PW_PERF_MODE=thresholds <your test command>`; until then the run shows
+   `THRESHOLDS_SOURCE_MISMATCH` and new steps on the default limit.
+2. Do not turn the option on when the quotes hold fixed labels: `Click "Save"` and
+   `Click "Cancel"` would become one step.
+3. When the values are not in quotes, keep them out of the title, add a pattern to
+   `keys.extraIdPatterns` or exclude the step with `measure.steps.exclude` (see
+   [steps.md](steps.md)).
+
+**Codes:** [`STEPS_HIGH_CARDINALITY`](#steps_high_cardinality),
+[`THRESHOLDS_KEYS_ON_DEFAULTS`](#thresholds_keys_on_defaults),
+[`THRESHOLDS_UNSEEN_ENTRIES`](#thresholds_unseen_entries)
 
 ## Where codes appear
 
@@ -1415,11 +1453,32 @@ Usually only a few requests are affected and no action is needed.
 
 ### STEPS_HIGH_CARDINALITY
 
-**Warning — requires action.** Ten or more step keys differ only in one word, which usually means test data in the
-step titles (for example `Open report alpha`, `Open report bravo`, ...). Keep the value out of
-the title, add a pattern to `keys.extraIdPatterns` or exclude the step with
-`measure.steps.exclude`. When the word is in quotes, `measure.steps.redactQuotedValues: true`
-replaces quoted values with `:value`.
+**Warning — requires action.** Step titles hold test data. The warning has two variants:
+
+- **Many keys of one template in a run.** Ten or more step keys differ only in one word (for
+  example `Open report alpha`, `Open report bravo`, ...). Keep the value out of the title, add a
+  pattern to `keys.extraIdPatterns` or exclude the step with `measure.steps.exclude`. When the
+  word is in quotes, `measure.steps.redactQuotedValues: true` replaces quoted values with
+  `:value`.
+- **Text in quotes that changes between runs or passes.** In a test run, at least three new steps
+  differ from entries of the steps thresholds file that this run did not see only by the text in
+  quotes; in a thresholds run, at least three steps measured in only one pass differ from each
+  other only by the text in quotes. Each step has fewer than ten variants in one run, so the
+  first variant does not fire. For example:
+
+  ```text
+  12 new steps differ from entries in pw-perf-thresholds.steps.json only by the text in quotes, for example: Create milestone ":value", Open project ":value". The quoted text is probably test data, so every run adds new steps.
+  95 steps were measured in only one pass and differ from each other only by the text in quotes, for example: Create milestone ":value", Open project ":value". The quoted text is probably test data, so these steps get a new key in every run.
+  ```
+
+  Set `measure.steps: { redactQuotedValues: true }` and derive the thresholds again with
+  `PW_PERF_MODE=thresholds <your test command>`. The step keys change with the option, so until
+  that thresholds run the test run shows `THRESHOLDS_SOURCE_MISMATCH` and new steps on the
+  default limit. Leave the option off when the quotes hold fixed labels: `Click "Save"` and
+  `Click "Cancel"` would become one step. This variant is not reported when the option is on,
+  with `normalizeTitles: false`, in a check, or without a steps thresholds file with entries.
+
+Symptom: [New steps show up in every run](#new-steps-show-up-in-every-run).
 
 ### STEPS_SECRET_REDACTED
 
@@ -1573,9 +1632,12 @@ gives the number of keys and up to three of them; the console lists them in a ta
 rows) and the report shows them with the source `default`. It is reported
 only in test mode; keys with too few samples to be evaluated are not counted. Derive thresholds
 again with `PW_PERF_MODE=thresholds npm run e2e` to add entries (locked entries are kept) and
-commit the file. See [thresholds.md](thresholds.md#keys-without-an-entry).
+commit the file. See [thresholds.md](thresholds.md#keys-without-an-entry). When some of the steps
+differ from older entries only by the text in quotes, the hint points to
+[`STEPS_HIGH_CARDINALITY`](#steps_high_cardinality): set `measure.steps.redactQuotedValues` first,
+or the next run adds new steps again.
 
-Symptom: [The run is red (exit code 2)](#the-run-is-red-exit-code-2), [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change).
+Symptom: [The run is red (exit code 2)](#the-run-is-red-exit-code-2), [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change), [New steps show up in every run](#new-steps-show-up-in-every-run).
 
 ### THRESHOLDS_KIND_MISMATCH
 
@@ -1720,7 +1782,7 @@ measurement set, or remove stale entries with `PW_PERF_PRUNE=1 PW_PERF_MODE=thre
 With [`TESTS_NOT_RUN`](#tests_not_run) the entries usually belong to the tests that did not run:
 fix the setup first and do not remove them.
 
-Symptom: [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change).
+Symptom: [All endpoints are new after a URL change](#all-endpoints-are-new-after-a-url-change), [New steps show up in every run](#new-steps-show-up-in-every-run).
 
 ### THRESHOLDS_WORKLOAD_SHIFT
 

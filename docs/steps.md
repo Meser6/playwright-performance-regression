@@ -96,6 +96,10 @@ segments of paths (`/orders/4711`).
 Quoted values stay in the keys by default, because they are usually button or field labels:
 `Click "Save"` and `Click "Cancel"` are two keys. If your titles put test data in quotes (names,
 search terms), set `redactQuotedValues: true`: then `Click "Save"` becomes `Click ":value"`.
+The package suggests the option with the warning `STEPS_HIGH_CARDINALITY` when the text in quotes
+changes between runs (new steps that differ from unseen entries only by it) or between the passes
+of a thresholds run. The option changes the step keys, so derive the step thresholds again after
+turning it on.
 
 Words the rules do not recognize, such as names without quotes or dates in words (`18 Nov 2026`),
 stay in the key. When ten or more keys differ only in one word, the warning
