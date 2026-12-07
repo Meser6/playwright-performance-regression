@@ -1,6 +1,6 @@
 {
   "name": "create-playwright-performance-regression",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Set up playwright-performance-regression in a Playwright project: npm init playwright-performance-regression",
   "keywords": [
     "playwright",
