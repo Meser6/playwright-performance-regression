@@ -31,28 +31,55 @@ and review the diff before committing anything.
 
 Version 2.0 learns the usual range of every endpoint and step from the thresholds run and
 confirms a slowdown in 3 passes of your test command before it fails a run, instead of adding a
-fixed +40 % margin to each limit. This removes most false alarms (in the campaign before the
-release, 2–9 % of identical runs had an alarm, against 32–75 % with 1.x). Only the median of each
-pass fails a run; p95, p99, Apdex and the share of slow responses are shown in the report but no
+fixed +40 % margin to each limit. This removes most false alarms. In the test campaign on a shared
+QA environment before the release, 1.1.1 failed 4 of 4 runs of an unchanged application (false
+alarms of the p99, median and slow-share rules). 2.0, with browser tests on 1 worker, had a false
+alarm in about 15 % of such runs, almost all on one part of the application whose times really
+switched between ×1 and ×3–×5 from run to run (about 2 % without it); on a quieter test
+application 34 of 34 unchanged runs passed. Only the median of each pass fails a run; p95, p99, Apdex and the share of slow responses are shown in the report but no
 longer checked. Browser tests are still measured on 1 worker, as in 1.x; API-only tests that
 declare `run: { apiOnly: true }` run on the workers of your Playwright config, at most the CPU
 cores of the machine. Measurement runs have 1 pass and up to 2 confirmation passes when something
 is slower than usual; a thresholds run has 5 passes.
 [Performance testing 101 for QA](performance-testing-101.md) explains the method in plain words.
 
+How long a run takes: a run without anything slower than usual has 1 pass; the confirmation
+passes start only for a slowdown. In the campaign, a browser suite on 1 worker had measurement
+runs of 17–29 minutes (1 to 3 passes, 2.3 on average) and a thresholds run of about 47 minutes
+(5 passes), where a measurement run of 1.1.1 (5 passes) took 47–63 minutes.
+
+Every `test` and `thresholds` run also writes `reports/pw-perf/summary.md`, the result in
+Markdown for a pull request comment or the job summary (on GitHub Actions it is appended to the
+job summary by itself; see [Markdown summary](ci.md#markdown-summary)).
+
+The console output changed: the summary says in sentences what got slower and whether it fails
+the run (`median: usually 200 ms, limit 268 ms → 900 ms (×4.5; 3 of 3 passes)`), with one row per
+endpoint or step instead of one per rule, the lines `Checked:`, `Confirmation:` and `Environment:`
+instead of the counters table, and warnings in two groups (`Requires action` with a hint and a
+`Docs:` link, `Information` as one line of codes). In `junit.xml`, `pw-perf.passes` counts the
+planned passes and `pw-perf.confirmationPasses` the confirmation passes. If a script parses the
+console output, read `reports/pw-perf/outcome.json` (`exitCode`) or `report.json` instead.
+
 #### What to do
 
 1. Update the package in every CI job and on every machine at once (see
    [the team updates together](#the-team-updates-together)).
-2. Run one thresholds run in CI with the same command as before:
+2. Remove the options that 2.0 no longer has from the perf config. A config written by the setup
+   wizard of 1.x sets `run.passes.test` and `gate.hardLimitFactor`, so the first run after the
+   update stops before the tests with
+   [`CONFIG_UNKNOWN_OPTION`](troubleshooting.md#config_unknown_option); its hint names the
+   replacement, and [Removed options](#removed-options-20) lists them all. If your measured tests
+   never open a browser (API tests only), also set `run: { apiOnly: true }`: without it every perf
+   run uses 1 worker.
+3. Run one thresholds run in CI with the same command as before:
    `PW_PERF_MODE=thresholds <your test command>`. It takes longer than a measurement run (5 passes;
    browser tests on 1 worker). If the npm script of your perf runs sets `--workers` or `-j`, remove
    it or add a separate script for perf runs: a perf run with another number of workers stops
    before the tests with [`RUN_WORKERS_FLAG`](troubleshooting.md#run_workers_flag).
-3. Review `thresholds-diff.md`: instead of a list of changes it has one line,
+4. Review `thresholds-diff.md`: instead of a list of changes it has one line,
    `Migration from 1.x: …`, and a collapsed table with the old median limit and the new usual
    time of every endpoint.
-4. Commit the thresholds files it wrote.
+5. Commit the thresholds files it wrote.
 
 The thresholds run migrates the files also with `thresholds.update: 'new-only'`: entries from 1.x
 are measured like new endpoints, only thresholds derived by 2.0 are protected. Thresholds of 1.1.x
@@ -106,7 +133,9 @@ two calls take different times may show up in these rows until you derive the th
 
 After the first thresholds run of 2.0 the files have format version 4. Versions 1.x refuse them
 with `SCHEMA_VERSION_TOO_NEW` (exit code 3), so every CI job and every machine that runs the tests
-must use 2.0. A branch that still has 1.x files resolves the conflict by taking the version 4
+must use 2.0. Version 1.x reads the thresholds files only after the whole run: a job still on 1.x
+runs all its passes first and only then ends with this error, so a forgotten job loses a whole
+run. A branch that still has 1.x files resolves the conflict by taking the version 4
 file from `main`, and derives the thresholds again if the branch changes the performance.
 
 #### Locked and hand-written entries

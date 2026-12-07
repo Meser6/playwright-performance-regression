@@ -650,8 +650,9 @@ group of codes:
   and appear as warnings in the report.
 - `STEPS_*`: see [steps.md](steps.md) for the step timings.
 - `MERGE_*` and `SHARD_*`: a perf-mode run with `--shard=i/n` writes
-  `reports/pw-perf/shard-<i>-of-<n>.json` and does not evaluate; `PW_PERF_MODE=merge npx pw-perf`
-  in a merge job reads all shard files from `reports/pw-perf/` and evaluates them as one run. See
+  `reports/pw-perf/shard-<i>-of-<n>.json` (in a measurement run after confirming a slowdown of its
+  own endpoints and steps); `PW_PERF_MODE=merge npx pw-perf` in a merge job reads all shard files
+  from `reports/pw-perf/` and evaluates them as one run. See
   [Sharded runs](ci.md#sharded-runs).
 - Codes of thresholds runs (`PW_PERF_MODE=thresholds`): a refusal is a tool error (exit code 3)
   and writes no thresholds file.
