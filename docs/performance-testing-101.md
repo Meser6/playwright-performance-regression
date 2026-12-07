@@ -142,6 +142,12 @@ under the verdict, also when the run passed: the results of such a run say less,
 application may have become slower. For example, every endpoint ×1.5 slower gave "endpoints ×1.38"
 and a green run.
 
+Endpoint limits are adjusted to the other endpoints, and step limits only to the other steps (in an
+E2E suite a step is mostly the time of the page). So steps that wait for many requests can still be
+reported as slower when every endpoint got slower: every endpoint ×1.3 slower gave the banner
+"endpoints ×1.29" and a red run because of such steps. With the banner, a slowdown of the whole
+application is then more likely than chance.
+
 A limit of this method: when a change slows down the whole application, it looks the same as a slow
 environment. See [Known limits](#known-limits). What to check:
 [Everything got slower](troubleshooting.md#everything-got-slower).
@@ -304,7 +310,8 @@ There are no commands to lock or mute: you edit the thresholds file and commit i
 
 - A change that slows down the whole application looks the same as a slow environment: the
   environment factor raises every limit. The factor is shown on `Environment:`; from ×1.25 the
-  package shows a warning under the verdict, but does not fail the run
+  package shows a warning under the verdict, but does not fail the run because of endpoints; steps
+  that wait for many requests can still fail it
   ([`EVAL_ENVIRONMENT_SLOW`](troubleshooting.md#eval_environment_slow)).
 - A slowdown smaller than the smallest detectable slowdown of an endpoint is not caught. Endpoints
   called 1–2 times per pass are watched only from about ×2.4–×3
@@ -317,6 +324,17 @@ There are no commands to lock or mute: you edit the thresholds file and commit i
   ([Steps with more than one usual time](steps.md#steps-with-more-than-one-usual-time)).
 - For an endpoint called 2–5 times per pass the first (cold) call stays in the median, because too
   few calls would be left without it.
+- An E2E suite measured on 1 worker (browser tests) can give false alarms without any change of the
+  application. A problem in one module, where endpoints or steps of one part of the application
+  stay slower for longer than 3 passes, looks like a regression ("confirmed in this run (3 of 3
+  passes)"). A single step can also be slower in the whole run than in the thresholds run (for
+  example about ×1.3) without slower endpoints, and is then confirmed; the warning
+  [`EVAL_STEP_OUTSIDE_REQUESTS`](troubleshooting.md#eval_step_outside_requests) and
+  [Steps with more than one usual time](steps.md#steps-with-more-than-one-usual-time) help there. In
+  our runs without any slowdown, a large E2E suite on 1 worker had an alarm on an untouched key in
+  about 1 of 7 to 2 of 7 runs; an API suite had none. So the package does not promise a fixed
+  share of false alarms for such a suite. Run it again; when the same endpoint or step comes back
+  in the next runs, report it.
 
 ## Glossary
 

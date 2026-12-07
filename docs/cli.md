@@ -120,7 +120,8 @@ Perf runs use 1 worker for browser tests and up to the CPU core count for API-on
   [`RUN_BROWSER_TESTS_PARALLEL`](troubleshooting.md#run_browser_tests_parallel) when a test opened a
   browser on more than 1 worker, [`RUN_NO_BROWSER_TESTS`](troubleshooting.md#run_no_browser_tests)
   when a thresholds run or a check on 1 worker had no browser test (then `run.apiOnly` makes the
-  runs faster).
+  runs faster; it requires action when the Playwright config and the CPU cores allow more than 1
+  worker).
 
 Browser tests on 1 worker make a perf run several times longer than a normal run; measure a subset
 (`run: { grep: '@perf' }`) and split it across machines with `--shard` only when that is not enough.
