@@ -247,7 +247,7 @@ that Playwright's HTML report and traces contain the full URLs.
 Since `1.0.0`, a newer version reads and migrates the files of older versions, so upgrading
 changes nothing you have to fix by hand. The other direction does not work: an older version refuses files written by
 a newer one with `SCHEMA_VERSION_TOO_NEW` (for example, `1.x` refuses the thresholds files that
-`2.0.0` writes). Upgrade every machine and CI job that reads the thresholds files at the same time,
+`2.0` writes). Upgrade every machine and CI job that reads the thresholds files at the same time,
 before you commit new thresholds files. Thresholds files of `1.x` keep working with a warning until
 they are derived again; until then a slowdown against their approximate usual time is for
 information only: [From 1.x to 2.0](docs/upgrading.md#from-1x-to-20). Steps

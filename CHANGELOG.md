@@ -7,13 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
+## [2.0.1] - 2026-12-07
 
-- A thresholds file that cannot be read gives the same `SCHEMA_INVALID_JSON` message in
-  `withPerf()` and in the reporter on every platform: the message keeps Node's reason without its
-  `, read '<path>'` tail, which Node 26 on Linux adds only to one of the two reads.
-
-## [2.0.0] - 2026-12-07
+The first published release of 2.x. The tag `v2.0.0` exists, but `2.0.0` was never published: the
+full test matrix of the release failed on Node 26 (the last item under Fixed).
 
 A new major version with a new way to compare a run with the thresholds: each endpoint and step
 gets its own tolerance from the thresholds run, and a slowdown fails a run only when it repeats in
@@ -224,6 +221,9 @@ cores)`. A measurement run and a check use the number of workers of the threshol
   route names (`GET /assets`, `GET /buildings`, …); API requests count as before.
 - Errors of the file formats name the field as `entries["GET /api/notes"].median` instead of a JSON
   Pointer (`problems[].pointer` is unchanged).
+- A thresholds file that cannot be read gives the same `SCHEMA_INVALID_JSON` message in
+  `withPerf()` and in the reporter on every platform: the message keeps Node's reason without its
+  `, read '<path>'` tail, which Node 26 on Linux adds only to one of the two reads.
 
 ## [1.1.1] - 2026-11-28
 
