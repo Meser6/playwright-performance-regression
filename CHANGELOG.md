@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A thresholds file that cannot be read gives the same `SCHEMA_INVALID_JSON` message in
+  `withPerf()` and in the reporter on every platform: the message keeps Node's reason without its
+  `, read '<path>'` tail, which Node 26 on Linux adds only to one of the two reads.
+
 ## [2.0.0] - 2026-12-07
 
 A new major version with a new way to compare a run with the thresholds: each endpoint and step
