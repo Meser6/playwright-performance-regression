@@ -1,6 +1,6 @@
 {
   "name": "playwright-performance-regression",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Catch backend performance regressions from the Playwright tests you already have.",
   "keywords": [
     "playwright",

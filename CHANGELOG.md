@@ -7,10 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [2.0.1] - 2026-12-07
+## [2.0.2] - 2026-12-07
 
-The first published release of 2.x. The tag `v2.0.0` exists, but `2.0.0` was never published: the
-full test matrix of the release failed on Node 26 (the last item under Fixed).
+The first published release of 2.x. The tags `v2.0.0` and `v2.0.1` exist, but neither version was
+published: the full test matrix of `2.0.0` failed on Node 26 (the last item under Fixed), and for
+`2.0.1` GitHub had no macOS runners (the macOS tests of a release no longer hold it back).
 
 A new major version with a new way to compare a run with the thresholds: each endpoint and step
 gets its own tolerance from the thresholds run, and a slowdown fails a run only when it repeats in
