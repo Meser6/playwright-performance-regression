@@ -279,7 +279,8 @@ slowdown, so a large suite can take hours. When it no longer fits the time limit
 with Playwright's `--shard=i/n`, as you would a regular run, and add a merge job:
 
 1. **Shard jobs** run your usual test command with `PW_PERF_MODE` and `--shard=i/n`. Each shard
-   measures its part of the tests in all passes, does not evaluate and writes
+   measures its part of the tests in all passes (in a measurement run it also confirms a slowdown
+   of its endpoints and steps with its own confirmation passes) and writes
    `reports/pw-perf/shard-<i>-of-<n>.json` and `outcome.json` (0, or 3 when its data are
    incomplete). The console ends with `Next: when all n shards are done, run PW_PERF_MODE=merge
 npx pw-perf in the merge job`.

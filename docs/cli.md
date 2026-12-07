@@ -205,10 +205,14 @@ With `--list` Playwright only lists the tests; nothing is measured or written.
 
 ## Sharded runs
 
-`--shard=i/n` splits a perf-mode run across machines like a regular run. A shard does not evaluate:
-it measures its tests in all passes and writes `reports/pw-perf/shard-<i>-of-<n>.json` and
-`outcome.json` (0, or 3 when its data are incomplete); the start banner says `shard i/n`. When all
-shards are done, a merge job evaluates them as one run:
+`--shard=i/n` splits a perf-mode run across machines like a regular run. A shard measures its
+tests in all passes; in a measurement run it also compares the medians of its endpoints and steps
+with their usual time and runs its own [confirmation passes](#confirmation-passes) (with the same
+`--shard=i/n`), because the merge job has no browser to repeat the tests. Then it writes
+`reports/pw-perf/shard-<i>-of-<n>.json` and `outcome.json` (0, or 3 when its data are incomplete);
+the start banner says `shard i/n`. The rest of the evaluation (errors and failing responses,
+warnings, the verdict and the exit code 2) is left to the merge job, which evaluates all shards as
+one run when they are done:
 
 ```sh
 # the shard files of all shards in reports/pw-perf/, run from the root of the checkout
