@@ -1529,26 +1529,67 @@ describe('the check of run.apiOnly after the run (09-REQ-67, D-75)', () => {
     expect(codes(none.warnings)).not.toContain('RUN_BROWSER_TESTS_PARALLEL');
   });
 
-  test('09-AC-75 a thresholds run on the forced 1 worker with request calls only: RUN_NO_BROWSER_TESTS as information', async () => {
+  const ACTION_MESSAGE =
+    'No measured test opened a browser, yet this run used 1 worker: perf runs measure browser tests on 1 worker unless run.apiOnly is true.';
+  const actionHint = (n: number): string =>
+    `If these tests never open a browser, set run.apiOnly: true in the perf config: they then run on up to ${String(n)} workers (workers in the Playwright config, at most the CPU cores of this machine), so perf runs take less time. Then derive the thresholds again.`;
+  const INFO_ISSUE = {
+    code: 'RUN_NO_BROWSER_TESTS',
+    message: 'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
+    hint: 'If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on the workers in the Playwright config, at most the CPU cores of this machine; with more than 1 worker there, perf runs take less time. Then derive the thresholds again.',
+  };
+
+  test('09-AC-75 09-AC-86 (a) a thresholds run on the forced 1 worker with request calls only: RUN_NO_BROWSER_TESTS requires action with up to 8 workers', async () => {
     const { report, warnings, exitCode } = await run({
       mode: 'thresholds',
       workers: 1,
       browser: 0,
       api: 3,
     });
-    expect(of(warnings, 'RUN_NO_BROWSER_TESTS')).toEqual([
-      {
-        code: 'RUN_NO_BROWSER_TESTS',
-        message: 'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
-        hint: 'If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on up to 8 workers (workers in the Playwright config, at most the CPU cores of this machine), which is faster. Then derive the thresholds again.',
-      },
+    const found = of(warnings, 'RUN_NO_BROWSER_TESTS');
+    expect(found).toEqual([
+      { code: 'RUN_NO_BROWSER_TESTS', message: ACTION_MESSAGE, hint: actionHint(8) },
     ]);
-    expect(issueGroup({ code: 'RUN_NO_BROWSER_TESTS' }, report as RunReport)).toBe('info');
+    expect(issueGroup(found[0] as Issue, report as RunReport)).toBe('action');
+    expect(found[0]?.hint).not.toContain('which is faster');
     const order = codes(warnings);
     expect(order.indexOf('RUN_NO_BROWSER_TESTS')).toBeGreaterThan(
       order.indexOf('RUN_PROJECT_NO_REQUESTS'),
     );
     expect(exitCode).toBe(0);
+  });
+
+  test('09-AC-86 (a) without workers in the config on 4 cores (default 2): requires action with up to 2 workers', async () => {
+    const { report, warnings } = await run({
+      mode: 'thresholds',
+      workers: 1,
+      browser: 0,
+      api: 3,
+      info: { cores: 4, configured: 2 },
+    });
+    const found = of(warnings, 'RUN_NO_BROWSER_TESTS');
+    expect(found).toEqual([
+      { code: 'RUN_NO_BROWSER_TESTS', message: ACTION_MESSAGE, hint: actionHint(2) },
+    ]);
+    expect(issueGroup(found[0] as Issue, report as RunReport)).toBe('action');
+  });
+
+  test('09-AC-86 (a) workers: 1 or 1 core: RUN_NO_BROWSER_TESTS as information without a number of workers', async () => {
+    for (const info of [{ configured: 1 }, { cores: 1 }]) {
+      rmSync(join(dir, 'reports'), { recursive: true, force: true });
+      rmSync(join(dir, 'pw-perf-thresholds.json'), { force: true });
+      const { report, warnings } = await run({
+        mode: 'thresholds',
+        workers: 1,
+        browser: 0,
+        api: 3,
+        info,
+      });
+      const found = of(warnings, 'RUN_NO_BROWSER_TESTS');
+      expect(found, JSON.stringify(info)).toEqual([INFO_ISSUE]);
+      expect(found[0]?.hint).not.toMatch(/up to \d|which is faster/u);
+      expect(issueGroup(found[0] as Issue, report as RunReport)).toBe('info');
+    }
   });
 
   test('09-AC-75 a browser test, a test run or run.apiOnly: no RUN_NO_BROWSER_TESTS', async () => {
@@ -1576,6 +1617,24 @@ describe('the check of run.apiOnly after the run (09-REQ-67, D-75)', () => {
     expect(codes(parallel.warnings)).toContain('RUN_BROWSER_TESTS_PARALLEL');
     const none = await run({ mode: 'check', workers: 1, browser: 0, api: 2 });
     expect(codes(none.warnings)).toEqual(['RUN_NO_BROWSER_TESTS']);
+  });
+
+  test('09-AC-86 (a) a check with workers: 4: RUN_NO_BROWSER_TESTS in Requires action', async () => {
+    const { warnings } = await run({
+      mode: 'check',
+      workers: 1,
+      browser: 0,
+      api: 2,
+      info: { configured: 4 },
+    });
+    // The check output wraps long lines.
+    const out = (warnings[0]?.message ?? '').replace(/\s+/gu, ' ');
+    expect(out).toContain(ACTION_MESSAGE);
+    expect(out).toContain('up to 4 workers');
+    const section = out.slice(out.indexOf('Requires action'));
+    expect(out.indexOf('Requires action')).toBeGreaterThanOrEqual(0);
+    expect(section).toContain('RUN_NO_BROWSER_TESTS');
+    expect(out.slice(0, out.indexOf('RUN_NO_BROWSER_TESTS'))).not.toMatch(/Information/u);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   GLOSSARY_LINK_TEXT,
   GLOSSARY_TERMS,
   ISSUE_CATALOG,
+  NO_BROWSER_TESTS_ACTION,
   OPERATIONS_NOTE_MIN_SAMPLES,
   describeKey,
   describeRun,
@@ -56,6 +57,27 @@ describe('the code catalog and the warning groups (09-REQ-59, 09-REQ-63)', () =>
     expect(issueGroup(workers, context([workers.code]))).toBe('action');
     expect(issueGroup(workers, context([workers.code], true))).toBe('info');
     expect(issueGroup({ code: 'SOMETHING_NEW' }, context([]))).toBe('action');
+  });
+
+  test('09-AC-86 (a) RUN_NO_BROWSER_TESTS takes its group from the message variant', () => {
+    const action: Issue = {
+      code: 'RUN_NO_BROWSER_TESTS',
+      message: `${NO_BROWSER_TESTS_ACTION}: perf runs measure browser tests on 1 worker unless run.apiOnly is true.`,
+      hint: 'a',
+    };
+    const info: Issue = {
+      code: 'RUN_NO_BROWSER_TESTS',
+      message: 'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
+      hint: 'i',
+    };
+    expect(ISSUE_CATALOG.get('RUN_NO_BROWSER_TESTS')).toBe('conditional');
+    expect(issueGroup(action, context([]))).toBe('action');
+    expect(issueGroup(info, context([]))).toBe('info');
+    expect(issueGroup({ code: 'RUN_NO_BROWSER_TESTS' }, context([]))).toBe('info');
+    const report = { ...context([]), warnings: [action, info] };
+    const groups = groupedWarnings(report);
+    expect(groups.action.map((e) => e.message)).toEqual([action.message]);
+    expect(groups.info.map((e) => e.message)).toEqual([info.message]);
   });
 
   test('09-AC-59 with a 1.x file the workers and the environment are information, the outdated method is first', () => {

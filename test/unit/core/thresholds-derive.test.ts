@@ -864,6 +864,46 @@ describe('typical spread, spread hysteresis and sensitivity (10-REQ-18, 10-REQ-2
     expect(warning?.message).toMatch(/^4 of 7 endpoints detect only a slowdown of ×2 or more/u);
     expect(warning?.hint).toContain('run.passes.thresholds, now 5');
   });
+
+  /** `n` noisy keys called once per pass: every one detects only ×2 or more. */
+  const noisy = (n: number, prefix: string): Record<string, ReportAggregateSpec> =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [
+        `${prefix} ${String(i + 1)}`,
+        passesSpec(
+          [100, 160, 70, 130, 210].map((m) => m * (1 + i / 10)),
+          1,
+        ),
+      ]),
+    );
+
+  test('10-AC-42 6 noisy step entries: the Sensitivity line as before, no THRESHOLDS_LOW_SENSITIVITY; 20 warn', () => {
+    const steps6 = { endpoints: { [KEY]: STABLE }, steps: noisy(6, 'step'), passes: 5 };
+    const six = derive(steps6);
+    expect(sensitivityText(diffOf(steps6, six, existing(), 'step'))).toBe(
+      'Sensitivity: 6 of 6 steps detect only a slowdown of ×2 or more.',
+    );
+    expect(codes(six)).not.toContain('THRESHOLDS_LOW_SENSITIVITY');
+    const steps20 = { endpoints: { [KEY]: STABLE }, steps: noisy(20, 'step'), passes: 5 };
+    const twenty = derive(steps20);
+    expect(diffOf(steps20, twenty, existing(), 'step').sensitivity).toMatchObject({
+      withBaseline: 20,
+      lowSensitivity: 20,
+      lowSensitivityFast: 0,
+    });
+    expect(twenty.warnings.find((w) => w.code === 'THRESHOLDS_LOW_SENSITIVITY')?.message).toMatch(
+      /^20 of 20 steps detect only a slowdown of ×2 or more/u,
+    );
+  });
+
+  test('10-AC-42 4 noisy endpoint entries: no warning; 5: 5 of 5 endpoints', () => {
+    const four = derive({ endpoints: noisy(4, 'GET /api/n'), passes: 5 });
+    expect(codes(four)).not.toContain('THRESHOLDS_LOW_SENSITIVITY');
+    const five = derive({ endpoints: noisy(5, 'GET /api/n'), passes: 5 });
+    expect(five.warnings.find((w) => w.code === 'THRESHOLDS_LOW_SENSITIVITY')?.message).toMatch(
+      /^5 of 5 endpoints detect only a slowdown of ×2 or more/u,
+    );
+  });
 });
 
 describe('step files (10-REQ-22)', () => {

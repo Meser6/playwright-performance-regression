@@ -14,6 +14,7 @@ import type {
 import {
   approximateTolerance,
   detectableChange,
+  ENV_FACTOR_MIN_KEYS,
   environmentFactor,
   minDetectableChange,
   modesThreshold,
@@ -379,14 +380,15 @@ export function environmentSlowWarning(environment: readonly EnvironmentFactor[]
   return {
     code: 'EVAL_ENVIRONMENT_SLOW',
     message: `${head}${tail.join('')}: the whole environment or the whole application slowed down.`,
-    hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same and is not reported per endpoint or step.',
+    hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same; steps that wait for many requests can still be reported as slower.',
   };
 }
 
 /**
  * THRESHOLDS_LOW_SENSITIVITY (09-REQ-46): one warning per kind when more than
  * lowSensitivityShare of the keys with a baseline detect only a change of lowSensitivityFactor or
- * more because of their noise (not only minChangeMs, D-85). `sourcePasses` and `workers` are generated.sourcePasses and generated.workers of the
+ * more because of their noise (not only minChangeMs, D-85), from ENV_FACTOR_MIN_KEYS keys of the
+ * kind with a baseline (D-87). `sourcePasses` and `workers` are generated.sourcePasses and generated.workers of the
  * thresholds file (or of the thresholds run, 10-REQ-29). Since D-75 the hint starts from the load
  * of the environment: fewer workers with several, a quieter environment with 1; more passes only
  * for rarely called keys.
@@ -401,7 +403,11 @@ export function lowSensitivityWarning(
   // Keys whose low sensitivity comes only from minChangeMs are not noisy (D-85).
   const { withBaseline } = counts;
   const lowSensitivity = counts.lowSensitivity - counts.lowSensitivityFast;
-  if (withBaseline === 0 || !(lowSensitivity > method.lowSensitivityShare * withBaseline)) {
+  // Below ENV_FACTOR_MIN_KEYS keys of the kind the share means little (D-87).
+  if (
+    withBaseline < ENV_FACTOR_MIN_KEYS[kind] ||
+    !(lowSensitivity > method.lowSensitivityShare * withBaseline)
+  ) {
     return null;
   }
   const many = noun(kind, 2);

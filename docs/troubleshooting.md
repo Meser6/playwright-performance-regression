@@ -487,11 +487,11 @@ A measurement or thresholds run that takes several times longer than `npm run e2
 
 **What to check**
 
-1. Measure a subset: `run: { grep: '@perf' }` in the perf config, or `--grep @perf` in the
+1. If the measured tests never open a browser (API tests only, the `request` fixture), set
+   `run: { apiOnly: true }` first: they then run on the workers of your Playwright config, at most
+   the CPU cores, instead of 1. The warning `RUN_NO_BROWSER_TESTS` suggests it.
+2. Measure a subset: `run: { grep: '@perf' }` in the perf config, or `--grep @perf` in the
    command. `PW_PERF_MODE=check` shows the estimate first.
-2. If the measured tests never open a browser (only the `request` fixture), set
-   `run: { apiOnly: true }`: they then run on the workers of your Playwright config, at most the
-   CPU cores. The information `RUN_NO_BROWSER_TESTS` suggests it.
 3. Only when that is not enough, split the run across machines with `--shard`
    ([Sharded runs](ci.md#sharded-runs)).
 
@@ -926,9 +926,14 @@ Symptom: [The run takes 3 passes](#the-run-takes-3-passes).
 (`thresholds.method.environmentWarnFactor`, an internal option) the warning is shown under the
 verdict as a banner, also when the run passed: in the console, `summary.md`, the HTML report and
 `junit.xml`, with the headline "Everything is slower than in the thresholds run: endpoints ×1.38".
-The package compares each endpoint and step with the others, so a slowdown of the whole application
-does not fail the run and no single endpoint is reported. In our tests, every endpoint ×1.5 slower
-gave "endpoints ×1.38" and a green run without any slower endpoint. What to do, in this order:
+Endpoint limits are adjusted to the other endpoints, so a slowdown of every endpoint does not fail
+the run because of endpoints and no single endpoint is reported. Step limits are adjusted only to
+the other steps (in an E2E suite mostly the time of the page), so steps that wait for many requests
+can still be reported as slower and fail the run; with the banner, a slowdown of the whole
+application is then more likely than chance. In our tests, every endpoint ×1.5 slower gave
+"endpoints ×1.38" and a green run without any slower endpoint; every endpoint ×1.3 slower gave the
+banner "endpoints ×1.29" and a red run because of steps that depend on requests. What to do, in
+this order:
 
 1. Check the load of the test environment and run again.
 2. If everything is still slower, look for a change that affects every request: a backend upgrade,
@@ -1268,13 +1273,32 @@ Symptom: [The run ended with an error (exit code 3)](#the-run-ended-with-an-erro
 
 ### RUN_NO_BROWSER_TESTS
 
-**Warning — information, nothing to do.** A thresholds run or a check ran on the 1 worker that
-perf runs use for browser tests, but no measured test opened a browser: the tests only called the
-`request` fixture or other `APIRequestContext` clients. The measurement is valid, only slower than
-it has to be. If these tests never open a browser, set `run: { apiOnly: true }` in the perf config:
-API-only tests run on the workers of your Playwright config, at most the CPU cores of the machine.
-Then derive the thresholds again. A check runs only the first test of each file, so it may miss
-browser tests in other tests of a file.
+**Warning — requires action, when run.apiOnly: true would run the tests on more than 1 worker.
+Warning — information, nothing to do, when it would still be 1 worker.** A thresholds run or a
+check ran on the 1 worker that perf runs use for browser tests, but no measured test opened a
+browser: the tests only called the `request` fixture or other `APIRequestContext` clients. The
+measurement is valid. If these tests never open a browser, set `run: { apiOnly: true }` in the perf
+config: API-only tests run on the workers of your Playwright config, at most the CPU cores of the
+machine, so with more than 1 worker there perf runs take less time. Then derive the thresholds
+again.
+
+With `workers: 8` in the Playwright config on a machine with 10 CPU cores (requires action):
+
+```text
+⚠ RUN_NO_BROWSER_TESTS: No measured test opened a browser, yet this run used 1 worker: perf runs measure browser tests on 1 worker unless run.apiOnly is true.
+  Hint: If these tests never open a browser, set run.apiOnly: true in the perf config: they then run on up to 8 workers (workers in the Playwright config, at most the CPU cores of this machine), so perf runs take less time. Then derive the thresholds again.
+```
+
+With `workers: 1` or on 1 CPU core (information):
+
+```text
+ℹ RUN_NO_BROWSER_TESTS: No measured test opened a browser, yet perf runs use 1 worker for browser tests.
+  Hint: If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on the workers in the Playwright config, at most the CPU cores of this machine; with more than 1 worker there, perf runs take less time. Then derive the thresholds again.
+```
+
+A check runs only the first test of each file, so it may miss browser tests in other tests of a
+file; such a test gives [`RUN_BROWSER_TESTS_PARALLEL`](#run_browser_tests_parallel) in the first
+run with `run.apiOnly: true`.
 
 Symptom: [The perf run takes much longer than a normal test run](#the-perf-run-takes-much-longer-than-a-normal-test-run).
 

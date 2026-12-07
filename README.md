@@ -54,6 +54,10 @@ PW_PERF_MODE=test npm run e2e         # measure again and compare with the usual
 On Windows: `npx cross-env PW_PERF_MODE=test npm run e2e` (PowerShell and cmd forms in
 [docs/cli.md](docs/cli.md#windows)). Without the variable the tests run as before, with no measuring.
 
+If your measured tests never open a browser (API tests only), set run.apiOnly: true in the perf
+config: perf runs then use the workers of your Playwright config (at most the CPU cores) instead of
+1 and take less time ([`run.apiOnly`](docs/configuration.md#runapionly)).
+
 The exit code is Playwright's own; the cause of a failure (a regression, failed tests, a config
 error) is in `reports/pw-perf/outcome.json`. The result is also printed in the terminal and written
 to `reports/pw-perf/report.html`, `report.json` and `summary.md` (a test run also writes

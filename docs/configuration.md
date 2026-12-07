@@ -92,6 +92,8 @@ Requests whose URL matches any pattern are skipped.
 measure: { exclude: [...perfDefaults.measure.exclude, 'intercom.io'] }, // keep the defaults
 ```
 
+If your measured tests never open a browser (API tests only), set run.apiOnly: true in the perf config: perf runs then use the workers of your Playwright config (at most the CPU cores) instead of 1 and take less time. [Reference](#runapionly)
+
 ### Environments and endpoint names
 
 **`run.env`** · default `null` · [Reference](#runenv)

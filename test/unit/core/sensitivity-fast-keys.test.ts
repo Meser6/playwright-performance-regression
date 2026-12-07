@@ -1,7 +1,11 @@
 // Fixes after the playground regression 16e (D-85): the minimum detectable change with the
 // minimum in ms, fast keys apart from the noisy ones, and the texts of the run summary.
 import { describe, expect, test } from 'vitest';
-import { describeKey, describeRun } from '../../../src/core/describe/index.ts';
+import {
+  describeKey,
+  describeRun,
+  ENVIRONMENT_BANNER_BODY,
+} from '../../../src/core/describe/index.ts';
 import {
   evaluateKindTime,
   failedInConfirmationWarning,
@@ -105,10 +109,17 @@ describe('fast keys apart from the noisy ones (09-REQ-46)', () => {
 });
 
 describe('texts after 16e (D-85)', () => {
-  test('09-AC-84 (a) the environment banner does not say that the run does not fail', () => {
-    const banner = describeRun(golden('console', 'environment-slow.json')).environmentBanner;
-    expect(banner?.body).toContain('is not reported per endpoint or step. Check the load');
+  test('09-AC-84 (a) the environment banner is the same text at every verdict and does not say that the run does not fail', () => {
+    const report = golden('console', 'environment-slow.json');
+    const banner = describeRun(report).environmentBanner;
+    expect(banner?.body).toBe(ENVIRONMENT_BANNER_BODY);
+    expect(banner?.body).toContain('steps that wait for many requests can still be reported');
     expect(banner?.body).not.toContain('does not fail the run');
+    const failed: RunReport = {
+      ...report,
+      evaluation: { ...report.evaluation, status: 'failed' },
+    };
+    expect(describeRun(failed).environmentBanner?.body).toBe(ENVIRONMENT_BANNER_BODY);
   });
 
   test('09-AC-84 (b) Environment of a merge without a factor in any shard', () => {

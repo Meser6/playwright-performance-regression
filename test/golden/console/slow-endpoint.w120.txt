@@ -6,7 +6,8 @@ playwright-performance-regression · mode: test · 7 tests (7 passed, 0 failed)
 Checked: 7 endpoints: 7 compared with their usual time · 1 step: 1 compared with its usual time.
 Confirmation: 2 endpoints and 1 step were slower than usual in the main pass → 2 confirmed in this run (3 of 3 passes),
   1 not confirmed (probably chance).
-Environment: endpoints ×1.04, steps not measured compared with the thresholds run.
+Environment: endpoints ×1.04 compared with the thresholds run; steps not measured (fewer than 20 steps with a usual
+  time).
 
 ┌────┬───────────────────┬─────────────────────────────────────────────────────────────────────────────┬───────────────┐
 │    │ endpoint / step   │ what changed                                                                │ result        │

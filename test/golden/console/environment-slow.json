@@ -372,7 +372,7 @@
       {
         "code": "EVAL_ENVIRONMENT_SLOW",
         "message": "The other endpoints are ×1.40 slower than in the thresholds run (median of 7 endpoints): the whole environment or the whole application slowed down.",
-        "hint": "Check the load of the test environment and run again. A slowdown of the whole application looks the same and is not reported per endpoint or step."
+        "hint": "Check the load of the test environment and run again. A slowdown of the whole application looks the same; steps that wait for many requests can still be reported as slower."
       }
     ],
     "toolErrors": [],

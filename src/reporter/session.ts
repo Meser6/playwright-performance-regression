@@ -19,6 +19,7 @@ import {
   confirmationResultText,
   confirmationStartText,
   countPhrase,
+  NO_BROWSER_TESTS_ACTION,
   notMeasuredCause,
   passNotMeasuredWarning,
   testsNotRunIssue,
@@ -885,7 +886,8 @@ export class RunSession {
   /**
    * The check of run.apiOnly after the run (09-REQ-67, D-75): RUN_BROWSER_TESTS_PARALLEL when a
    * test opened a browser in a run on more than 1 worker, RUN_NO_BROWSER_TESTS when a thresholds
-   * run or a check on the 1 worker forced for browser tests had no browser test but request calls.
+   * run or a check on the 1 worker forced for browser tests had no browser test but request calls
+   * (requires action when run.apiOnly: true would run on more than 1 worker, D-87).
    * A shard run leaves it to the merge, which counts the batches of every shard.
    */
   private browserDeclarationWarnings(): Issue[] {
@@ -923,14 +925,21 @@ export class RunSession {
       browser === 0 &&
       this.requestCalls > 0
     ) {
+      // The workers of this run with run.apiOnly: true; more than 1 requires action (D-87).
       const up = workers === undefined ? null : Math.min(workers.configured, workers.cores);
       return [
-        {
-          code: 'RUN_NO_BROWSER_TESTS',
-          message:
-            'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
-          hint: `If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on ${up === null ? 'the' : `up to ${plural(up, 'worker')} (`}workers in the Playwright config, at most the CPU cores of this machine${up === null ? '' : ')'}, which is faster. Then derive the thresholds again.`,
-        },
+        up !== null && up > 1
+          ? {
+              code: 'RUN_NO_BROWSER_TESTS',
+              message: `${NO_BROWSER_TESTS_ACTION}: perf runs measure browser tests on 1 worker unless run.apiOnly is true.`,
+              hint: `If these tests never open a browser, set run.apiOnly: true in the perf config: they then run on up to ${String(up)} workers (workers in the Playwright config, at most the CPU cores of this machine), so perf runs take less time. Then derive the thresholds again.`,
+            }
+          : {
+              code: 'RUN_NO_BROWSER_TESTS',
+              message:
+                'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
+              hint: 'If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on the workers in the Playwright config, at most the CPU cores of this machine; with more than 1 worker there, perf runs take less time. Then derive the thresholds again.',
+            },
       ];
     }
     return [];

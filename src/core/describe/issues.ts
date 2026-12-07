@@ -32,12 +32,12 @@ const INFO = `
 COLLECTOR_CONTEXT_AUTO_TRACKED COLLECTOR_LISTENER_ERROR COLLECTOR_REQUESTS_PENDING
 COLLECTOR_SAMPLE_LIMIT_REACHED COLLECTOR_TIMING_FAILED CONFIG_INTERNAL_OPTION CONFIG_SLOW_MO
 EVAL_CONFIRMATION_OFF EVAL_NOT_CONFIRMED MERGE_ENV_IGNORED MERGE_SHARDS_DIFFERENT_HOSTS
-NORMALIZE_KEY_TRUNCATED NORMALIZE_UNSUPPORTED_URL RUN_NO_BROWSER_TESTS RUN_PRUNE_SKIPPED
+NORMALIZE_KEY_TRUNCATED NORMALIZE_UNSUPPORTED_URL RUN_PRUNE_SKIPPED
 STATS_COLD_SLOW
 STATS_SAMPLES_OUTSIDE_MEASURED_PROJECTS STATS_SAMPLES_WITHOUT_BROWSER_TIMING TESTS_FAILED
 THRESHOLDS_ENTRIES_NOT_EVALUATED THRESHOLDS_KIND_SKIPPED THRESHOLDS_MUTED
 THRESHOLDS_UNSEEN_ENTRIES THRESHOLDS_WORKLOAD_SHIFT`;
-const CONDITIONAL = 'EVAL_ENVIRONMENT_SLOW EVAL_WORKERS_DIFFER';
+const CONDITIONAL = 'EVAL_ENVIRONMENT_SLOW EVAL_WORKERS_DIFFER RUN_NO_BROWSER_TESTS';
 // Errors, warnings printed outside the summary, removed and withdrawn codes. A code that is an
 // error or a warning by the situation (TESTS_NOT_RUN, 09-REQ-71) has the group of its warning.
 const NO_GROUP = `
@@ -63,6 +63,10 @@ export const ISSUE_CATALOG: ReadonlyMap<string, CatalogGroup> = new Map<string, 
   ...words(NO_GROUP).map((code): [string, CatalogGroup] => [code, null]),
 ]);
 
+/** Start of the RUN_NO_BROWSER_TESTS variant that requires action (09-REQ-67, 09-D-56). */
+export const NO_BROWSER_TESTS_ACTION =
+  'No measured test opened a browser, yet this run used 1 worker';
+
 /** The report fields issueGroup reads. */
 export type GroupContext = Pick<RunReport, 'warnings' | 'thresholdFiles'> & {
   evaluation: Pick<RunReport['evaluation'], 'environment'>;
@@ -71,12 +75,19 @@ export type GroupContext = Pick<RunReport, 'warnings' | 'thresholdFiles'> & {
 /**
  * Group of a warning (09-REQ-59): from ISSUE_CATALOG; EVAL_ENVIRONMENT_SLOW is information when
  * EVAL_WORKERS_DIFFER explains it or every slow kind has a 1.x file, EVAL_WORKERS_DIFFER when the
- * api file is from 1.x (09-REQ-45, 09-REQ-55); a code outside the catalog requires action.
+ * api file is from 1.x (09-REQ-45, 09-REQ-55), RUN_NO_BROWSER_TESTS from its message variant
+ * (09-REQ-67, 09-D-56); a code outside the catalog requires action.
  */
-export function issueGroup(issue: Pick<Issue, 'code'>, report: GroupContext): IssueGroup {
+export function issueGroup(
+  issue: Pick<Issue, 'code'> & { message?: string },
+  report: GroupContext,
+): IssueGroup {
   const group = ISSUE_CATALOG.get(issue.code);
   if (group === 'info') return 'info';
   if (group !== 'conditional') return 'action';
+  if (issue.code === 'RUN_NO_BROWSER_TESTS') {
+    return issue.message?.startsWith(NO_BROWSER_TESTS_ACTION) === true ? 'action' : 'info';
+  }
   const legacy = (kind: string): boolean =>
     report.thresholdFiles.some((f) => f.kind === kind && f.legacy !== null);
   if (issue.code === 'EVAL_WORKERS_DIFFER') return legacy('api') ? 'info' : 'action';

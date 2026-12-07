@@ -574,6 +574,9 @@ export const BASICS = [
         path: 'measure.exclude',
         example:
           "measure: { exclude: [...perfDefaults.measure.exclude, 'intercom.io'] }, // keep the defaults",
+        // run.apiOnly is not a Basics option, only a sentence under the group (13-REQ-45).
+        after:
+          'If your measured tests never open a browser (API tests only), set run.apiOnly: true in the perf config: perf runs then use the workers of your Playwright config (at most the CPU cores) instead of 1 and take less time. [Reference](#runapionly)',
       },
     ],
   },

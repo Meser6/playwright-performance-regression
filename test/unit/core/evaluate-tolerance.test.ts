@@ -215,7 +215,7 @@ describe('environment guard (09-REQ-45)', () => {
       code: 'EVAL_ENVIRONMENT_SLOW',
       message:
         'The other endpoints are ×1.40 slower than in the thresholds run (median of 7 endpoints): the whole environment or the whole application slowed down.',
-      hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same and is not reported per endpoint or step.',
+      hint: 'Check the load of the test environment and run again. A slowdown of the whole application looks the same; steps that wait for many requests can still be reported as slower.',
     });
     const run1 = evaluateKindTime(goldenRun(1)).environment;
     expect(environmentSlowWarning(run1 === null ? [] : [run1])).toBeNull();
@@ -321,8 +321,8 @@ describe('sensitivity (09-REQ-46)', () => {
         { withBaseline: 1, lowSensitivity: 1, lowSensitivityFast: 0 },
         null,
         METHOD,
-      )?.message,
-    ).toMatch(/^1 of 1 step detects only a slowdown of ×2 or more/u);
+      ),
+    ).toBeNull(); // Since D-87: fewer than ENV_FACTOR_MIN_KEYS steps (09-AC-86 c).
   });
 });
 

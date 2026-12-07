@@ -81,11 +81,6 @@
         "changed": true
       }
     ],
-    "warnings": [
-      {
-        "code": "THRESHOLDS_LOW_SENSITIVITY",
-        "message": "4 of 4 endpoints detect only a slowdown of ×2 or more: their usual range in the thresholds run is wide (endpoints called once per pass, or a noisy environment)."
-      }
-    ]
+    "warnings": []
   }
 }

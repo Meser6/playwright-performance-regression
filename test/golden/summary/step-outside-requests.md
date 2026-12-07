@@ -25,7 +25,7 @@ playwright-performance-regression 2.0.0 · mode: test · 48 tests (48 passed, 0 
 
 **Confirmation:** 1 endpoint and 1 step were slower than usual in the main pass → 1 confirmed in this run (3 of 3 passes), 1 not confirmed (probably chance).
 
-**Environment:** endpoints ×1.00, steps not measured compared with the thresholds run.
+**Environment:** endpoints ×1.00 compared with the thresholds run; steps not measured (fewer than 20 steps with a usual time).
 
 ℹ️ **Information (1):** [EVAL_NOT_CONFIRMED](https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#eval_not_confirmed) — details in the HTML report.
 

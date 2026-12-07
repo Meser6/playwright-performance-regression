@@ -120,7 +120,9 @@ describe('build-config-docs', () => {
       ),
     );
     const links = [...basicsPart.matchAll(/\[Reference\]\(#([^)]+)\)/gu)].map((m) => m[1]);
-    expect(links).toHaveLength(11);
+    // 11 options and the sentence about run.apiOnly under "What to measure" (13-REQ-45).
+    expect(links).toHaveLength(12);
+    expect(links.filter((l) => l === 'runapionly')).toHaveLength(1);
     for (const link of links) expect(anchors, link).toContain(link);
   });
 

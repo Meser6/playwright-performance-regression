@@ -41,7 +41,7 @@ describe('13-AC-26 documentation of the environment banner', () => {
     const page = read('docs/performance-testing-101.md');
     expect(section(page, '## When everything got slower')).toContain('banner');
     expect(section(page, '## Known limits').replace(/\s+/gu, ' ')).toContain(
-      'the package shows a warning under the verdict, but does not fail the run',
+      'the package shows a warning under the verdict, but does not fail the run because of endpoints; steps that wait for many requests can still fail it',
     );
   });
 });

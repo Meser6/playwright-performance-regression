@@ -50,7 +50,7 @@ export interface EnvironmentBanner {
 
 /** The fixed sentence of the environment banner (09-REQ-69). */
 export const ENVIRONMENT_BANNER_BODY =
-  'This may be a regression of the whole application (for example a backend upgrade, new middleware or logging), not only a busier test environment. The package compares each endpoint and step with the others, so a slowdown of everything is not reported per endpoint or step. Check the load of the test environment and run again; if everything is still slower, look for a change that affects every request.';
+  'This may be a regression of the whole application (for example a backend upgrade, new middleware or logging), not only a busier test environment. Endpoint limits are adjusted to the other endpoints and step limits only to the other steps, so steps that wait for many requests can still be reported as slower; then a slowdown of the whole application is more likely than chance. Check the load of the test environment and run again; if everything is still slower, look for a change that affects every request.';
 
 type Counts = Partial<Record<Kind, number>>;
 type KeyRow = {
@@ -182,9 +182,12 @@ function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string
   const tolerance = report.config.gate?.tolerance ?? DEFAULT_CONFIG.gate.tolerance;
   const policy = tolerance === 0 ? '' : ` (gate.tolerance: ${String(tolerance)})`;
   if (report.mode === 'thresholds') {
-    const parts = failingParts(rows, false).map((p) => p.replace('too slow', 'slower than usual'));
-    // The first thresholds run has no previous thresholds to compare with (D-85).
+    // The first thresholds run has no previous thresholds to compare with (D-85): its only time
+    // limit is the default one (D-87).
     const first = report.thresholdFiles.every((f) => f.status === 'missing');
+    const parts = failingParts(rows, false).map((p) =>
+      p.replace('too slow', first ? 'over the default limit' : 'slower than usual'),
+    );
     const what =
       parts.length > 0
         ? `${parts.join(', ')} ${first ? '(informational; no previous thresholds)' : 'compared with the previous thresholds (informational)'}`
@@ -401,9 +404,16 @@ function environmentText(report: RunReport): string | null {
       ? `other ${noun(first.kind, 2)} ${envTimes(first.factor)} compared with the thresholds run (${several}; limits adjusted).`
       : `other ${noun(first.kind, 2)} ${envTimes(first.factor)}${slowest} compared with the thresholds run (limits adjusted).`;
   }
+  // One kind with a factor, the other without: the kind with a factor first (D-87).
+  const measured = shown.find((s) => s.applied);
+  const missing = shown.find((s) => !s.applied);
+  if (measured !== undefined && missing !== undefined) {
+    const source = measured.joined ? ' (called in several shards)' : slowest;
+    const each = merged ? ' in each shard' : '';
+    return `${noun(measured.kind, 2)} ${envTimes(measured.factor)}${source} compared with the thresholds run; ${noun(missing.kind, 2)} not measured (${notMeasuredReason(missing.kind)}${each}).`;
+  }
   const anyJoined = shown.some((s) => s.joined);
   const items = shown.map((s) => {
-    if (!s.applied) return `${noun(s.kind, 2)} not measured`;
     const source = !anyJoined ? '' : s.joined ? ' (called in several shards)' : slowest;
     return `${noun(s.kind, 2)} ${envTimes(s.factor)}${source}`;
   });

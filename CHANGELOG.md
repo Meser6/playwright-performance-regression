@@ -259,6 +259,17 @@ again)`), and the setup wizard leaves 1.x files alone and adds a point about the
   `retries`, then the npm script that prepares the test data); the cause of each confirmation pass
   is in the report (`evaluation.confirmation.passes[].cause`) and in the "Why" column of the HTML
   report. `TESTS_FAILED_IN_CONFIRMATION` names a flaky test first.
+- **Fixes after a check run on a QA environment.** `RUN_NO_BROWSER_TESTS` requires action when
+  `run.apiOnly: true` would shorten the run (more than 1 worker from the Playwright config and the
+  CPU cores) and stays information when it would still be 1 worker; README and the Basics of the
+  configuration mention `run.apiOnly` for suites without a browser. The environment banner and the
+  hint of `EVAL_ENVIRONMENT_SLOW` say that steps that wait for many requests can still be reported
+  as slower. `THRESHOLDS_LOW_SENSITIVITY` needs at least 5 endpoints or 20 steps with a usual time
+  of a kind (the lines `Checked:` and `Sensitivity:` are unchanged). The line `Environment:` with
+  one kind without a ratio reads `endpoints ×1.02 compared with the thresholds run; steps not
+measured (fewer than 20 steps with a usual time).`, and the first thresholds run says `over the
+default limit` instead of `slower than usual`. "Known limits" of Performance testing 101 describes
+  false alarms of an E2E suite on 1 worker.
 
 ### Fixed
 
