@@ -65,7 +65,11 @@ function fileState(
   const path = relativeSlashPath(location.configDir, thresholdsFilePaths(location)[kind]);
   if ('error' in read) {
     // The file is there but cannot be read: never fall back to default thresholds (09-REQ-02).
-    const reason = read.error instanceof Error ? read.error.message : String(read.error);
+    // Node's own text without its ", <syscall> '<path>'" tail: the asynchronous and synchronous
+    // reads word it differently on some platforms (Node 26 on Linux adds the path to one only), and
+    // the path of the file already starts the message (01-AC-10).
+    const raw = read.error instanceof Error ? read.error.message : String(read.error);
+    const reason = raw.replace(/, [a-z]+(?: '[^']*')?$/, '');
     return {
       status: 'invalid',
       kind,
