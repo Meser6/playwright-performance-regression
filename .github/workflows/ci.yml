@@ -19,6 +19,10 @@ on:
         description: Run the full OS x Node x Playwright matrix
         type: boolean
         default: false
+      macos:
+        description: Run only the macOS cells of the full matrix (informational in a release, 13-D-27)
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       full:
@@ -30,12 +34,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # The release calls this workflow twice (full matrix and macOS); each call has its own group.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.macos == true }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
     name: Checks
+    # The macOS call of a release only tests (13-D-27); the full call runs the checks.
+    if: inputs.macos != true
     # Pinned: Chromium of the lowest supported Playwright (the dev dependency, 1.57) does not
     # install on newer Ubuntu releases that ubuntu-latest may point to.
     runs-on: ubuntu-24.04
@@ -72,13 +79,22 @@ jobs:
       cells: ${{ steps.cells.outputs.cells }}
       full: ${{ steps.cells.outputs.full }}
     steps:
-      # 13-REQ-09: three cells on pull requests and pushes, the full matrix before a release.
+      # 13-REQ-09: three cells on pull requests and pushes, the full matrix before a release
+      # (macOS in a separate informational call, 13-D-27).
       # ubuntu-24.04: see the checks job.
       - id: cells
         env:
           FULL: ${{ inputs.full == true }}
+          MACOS: ${{ inputs.macos == true }}
         run: |
-          if [ "$FULL" = "true" ]; then
+          if [ "$MACOS" = "true" ]; then
+            # 13-D-27: the macOS cells of the full matrix, called separately by the release so that
+            # publishing does not wait for macOS runners.
+            cells='[
+              {"os":"macos-latest","node":22,"playwright":"latest"},
+              {"os":"macos-latest","node":26,"playwright":"latest"}
+            ]'
+          elif [ "$FULL" = "true" ]; then
             cells='[
               {"os":"ubuntu-24.04","node":22,"playwright":"minimum"},
               {"os":"ubuntu-24.04","node":22,"playwright":"latest"},
@@ -86,8 +102,6 @@ jobs:
               {"os":"ubuntu-24.04","node":24,"playwright":"latest"},
               {"os":"ubuntu-24.04","node":26,"playwright":"minimum"},
               {"os":"ubuntu-24.04","node":26,"playwright":"latest"},
-              {"os":"macos-latest","node":22,"playwright":"latest"},
-              {"os":"macos-latest","node":26,"playwright":"latest"},
               {"os":"windows-latest","node":22,"playwright":"latest"},
               {"os":"windows-latest","node":26,"playwright":"latest"}
             ]'

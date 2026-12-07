@@ -75,7 +75,7 @@ describe('workflows', () => {
     }
   });
 
-  test('13-REQ-09 13-D-20 three cells on pull requests, the full matrix before a release', () => {
+  test('13-REQ-09 13-D-20 13-D-27 three cells on pull requests, the full matrix before a release, macOS separately', () => {
     const ci = workflow('ci.yml');
     expect(Object.keys(ci.on).sort()).toEqual([
       'pull_request',
@@ -84,9 +84,10 @@ describe('workflows', () => {
       'workflow_dispatch',
     ]);
     const cells = runs(job(ci, 'matrix')).join('\n');
-    const parse = (branch: 'full' | 'short') => {
-      const [full, short] = cells.split('else');
-      const text = (branch === 'full' ? full : short) ?? '';
+    const parse = (branch: 'macos' | 'full' | 'short') => {
+      const [macos, rest = ''] = cells.split('elif');
+      const [full, short] = rest.split('else');
+      const text = { macos, full, short }[branch] ?? '';
       return JSON.parse(/cells='([^']*)'/su.exec(text)?.[1] ?? '[]') as Array<
         Record<string, unknown>
       >;
@@ -97,15 +98,21 @@ describe('workflows', () => {
       { os: 'windows-latest', node: 24, playwright: 'latest' },
     ]);
     const full = parse('full');
-    expect(full).toHaveLength(10);
+    expect(full).toHaveLength(8);
     for (const node of [22, 24, 26]) {
       for (const playwright of ['minimum', 'latest']) {
         expect(full).toContainEqual({ os: 'ubuntu-24.04', node, playwright });
       }
     }
-    for (const os of ['macos-latest', 'windows-latest']) {
-      for (const node of [22, 26]) expect(full).toContainEqual({ os, node, playwright: 'latest' });
+    for (const node of [22, 26]) {
+      expect(full).toContainEqual({ os: 'windows-latest', node, playwright: 'latest' });
     }
+    // 13-D-27: macOS is informational, in its own call of the release that publish does not wait for.
+    expect(parse('macos')).toEqual([
+      { os: 'macos-latest', node: 22, playwright: 'latest' },
+      { os: 'macos-latest', node: 26, playwright: 'latest' },
+    ]);
+    expect(job(ci, 'checks').if).toBe('inputs.macos != true');
     expect(job(ci, 'test').strategy?.matrix?.include).toBe(
       '${{ fromJSON(needs.matrix.outputs.cells) }}',
     );
@@ -114,7 +121,11 @@ describe('workflows', () => {
     expect(browsers['continue-on-error']).toBe(true);
     expect(browsers.if).toBe("needs.matrix.outputs.full == 'true'");
     expect(runs(browsers).join('\n')).toContain('firefox webkit');
-    expect(job(workflow('release.yml'), 'ci').with).toEqual({ full: true });
+    const release = workflow('release.yml');
+    expect(job(release, 'ci').with).toEqual({ full: true });
+    expect(job(release, 'ci-macos').with).toEqual({ macos: true });
+    expect(job(release, 'ci-macos').needs).toBe('prepare');
+    expect(job(release, 'publish').needs).not.toContain('ci-macos');
   });
 
   test('13-REQ-11 the checks job runs every package check', () => {
