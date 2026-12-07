@@ -60,6 +60,16 @@ jobs:
     with:
       full: true
 
+  # 13-D-27: the macOS cells of the full matrix are informational. They run in their own call that
+  # publish does not wait for, so missing macOS runners cannot hold back a release; the result is
+  # still shown in this run (the run as a whole may then end red although both packages are staged).
+  ci-macos:
+    name: CI macOS (informational)
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    with:
+      macos: true
+
   perf:
     name: Performance
     needs: prepare
