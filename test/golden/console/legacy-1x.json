@@ -1,7 +1,7 @@
 {
   "name": "test run with the golden 1.1.x thresholds file (09-AC-57, 09-REQ-55)",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"

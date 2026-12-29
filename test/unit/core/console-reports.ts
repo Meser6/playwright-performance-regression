@@ -3,7 +3,7 @@
 // `confirmation-off` (G17). Also the source of the junit.xml and HTML tests of the same texts.
 import type { PerfConfigInput } from '../../../src/core/config/index.ts';
 import { resolveConfig } from '../../../src/core/config/index.ts';
-import { evaluate } from '../../../src/core/evaluate/index.ts';
+import { evaluate, withoutEvaluation } from '../../../src/core/evaluate/index.ts';
 import { failedInConfirmationWarning } from '../../../src/core/evaluate/index.ts';
 import type { ConfirmationPassInput, EvaluateOptions } from '../../../src/core/evaluate/index.ts';
 import { buildRunReport } from '../../../src/core/report/index.ts';
@@ -59,6 +59,10 @@ export interface ReportSpec {
   passes?: Record<number, Partial<ConfirmationPassInput>>;
   /** A thresholds run of 5 passes; `later` holds the medians of passes 2 and 3. */
   thresholdsRun?: boolean;
+  /** A measure-only run (20): no thresholds, nothing is evaluated. */
+  measureOnly?: boolean;
+  /** Tool errors of the run (exit code 3). */
+  toolErrors?: Issue[];
   /** Warnings of the run before those of the evaluation. */
   warnings?: Issue[];
   /** typicalSpread of the endpoints file; default TYPICAL_SPREAD. */
@@ -188,23 +192,27 @@ export function buildReport(spec: ReportSpec): RunReport {
     spec.steps === undefined
       ? missing('step')
       : loaded('step', entries(spec.steps), generated({ sourcePasses: 5, workers: 3, env }));
-  const mode = spec.thresholdsRun === true ? 'thresholds' : 'test';
+  const mode =
+    spec.measureOnly === true ? 'measure' : spec.thresholdsRun === true ? 'thresholds' : 'test';
   const extra = mode === 'test';
-  const planned = extra ? 1 : 5;
+  const planned = mode === 'thresholds' ? 5 : 1;
   const numbers = Array.from({ length: spec.confirmations ?? 2 }, (_, i) => i + 2);
-  const evaluation = evaluate(data, files(file, steps), cfg, {
-    ...options({ mode, env, passes: planned, workers: 3 }),
-    // The step file comes from a run with the same step normalization.
-    ...(spec.steps === undefined
-      ? {}
-      : { source: { ...SOURCE, stepNormalization: SOURCE.normalization } }),
-    confirmation: {
-      enabled: cfg.run.confirm,
-      passes: cfg.run.confirm
-        ? numbers.map((pass) => confirmationPass(pass, { extra, ...spec.passes?.[pass] }))
-        : [],
-    },
-  } as EvaluateOptions);
+  const evaluation =
+    mode === 'measure'
+      ? withoutEvaluation(data)
+      : evaluate(data, files(file, steps), cfg, {
+          ...options({ mode, env, passes: planned, workers: 3 }),
+          // The step file comes from a run with the same step normalization.
+          ...(spec.steps === undefined
+            ? {}
+            : { source: { ...SOURCE, stepNormalization: SOURCE.normalization } }),
+          confirmation: {
+            enabled: cfg.run.confirm,
+            passes: cfg.run.confirm
+              ? numbers.map((pass) => confirmationPass(pass, { extra, ...spec.passes?.[pass] }))
+              : [],
+          },
+        } as EvaluateOptions);
   return buildRunReport({
     meta: {
       ...meta,
@@ -239,7 +247,7 @@ export function buildReport(spec: ReportSpec): RunReport {
     aggregates: data,
     evaluation,
     warnings: [...(spec.warnings ?? []), ...evaluation.warnings],
-    toolErrors: evaluation.toolErrors,
+    toolErrors: [...(spec.toolErrors ?? []), ...evaluation.toolErrors],
   });
 }
 
@@ -445,7 +453,47 @@ export function confirmationIncompleteSpec(confirmed = true): ReportSpec {
   };
 }
 
+/** A measure-only run: 12 endpoints, one with failed responses and one never timed; 2 steps. */
+export function measureSpec(over: Partial<ReportSpec> = {}): ReportSpec {
+  return {
+    measureOnly: true,
+    keys: {
+      ...Object.fromEntries(
+        Array.from({ length: 10 }, (_, i) => [
+          `GET /api/list-${String(i).padStart(2, '0')}`,
+          { durations: [[8, 100 + 10 * i]] as [number, number][] },
+        ]),
+      ),
+      [ORDERS]: { durations: [[8, 900]], errors: 1, other: 2 },
+      'GET /api/gone': { other: 3 },
+    },
+    steps: { 'Open the cart': { durations: [[8, 640]] }, Pay: { durations: [[8, 1210]] } },
+    ...over,
+  };
+}
+
 export const CONSOLE_REPORTS: Record<string, { description: string; spec: ReportSpec }> = {
+  measure: {
+    description:
+      '20-AC-06, 20-AC-07, 20-AC-08: a measure-only run, tables of the slowest endpoints and steps, no judgement.',
+    spec: measureSpec(),
+  },
+  'measure-nothing': {
+    description: '20-AC-06, 20-AC-08: a measure-only run without requests and steps.',
+    spec: measureSpec({ keys: {}, steps: {} }),
+  },
+  'measure-error': {
+    description: '20-AC-06, 20-AC-08: a measure-only run whose result is not trustworthy.',
+    spec: measureSpec({
+      toolErrors: [
+        {
+          code: 'TESTS_FAILED_TOO_MANY',
+          message: '12 of 48 tests failed (25%); the limit is 10% (gate.maxFailedTestShare).',
+          hint: 'Fix the failing tests first.',
+        },
+      ],
+    }),
+  },
   'confirmation-incomplete': {
     description:
       'G19, 09-AC-81 (a), 11-AC-57, 16-AC-15, 19-AC-16: orders confirmed in 3 of 3 passes, equipment without a sample in pass 3 (its test failed only there); the run fails with a warning.',

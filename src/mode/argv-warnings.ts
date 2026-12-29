@@ -1,5 +1,6 @@
 // Warnings from the arguments of the main Playwright process in the environment mode (04-REQ-61).
 // Pure: the caller passes process.argv.
+import type { PerfMode } from '../core/types/index.ts';
 import type { Issue } from '../core/types/index.ts';
 import { lastReporterValue, scanPlaywrightArgs, testArgsFromArgv } from './playwright-args.ts';
 
@@ -23,7 +24,7 @@ export interface ArgvWarnings {
 export function argvWarnings(
   argv: readonly string[],
   packageName: string,
-  mode: 'test' | 'thresholds' | 'check',
+  mode: PerfMode,
 ): ArgvWarnings {
   const args = testArgsFromArgv(argv);
   const reporter = lastReporterValue(args);

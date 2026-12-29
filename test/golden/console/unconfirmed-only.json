@@ -1,7 +1,7 @@
 {
   "description": "G15: the slowdown of the main pass is not confirmed; the run passes (Next row 7a).",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "2.0.0"

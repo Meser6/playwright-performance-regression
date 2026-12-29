@@ -1,7 +1,7 @@
 {
   "name": "operation keys: the first run after enabling keys.operations, with one slow operation (18-REQ-06, 18-REQ-12)",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"

@@ -121,7 +121,7 @@ describe('readModeState', () => {
     expect(issues).toEqual([
       expect.objectContaining({
         code: 'MODE_INVALID_VALUE',
-        message: 'PW_PERF_MODE: expected "test", "thresholds" or "check", got "tset"',
+        message: 'PW_PERF_MODE: expected "measure", "test", "thresholds" or "check", got "tset"',
       }),
     ]);
   });
@@ -130,7 +130,7 @@ describe('readModeState', () => {
     expect(issuesOf({ PW_PERF_MODE: 'merge' })).toEqual([
       {
         code: 'MODE_INVALID_VALUE',
-        message: 'PW_PERF_MODE: expected "test", "thresholds" or "check", got "merge"',
+        message: 'PW_PERF_MODE: expected "measure", "test", "thresholds" or "check", got "merge"',
         hint: 'merge runs without tests: PW_PERF_MODE=merge npx pw-perf',
       },
     ]);
@@ -195,6 +195,34 @@ describe('passes in the mode contract (03-REQ-07, 03-REQ-23)', () => {
       ok: true,
       value: { mode: 'thresholds', passes: 3 },
     });
+  });
+
+  test('20-AC-01 PW_PERF_MODE=measure: PW_PERF_PASSES is an error, an unknown mode names the four modes', () => {
+    expect(readModeState({ PW_PERF_MODE: 'measure', PW_PERF_ENV: 'qa' })).toEqual({
+      ok: true,
+      value: { mode: 'measure', env: 'qa' },
+    });
+    expect(issuesOf({ PW_PERF_MODE: 'measure', PW_PERF_PASSES: '5' })).toEqual([
+      {
+        code: 'MODE_INVALID_VALUE',
+        message:
+          'PW_PERF_PASSES applies only to the thresholds run: the measure-only run has 1 pass',
+        hint: 'Remove PW_PERF_PASSES from the measure command.',
+      },
+    ]);
+    // Valid values of the variables of other modes have no effect (20-REQ-03).
+    expect(
+      readModeState({ PW_PERF_MODE: 'measure', PW_PERF_CONFIRM: '1', PW_PERF_PRUNE: '1' }).ok,
+    ).toBe(true);
+    expect(issuesOf({ PW_PERF_MODE: 'report' })).toEqual([
+      {
+        code: 'MODE_INVALID_VALUE',
+        message: `PW_PERF_MODE: expected "measure", "test", "thresholds" or "check", got "report"`,
+        hint: 'Set PW_PERF_MODE to measure, test, thresholds or check, or unset it to run without perf mode.',
+      },
+    ]);
+    const state: PerfModeState = { mode: 'measure', runId: 'r1' };
+    expect(readModeState(writeModeState(state))).toEqual({ ok: true, value: state });
   });
 
   test('01-AC-09 PW_PERF_BASELINE_WORKERS is an integer >= 1 or none', () => {

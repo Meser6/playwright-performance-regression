@@ -13,6 +13,8 @@ export interface RunAssessmentInput {
    * thresholds run without a measured pass): failed tests are a warning only (09-REQ-24, D-85).
    */
   nothingMeasured?: boolean;
+  /** A measure-only run: the texts do not mention an evaluation (20-REQ-08). */
+  measureOnly?: boolean;
 }
 
 export interface RunAssessment {
@@ -50,7 +52,7 @@ export function assessRun(
   } else if (tests.unexpected > 0) {
     warnings.push({
       code: 'TESTS_FAILED',
-      message: `${failedText}; their samples are counted and the performance result still decides.`,
+      message: `${failedText}; their samples are counted${input.measureOnly === true ? '' : ' and the performance result still decides'}.`,
       hint: 'Fix the failing tests in your regular test run: a test that fails early records fewer samples.',
     });
   }
@@ -64,7 +66,7 @@ export function assessRun(
         : 'it was interrupted';
     toolErrors.push({
       code: 'RUN_INCOMPLETE',
-      message: `The run did not execute all tests: ${why}. The evaluation covers only the samples collected.`,
+      message: `The run did not execute all tests: ${why}. The ${input.measureOnly === true ? 'report' : 'evaluation'} covers only the samples collected.`,
       hint: 'Raise the global timeout or maxFailures for perf runs, or measure a smaller subset of tests.',
     });
   }
@@ -74,7 +76,8 @@ export function assessRun(
 
 /**
  * Outcome file of the run (02-REQ-26, 09-REQ-25): exit code 3 for tool errors, 2 for a blocking
- * evaluation in test mode with the gate enabled, otherwise 0. Code 1 is never computed.
+ * evaluation in test mode with the gate enabled, otherwise 0 (also always in a measure-only run
+ * without tool errors, 20-REQ-12). Code 1 is never computed.
  */
 export function buildOutcome(report: RunReport, paths: Outcome['paths']): Outcome {
   const exitCode: Outcome['exitCode'] =

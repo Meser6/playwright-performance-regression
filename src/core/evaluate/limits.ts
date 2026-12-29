@@ -2,7 +2,8 @@
 import type { ResolvedConfig } from '../config/index.ts';
 import type { KeyEvaluation, Kind, ThresholdsEntry } from '../types/index.ts';
 
-export type Limits = KeyEvaluation['limits'];
+/** Limits of an evaluated key; only a measure-only run has no error limit (20-REQ-06). */
+export type Limits = Omit<KeyEvaluation['limits'], 'maxErrorRate'> & { maxErrorRate: number };
 
 /**
  * Limit of the nonSuccess rule without an entry value: checks.nonSuccess.limit.api for endpoint

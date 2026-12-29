@@ -1,0 +1,22 @@
+{
+  "evaluation": {
+    "gateEnabled": false,
+    "status": "passed"
+  },
+  "exitCode": 0,
+  "mode": "thresholds",
+  "paths": {
+    "reportHtml": null,
+    "reportJson": "/p/report.json",
+    "thresholds": [
+      "/p/pw-perf-thresholds.json"
+    ],
+    "thresholdsDiff": "/p/reports/pw-perf/thresholds-diff.md"
+  },
+  "runId": "run-1",
+  "schemaVersion": 1,
+  "tests": {
+    "status": "passed"
+  },
+  "toolErrors": []
+}

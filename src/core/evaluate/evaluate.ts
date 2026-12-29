@@ -63,6 +63,7 @@ import { sourceForKind } from './types.ts';
 import type { EvaluateOptions, Evaluation, EvaluationStatus, LoadedThresholds } from './types.ts';
 import { entryNotTimedWarning, keyWorkload, workloadShiftWarning } from './workload.ts';
 import type { WorkloadRun } from './workload.ts';
+import { NO_SAMPLES_HINT } from './measure.ts';
 
 /**
  * Number of keys with qualified violations that is still tolerated (09-REQ-13, step 5): the
@@ -663,7 +664,7 @@ export function evaluate(
     warnings.push({
       code: 'EVAL_NO_SAMPLES',
       message: 'The run recorded no samples, so nothing was checked.',
-      hint: 'Check the integration: tests must use the fixtures from withPerfFixtures, and the measure options (include, exclude, resourceTypes) must not filter out every request.',
+      hint: NO_SAMPLES_HINT,
     });
   }
 

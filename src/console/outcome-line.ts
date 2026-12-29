@@ -15,6 +15,7 @@ const EVALUATION_TEXT: Record<Outcome['evaluation']['status'], string> = {
   warned: 'performance passed with warnings',
   failed: 'performance failed',
   error: 'performance not evaluated',
+  none: 'performance measured, not compared with thresholds',
 };
 
 /** The performance part of the result line (04-REQ-30). */

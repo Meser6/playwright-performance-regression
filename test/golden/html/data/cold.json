@@ -794,7 +794,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,
@@ -1769,7 +1769,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "shards": null,
     "startedAt": "2026-11-18T10:00:00.000Z",
     "stepNormalization": null,

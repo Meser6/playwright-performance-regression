@@ -23,6 +23,7 @@ import {
 
 export const BUILD_URL = 'https://github.com/acme/shop/actions/runs/123456789';
 export const COMMANDS = {
+  measure: 'PW_PERF_MODE=measure npm run e2e:qa',
   test: 'PW_PERF_MODE=test npm run e2e:qa',
   thresholds: 'PW_PERF_MODE=thresholds npm run e2e:qa',
   check: 'PW_PERF_MODE=check npm run e2e:qa',

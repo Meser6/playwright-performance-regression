@@ -427,6 +427,8 @@ const VERDICT_MARK: Record<Verdict, string> = {
   'PASSED WITH WARNINGS': '⚠️',
   FAILED: '❌',
   ERROR: '❌',
+  MEASURED: 'ℹ️',
+  'NOTHING MEASURED': '⚠️',
 };
 
 /** Heading with the verdict (19-REQ-04 point 2, 19-REQ-11). */

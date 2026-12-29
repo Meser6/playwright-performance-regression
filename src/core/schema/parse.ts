@@ -58,9 +58,9 @@ export const MAX_PROBLEMS = 5;
  */
 export const SCHEMA_VERSIONS = {
   samples: 4,
-  runReport: 6,
+  runReport: 7,
   thresholds: 4,
-  outcome: 1,
+  outcome: 2,
 } as const;
 
 type JsonObject = Record<string, unknown>;
@@ -774,6 +774,8 @@ export const RUN_REPORT_FORMAT: VersionedFormat = {
     3: migrateRunReportV3,
     4: migrateRunReportV4,
     5: migrateRunReportV5,
+    // Version 7 adds values of measure-only runs; older reports keep theirs (20-REQ-07).
+    6: (document) => document,
   },
   schema: runReport,
   extraChecks: checkRunReport,
@@ -844,7 +846,8 @@ export const OUTCOME_FORMAT: VersionedFormat = {
   name: 'outcome file',
   schemaFile: 'outcome.schema.json',
   current: SCHEMA_VERSIONS.outcome,
-  migrations: {},
+  // Version 2 adds the values of measure-only runs (20-REQ-07).
+  migrations: { 1: (document) => document },
   schema: outcomeFile,
 };
 

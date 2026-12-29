@@ -34,7 +34,7 @@
     "testBreakdown"
   ],
   "properties": {
-    "schemaVersion": {"const": 6},
+    "schemaVersion": {"const": 7},
     "tool": {"$ref": "common.schema.json#/$defs/tool"},
     "runId": {"$ref": "common.schema.json#/$defs/runId"},
     "mode": {"$ref": "common.schema.json#/$defs/mode"},
@@ -218,7 +218,7 @@
       "required": ["status", "gateEnabled", "counts", "environment", "confirmation"],
       "properties": {
         "status": {"$ref": "common.schema.json#/$defs/evaluationStatus"},
-        "gateEnabled": {"description": "False in thresholds mode.", "type": "boolean"},
+        "gateEnabled": {"description": "False in thresholds and measure mode.", "type": "boolean"},
         "counts": {
           "type": "object",
           "additionalProperties": false,
@@ -1064,9 +1064,9 @@
       "properties": {
         "result": {"enum": ["pass", "fail", "not-evaluated"]},
         "reason": {
-          "description": "Why the key was not evaluated (P-10): too-few-samples (no enabled rule had enough samples), no-rules (all applicable rules disabled), thresholds-error (the thresholds file of this kind is invalid, 09-REQ-12). Null otherwise.",
+          "description": "Why the key was not evaluated (P-10): too-few-samples (no enabled rule had enough samples), no-rules (all applicable rules disabled), thresholds-error (the thresholds file of this kind is invalid, 09-REQ-12), measure-only (the run compares nothing, 20-REQ-06). Null otherwise.",
           "oneOf": [
-            {"enum": ["too-few-samples", "no-rules", "thresholds-error"]},
+            {"enum": ["too-few-samples", "no-rules", "thresholds-error", "measure-only"]},
             {"type": "null"}
           ]
         },
@@ -1080,7 +1080,10 @@
             "maxMedian": {
               "oneOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]
             },
-            "maxErrorRate": {"$ref": "common.schema.json#/$defs/ratio"},
+            "maxErrorRate": {
+              "description": "Null only in a measure-only run (20-REQ-06).",
+              "oneOf": [{"$ref": "common.schema.json#/$defs/ratio"}, {"type": "null"}]
+            },
             "maxNonSuccessRate": {
               "description": "Limit of the nonSuccess rule (09-REQ-38): from the entry, or checks.nonSuccess.limit.api for endpoint keys without one; null when the rule does not apply.",
               "oneOf": [{"$ref": "common.schema.json#/$defs/ratio"}, {"type": "null"}]

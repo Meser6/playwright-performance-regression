@@ -1,0 +1,20 @@
+{
+  "evaluation": {
+    "gateEnabled": true,
+    "status": "passed"
+  },
+  "exitCode": 0,
+  "mode": "test",
+  "paths": {
+    "reportHtml": "/home/user/project/reports/pw-perf/report.html",
+    "reportJson": "/home/user/project/reports/pw-perf/report.json",
+    "thresholds": [],
+    "thresholdsDiff": null
+  },
+  "runId": "run-1",
+  "schemaVersion": 1,
+  "tests": {
+    "status": "passed"
+  },
+  "toolErrors": []
+}

@@ -1,8 +1,10 @@
 // Verdict card and the Overview tab (11, chapters 6.2 and 6.3, D-66): the verdict with its reason
 // and next step, what got slower, new endpoints and what requires action; rankings are collapsed.
 import {
+  DEFAULT_ERROR_STATUSES,
   describeRun,
   entryHead,
+  failedSamples,
   firstScreen,
   GLOSSARY_LINK_TEXT,
   generalNextStep,
@@ -38,15 +40,7 @@ import type { HtmlValue, SafeHtml } from './escape.ts';
 import { formatMs, formatPercent, formatRunDuration, plural, truncateMiddle } from './format.ts';
 import { icon } from './icons.ts';
 import type { IconName, Tone } from './icons.ts';
-import {
-  DEFAULT_ERROR_STATUSES,
-  LIST_KEY_MAX,
-  docsLink,
-  emptyState,
-  glossaryLink,
-  isErrorStatus,
-  statusIcon,
-} from './keys.ts';
+import { LIST_KEY_MAX, docsLink, emptyState, glossaryLink, statusIcon } from './keys.ts';
 import { issueEntry } from './run.ts';
 
 /** Entries of each ranking (11-REQ-31). */
@@ -68,6 +62,8 @@ const VERDICT_ICON: Record<Verdict, readonly [IconName, Tone | undefined]> = {
   FAILED: ['bad', 'bad'],
   'PASSED WITH WARNINGS': ['warn', 'warn'],
   PASSED: ['ok', 'ok'],
+  MEASURED: ['info', undefined],
+  'NOTHING MEASURED': ['warn', 'warn'],
 };
 
 /** Commands and keys marked by core/describe as <code>. */
@@ -394,17 +390,8 @@ function rankings(ctx: Ctx): Ranking[] {
     }
     return KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || compareText(a.key, b.key);
   };
-  // Unsuccessful samples: statuses outside successStatuses (nonSuccessCount) and errors without an
-  // HTTP status (FAILED, PENDING, …), at least errorCount (11-REQ-31, F3 decision 9).
   const errorStatuses = ctx.report.config.checks?.errors?.statuses ?? DEFAULT_ERROR_STATUSES;
-  const failed = (e: Entry): number => {
-    if (e.agg.nonSuccessCount === null) return e.agg.errorCount;
-    let withoutStatus = 0;
-    for (const [label, n] of Object.entries(e.agg.statuses)) {
-      if (!/^\d{3}$/u.test(label) && isErrorStatus(label, errorStatuses)) withoutStatus += n;
-    }
-    return Math.max(e.agg.errorCount, e.agg.nonSuccessCount + withoutStatus);
-  };
+  const failed = (e: Entry): number => failedSamples(e.agg, errorStatuses);
   const failedShare = (e: Entry): number => failed(e) / e.agg.count;
   const p50 = (e: Entry): number => e.agg.stats?.percentiles['p50'] ?? 0;
   const list: Ranking[] = [

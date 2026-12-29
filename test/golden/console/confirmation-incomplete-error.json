@@ -1,7 +1,7 @@
 {
   "description": "09-AC-81 (b): as G19 with orders back to usual in pass 2; equipment could not be confirmed, a tool error.",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "2.0.0"

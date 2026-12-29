@@ -10,6 +10,7 @@ import {
   confirmationLabel,
   dueChecks,
   evaluate,
+  withoutEvaluation,
   failedInConfirmationWarning,
   notMeasuredPassCause,
   placeConfirmationStops,
@@ -33,6 +34,7 @@ import type {
   PassTable,
   RunSource,
   ShardTimeCheck,
+  Evaluation,
 } from '../core/evaluate/index.ts';
 import {
   compileHostPatterns,
@@ -95,7 +97,13 @@ import {
   PACKAGE_NAME,
   SAMPLES_ATTACHMENT_NAME,
 } from '../core/types/index.ts';
-import type { Issue, Outcome, RawRequestSample, RunReport } from '../core/types/index.ts';
+import type {
+  Issue,
+  Outcome,
+  RawRequestSample,
+  ReportMode,
+  RunReport,
+} from '../core/types/index.ts';
 import { stringifyStable } from '../core/format/index.ts';
 import { colorEnabled, paint } from '../console/color.ts';
 import { nextLine, outcomeLine } from '../console/outcome-line.ts';
@@ -252,7 +260,7 @@ export function runSettings(
   if (read.ok && read.value === null) return null;
   const mode: PerfModeState = read.ok && read.value !== null ? read.value : { mode: 'test' };
   const resolved = resolveConfig(undefined, {
-    mode: mode.mode === 'check' ? 'test' : mode.mode,
+    mode: mode.mode === 'thresholds' ? 'thresholds' : 'test',
     ...passesOverride(mode),
     ...(mode.confirm === undefined ? {} : { confirm: mode.confirm }),
     ...(mode.env === undefined ? {} : { env: mode.env }),
@@ -427,9 +435,14 @@ export class RunSession {
   }
 
   /** Mode of the run report; a check aggregates like a measurement run (04-REQ-48). */
-  private get mode(): 'test' | 'thresholds' {
+  private get mode(): ReportMode {
     const mode = this.settings.mode.mode;
     return mode === 'check' ? 'test' : mode;
+  }
+
+  /** One pass and a report without thresholds and without an evaluation (20, D-88). */
+  private get measureOnly(): boolean {
+    return this.settings.mode.mode === 'measure';
   }
 
   /** A dry run: nothing is evaluated or written (04, chapter 4.11). */
@@ -899,6 +912,7 @@ export class RunSession {
     if (browser > 0 && w > 1) {
       const fromBaseline =
         this.settings.mode.mode !== 'thresholds' &&
+        !this.measureOnly &&
         workers !== undefined &&
         workers.baseline !== null &&
         workers.workers > 1;
@@ -907,7 +921,7 @@ export class RunSession {
           code: 'RUN_BROWSER_TESTS_PARALLEL',
           message: `${plural(browser, 'test')} opened a browser, but the run used ${String(w)} workers: parallel browsers load the test environment and this machine, so timings are noisier and smaller slowdowns go undetected.`,
           hint: apiOnly
-            ? 'Remove run.apiOnly from the perf config (these tests open a browser) and derive the thresholds again: browser tests are measured on 1 worker.'
+            ? `Remove run.apiOnly from the perf config (these tests open a browser)${this.measureOnly ? '' : ' and derive the thresholds again'}: browser tests are measured on 1 worker.`
             : fromBaseline
               ? 'Derive the thresholds again: the thresholds run measures browser tests on 1 worker.'
               : 'Check what changes workers after withPerf() in the Playwright config or in the test command.',
@@ -916,6 +930,7 @@ export class RunSession {
     }
     const forcedForBrowser =
       this.settings.mode.mode === 'thresholds' ||
+      this.measureOnly ||
       (this.check && workers !== undefined && workers.baseline === null);
     if (
       !apiOnly &&
@@ -926,19 +941,20 @@ export class RunSession {
       this.requestCalls > 0
     ) {
       // The workers of this run with run.apiOnly: true; more than 1 requires action (D-87).
+      const again = this.measureOnly ? '' : ' Then derive the thresholds again.';
       const up = workers === undefined ? null : Math.min(workers.configured, workers.cores);
       return [
         up !== null && up > 1
           ? {
               code: 'RUN_NO_BROWSER_TESTS',
               message: `${NO_BROWSER_TESTS_ACTION}: perf runs measure browser tests on 1 worker unless run.apiOnly is true.`,
-              hint: `If these tests never open a browser, set run.apiOnly: true in the perf config: they then run on up to ${String(up)} workers (workers in the Playwright config, at most the CPU cores of this machine), so perf runs take less time. Then derive the thresholds again.`,
+              hint: `If these tests never open a browser, set run.apiOnly: true in the perf config: they then run on up to ${String(up)} workers (workers in the Playwright config, at most the CPU cores of this machine), so perf runs take less time.${again}`,
             }
           : {
               code: 'RUN_NO_BROWSER_TESTS',
               message:
                 'No measured test opened a browser, yet perf runs use 1 worker for browser tests.',
-              hint: 'If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on the workers in the Playwright config, at most the CPU cores of this machine; with more than 1 worker there, perf runs take less time. Then derive the thresholds again.',
+              hint: `If these tests never open a browser, set run.apiOnly: true in the perf config: API-only tests are measured on the workers in the Playwright config, at most the CPU cores of this machine; with more than 1 worker there, perf runs take less time.${again}`,
             },
       ];
     }
@@ -984,7 +1000,12 @@ export class RunSession {
     this.mainNotRun = n;
     if (n === null || n.notRun === 0) return;
     const empty = this.aggregator.empty;
-    const { error, issue } = testsNotRunIssue(n, empty, this.sharded ? this.shard : null);
+    const { error, issue } = testsNotRunIssue(
+      n,
+      empty,
+      this.sharded ? this.shard : null,
+      this.measureOnly,
+    );
     (error ? this.toolErrors : this.warnings).push(issue);
     if (error) return;
     for (const t of this.rootSuite?.allTests() ?? []) {
@@ -1129,7 +1150,7 @@ export class RunSession {
     let status = result.status;
     let outcome: Outcome;
     try {
-      if (this.mode === 'test') this.addNotRun(status);
+      if (this.mode !== 'thresholds') this.addNotRun(status);
       if (this.passes > 1) status = await this.runPasses(result);
       if (this.confirmsInExtraPasses) await this.runConfirmation(status);
       outcome = this.sharded ? await this.finishShard({ status }) : await this.finish({ status });
@@ -1441,7 +1462,7 @@ export class RunSession {
   /** Options of dueChecks for this run (09-REQ-49). */
   private dueOptions(): Parameters<typeof dueChecks>[3] {
     return {
-      mode: this.mode,
+      mode: 'test',
       startedAt: this.startedAt.toISOString(),
       fatalToolError: this.fatal,
       workers: this.conditions.workers,
@@ -1639,12 +1660,15 @@ export class RunSession {
       ...this.steps.issues(Object.keys(aggregates.steps)),
     );
     // Quoted values that vary between runs or passes, after the 06-REQ-26 warnings (06-REQ-40).
-    const quoted = this.steps.quotedValues(
-      aggregates,
-      this.mode === 'test'
-        ? { mode: 'test', file: (await this.thresholds()).step }
-        : { mode: 'thresholds', measuredPasses: this.completedPasses },
-    );
+    // A measure-only run has neither a file nor passes to compare with (20-REQ-08).
+    const quoted = this.measureOnly
+      ? null
+      : this.steps.quotedValues(
+          aggregates,
+          this.mode === 'test'
+            ? { mode: 'test', file: (await this.thresholds()).step }
+            : { mode: 'thresholds', measuredPasses: this.completedPasses },
+        );
     if (quoted !== null) warnings.push(quoted.issue);
     const pending = this.pendingWarning();
     if (pending !== null) warnings.push(pending);
@@ -1661,7 +1685,7 @@ export class RunSession {
       this.merging === null &&
       (noPassMeasured || toolErrors.some((issue) => issue.code === 'TESTS_NOT_RUN'));
     const assessment = assessRun(
-      { tests, maxFailures: this.maxFailures, nothingMeasured },
+      { tests, maxFailures: this.maxFailures, nothingMeasured, measureOnly: this.measureOnly },
       cfg.gate,
     );
     warnings.push(...assessment.warnings);
@@ -1670,7 +1694,11 @@ export class RunSession {
     if (!toolErrors.some((issue) => issue.code === 'RUN_INCOMPLETE')) {
       for (const shard of this.merging?.input.shards ?? []) {
         const stopped = assessRun(
-          { tests: { status: shard.status, ...shard.tests }, maxFailures: shard.maxFailures },
+          {
+            tests: { status: shard.status, ...shard.tests },
+            maxFailures: shard.maxFailures,
+            measureOnly: this.measureOnly,
+          },
           { maxFailedTestShare: 1 },
         ).toolErrors.find((issue) => issue.code === 'RUN_INCOMPLETE');
         if (stopped !== undefined) {
@@ -1691,33 +1719,8 @@ export class RunSession {
       steps: cfg.measure.steps.enabled,
       api: cfg.measure.api,
     };
-    const loaded = await this.thresholds();
-    const evaluation = evaluate(aggregates, loaded, cfg, {
-      mode: this.mode,
-      env: cfg.run.env,
-      fatalToolError: this.fatal,
-      source: this.source(),
-      startedAt: this.startedAt.toISOString(),
-      // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
-      passes: this.mode === 'test' ? 1 : this.completedPasses,
-      mainPass: this.mainPass,
-      workers: this.conditions.workers,
-      toolVersion: this.settings.packageVersion,
-      ...(this.mode === 'test' ? { thresholdsCommand: this.commands().thresholds } : {}),
-      workersCause: { cores: this.settings.workers?.cores ?? null },
-      confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
-      quotedStepKeys: quoted?.keys ?? [],
-      ...(this.merging !== null && this.mode === 'test'
-        ? {
-            shardTimeChecks: this.merging.input.shards.map((shard) => ({
-              shard: shard.shard.current,
-              timeChecks: shard.timeChecks,
-              environment: shard.environment,
-              confirmation: shard.confirmation,
-            })),
-          }
-        : {}),
-    });
+    const loaded = this.measureOnly ? null : await this.thresholds();
+    const evaluation = await this.evaluation(aggregates, quoted?.keys ?? []);
     const missingShard = (this.merging?.input.missing.length ?? 0) > 0;
     warnings.push(
       ...notRunWarnings(
@@ -1755,7 +1758,7 @@ export class RunSession {
     // Thresholds mode: derive from this report, write changed files and the diff (10).
     let diffs: ThresholdsDiff[] = [];
     let diffPaths: string[] = [];
-    if (this.mode === 'thresholds') {
+    if (this.mode === 'thresholds' && loaded !== null) {
       const derived = await this.deriveAndWrite(
         report,
         loaded,
@@ -1818,7 +1821,8 @@ export class RunSession {
           report,
           next: nextHint({ ...hint, mark: markCode }),
           thresholdsCommand: commands.thresholds,
-          files: diffs.map((diff) => ({ path: loaded[diff.kind].path, diff })),
+          files:
+            loaded === null ? [] : diffs.map((diff) => ({ path: loaded[diff.kind].path, diff })),
           html: paths.reportHtml !== null,
           diffFile: paths.thresholdsDiff !== null,
           setupCheck: temporary,
@@ -1868,6 +1872,41 @@ export class RunSession {
     }
     this.next = nextHint({ ...hint, report });
     return buildOutcome(report, paths);
+  }
+
+  /** The evaluation against the thresholds files (09); a measure-only run has none (20-REQ-06). */
+  private async evaluation(
+    aggregates: Aggregates,
+    quotedStepKeys: readonly string[],
+  ): Promise<Evaluation> {
+    if (this.mode === 'measure') return withoutEvaluation(aggregates);
+    const cfg = this.settings.config;
+    return evaluate(aggregates, await this.thresholds(), cfg, {
+      mode: this.mode,
+      env: cfg.run.env,
+      fatalToolError: this.fatal,
+      source: this.source(),
+      startedAt: this.startedAt.toISOString(),
+      // The aggregate of a test run covers its main pass only (09-REQ-40, 09-REQ-54).
+      passes: this.mode === 'test' ? 1 : this.completedPasses,
+      mainPass: this.mainPass,
+      workers: this.conditions.workers,
+      toolVersion: this.settings.packageVersion,
+      ...(this.mode === 'test' ? { thresholdsCommand: this.commands().thresholds } : {}),
+      workersCause: { cores: this.settings.workers?.cores ?? null },
+      confirmation: { enabled: cfg.run.confirm, passes: this.passesForEvaluation() },
+      quotedStepKeys: [...quotedStepKeys],
+      ...(this.merging !== null && this.mode === 'test'
+        ? {
+            shardTimeChecks: this.merging.input.shards.map((shard) => ({
+              shard: shard.shard.current,
+              timeChecks: shard.timeChecks,
+              environment: shard.environment,
+              confirmation: shard.confirmation,
+            })),
+          }
+        : {}),
+    });
   }
 
   /**
@@ -2036,7 +2075,7 @@ export class RunSession {
     // The merge reports RUN_INCOMPLETE from the shard status; here it only sets exit code 3.
     toolErrors.push(
       ...assessRun(
-        { tests: this.testsResult(result.status), maxFailures: 0 },
+        { tests: this.testsResult(result.status), maxFailures: 0, measureOnly: this.measureOnly },
         { maxFailedTestShare: 1 },
       ).toolErrors,
     );
@@ -2083,7 +2122,10 @@ export class RunSession {
       mode: this.mode,
       exitCode: toolErrors.length > 0 ? 3 : 0,
       tests: { status: result.status },
-      evaluation: { status: toolErrors.length > 0 ? 'error' : 'passed', gateEnabled: false },
+      evaluation: {
+        status: this.measureOnly ? 'none' : toolErrors.length > 0 ? 'error' : 'passed',
+        gateEnabled: false,
+      },
       toolErrors: collapseIssues(toolErrors),
       paths: { reportJson: null, reportHtml: null, thresholds: [], thresholdsDiff: null },
     };
@@ -2525,6 +2567,7 @@ export class RunSession {
       directory: this.calledFrom(),
     };
     return {
+      measure: suggestCommand('measure', ctx),
       test: suggestCommand('test', ctx),
       // The merge does not know the test command of the shard jobs (17-REQ-19).
       thresholds:
@@ -2673,7 +2716,10 @@ export class RunSession {
       mode: this.mode,
       exitCode: 3,
       tests: { status: result.status },
-      evaluation: { status: 'error', gateEnabled: this.mode === 'test' },
+      evaluation: {
+        status: this.measureOnly ? 'none' : 'error',
+        gateEnabled: this.mode === 'test',
+      },
       toolErrors: this.toolErrors.map((issue) => ({ ...issue })),
       paths: { reportJson: null, reportHtml: null, thresholds: [], thresholdsDiff: null },
     };

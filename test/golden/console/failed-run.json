@@ -1,7 +1,7 @@
 {
   "description": "The example of 09, chapter 8.3: confirmed, not confirmed, muted, new and unchecked keys, a 401 key and ten pending-request warnings.",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "2.0.0"

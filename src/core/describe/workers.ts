@@ -1,6 +1,7 @@
 // Texts about the workers of a perf run (04-REQ-77, 04-REQ-65, 04-REQ-80, 09-REQ-67, D-75): the
 // source of the number withPerf() set, shared by the start banner, the RUN_WORKERS_FLAG error and
 // the check. Pure.
+import type { PerfMode } from '../types/index.ts';
 import { plural } from './text.ts';
 
 /** What withPerf() found and set about the workers of the run (01-REQ-44, 04-REQ-77). */
@@ -27,14 +28,15 @@ export interface WorkersInfo {
  * run`, `thresholds run: 8; 4 CPU cores here`, `thresholds from 1.x were measured on 1 worker`;
  * without a baseline in a test run or a check with `; no thresholds yet`.
  */
-export function workersSource(mode: 'test' | 'thresholds' | 'check', info: WorkersInfo): string {
-  if (mode === 'thresholds' || info.baseline === null) {
+export function workersSource(mode: PerfMode, info: WorkersInfo): string {
+  const alwaysForced = mode === 'thresholds' || mode === 'measure';
+  if (alwaysForced || info.baseline === null) {
     const forced = info.apiOnly
       ? info.configured > info.cores
         ? `API tests only, run.apiOnly; ${plural(info.cores, 'CPU core')}, config: ${String(info.configured)}`
         : 'API tests only, run.apiOnly'
       : 'browser tests, forced for measurement';
-    return mode === 'thresholds' ? forced : `${forced}; no thresholds yet`;
+    return alwaysForced ? forced : `${forced}; no thresholds yet`;
   }
   if (info.workers === info.baseline) {
     return info.legacy
@@ -57,11 +59,7 @@ export const WORKERS_FLAG_HINT =
  * The message of RUN_WORKERS_FLAG (04-REQ-80): in a test or thresholds run the first line of the
  * error (without the package name and "; no test was run"), in a check the warning.
  */
-export function workersFlagMessage(
-  mode: 'test' | 'thresholds' | 'check',
-  flag: string,
-  info: WorkersInfo,
-): string {
+export function workersFlagMessage(mode: PerfMode, flag: string, info: WorkersInfo): string {
   const source = workersSource(mode, info);
   return mode === 'check'
     ? `${flag} would stop the measurement and thresholds runs: they use ${workersCount(info.workers)} (${source})`

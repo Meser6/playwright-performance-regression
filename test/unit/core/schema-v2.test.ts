@@ -201,7 +201,7 @@ describe('run report v6 (02-REQ-44)', () => {
       const result = parseRunReport(JSON.stringify(before), file);
       if (!result.ok) throw new Error(`${file}: ${JSON.stringify(result.issues)}`);
       const after = result.value;
-      expect(after.schemaVersion, file).toBe(6);
+      expect(after.schemaVersion, file).toBe(7);
       expect(validate(after), JSON.stringify(validate.errors)).toBe(true);
       expect(after.evaluation.environment).toEqual([]);
       expect(after.evaluation.status).toBe((before['evaluation'] as Json)['status']);

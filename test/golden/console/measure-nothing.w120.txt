@@ -1,0 +1,13 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+playwright-performance-regression · mode: measure · 48 tests (48 passed, 0 failed) · main@3f2a91c
+
+⚠ Requires action (1)
+  ⚠ EVAL_NO_SAMPLES: The run recorded no samples, so nothing was measured.
+    Hint: Check the integration: tests must use the fixtures from withPerfFixtures, and the measure options (include,
+          exclude, resourceTypes) must not filter out every request.
+    Docs: https://github.com/Meser6/playwright-performance-regression/blob/v2.0.0/docs/troubleshooting.md#eval_no_samples
+
+╭─────────────────────────────────────────────────────────╮
+│ ⚠  NOTHING MEASURED  no requests or steps were recorded │
+╰─────────────────────────────────────────────────────────╯
+Report: /home/ci/app/reports/pw-perf/report.html

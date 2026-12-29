@@ -21,6 +21,8 @@ export function setupFailed(projects: readonly string[]): string {
 
 const UNCHECKED =
   'Endpoints and steps called only by these tests were not checked, so their thresholds entries show up as not seen in this run.';
+/** The same in a measure-only run, which checks nothing (20-REQ-08). */
+const UNMEASURED = 'Endpoints and steps called only by these tests are missing from the report.';
 const UNTIL = ': until then a slowdown in the tests that did not run is not detected.';
 const FIX_SETUP =
   'Fix the failing setup test (see the Playwright output above), then run the measurement again';
@@ -35,9 +37,11 @@ export function testsNotRunIssue(
   n: NotRun,
   nothing: boolean,
   shard: { current: number; total: number } | null = null,
+  measureOnly = false,
 ): { error: boolean; issue: Issue } {
   const known = n.failedDependencies.length > 0;
   const setup = setupFailed(n.failedDependencies);
+  const until = measureOnly ? '.' : UNTIL;
   const of = shard === null ? '' : ` of shard ${String(shard.current)}`;
   if (nothing) {
     const head =
@@ -63,10 +67,10 @@ export function testsNotRunIssue(
     error: false,
     issue: {
       code: 'TESTS_NOT_RUN',
-      message: `${String(n.notRun)} of ${String(n.measured)} measured tests${of} did not run${known ? `: ${setup}` : ''}. ${UNCHECKED}`,
+      message: `${String(n.notRun)} of ${String(n.measured)} measured tests${of} did not run${known ? `: ${setup}` : ''}. ${measureOnly ? UNMEASURED : UNCHECKED}`,
       hint: known
-        ? `${FIX_SETUP}${UNTIL}`
-        : `${LOOK}), fix it, then run the measurement again${UNTIL}`,
+        ? `${FIX_SETUP}${until}`
+        : `${LOOK}), fix it, then run the measurement again${until}`,
     },
   };
 }

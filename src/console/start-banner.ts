@@ -1,6 +1,7 @@
 // The start banner of a perf-mode run (04-REQ-65, uwaga #36): mode, projects, tests × passes,
 // workers and their source (D-61, D-75), estimate, report path and a tip, as a table without a header row and with the title in its top
 // edge (09-REQ-27, 09-D-24). Pure.
+import type { PerfMode } from '../core/types/index.ts';
 import { table } from './box.ts';
 import { workersSource } from '../core/describe/workers.ts';
 import type { WorkersInfo } from '../core/describe/workers.ts';
@@ -8,7 +9,7 @@ import { plural } from './text.ts';
 
 export interface StartBannerInput {
   packageName: string;
-  mode: 'test' | 'thresholds' | 'check';
+  mode: PerfMode;
   measured: readonly string[];
   /** Dependency and teardown projects, run once per pass. */
   dependencies: readonly string[];
@@ -38,7 +39,7 @@ export interface StartBannerInput {
 
 /** What the Workers row knows (04-REQ-65): the effective workers and where they come from. */
 export interface WorkersSource {
-  mode: 'test' | 'thresholds' | 'check';
+  mode: PerfMode;
   /** FullConfig.workers. */
   workers: number;
   /** What withPerf() set (01-REQ-44, 04-REQ-77); undefined without withPerf(). */
@@ -65,13 +66,14 @@ export function workersRow(source: WorkersSource): { text: string; differs: bool
   if (source.workers === info.workers) {
     return { text: `${n} (${workersSource(source.mode, info)})`, differs: false };
   }
-  if (source.mode !== 'thresholds' && info.baseline !== null) {
+  if (source.mode !== 'thresholds' && source.mode !== 'measure' && info.baseline !== null) {
     return { text: `${n} (thresholds run: ${String(info.baseline)})`, differs: true };
   }
   return { text: `${n} (perf runs use ${set})`, differs: true };
 }
 
 const TITLES: Record<StartBannerInput['mode'], string> = {
+  measure: 'measure-only run',
   test: 'measurement run',
   thresholds: 'thresholds run',
   check: 'check (dry run)',

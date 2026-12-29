@@ -74,7 +74,7 @@ export function withPerf<T extends PlaywrightTestConfig>(
 
   // A check has one pass; the config is resolved as for a measurement run (04-REQ-48).
   const resolved = resolveConfig(perfConfig, {
-    mode: state.mode === 'check' ? 'test' : state.mode,
+    mode: state.mode === 'thresholds' ? 'thresholds' : 'test',
     ...passesOverride(state),
     ...(state.confirm === undefined ? {} : { confirm: state.confirm }),
     ...(state.env === undefined ? {} : { env: state.env }),
@@ -159,8 +159,8 @@ function runWorkers(
   const forced = forcedWorkers(perf.run.apiOnly, configured, cores);
   let baseline: number | null = null;
   let legacy = false;
-  if (state.mode === 'thresholds') {
-    // The thresholds run does not read generated.workers (01-REQ-44).
+  if (state.mode === 'thresholds' || state.mode === 'measure') {
+    // Neither run reads generated.workers (01-REQ-44, 20-REQ-04).
   } else if (state.baselineWorkers !== undefined) {
     baseline = state.baselineWorkers === 'none' ? null : state.baselineWorkers;
   } else if (process.env.TEST_WORKER_INDEX === undefined) {

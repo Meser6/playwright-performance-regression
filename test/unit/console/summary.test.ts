@@ -409,6 +409,28 @@ describe('console summary golden files', () => {
     );
   });
 
+  test('20-AC-06 a measure-only run at width 120, 60 and TERM=dumb: tables, no judgement', () => {
+    const r = report('measure');
+    const wide = formatSummary(r, WIDE);
+    const narrow = formatSummary(r, { width: 60, color: false });
+    const dumb = formatSummary(r, { width: 100, color: false, ascii: true });
+    expectGolden('measure', 'w60', narrow);
+    expectGolden('measure', 'dumb', dumb);
+    expect(dumb).toMatch(/^[\x20-\x7e✔✖!─·…—›×→\n]*$/u);
+    expect(rows(wide, 'median')).toHaveLength(10);
+    for (const text of [wide, narrow, dumb, formatSummary(report('measure-nothing'), WIDE)]) {
+      expect(text).not.toMatch(/slower|limit|usual|passed the|too slow/iu);
+    }
+    // No status color for the verdict (20-REQ-10): neither green, yellow nor red.
+    const colored = formatSummary(r, { width: 120, color: true });
+    const verdict = colored.split('\n').find((l) => l.includes('MEASURED')) ?? '';
+    // eslint-disable-next-line no-control-regex
+    const used = [...verdict.matchAll(/\u001b\[([\d;]+)m/gu)].flatMap((m) =>
+      (m[1] ?? '').split(';'),
+    );
+    expect(used.filter((c) => /^(3|4|9|10)[123]$/u.test(c))).toEqual([]);
+  });
+
   test('09-AC-29 NO_COLOR keeps frames and emoji; TERM=dumb gives ASCII frames and text marks', () => {
     const dumb = formatSummary(report('failed-run'), { width: 100, color: false, ascii: true });
     expectGolden('failed-run', 'dumb', dumb);

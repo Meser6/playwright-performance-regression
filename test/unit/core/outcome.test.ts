@@ -184,7 +184,7 @@ describe('buildOutcome (09-REQ-25, 02-REQ-26)', () => {
   test('the outcome copies run id, statuses, tool errors and paths', () => {
     const { report, outcome } = run({ spec: BLOCKING, tests: tests(1) });
     expect(outcome).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       runId: report.runId,
       mode: 'test',
       exitCode: 2,

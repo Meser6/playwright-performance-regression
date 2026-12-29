@@ -2,7 +2,13 @@
 // (11-REQ-09) and its details block, a <details> under the row that the script shows in the key
 // dialog (11-REQ-37). What happened and why comes first, the numbers are in the collapsed
 // "Measurements"; the sentences are those of core/describe (11-REQ-65).
-import { docsUrl, glossaryUrl, limitOrigin } from '../core/describe/index.ts';
+import {
+  DEFAULT_ERROR_STATUSES,
+  docsUrl,
+  glossaryUrl,
+  isErrorStatus,
+  limitOrigin,
+} from '../core/describe/index.ts';
 import type { GlossaryTerm } from '../core/describe/index.ts';
 import type { TrailList } from '../core/describe/index.ts';
 import { COLD_WARN_RATIO } from '../core/types/index.ts';
@@ -32,9 +38,6 @@ import { icon } from './icons.ts';
 import { endpointSource, keyView, stepDepth } from './keyview.ts';
 
 export { KEY_COLUMN_MAX } from './context.ts';
-
-/** Error statuses when the config snapshot omits them: the schema default (03). */
-export const DEFAULT_ERROR_STATUSES = ['5xx', 'FAILED', 'PENDING'];
 
 type TimeCheck = Extract<Check, { rule: 'median' | 'maxMedian' }>;
 const isTime = (c: Check): c is TimeCheck => c.rule === 'median' || c.rule === 'maxMedian';
@@ -319,13 +322,6 @@ function ttfbSplit(agg: HtmlAggregate): SafeHtml | null {
     sum === p50
       ? null
       : html`<p class="legend">Medians of each part: their sum (${sum}) can differ from p50 of the duration (${p50}).</p>`,
-  );
-}
-
-/** Whether a status label counts as an error (`checks.errors.statuses`, 08). */
-export function isErrorStatus(label: string, statuses: readonly string[]): boolean {
-  return statuses.some(
-    (s) => s === label || (/^\dxx$/u.test(s) && /^\d{3}$/u.test(label) && s[0] === label[0]),
   );
 }
 

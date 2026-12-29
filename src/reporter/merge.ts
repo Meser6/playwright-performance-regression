@@ -6,7 +6,7 @@ import { resolveConfig } from '../core/config/index.ts';
 import { stringifyStable } from '../core/format/index.ts';
 import { collapseIssues } from '../core/report/index.ts';
 import { SCHEMA_VERSIONS } from '../core/schema/index.ts';
-import type { Issue, Outcome } from '../core/types/index.ts';
+import type { Issue, Outcome, ReportMode } from '../core/types/index.ts';
 import { asciiTerminal } from '../console/box.ts';
 import { colorEnabled } from '../console/color.ts';
 import { mergeOutcomeLine } from '../console/shard-summary.ts';
@@ -65,7 +65,7 @@ export type ShardSet =
   | { kind: 'none'; toolErrors: Issue[] }
   | {
       kind: 'fatal';
-      mode: 'test' | 'thresholds' | null;
+      mode: ReportMode | null;
       status: Outcome['tests']['status'];
       toolErrors: Issue[];
     }
@@ -279,7 +279,7 @@ export async function runMerge(host: ReporterHost, packageVersion: string): Prom
     color: colorEnabled(out, host.env),
     ascii: asciiTerminal(host.env),
   };
-  let mode: 'test' | 'thresholds' | null = null;
+  let mode: ReportMode | null = null;
   let status: Outcome['tests']['status'] = 'failed';
   try {
     // The outcome of an earlier run must never be read by a CI job (04-REQ-62).
@@ -352,7 +352,7 @@ export async function runMerge(host: ReporterHost, packageVersion: string): Prom
       mode,
       exitCode: 3,
       tests: { status },
-      evaluation: { status: 'error', gateEnabled: mode === 'test' },
+      evaluation: { status: mode === 'measure' ? 'none' : 'error', gateEnabled: mode === 'test' },
       toolErrors: issues,
       paths: { reportJson: null, reportHtml: null, thresholds: [], thresholdsDiff: null },
     };

@@ -1,10 +1,19 @@
 // Mode contract (01, chapter 4.2): the only place that names and parses the PW_PERF_*
 // environment variables (01-REQ-05, 00 chapter 14.1). Pure: the caller passes the environment.
-import type { ModeIssue, Result } from '../core/types/index.ts';
+import type { ModeIssue, PerfMode, Result } from '../core/types/index.ts';
+
+const MODES: readonly string[] = ['measure', 'test', 'thresholds', 'check'] satisfies PerfMode[];
+
+function isPerfMode(value: string): value is PerfMode {
+  return MODES.includes(value);
+}
 
 export interface PerfModeState {
-  /** `check`: a dry run, nothing is evaluated or written (04, chapter 4.11). */
-  mode: 'test' | 'thresholds' | 'check';
+  /**
+   * `check`: a dry run, nothing is evaluated or written (04, chapter 4.11). `measure`: one pass and
+   * a report without thresholds (20, D-88).
+   */
+  mode: PerfMode;
   /** PW_PERF_MAX_TESTS: measured tests a check runs, 1–1000 (04-REQ-49). */
   maxTests?: number;
   /** PW_PERF_PASSES: passes of a thresholds run (D-39), 3–1000; overrides run.passes.thresholds (D-61). */
@@ -172,23 +181,23 @@ export function readModeState(env: ModeEnv): Result<PerfModeState | null, ModeIs
     issues.push(
       invalid(
         MODE,
-        '"test", "thresholds" or "check"',
+        '"measure", "test", "thresholds" or "check"',
         mode,
         'merge runs without tests: PW_PERF_MODE=merge npx pw-perf',
       ),
     );
-  } else if (mode !== 'test' && mode !== 'thresholds' && mode !== 'check') {
+  } else if (!isPerfMode(mode)) {
     issues.push(
       invalid(
         MODE,
-        '"test", "thresholds" or "check"',
+        '"measure", "test", "thresholds" or "check"',
         mode,
-        `Set ${MODE} to test, thresholds or check, or unset it to run without perf mode.`,
+        `Set ${MODE} to measure, test, thresholds or check, or unset it to run without perf mode.`,
       ),
     );
   }
   const state: PerfModeState = {
-    mode: mode === 'thresholds' || mode === 'check' ? mode : 'test',
+    mode: isPerfMode(mode) ? mode : 'test',
   };
 
   const repeat = read(env, REPEAT);
@@ -207,6 +216,13 @@ export function readModeState(env: ModeEnv): Result<PerfModeState | null, ModeIs
       code: 'MODE_INVALID_VALUE',
       message: `${PASSES} applies only to the thresholds run since 2.0: the measurement run has 1 pass and up to 2 confirmation passes`,
       hint: `Remove ${PASSES} from the measurement command; ${CONFIRM}=0 turns the confirmation passes off.`,
+    });
+  } else if (passes !== undefined && state.mode === 'measure') {
+    // One pass, always (20-REQ-03).
+    issues.push({
+      code: 'MODE_INVALID_VALUE',
+      message: `${PASSES} applies only to the thresholds run: the measure-only run has 1 pass`,
+      hint: `Remove ${PASSES} from the measure command.`,
     });
   } else if (passes !== undefined && state.mode === 'thresholds') {
     const parsed = parsePasses(passes);
