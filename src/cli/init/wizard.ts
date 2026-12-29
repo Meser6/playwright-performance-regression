@@ -746,6 +746,10 @@ export async function runInit(
     const oldScripts = info.existing.scripts.filter((name) => name.startsWith('perf:'));
     if (oldScripts.length > 0) dialog.say(`  ${t('oldScripts', { names: oldScripts.join(', ') })}`);
     dialog.say(`  ${t('originsNote', { configFile: configFileName(info) })}`);
+    // Without the perf fixture (red box) nothing would be measured (20-REQ-16).
+    if (done && redBox === null) {
+      dialog.say('', `  ${t('measureNow', { command: paint(commands.measure, 'cyan') })}`);
+    }
     const links = [`${DOCS}/adoption.md`, `${DOCS}/cli.md`, `${DOCS}/ci.md`];
     dialog.line(t('docs', { links: links.join(' · ') }), 'dim');
     if (write) dialog.line(`✔ ${t('finished')}`, 'green');

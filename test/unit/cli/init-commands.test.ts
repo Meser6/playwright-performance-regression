@@ -16,6 +16,7 @@ describe('run commands (04-REQ-55)', () => {
   test('04-AC-30 env-prefixed commands for npm, pnpm, yarn and Windows', () => {
     expect(runCommands(testCommand('npm'), 'linux')).toEqual({
       base: 'npx playwright test',
+      measure: 'PW_PERF_MODE=measure npx playwright test',
       test: 'PW_PERF_MODE=test npx playwright test',
       thresholds: 'PW_PERF_MODE=thresholds npx playwright test',
       check: 'PW_PERF_MODE=check npx playwright test',
@@ -118,6 +119,7 @@ describe('test command of step 6 (04-REQ-55, 04-REQ-58)', () => {
   test('04-AC-52 a typed command is used as typed in every mode', () => {
     expect(runCommands(base.command, 'linux')).toEqual({
       base: base.command,
+      measure: 'PW_PERF_MODE=measure npm run e2e -- --grep "@smoke"',
       test: 'PW_PERF_MODE=test npm run e2e -- --grep "@smoke"',
       thresholds: 'PW_PERF_MODE=thresholds npm run e2e -- --grep "@smoke"',
       check: 'PW_PERF_MODE=check npm run e2e -- --grep "@smoke"',

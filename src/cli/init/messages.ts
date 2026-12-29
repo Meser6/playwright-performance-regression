@@ -179,6 +179,8 @@ const en = {
   importantCommit: 'Commit them: {files}.',
   importantTest: 'From then on run the tests with this command; it fails on a regression:',
   importantResults: 'Results: {report}; exit code details: {outcome}.',
+  measureNow:
+    'See your times now: {command} runs the tests once and writes a report, without thresholds.',
   tryCheck:
     'Try it locally first: {command} shows what will be measured and how long a full run takes.',
   windowsNote: 'PowerShell and cmd forms of these commands: docs/cli.md.',
@@ -367,6 +369,8 @@ const pl: Messages = {
   importantCommit: 'Zacommituj je: {files}.',
   importantTest: 'Od tej pory uruchamiaj testy tym poleceniem; kończy się błędem przy regresji:',
   importantResults: 'Wyniki: {report}; szczegóły kodu wyjścia: {outcome}.',
+  measureNow:
+    'Zobacz swoje czasy od razu: {command} uruchamia testy raz i zapisuje raport, bez progów.',
   tryCheck:
     'Najpierw spróbuj lokalnie: {command} pokazuje, co zostanie zmierzone i ile potrwa pełny run.',
   windowsNote: 'Wersje tych poleceń dla PowerShell i cmd: docs/cli.md.',
@@ -558,6 +562,8 @@ const es: Messages = {
   importantTest:
     'A partir de entonces ejecuta los tests con este comando; falla ante una regresión:',
   importantResults: 'Resultados: {report}; detalles del código de salida: {outcome}.',
+  measureNow:
+    'Mira tus tiempos ahora: {command} ejecuta los tests una vez y escribe un informe, sin umbrales.',
   tryCheck:
     'Pruébalo antes en local: {command} muestra qué se medirá y cuánto dura una ejecución completa.',
   windowsNote: 'Formas de estos comandos para PowerShell y cmd: docs/cli.md.',
@@ -752,6 +758,8 @@ const fr: Messages = {
   importantTest:
     'Ensuite, lancez les tests avec cette commande ; elle échoue en cas de régression :',
   importantResults: 'Résultats : {report} ; détail du code de sortie : {outcome}.',
+  measureNow:
+    'Voyez vos temps dès maintenant : {command} lance les tests une fois et écrit un rapport, sans seuils.',
   tryCheck:
     'Essayez d’abord en local : {command} montre ce qui sera mesuré et combien de temps dure une exécution complète.',
   windowsNote: 'Formes de ces commandes pour PowerShell et cmd : docs/cli.md.',
@@ -942,6 +950,8 @@ const it: Messages = {
   importantTest:
     'Da quel momento esegui i test con questo comando; fallisce in caso di regressione:',
   importantResults: 'Risultati: {report}; dettagli del codice di uscita: {outcome}.',
+  measureNow:
+    'Guarda subito i tuoi tempi: {command} esegue i test una volta e scrive un report, senza soglie.',
   tryCheck:
     'Prova prima in locale: {command} mostra cosa verrà misurato e quanto dura un’esecuzione completa.',
   windowsNote: 'Forme di questi comandi per PowerShell e cmd: docs/cli.md.',
@@ -1129,6 +1139,8 @@ const uk: Messages = {
   importantTest:
     'Відтепер запускайте тести цією командою; вона завершується помилкою при регресії:',
   importantResults: 'Результати: {report}; подробиці коду виходу: {outcome}.',
+  measureNow:
+    'Подивіться свої часи зараз: {command} запускає тести один раз і записує звіт, без порогів.',
   tryCheck:
     'Спершу спробуйте локально: {command} показує, що буде виміряно і скільки триватиме повний запуск.',
   windowsNote: 'Форми цих команд для PowerShell і cmd: docs/cli.md.',
@@ -1315,6 +1327,8 @@ const ru: Messages = {
   importantTest:
     'С этого момента запускайте тесты этой командой; она завершается с ошибкой при регрессии:',
   importantResults: 'Результаты: {report}; подробности кода выхода: {outcome}.',
+  measureNow:
+    'Посмотрите свои времена сейчас: {command} запускает тесты один раз и записывает отчёт, без порогов.',
   tryCheck:
     'Сначала попробуйте локально: {command} показывает, что будет измерено и сколько займёт полный запуск.',
   windowsNote: 'Формы этих команд для PowerShell и cmd: docs/cli.md.',

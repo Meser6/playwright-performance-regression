@@ -9,6 +9,7 @@ import type { PackageManager } from './detect.ts';
 export interface RunCommands {
   /** C: the test command, e.g. "npx playwright test". */
   base: string;
+  measure: string;
   test: string;
   thresholds: string;
   check: string;
@@ -92,6 +93,7 @@ export function runCommands(command: string, platform: string): RunCommands {
   const mode = (m: string): string => `${prefix}PW_PERF_MODE=${m} ${command}`;
   return {
     base: command,
+    measure: mode('measure'),
     test: mode('test'),
     thresholds: mode('thresholds'),
     check: mode('check'),

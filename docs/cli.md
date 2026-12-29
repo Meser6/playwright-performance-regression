@@ -6,6 +6,7 @@ every setting of a run is a `PW_PERF_*` variable:
 
 | Goal              | Command (bash, zsh, Git Bash)                        |
 | ----------------- | ---------------------------------------------------- |
+| measure only      | `PW_PERF_MODE=measure npm run e2e`                   |
 | measurement run   | `PW_PERF_MODE=test npm run e2e`                      |
 | thresholds run    | `PW_PERF_MODE=thresholds npm run e2e`                |
 | dry run (check)   | `PW_PERF_MODE=check npm run e2e`                     |
@@ -25,7 +26,7 @@ To set the package up, run `npm init playwright-performance-regression` (see
 
 | Variable              | Meaning                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `PW_PERF_MODE`        | `test`, `thresholds` or `check`; perf mode is off when it is unset or empty; `merge` only for `npx pw-perf`              |
+| `PW_PERF_MODE`        | `measure`, `test`, `thresholds` or `check`; perf mode is off when it is unset or empty; `merge` only for `npx pw-perf`   |
 | `PW_PERF_ENV`         | environment label: the run uses `pw-perf-thresholds[.steps].<label>.json`; overrides `run.env` of the config             |
 | `PW_PERF_PASSES`      | in a thresholds run: passes of the test command (3 to 1000); overrides `run.passes.thresholds`                           |
 | `PW_PERF_CONFIRM`     | `0` or `1` in a measurement run: turns the confirmation passes off or on; overrides `run.confirm`                        |
@@ -134,6 +135,35 @@ and `PW_PERF_MODE=check` gives an estimate) and where the report goes. The frame
 a run, press Ctrl+C. The frame comes after `globalSetup` and the `webServer` start, because only
 then the number of tests is known.
 
+## Measure only
+
+```sh
+PW_PERF_MODE=measure npm run e2e
+```
+
+One run and a report with the time of every endpoint and step, without thresholds. Use it to see
+your times on the first day, or to look at one environment, before you learn the usual times with a
+thresholds run. The console and `summary.md` list the slowest endpoints and steps; `report.html`
+has all of them.
+
+- **Conditions.** The tests run once, on the workers of a thresholds run: 1 for browser tests, up to
+  the CPU core count with [`run.apiOnly`](configuration.md#runapionly). There are no confirmation
+  passes, and `PW_PERF_PASSES` is an error.
+- **Nothing is compared.** Thresholds files are neither read nor written, so a broken or missing
+  file does not matter. A slow endpoint or failing responses do not fail the run.
+- **Files.** `report.json`, `report.html`, `summary.md` and `outcome.json`; no `junit.xml`, because
+  there is no result per endpoint.
+- **Result.** `exitCode` in `outcome.json` is 0, or 3 when the measurement cannot be trusted (for
+  example too many failed tests), never 2; `evaluation.status` is `none`. A failed test still gives
+  Playwright's exit code 1.
+
+| Mode         | Runs the tests                    | Compares with the usual times | Writes thresholds files | Writes a report |
+| ------------ | --------------------------------- | ----------------------------- | ----------------------- | --------------- |
+| `check`      | a few tests, once                 | no                            | no                      | no              |
+| `measure`    | once                              | no                            | no                      | yes             |
+| `thresholds` | 5 times                           | no, it learns them            | yes                     | yes             |
+| `test`       | once, again to confirm a slowdown | yes                           | no                      | yes             |
+
 ## Dry run (check)
 
 ```sh
@@ -179,7 +209,7 @@ exits with 0.
 | 2          | Performance regression: at least one blocking violation (`test` only).                                                                                                                              |
 | 3          | Tool or config error, or a result that cannot be trusted: an invalid variable or config, too many failed tests, an interrupted or timed-out run, a missing shard, a file that could not be written. |
 
-A thresholds run ends with 0 or 3. When `outcome.json` is missing after the run, the reporter did
+A thresholds run and a measure-only run end with 0 or 3. When `outcome.json` is missing after the run, the reporter did
 not run (for example `playwright.config` does not use `withPerf()` or no test matched the
 filters): treat it as 3.
 
@@ -392,15 +422,15 @@ several test objects, `mergeTests`, playwright-bdd, config wrappers or custom re
 
 ## Output files
 
-| File                                      | Written by                                                       |
-| ----------------------------------------- | ---------------------------------------------------------------- |
-| `reports/pw-perf/report.json`             | every run (`report.dir`)                                         |
-| `reports/pw-perf/report.html`             | every run unless `report.html` is `false`                        |
-| `reports/pw-perf/junit.xml`               | `test` runs unless `report.junit` is `false`                     |
-| `reports/pw-perf/summary.md`              | every `test` and `thresholds` run ([CI](ci.md#markdown-summary)) |
-| `reports/pw-perf/outcome.json`            | every `test` and `thresholds` run                                |
-| `reports/pw-perf/thresholds-diff.md`      | thresholds runs                                                  |
-| `pw-perf-thresholds[.steps][.<env>].json` | thresholds runs (in `thresholds.dir`)                            |
+| File                                      | Written by                                                |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `reports/pw-perf/report.json`             | every run except a check (`report.dir`)                   |
+| `reports/pw-perf/report.html`             | every run except a check, unless `report.html` is `false` |
+| `reports/pw-perf/junit.xml`               | `test` runs unless `report.junit` is `false`              |
+| `reports/pw-perf/summary.md`              | every run except a check ([CI](ci.md#markdown-summary))   |
+| `reports/pw-perf/outcome.json`            | every run except a check                                  |
+| `reports/pw-perf/thresholds-diff.md`      | thresholds runs                                           |
+| `pw-perf-thresholds[.steps][.<env>].json` | thresholds runs (in `thresholds.dir`)                     |
 
 Paths are relative to the directory of `playwright.config` and follow
 [`report.dir`](configuration.md#reportdir), [`thresholds.dir`](configuration.md#thresholdsdir) and

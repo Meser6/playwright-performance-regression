@@ -1,0 +1,7 @@
+en: See your times now: {command} runs the tests once and writes a report, without thresholds.
+es: Mira tus tiempos ahora: {command} ejecuta los tests una vez y escribe un informe, sin umbrales.
+fr: Voyez vos temps dès maintenant : {command} lance les tests une fois et écrit un rapport, sans seuils.
+pl: Zobacz swoje czasy od razu: {command} uruchamia testy raz i zapisuje raport, bez progów.
+it: Guarda subito i tuoi tempi: {command} esegue i test una volta e scrive un report, senza soglie.
+uk: Подивіться свої часи зараз: {command} запускає тести один раз і записує звіт, без порогів.
+ru: Посмотрите свои времена сейчас: {command} запускает тесты один раз и записывает отчёт, без порогов.

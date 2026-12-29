@@ -42,6 +42,9 @@ at once. It tells you when a change made your backend slower for the tests you a
 
 ## The usual time of an endpoint
 
+A single measurement (`PW_PERF_MODE=measure <your test command>`) tells you what is slow, but not what
+got slower: for that you need something to compare with.
+
 To say "slower than usual", the package must know what is usual. It learns it in a **thresholds
 run**: your test command started with `PW_PERF_MODE=thresholds`. A thresholds run repeats your test
 command several times (5 passes by default). Each repetition is a **pass**. For every endpoint the
