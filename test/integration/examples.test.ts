@@ -54,6 +54,43 @@ describe.each([
     dir = harness.copy(name, EXAMPLES);
   });
 
+  test.runIf(name === 'basic')(
+    '20-AC-09 a measure-only run in a project without thresholds: one pass, the report files and nothing else',
+    async () => {
+      const configFile = join(dir, 'playwright.config.ts');
+      const original = readFileSync(configFile, 'utf8');
+      try {
+        writeFileSync(
+          configFile,
+          original.replace(/\}\),\n\);\s*$/u, '}),\n  { report: { junit: true } },\n);\n'),
+        );
+        const run = await harness.run(dir, { env: { PW_PERF_MODE: 'measure' } });
+        expectStatus(run, 0);
+        expect(run.outcome).toMatchObject({
+          mode: 'measure',
+          exitCode: 0,
+          evaluation: { status: 'none', gateEnabled: false },
+        });
+        expect(run.report?.mode).toBe('measure');
+        expect(run.report?.config.report?.junit).toBe(true);
+        expect(run.report?.passes).toEqual({ planned: 1, completed: 1, failed: [] });
+        // Every test ran once: the summary of Playwright counts them.
+        const tests = run.report?.tests;
+        expect(run.output).toContain(`${String(tests?.expected)} passed`);
+        expect(endpointKeys(run).filter((key) => key.includes('/api/'))).toEqual(keys);
+        expect(warningCodes(run).filter((c) => /^(?:THRESHOLDS|EVAL)_/u.test(c))).toEqual([]);
+        const files = readdirSync(join(dir, 'reports/pw-perf')).sort();
+        expect(files).toEqual(['outcome.json', 'report.html', 'report.json', 'summary.md']);
+        expect(readdirSync(dir).filter((f) => f.startsWith('pw-perf-thresholds'))).toEqual([]);
+        expect(run.output).toContain('MEASURED');
+        expect(run.output).toContain('Slowest endpoints:');
+      } finally {
+        writeFileSync(configFile, original);
+      }
+    },
+    RUN_TIMEOUT,
+  );
+
   test(
     '01-AC-05 19-AC-07 a thresholds run then a test run pass with the derived thresholds',
     async () => {

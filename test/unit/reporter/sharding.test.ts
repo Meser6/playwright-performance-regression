@@ -97,7 +97,7 @@ async function runShard(
   tests: ShardTests[],
   options: {
     config?: PerfConfigInput;
-    mode?: 'test' | 'thresholds';
+    mode?: 'measure' | 'test' | 'thresholds';
     status?: 'passed' | 'failed' | 'interrupted';
     host?: Partial<typeof HOST_INFO>;
     ci?: Captured['host']['ci'];
@@ -911,5 +911,70 @@ describe('17-AC-06 the validation of the shard set (17-REQ-14)', () => {
     const merged = await merge([s1, s2]);
     const report = readReport(merged.dir);
     expect(report.warnings.filter((w) => w.message === 'same')).toHaveLength(1);
+  });
+});
+
+describe('20-AC-10 shards of a measure-only run (20-REQ-14)', () => {
+  const two = async (mode: 'measure' | 'test' = 'measure'): Promise<ShardRun[]> => [
+    await runShard('m1', { current: 1, total: 2 }, [A], { mode: 'measure' }),
+    await runShard('m2', { current: 2, total: 2 }, [B], { mode }),
+  ];
+
+  test('20-AC-10 two shards merge to one report without thresholds, exit code 0', async () => {
+    const runs = await two();
+    for (const run of runs) {
+      expect(run.outcome).toMatchObject({
+        mode: 'measure',
+        exitCode: 0,
+        evaluation: { status: 'none', gateEnabled: false },
+      });
+      expect(run.file).toMatchObject({
+        mode: 'measure',
+        timeChecks: { api: {}, step: {} },
+        environment: [],
+        confirmation: [],
+      });
+      expect(run.captured.passes).toEqual([]);
+    }
+    // A broken thresholds file in the merge job is not read either.
+    const from = projectDir('broken');
+    writeFileSync(join(from, 'pw-perf-thresholds.json'), '{ broken');
+    const { dir, code, captured } = await merge(runs, { thresholdsFrom: from });
+    expect(code).toBe(0);
+    const report = readReport(dir);
+    expect(Object.keys(report.endpoints).sort()).toEqual([
+      'GET /api/a',
+      'GET /api/b',
+      'GET /api/shared',
+    ]);
+    expect(report).toMatchObject({
+      mode: 'measure',
+      evaluation: { status: 'none' },
+      thresholdFiles: [],
+      toolErrors: [],
+    });
+    expect(codes(report.warnings)).toEqual([]);
+    expect(readOutcome(dir)).toMatchObject({ mode: 'measure', exitCode: 0 });
+    expect(existsSync(join(dir, REPORTS, 'report.html'))).toBe(true);
+    expect(existsSync(join(dir, REPORTS, 'junit.xml'))).toBe(false);
+    const out = captured.stdout.join('');
+    expect(out).toContain('MEASURED');
+    expect(out).toContain('Next: to catch slowdowns, learn the usual times first: ');
+  });
+
+  test('20-AC-10 a missing shard ends with code 3 and MERGE_SHARD_MISSING; status none', async () => {
+    const [first] = await two();
+    const { dir, code } = await merge([first as ShardRun]);
+    expect(code).toBe(3);
+    const outcome = readOutcome(dir);
+    expect(codes(outcome.toolErrors)).toContain('MERGE_SHARD_MISSING');
+    expect(outcome.evaluation).toEqual({ status: 'none', gateEnabled: false });
+  });
+
+  test('20-AC-10 a measure shard and a test shard are not one run', async () => {
+    const { code, captured, dir } = await merge(await two('test'));
+    expect(code).toBe(3);
+    expect(existsSync(join(dir, REPORTS, 'report.json'))).toBe(false);
+    expect(captured.stdout.join('') + captured.stderr.join('')).toContain('mode');
   });
 });
