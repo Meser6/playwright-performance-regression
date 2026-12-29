@@ -5,7 +5,7 @@
 // migration. Pure.
 import type { ResolvedConfigJson } from '../core/config/index.ts';
 import type { ShardTimeChecks } from '../core/evaluate/index.ts';
-import type { Issue, RunReport } from '../core/types/index.ts';
+import type { Issue, ReportMode, RunReport } from '../core/types/index.ts';
 import type { RegisteredWorkers } from '../registry/index.ts';
 import type { RunConditionsReport } from './begin.ts';
 import type { PassCounters, PassEntry, TestCounts } from './pass-file.ts';
@@ -30,7 +30,7 @@ export interface ShardFile {
   playwrightVersion: string;
   shard: { current: number; total: number };
   runId: string;
-  mode: 'test' | 'thresholds';
+  mode: ReportMode;
   env: string | null;
   prune: boolean;
   /** The Playwright arguments selected a subset of the tests (04-REQ-35); --shard does not count. */

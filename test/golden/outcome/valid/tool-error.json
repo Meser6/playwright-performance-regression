@@ -14,7 +14,7 @@
       "thresholdsDiff": null
     },
     "runId": "run-1",
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "tests": {
       "status": "interrupted"
     },

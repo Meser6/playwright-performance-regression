@@ -26,6 +26,10 @@ export function nextStep(
       ? 'nothing was measured and some tests failed: fix them (see the Playwright output above) and run again'
       : `nothing was measured: check use.baseURL and the projects of the test command, then run ${mark(commands.check)}`;
   }
+  // Row 6c (20-REQ-09): the step after a measure-only run.
+  if (report.mode === 'measure') {
+    return `to catch slowdowns, learn the usual times first: ${mark(commands.thresholds)}`;
+  }
   if (report.mode !== 'test') return null;
   const has = (code: string): boolean => report.warnings.some((w) => w.code === code);
   if (has('THRESHOLDS_FILE_MISSING') || has('THRESHOLDS_FILE_EMPTY')) {

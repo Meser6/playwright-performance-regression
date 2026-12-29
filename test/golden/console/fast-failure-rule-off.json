@@ -1655,7 +1655,7 @@
       "workers": 5
     },
     "runId": "2026-12-02T21-41-54-2aee",
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "shards": null,
     "startedAt": "2026-12-02T21:41:54.205Z",
     "stepNormalization": "1ce40951042b97",

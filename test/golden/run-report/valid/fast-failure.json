@@ -1,7 +1,7 @@
 {
   "name": "fast failures: 6 × 401 in 8 ms in the main pass on a key whose thresholds run had 6 × 200 per pass (09-REQ-38, G11)",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"

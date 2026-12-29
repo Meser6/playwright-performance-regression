@@ -358,6 +358,7 @@ describe('a test run with a 1.x file (09-REQ-55, 08-REQ-59)', () => {
       nextHint({
         report,
         commands: {
+          measure: 'PW_PERF_MODE=measure npm run e2e',
           test: 'PW_PERF_MODE=test npm run e2e',
           thresholds: 'PW_PERF_MODE=thresholds npm run e2e',
           check: 'PW_PERF_MODE=check npm run e2e',

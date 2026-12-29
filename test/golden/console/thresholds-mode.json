@@ -1,7 +1,7 @@
 {
   "description": "A thresholds run compared with the previous file: one endpoint slower in 3 of 3 passes, ten pending-request warnings (09-REQ-62).",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "2.0.0"

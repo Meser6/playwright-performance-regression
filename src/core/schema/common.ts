@@ -9,7 +9,7 @@ export const count = int({ minimum: 0 });
 export const timestamp = str({ pattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u });
 export const epochMs = int({ minimum: 0 });
 export const runId = str({ minLength: 1, maxLength: 128 });
-export const mode = enumOf(['test', 'thresholds']);
+export const mode = enumOf(['test', 'thresholds', 'measure']);
 export const envLabel = str({
   pattern: /^[a-z0-9-]+$/u,
   maxLength: 32,
@@ -36,7 +36,7 @@ export const issue = obj(
   { required: ['code', 'message'] },
 );
 export const testsStatus = enumOf(['passed', 'failed', 'timedout', 'interrupted']);
-export const evaluationStatus = enumOf(['passed', 'warned', 'failed', 'error']);
+export const evaluationStatus = enumOf(['passed', 'warned', 'failed', 'error', 'none']);
 export const fingerprint = str({ pattern: /^[0-9a-f]{14}$/u });
 export const hostFingerprint = obj(
   {

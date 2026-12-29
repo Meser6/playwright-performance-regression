@@ -1,7 +1,7 @@
 {
   "name": "workload shift: samples per pass differ from the thresholds run (09-REQ-40…42)",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"

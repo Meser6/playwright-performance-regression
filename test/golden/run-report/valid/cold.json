@@ -1,7 +1,7 @@
 {
   "name": "cold samples: a slow first call left out of the statistics, one kept with too few warm samples (08-REQ-41…44)",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"

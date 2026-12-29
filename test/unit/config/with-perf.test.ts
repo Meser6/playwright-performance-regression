@@ -215,7 +215,7 @@ describe('withPerf in perf mode', () => {
     const error = thrown(() => withPerf(EMPTY));
     expect(error.issues.map((i) => i.code)).toEqual(['MODE_INVALID_VALUE', 'MODE_INVALID_VALUE']);
     expect(error.message).toContain(
-      '  - PW_PERF_MODE: expected "test", "thresholds" or "check", got "perf"',
+      '  - PW_PERF_MODE: expected "measure", "test", "thresholds" or "check", got "perf"',
     );
     expect(getRegistered()).toBeUndefined();
   });
@@ -463,7 +463,7 @@ describe('the workers forced by the package (01-REQ-44, 04-REQ-77, 04-REQ-80, D-
     rmSync(dir, { recursive: true, force: true });
   });
   const run = (
-    mode: 'test' | 'thresholds' | 'check',
+    mode: 'measure' | 'test' | 'thresholds' | 'check',
     config: PlaywrightTestConfig,
     perf?: Parameters<typeof withPerf>[1],
   ): number | undefined => {
@@ -514,6 +514,29 @@ describe('the workers forced by the package (01-REQ-44, 04-REQ-77, 04-REQ-80, D-
     cores.value = 8;
     expect(run('thresholds', { workers: 6 }, { run: { apiOnly: true } })).toBe(6);
     expect(run('thresholds', { workers: 6 }, { run: { apiOnly: false } })).toBe(1);
+  });
+
+  test('20-AC-02 a measure-only run reads no thresholds file and takes its workers like a thresholds run', () => {
+    expect(run('measure', { workers: 6 })).toBe(1);
+    // It neither reads nor sets the number for the workers (20-REQ-04).
+    expect(process.env.PW_PERF_BASELINE_WORKERS).toBeUndefined();
+    expect(run('measure', { workers: 8 }, API)).toBe(8);
+    writeFileSync(join(dir, 'pw-perf-thresholds.json'), JSON.stringify(v4File('api', 3)));
+    expect(run('measure', { workers: 8 }, API)).toBe(8);
+    expect(getRegistered()?.workers).toMatchObject({ baseline: null, forced: 8 });
+    clearRegistry();
+    vi.stubEnv('PW_PERF_BASELINE_WORKERS', '3');
+    expect(withPerf({ workers: 8 }, API).workers).toBe(8);
+    // A broken file stops a test run, not this one (20-REQ-02).
+    writeFileSync(join(dir, 'pw-perf-thresholds.json'), '{ broken');
+    expect(() => run('test', { workers: 6 })).toThrow();
+    expect(run('measure', { workers: 6 })).toBe(1);
+    process.argv = ['node', 'playwright', 'test', '--workers=4'];
+    const error = thrown(() => run('measure', { workers: 6 }));
+    expect(error.issues.map((i) => i.code)).toEqual(['RUN_WORKERS_FLAG']);
+    expect(error.message.split('\n')[0]).toBe(
+      `${PACKAGE_NAME}: --workers=4 is not used in perf runs: this run measures on 1 worker (browser tests, forced for measurement); no test was run`,
+    );
   });
 
   test('04-AC-80 --workers with another number stops a test or a thresholds run with RUN_WORKERS_FLAG', () => {

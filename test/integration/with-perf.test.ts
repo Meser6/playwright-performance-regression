@@ -263,7 +263,7 @@ describe('withPerf with real Playwright', () => {
         'playwright-performance-regression: invalid configuration (1 problem)',
       );
       expect(run.output).toContain(
-        'PW_PERF_MODE: expected "test", "thresholds" or "check", got "perf"',
+        'PW_PERF_MODE: expected "measure", "test", "thresholds" or "check", got "perf"',
       );
       expect(run.executions).toEqual([]);
     },

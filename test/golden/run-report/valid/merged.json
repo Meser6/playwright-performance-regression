@@ -1,7 +1,7 @@
 {
   "name": "merged: two shards with one main pass each; a key slower in the main pass of shard 2 only, not confirmed in its confirmation pass; a cold first call per shard (17-REQ-15…17, 17-REQ-28)",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "0.1.0"

@@ -52,15 +52,15 @@ const fakeFormat: VersionedFormat = {
 };
 
 describe('schemaVersion handling (02-REQ-10)', () => {
-  test('sample batch v4, run report v6, thresholds file v4, outcome file v1 (02-REQ-11, 02-REQ-40, 02-REQ-44)', () => {
-    expect(SCHEMA_VERSIONS).toEqual({ samples: 4, runReport: 6, thresholds: 4, outcome: 1 });
+  test('sample batch v4, run report v7, thresholds file v4, outcome file v2 (02-REQ-11, 02-REQ-40, 02-REQ-50)', () => {
+    expect(SCHEMA_VERSIONS).toEqual({ samples: 4, runReport: 7, thresholds: 4, outcome: 2 });
   });
 
   test('02-AC-03 a newer schemaVersion gives SCHEMA_VERSION_TOO_NEW for every migrating format', () => {
     const results = [
-      parseRunReport(text({ ...report, schemaVersion: 7 }), 'report.json'),
+      parseRunReport(text({ ...report, schemaVersion: 8 }), 'report.json'),
       parseThresholdsFile(text({ ...thresholds, schemaVersion: 5 }), 't.json', 'api'),
-      parseOutcome(text({ ...outcome, schemaVersion: 2 }), 'outcome.json'),
+      parseOutcome(text({ ...outcome, schemaVersion: 3 }), 'outcome.json'),
     ];
     for (const result of results) {
       expect(result.ok).toBe(false);
@@ -536,7 +536,7 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
     const result = parseRunReport(reportV2Text, 'v2.json');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     const migrated = result.value as unknown as Json & typeof reportV2;
-    expect(migrated['schemaVersion']).toBe(6);
+    expect(migrated['schemaVersion']).toBe(7);
     expect(migrated).not.toHaveProperty('custom');
     expect(migrated.evaluation.counts).not.toHaveProperty('custom');
     expect(migrated.thresholdFiles.map((f) => f.kind)).toEqual(
@@ -554,7 +554,7 @@ describe('formats without custom measurements (02-REQ-33, D-32)', () => {
     const result = parseRunReport(raw('run-report', 'v1', 'full-run.json'), 'v1.json');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     const migrated = result.value as unknown as Json & { evaluation: { counts: Json } };
-    expect(migrated['schemaVersion']).toBe(6);
+    expect(migrated['schemaVersion']).toBe(7);
     expect(migrated).not.toHaveProperty('custom');
     expect(migrated.evaluation.counts).not.toHaveProperty('custom');
     expect(JSON.stringify(migrated)).not.toMatch(/"kind":"custom"/u);
@@ -688,7 +688,7 @@ describe('formats of 1.1.0 (02-REQ-43)', () => {
       const result = parseRunReport(text, file);
       if (!result.ok) throw new Error(`${file}: ${JSON.stringify(result.issues)}`);
       const report = result.value;
-      expect(report.schemaVersion, file).toBe(6);
+      expect(report.schemaVersion, file).toBe(7);
       // 17-AC-09: a v4 run was never merged from shards (17-REQ-26).
       expect(report.shards, file).toBeNull();
       // An old run did not set cold samples apart (02-REQ-43).

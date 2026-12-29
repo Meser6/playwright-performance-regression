@@ -1,7 +1,7 @@
 {
   "description": "G17: run.confirm false, a slowdown in the only pass just warns.",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "2.0.0"

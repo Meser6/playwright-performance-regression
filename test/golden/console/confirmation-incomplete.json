@@ -1,7 +1,7 @@
 {
   "description": "G19, 09-AC-81 (a), 11-AC-57, 16-AC-15, 19-AC-16: orders confirmed in 3 of 3 passes, equipment without a sample in pass 3 (its test failed only there); the run fails with a warning.",
   "input": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "tool": {
       "name": "playwright-performance-regression",
       "version": "2.0.0"

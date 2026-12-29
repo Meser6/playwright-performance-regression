@@ -1074,7 +1074,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "shards": {
       "list": [
         {
@@ -2640,7 +2640,7 @@
       "workers": 1
     },
     "runId": "run-1",
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "shards": {
       "list": [
         {

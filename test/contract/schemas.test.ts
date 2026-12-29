@@ -88,7 +88,7 @@ const counts = {
 };
 function runReport(): { [key: string]: Json } {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     tool,
     runId: 'run-1',
     mode: 'test',
@@ -139,7 +139,7 @@ function runReport(): { [key: string]: Json } {
 }
 
 const outcome = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   runId: 'run-1',
   mode: 'test',
   exitCode: 0,

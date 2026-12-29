@@ -761,12 +761,12 @@ const workload = obj(
 const keyEvaluation = obj(
   {
     result: enumOf(['pass', 'fail', 'not-evaluated']),
-    reason: oneOf(enumOf(['too-few-samples', 'no-rules', 'thresholds-error']), nul),
+    reason: oneOf(enumOf(['too-few-samples', 'no-rules', 'thresholds-error', 'measure-only']), nul),
     thresholdSource: enumOf(['file', 'default']),
     limits: obj(
       {
         maxMedian: oneOf(num({ exclusiveMinimum: 0 }), nul),
-        maxErrorRate: ratio,
+        maxErrorRate: nullable(ratio),
         maxNonSuccessRate: nullable(ratio),
       },
       { required: ['maxMedian', 'maxErrorRate', 'maxNonSuccessRate'] },
@@ -1143,7 +1143,7 @@ const testsInfo = obj(
 
 export const runReport = obj(
   {
-    schemaVersion: constant(6),
+    schemaVersion: constant(7),
     tool,
     runId,
     mode,
@@ -1298,10 +1298,10 @@ export const runReport = obj(
 
 export const outcomeFile = obj(
   {
-    schemaVersion: constant(1),
+    schemaVersion: constant(2),
     runId,
     // The outcome has its own modes: a check writes neither a report nor thresholds (02-REQ-34).
-    mode: enumOf(['test', 'thresholds', 'check']),
+    mode: enumOf(['test', 'thresholds', 'check', 'measure']),
     exitCode: enumOf([0, 2, 3]),
     tests: obj({ status: testsStatus }, { required: ['status'] }),
     evaluation: obj(

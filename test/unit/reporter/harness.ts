@@ -102,7 +102,7 @@ export function registered(
   measured: string[] = ['chromium'],
 ): RegisteredState {
   const resolved = resolveConfig(input, {
-    mode: mode.mode === 'check' ? 'test' : mode.mode,
+    mode: mode.mode === 'thresholds' ? 'thresholds' : 'test',
     ...(mode.env === undefined ? {} : { env: mode.env }),
   });
   if (!resolved.ok) throw new Error(JSON.stringify(resolved.issues));

@@ -4,9 +4,9 @@ import { nextStep } from '../describe/next.ts';
 import type { NextReport } from '../describe/next.ts';
 import { noMark } from '../describe/text.ts';
 import type { Mark } from '../describe/text.ts';
-import type { RunReport } from '../types/index.ts';
+import type { PerfMode, RunReport } from '../types/index.ts';
 
-export type PerfMode = 'test' | 'thresholds' | 'check';
+export type { PerfMode };
 export type PackageManager = 'npm' | 'pnpm' | 'yarn';
 
 /** `PW_PERF_MODE=<mode>[ PW_PERF_ENV=<env>] C`, with `npx cross-env` on win32 (04-REQ-55). */

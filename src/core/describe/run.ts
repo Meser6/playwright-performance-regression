@@ -10,6 +10,7 @@ import { KINDS, fastPart } from '../types/index.ts';
 import type { Check, Kind, RunReport } from '../types/index.ts';
 import { docsUrl, issueGroup } from './issues.ts';
 import { isRate, isTime, unresolvedCause } from './key.ts';
+import { measuredText } from './measured.ts';
 import { notRunErrorCause, notRunSuffix } from './not-run.ts';
 import {
   countPhrase,
@@ -26,7 +27,14 @@ import {
 import type { Mark } from './text.ts';
 import { aggregatesOf } from './rows.ts';
 
-export type Verdict = 'PASSED' | 'PASSED WITH WARNINGS' | 'FAILED' | 'ERROR';
+export type Verdict =
+  | 'PASSED'
+  | 'PASSED WITH WARNINGS'
+  | 'FAILED'
+  | 'ERROR'
+  /** A measure-only run (20-REQ-09): no judgement. */
+  | 'MEASURED'
+  | 'NOTHING MEASURED';
 
 export interface RunDescription {
   verdict: Verdict;
@@ -35,7 +43,7 @@ export interface RunDescription {
   /** Second line of the verdict while 1.x thresholds are used (09-REQ-55), without the command. */
   legacy: { label: string; text: string } | null;
   /** Summary lines of a test run (09-REQ-58), label without the colon. */
-  lines: { label: 'Checked' | 'Confirmation' | 'Environment'; text: string }[];
+  lines: { label: 'Checked' | 'Confirmation' | 'Environment' | 'Measured'; text: string }[];
   /** "Compared with the previous thresholds:" of a thresholds run (09-REQ-62), without the label. */
   comparison: string | null;
   /** The banner under the verdict while everything is slower (09-REQ-69, D-77); else null. */
@@ -178,6 +186,16 @@ function verdictOf(report: RunReport, rows: readonly KeyRow[]): [Verdict, string
       'ERROR',
       `${causes.length === 0 ? '' : `${causes.join(', ')}; `}the performance result is not trustworthy`,
     ];
+  }
+  if (report.mode === 'measure') {
+    const measured: Counts = {};
+    for (const row of rows) add(measured, row.kind);
+    return rows.length === 0
+      ? ['NOTHING MEASURED', 'no requests or steps were recorded']
+      : [
+          'MEASURED',
+          `${countPhrase(measured)}; not compared with thresholds${notRunSuffix(report)}`,
+        ];
   }
   const tolerance = report.config.gate?.tolerance ?? DEFAULT_CONFIG.gate.tolerance;
   const policy = tolerance === 0 ? '' : ` (gate.tolerance: ${String(tolerance)})`;
@@ -515,6 +533,8 @@ export function describeRun(report: RunReport, mark: Mark = noMark): RunDescript
   let comparison: string | null = null;
   if (report.mode === 'thresholds') {
     comparison = comparisonText(report, rows, mark);
+  } else if (report.mode === 'measure') {
+    if (rows.length > 0) lines.push({ label: 'Measured', text: measuredText(report) });
   } else if (report.mode === 'test') {
     const checked = KINDS.map((kind) => checkedKind(report, kind)).filter(
       (t): t is string => t !== null,

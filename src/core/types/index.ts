@@ -51,6 +51,9 @@ export type Baseline = MeasuredBaseline;
 export type BaselineEvaluation = MeasuredBaselineEvaluation | ApproximateBaselineEvaluation;
 export type RawRequestSample = RequestSample;
 export type RawApiRequestSample = ApiRequestSample;
+/** Modes of a perf run and of its report; a check writes no report (20-REQ-01, 02-REQ-34). */
+export type PerfMode = 'measure' | 'test' | 'thresholds' | 'check';
+export type ReportMode = Exclude<PerfMode, 'check'>;
 /** Kinds of keys, in the order of every list and file (06-REQ-15). */
 export type Kind = 'api' | 'step';
 export const KINDS: readonly Kind[] = ['api', 'step'];

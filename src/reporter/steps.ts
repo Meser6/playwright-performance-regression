@@ -18,7 +18,7 @@ import {
   varyingKeysOfThresholdsRun,
 } from '../core/steps/index.ts';
 import type { Redaction, SanitizedTitle, StepNode } from '../core/steps/index.ts';
-import type { Issue } from '../core/types/index.ts';
+import type { Issue, ReportMode } from '../core/types/index.ts';
 import type { SuiteLike, TestLike } from './types.ts';
 
 /** The fields of a Playwright TestStep the reporter reads (06-REQ-16). */
@@ -116,11 +116,7 @@ export class StepRecorder {
    * The informational line of a run without step samples (06-REQ-29), or null; since D-85 only in
    * a thresholds run that measured endpoints.
    */
-  noStepsLine(
-    stepKeys: readonly string[],
-    mode: 'test' | 'thresholds',
-    endpointKeys: number,
-  ): string | null {
+  noStepsLine(stepKeys: readonly string[], mode: ReportMode, endpointKeys: number): string | null {
     if (mode !== 'thresholds' || endpointKeys === 0) return null;
     return this.enabled && stepKeys.length === 0 ? `${NO_STEPS_LINE}\n` : null;
   }

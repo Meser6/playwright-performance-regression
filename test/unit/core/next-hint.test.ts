@@ -3,7 +3,7 @@ import { buildReport, smallRun, usual } from './console-reports.ts';
 import type { ReportSpec } from './console-reports.ts';
 import { describe, expect, test } from 'vitest';
 import { nextHint, perfCommand, suggestCommand } from '../../../src/core/report/index.ts';
-import type { CommandContext, NextHintInput } from '../../../src/core/report/index.ts';
+import type { CommandContext, NextHintInput, PerfMode } from '../../../src/core/report/index.ts';
 
 const CTX: CommandContext = {
   env: null,
@@ -14,7 +14,7 @@ const CTX: CommandContext = {
   scripts: null,
   platform: 'linux',
 };
-const cmd = (mode: 'test' | 'thresholds' | 'check', ctx: Partial<CommandContext> = {}) =>
+const cmd = (mode: PerfMode, ctx: Partial<CommandContext> = {}) =>
   suggestCommand(mode, { ...CTX, ...ctx });
 
 describe('09-AC-27 suggestCommand', () => {
@@ -116,7 +116,12 @@ const CONFIRMATION_OFF = {
 };
 
 describe('09-AC-26 nextHint', () => {
-  const commands = { test: cmd('test'), thresholds: cmd('thresholds'), check: cmd('check') };
+  const commands = {
+    measure: cmd('measure'),
+    test: cmd('test'),
+    thresholds: cmd('thresholds'),
+    check: cmd('check'),
+  };
   const report = (r: Partial<NextHintInput['report']> = {}): NextHintInput['report'] => ({
     mode: 'test',
     toolErrors: [],

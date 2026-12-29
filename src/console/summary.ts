@@ -15,6 +15,7 @@ import {
   newKeyRows,
   newKeysHeading,
   passCounts,
+  slowestTables,
 } from '../core/describe/index.ts';
 import type { KeyRow, Verdict } from '../core/describe/index.ts';
 import { formatMs } from '../core/format/violation.ts';
@@ -159,6 +160,34 @@ function tableLines(list: readonly KeyRow[], opts: FrameOptions, m: Marks, paint
   return lines;
 }
 
+/** Tables of the slowest endpoints and steps of a measure-only run (20-REQ-09, 20-REQ-10). */
+function slowestKeyLines(report: RunReport, opts: FrameOptions, paint: Paint): string[] {
+  return slowestTables(report).flatMap((t) => [
+    paint(`${t.title}:`, 'bold'),
+    ...table(
+      [
+        { header: t.kind === 'api' ? 'endpoint' : 'step', flex: true, minWidth: MIN_KEY_WIDTH },
+        { header: 'median', align: 'right' },
+        { header: 'p95', align: 'right' },
+        { header: 'calls', align: 'right' },
+        ...(t.showFailed ? [{ header: 'failed', align: 'right' as const }] : []),
+      ],
+      t.rows.map((row) => ({
+        cells: [
+          row.key,
+          formatMs(row.median),
+          row.p95 === null ? '—' : formatMs(row.p95),
+          String(row.calls),
+          ...(t.showFailed ? [String(row.failed)] : []),
+        ],
+      })),
+      opts,
+    ),
+    ...(t.more === null ? [] : [paint(`  ${t.more}`, 'dim')]),
+    '',
+  ]);
+}
+
 /** Slowest sample of the first keys that fail the run with a time rule (09-REQ-21, S-02). */
 function slowestLines(list: readonly KeyRow[]): string[] {
   return list
@@ -190,6 +219,9 @@ const VERDICT: Record<Verdict, [mark: keyof Marks, color: ColorStyle, badge: Col
   'PASSED WITH WARNINGS': ['warn', 'yellow', 'badge-yellow'],
   FAILED: ['error', 'red', 'badge-red'],
   ERROR: ['error', 'magenta', 'badge-magenta'],
+  // A measure-only run has no judgement, so no status color (20-REQ-10).
+  MEASURED: ['info', 'cyan', 'bold'],
+  'NOTHING MEASURED': ['warn', 'yellow', 'badge-yellow'],
 };
 
 /** One-line verdict box: `<mark> <badge> <reason>` (09-REQ-29, 04-REQ-50). */
@@ -358,7 +390,7 @@ export function formatSummary(report: RunReport, opts: SummaryOptions): string {
   if (list.length > 0) {
     lines.push(...tableLines(list, frame, m, paint), ...slowestLines(list), ...glossary, '');
   }
-  lines.push(...shardLines(report, frame));
+  lines.push(...slowestKeyLines(report, frame, paint), ...shardLines(report, frame));
   const [mark, color, badge] = VERDICT[run.verdict];
   const indent = textWidth(m.warn) + 1;
   const legacy: BoxLine[] =
