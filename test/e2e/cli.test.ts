@@ -222,7 +222,7 @@ describe('environment mode runs', () => {
   );
 
   test(
-    '04-AC-03 SIGTERM ends the run by the signal (exit code 143 in a shell)',
+    '04-AC-03 SIGTERM ends the run by the signal or with exit code 143 (143 in a shell)',
     // Signals between processes are POSIX only; Windows is covered by the OS matrix (13-REQ-09).
     { skip: !POSIX, timeout: RUN_TIMEOUT },
     async () => {
@@ -238,10 +238,14 @@ describe('environment mode runs', () => {
         },
       });
       expect(sent).toBe(true);
-      expect({ status: run.status, signal: run.signal }, run.output).toEqual({
-        status: null,
-        signal: 'SIGTERM',
-      });
+      // Playwright 1.67 and later handles SIGTERM itself and exits with 143.
+      expect(
+        [
+          { status: null, signal: 'SIGTERM' },
+          { status: 143, signal: null },
+        ],
+        run.output,
+      ).toContainEqual({ status: run.status, signal: run.signal });
     },
   );
 });

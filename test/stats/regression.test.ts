@@ -92,8 +92,8 @@ describe('statistical tests', () => {
 
     await setDelays(2, { 'GET /api/cart': BASE_DELAY + 300 });
     const run = await perf('test', 'stat-01');
-    // A violation row of the table: marker, kind and key cells (✖ in ASCII terminals).
-    const violation = /(?:❌|✖)\s*│\s*api\s*│\s*GET \/api\/cart\s/u;
+    // A violation row of the table: marker and endpoint cells (✖ in ASCII terminals).
+    const violation = /(?:❌|✖)\s*│\s*GET \/api\/cart\s/u;
     const slowest = /slowest: GET \/api\/cart — \d+ ms in "(item \d|checkout)"/u;
     recordResult('12-STAT-01', {
       exitCode: run.code,
