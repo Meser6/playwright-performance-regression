@@ -252,12 +252,13 @@ function statsGrid(ctx: Ctx, kind: LinkKind, agg: HtmlAggregate): SafeHtml {
     return html`<div class="ds"><p>No successful timed samples${note === null ? '' : `: ${note}`}.</p></div>`;
   }
   const limit = timeLimit(agg);
+  const informational = ctx.measureOnly ? '' : ' · for information';
   const cell = (label: string, value: number | null | undefined): SafeHtml =>
     html`<div><dt>${label}</dt><dd>${value == null ? DASH : msValue(value)}</dd></div>`;
   return html`<div class="ds"><dl class="stats">${[
     cell(limit === null ? 'median' : `median · limit ${formatMs(limit.limit)}`, mainMedian(agg)),
-    cell(`${ctx.level} · for information`, stats.percentiles[ctx.level]),
-    ctx.level === 'p99' ? null : cell('p99 · for information', stats.percentiles['p99']),
+    cell(`${ctx.level}${informational}`, stats.percentiles[ctx.level]),
+    ctx.level === 'p99' ? null : cell(`p99${informational}`, stats.percentiles['p99']),
     cell('max', stats.max),
   ]}</dl></div>`;
 }
@@ -372,7 +373,7 @@ function coldCalls(cold: NonNullable<HtmlAggregate['cold']>): string {
 }
 
 /** Cold vs warm (11-REQ-61): the cold samples next to the warm median. */
-function coldPart(agg: HtmlAggregate): SafeHtml | null {
+function coldPart(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
   const cold = agg.cold;
   if (cold === null) return null;
   const ratio = cold.ratio === null ? null : `×${cold.ratio.toFixed(1)}`;
@@ -389,7 +390,9 @@ function coldPart(agg: HtmlAggregate): SafeHtml | null {
       : html` · ${(cold.ratio ?? 0) >= COLD_WARN_RATIO ? html`<b>${ratio}</b>` : ratio}`,
     html`</p><p class="facts"><span>First cold sample: ${testRef(cold.test)}</span><span>${
       cold.excluded
-        ? 'Cold samples are not evaluated.'
+        ? ctx.measureOnly
+          ? 'Cold samples are not part of the statistics.'
+          : 'Cold samples are not evaluated.'
         : 'Too few warm samples to set the first calls apart: they are included in the statistics.'
     }</span></p>`,
   );
@@ -410,7 +413,7 @@ function unsuccessfulPart(ctx: Ctx, agg: HtmlAggregate): SafeHtml | null {
           html`<tr><th scope="row">${f.status}${isErrorStatus(String(f.status), errors) ? ' (error)' : ''}</th><td>${f.count}</td><td>${formatMs(f.p50)}</td><td>${formatMs(f.p95)}</td></tr>`,
       ),
     ),
-    html`<p class="legend">Not part of the time statistics; the nonSuccess and errors rules count them.</p>`,
+    html`<p class="legend">Not part of the time statistics${ctx.measureOnly ? '' : '; the nonSuccess and errors rules count them'}.</p>`,
   );
 }
 
@@ -488,12 +491,12 @@ function measurements(
     ? `${String(agg.samples.retained)} (uniform sample of ${String(agg.successCount)}; the histogram shows them)`
     : `${String(agg.samples.retained)} (all successful)`;
   return join(
-    html`<details class="more"${slower ? html` data-v=""` : null}><summary>Measurements: median, per-pass values, distribution, slowest samples${kind === 'api' ? ', server wait' : ''}</summary>`,
+    html`<details class="more"${slower ? html` data-v=""` : null}${ctx.measureOnly ? html` open` : null}><summary>Measurements: median, per-pass values, distribution, slowest samples${kind === 'api' ? ', server wait' : ''}</summary>`,
     perPassPart(ctx, kind, agg),
     statsGrid(ctx, kind, agg),
     checksPart(ctx, agg),
     distribution(ctx, agg),
-    coldPart(agg),
+    coldPart(ctx, agg),
     unsuccessfulPart(ctx, agg),
     workloadPart(kind, agg),
     kind === 'api' ? ttfbSplit(agg) : null,
@@ -513,7 +516,9 @@ function keyHeader(ctx: Ctx, kind: LinkKind, key: string, agg: HtmlAggregate): S
   const long = text?.effect?.long;
   return join(
     html`<div class="kh"><p class="fkl"><code class="fk">${full}</code></p>`,
-    html`<p class="res">${statusIcon(rowClass(agg))}<b>${text?.summary}</b>${long === undefined || long === text?.summary ? null : html`<span>${long}</span>`}</p>`,
+    ctx.measureOnly
+      ? null
+      : html`<p class="res">${statusIcon(rowClass(agg))}<b>${text?.summary}</b>${long === undefined || long === text?.summary ? null : html`<span>${long}</span>`}</p>`,
     html`<p class="toks">${token(KIND_LABEL[kind])}${approximateToken(agg)}${approximateLink(ctx.report, agg)}<span class="sub">${plural(agg.count, 'sample')} · ${plural(agg.testCount, 'test')}</span></p></div>`,
   );
 }
@@ -612,10 +617,16 @@ function keyRow(
     html`<tbody data-g="${group}" data-s="${ev.thresholdSource}"${muted ? html` data-m=""` : null}><tr class="${cls}">`,
     html`<th scope="row" class="k"><span class="st">${statusIcon(cls)}</span>${kind === 'step' ? stepDepth(key) : null}${keyLink(ctx, kind, key)}</th>`,
     kind === 'api' ? html`<td class="es">${endpointSource(key)}</td>` : null,
-    html`<td class="r">${text?.summary}${why.map((t) => html`<small class="why">${t}</small>`)}${approximateToken(agg)}</td>`,
+    ctx.measureOnly
+      ? null
+      : html`<td class="r">${text?.summary}${why.map((t) => html`<small class="why">${t}</small>`)}${approximateToken(agg)}</td>`,
     timeCell(s === null ? null : mainMedian(agg)),
-    timeCell(ev.baseline?.center, ev.baseline?.approximate === true ? '≈' : ''),
-    limitCell(ctx, kind, agg),
+    ctx.measureOnly
+      ? null
+      : join(
+          timeCell(ev.baseline?.center, ev.baseline?.approximate === true ? '≈' : ''),
+          limitCell(ctx, kind, agg),
+        ),
     samplesCell(ctx, kind, agg),
     html`<td class="num">${agg.errorCount === 0 ? null : agg.errorCount}</td>`,
     timeCell(s?.percentiles[ctx.level]),
@@ -637,11 +648,9 @@ export function searchBox(label: string, placeholder: string): SafeHtml {
   return html`<label class="search">${icon('search')}<input type="search" aria-label="${label}" placeholder="${placeholder}" autocomplete="off"></label>`;
 }
 
-/** Search, filter chips, reset and counter of a key table (11-REQ-13); shown by the script. */
-function keyFilters(kind: LinkKind, total: number): SafeHtml {
+/** Filter chips of the results, the thresholds and muting. */
+function resultFilters(): SafeHtml {
   return join(
-    html`<div class="toolbar js-only" hidden>`,
-    searchBox('Search keys', kind === 'step' ? 'Filter steps…' : 'Filter endpoints…'),
     html`<div class="fg" role="group" aria-label="Result"><span aria-hidden="true">Result</span>${[
       chip('g', '0', 'Fails the run'),
       chip('g', '1', 'Slower, does not fail'),
@@ -651,6 +660,16 @@ function keyFilters(kind: LinkKind, total: number): SafeHtml {
     ]}</div>`,
     html`<div class="fg" role="group" aria-label="Thresholds"><span aria-hidden="true">Thresholds</span>${[chip('s', 'file', 'file'), chip('s', 'default', 'default')]}</div>`,
     html`<div class="fg" role="group" aria-label="Muted">${chip('m', '', html`${icon('mute')}muted`)}</div>`,
+  );
+}
+
+/** Search, filter chips, reset and counter of a key table (11-REQ-13); shown by the script. */
+function keyFilters(ctx: Ctx, kind: LinkKind, total: number): SafeHtml {
+  return join(
+    html`<div class="toolbar js-only" hidden>`,
+    searchBox('Search keys', kind === 'step' ? 'Filter steps…' : 'Filter endpoints…'),
+    // Without results there is nothing to filter by (20-REQ-11).
+    ctx.measureOnly ? null : resultFilters(),
     html`<button type="button" class="btn sm" data-reset>Reset</button>`,
     html`<span class="count" role="status" data-count>showing ${total} of ${total}</span></div>`,
   );
@@ -676,10 +695,14 @@ export function keyTable(ctx: Ctx, kind: LinkKind, title: string): SafeHtml {
     ['key', 'Key'],
     // Browser traffic or APIRequestContext calls (15-REQ-15).
     ...(kind === 'api' ? [['source', 'Source'] as [string, string]] : []),
-    ['result', 'Result'],
+    ...(ctx.measureOnly ? [] : [['result', 'Result'] as [string, string]]),
     ['median', 'Median'],
-    ['usual', 'Usual'],
-    ['limit', 'Limit'],
+    ...(ctx.measureOnly
+      ? []
+      : ([
+          ['usual', 'Usual'],
+          ['limit', 'Limit'],
+        ] as [string, string][])),
     ['samples', 'Samples'],
     ['errors', 'Errors'],
     ['percentile', ctx.level],
@@ -688,15 +711,14 @@ export function keyTable(ctx: Ctx, kind: LinkKind, title: string): SafeHtml {
   ];
   const notes = [
     'All times in ms',
-    'Median: main pass',
-    `${ctx.level} is for information only`,
+    ...(ctx.measureOnly ? [] : ['Median: main pass', `${ctx.level} is for information only`]),
     ...(kind === 'step' ? ['Step keys are title paths joined with ›'] : []),
   ];
   return join(
     html`<div class="card" data-for="table-${kind}">`,
-    keyFilters(kind, keys.length),
+    keyFilters(ctx, kind, keys.length),
     html`<div class="scroll" tabindex="0" role="region" aria-label="${title} table"><table class="keys" id="table-${kind}" data-kind="${kind}" data-level="${ctx.level}">`,
-    html`<caption>${title}: ${plural(keys.length, 'key')}, those that need attention first</caption>`,
+    html`<caption>${title}: ${plural(keys.length, 'key')}, ${ctx.measureOnly ? 'the slowest' : 'those that need attention'} first</caption>`,
     html`<thead><tr>${cols.map(([column, label]) =>
       // The location is text, not a number to sort by (11-REQ-47).
       column === 'defined'

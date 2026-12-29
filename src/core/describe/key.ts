@@ -315,7 +315,8 @@ function usualText(key: KeyData, ctx: DescribeContext): string | null {
 /** Why a key was not checked (09-REQ-57). */
 function notEvaluatedText(kind: Kind, key: KeyData, ctx: DescribeContext): string | null {
   const e = key.evaluation;
-  if (e.result !== 'not-evaluated') return null;
+  // A measure-only run compares nothing, so there is no reason to give (20-REQ-11).
+  if (e.result !== 'not-evaluated' || e.reason === 'measure-only') return null;
   if (e.reason === 'thresholds-error') {
     const file = ctx.thresholdFiles.find((f) => f.kind === kind && f.status === 'invalid');
     return `not checked: thresholds file ${file?.path ?? ''} is invalid`.replace('  ', ' ');
@@ -522,6 +523,7 @@ export function describeKey(
     summary = 'could not be confirmed';
   } else if (open.length > 0) summary = 'not confirmed (probably chance)';
   else if (notEvaluated !== null) summary = 'not checked';
+  else if (key.evaluation.reason === 'measure-only') summary = 'measured';
   else summary = checks.some((c) => c.rule === 'median') ? 'as usual' : 'within the limit';
   return {
     phrases: [...failedPhrases, ...openPhrases],

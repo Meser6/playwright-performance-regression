@@ -35,6 +35,10 @@ const CONSOLE_PAGES = [
   'environment-slow',
   'failed-run',
   'legacy-1x',
+  // 20-AC-07: a measure-only run.
+  'measure',
+  'measure-error',
+  'measure-nothing',
   'passed',
   'step-outside-requests',
   'thresholds-mode',

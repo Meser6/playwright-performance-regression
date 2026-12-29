@@ -311,7 +311,34 @@
     "endpoints": {},
     "steps": {},
     "testBreakdown": {
-      "tests": [],
+      "tests": [
+        {
+          "title": "orders › open order",
+          "file": "tests/orders.spec.ts",
+          "line": 42,
+          "project": "chromium",
+          "executions": 1,
+          "requestCount": 2,
+          "errorCount": 0,
+          "totalMs": 200,
+          "maxRequestMs": 100,
+          "keyCount": 2,
+          "topKeys": [
+            {
+              "key": "GET /api/list-00",
+              "count": 1,
+              "totalMs": 100
+            },
+            {
+              "key": "GET /api/orders/:id",
+              "count": 1,
+              "totalMs": 100
+            }
+          ],
+          "violatedKeys": [],
+          "violatedKeyCount": 0
+        }
+      ],
       "omitted": 0,
       "waterfalls": []
     }

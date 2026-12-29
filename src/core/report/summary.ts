@@ -15,6 +15,8 @@ import {
   groupIssues,
   groupedWarnings,
   headerParts,
+  MAX_SLOWEST_ROWS,
+  slowestTables,
   keyHeader,
   mutedKeys,
   mutedSuffix,
@@ -356,6 +358,34 @@ function newKeysSection(ctx: Ctx): string | null {
   ].join('\n');
 }
 
+/** The slowest endpoints and steps of a measure-only run (20-REQ-09, 20-REQ-11). */
+function slowestSections(ctx: Ctx): string[] {
+  const max = Math.min(MAX_SLOWEST_ROWS, ctx.limits.slower);
+  return slowestTables(ctx.report, max).map((t) =>
+    [
+      `### ${t.title}`,
+      '',
+      ...tableLines(
+        [
+          t.kind === 'api' ? 'Endpoint' : 'Step',
+          'Median',
+          'p95',
+          'Calls',
+          ...(t.showFailed ? ['Failed'] : []),
+        ],
+        t.rows.map((row) => [
+          keyCell(row.key, ctx),
+          formatMs(row.median),
+          row.p95 === null ? '—' : formatMs(row.p95),
+          String(row.calls),
+          ...(t.showFailed ? [String(row.failed)] : []),
+        ]),
+      ),
+      ...(t.more === null ? [] : ['', t.more]),
+    ].join('\n'),
+  );
+}
+
 /** The changes of one thresholds file (19-REQ-11, 10-REQ-35). */
 function fileSection({ path, diff }: SummaryInput['files'][number], ctx: Ctx): string {
   const lines = [
@@ -431,10 +461,19 @@ const VERDICT_MARK: Record<Verdict, string> = {
   'NOTHING MEASURED': '⚠️',
 };
 
+/** Headings of a measure-only run without errors (20-REQ-11). */
+const MEASURED_HEADING: Partial<Record<Verdict, string>> = {
+  MEASURED: 'Performance measured',
+  'NOTHING MEASURED': 'Nothing measured',
+};
+
 /** Heading with the verdict (19-REQ-04 point 2, 19-REQ-11). */
 function heading(ctx: Ctx): string {
   const { report, input } = ctx;
   const run = describeRun(report);
+  const measured = MEASURED_HEADING[run.verdict];
+  if (measured !== undefined)
+    return `## ${VERDICT_MARK[run.verdict]} ${measured} — ${escapeMarkdown(run.reason)}`;
   if (report.mode !== 'thresholds') {
     return `## ${VERDICT_MARK[run.verdict]} Performance: ${run.verdict} — ${escapeMarkdown(run.reason)}`;
   }
@@ -518,7 +557,9 @@ function compose(ctx: Ctx): string {
             : `**Compared with the previous thresholds:** ${inline(run.comparison, ctx)}`,
           ...input.files.map((file) => fileSection(file, ctx)),
         ]
-      : [slowerSection(ctx), newKeysSection(ctx)]),
+      : report.mode === 'measure'
+        ? slowestSections(ctx)
+        : [slowerSection(ctx), newKeysSection(ctx)]),
     issueSection('⚠️ Requires action', action, limits.issues, ctx),
     ...(thresholds ? [] : summaryLines(ctx)),
     informationLine(info, ctx),
@@ -536,7 +577,7 @@ function minimal(ctx: Ctx): string {
     meta(ctx, 500),
     input.next === null ? null : `**Next:** ${inline(input.next, ctx, false, 2000)}`,
     ...describeRun(report)
-      .lines.filter((line) => line.label === 'Checked')
+      .lines.filter((line) => line.label === 'Checked' || line.label === 'Measured')
       .map((line) => `**${line.label}:** ${inline(line.text, ctx)}`),
     ...input.files.map(
       ({ path, diff }) =>

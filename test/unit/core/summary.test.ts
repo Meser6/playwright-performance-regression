@@ -519,3 +519,38 @@ describe('a confirmed regression beside an unresolved confirmation in summary.md
     expect(error).toContain('### ❌ Errors (1)');
   });
 });
+
+describe('20-AC-08 summary.md of a measure-only run (20-REQ-11)', () => {
+  test('20-AC-08 headings, tables, Measured and the next step', () => {
+    const markdown = text('measure');
+    const blocks = markdown.split('\n\n').map((b) => b.split('\n')[0]);
+    expect(blocks[0]).toBe('<!-- pw-perf-summary:measure:- -->');
+    expect(blocks[1]).toBe(
+      '## ℹ️ Performance measured — 12 endpoints and 2 steps; not compared with thresholds',
+    );
+    expect(markdown).toContain(
+      '**Next:** to catch slowdowns, learn the usual times first: `PW_PERF_MODE=thresholds',
+    );
+    expect(markdown).toContain(
+      '### Slowest endpoints\n\n| Endpoint | Median | p95 | Calls | Failed |',
+    );
+    expect(markdown).toContain('### Slowest steps\n\n| Step | Median | p95 | Calls |');
+    expect(markdown).toContain('… and 1 more in the report');
+    expect(markdown).toContain('**Measured:** 12 endpoints (94 calls) · 2 steps (16 calls).');
+    expect(markdown.replace(/\*\*Next:.*/u, '')).not.toMatch(/slower|limit|usual/iu);
+
+    expect(text('measure-nothing')).toContain(
+      '## ⚠️ Nothing measured — no requests or steps were recorded',
+    );
+    expect(text('measure-error')).toContain('## ❌ Performance: ERROR — ');
+  });
+
+  test('20-AC-08 the minimal variant has the Measured line and no tables', () => {
+    const report = golden('console', 'measure.json');
+    report.ci = { ...report.ci, branch: 'b'.repeat(70_000) } as RunReport['ci'];
+    const minimal = summary(report);
+    expect(minimal).toContain('Details were too long for this summary');
+    expect(minimal).toContain('**Measured:** 12 endpoints');
+    expect(minimal).not.toContain('| Endpoint |');
+  });
+});

@@ -174,6 +174,10 @@ export const SUMMARY_CASES: Record<string, () => SummaryInput> = {
       existing(loadedLegacy(LEGACY_1_1)),
     ),
   oversized: () => summaryInput(oversizedReport()),
+  // 20-AC-08: measure-only runs: measured, nothing measured, an error.
+  measure: () => summaryInput(onCi(golden('console', 'measure.json'))),
+  'measure-nothing': () => summaryInput(onCi(golden('console', 'measure-nothing.json'))),
+  'measure-error': () => summaryInput(onCi(golden('console', 'measure-error.json'))),
   // 19-AC-13: EVAL_STEP_OUTSIDE_REQUESTS (09-AC-76) and THRESHOLDS_MULTIMODAL (10-AC-37).
   'step-outside-requests': () =>
     summaryInput(onCi(golden('console', 'step-outside-requests.json'))),

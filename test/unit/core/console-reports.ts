@@ -467,6 +467,16 @@ export function measureSpec(over: Partial<ReportSpec> = {}): ReportSpec {
       [ORDERS]: { durations: [[8, 900]], errors: 1, other: 2 },
       'GET /api/gone': { other: 3 },
     },
+    breakdown: {
+      tests: [
+        {
+          title: 'orders › open order',
+          file: 'tests/orders.spec.ts',
+          line: 42,
+          keys: [ORDERS, 'GET /api/list-00'],
+        },
+      ],
+    },
     steps: { 'Open the cart': { durations: [[8, 640]] }, Pay: { durations: [[8, 1210]] } },
     ...over,
   };

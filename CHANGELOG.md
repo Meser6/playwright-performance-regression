@@ -12,7 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Measure-only run: `PW_PERF_MODE=measure`.** Runs the tests once and writes the report with the
   times of every endpoint and step, without thresholds files and without a judgement: nothing is
   compared, no thresholds file is read or written, and slow or failing responses do not fail the
-  run. The console shows the slowest endpoints and steps. The exit code is 0, or 3 when the result
+  run. The console, `summary.md` and the HTML report show the slowest endpoints
+  and steps, without limits and results. The exit code is 0, or 3 when the result
   is not trustworthy (for example too many failed tests). Useful to see your times before the first
   thresholds run.
 

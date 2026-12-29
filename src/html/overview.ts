@@ -63,7 +63,7 @@ const VERDICT_ICON: Record<Verdict, readonly [IconName, Tone | undefined]> = {
   'PASSED WITH WARNINGS': ['warn', 'warn'],
   PASSED: ['ok', 'ok'],
   MEASURED: ['info', undefined],
-  'NOTHING MEASURED': ['warn', 'warn'],
+  'NOTHING MEASURED': ['warn', undefined],
 };
 
 /** Commands and keys marked by core/describe as <code>. */
@@ -95,7 +95,7 @@ function metaLine(report: RunReport): SafeHtml {
   const errors = report.toolErrors.length;
   return html`<p class="vmeta">${[
     `Tests: ${t.status === 'timedout' ? 'timed out' : t.status} (${details.join(', ')})`,
-    `Performance: ${report.mode === 'thresholds' ? 'informational' : report.evaluation.status}`,
+    `Performance: ${report.mode === 'thresholds' ? 'informational' : report.mode === 'measure' ? 'not compared' : report.evaluation.status}`,
     `Tool errors: ${errors === 0 ? 'none' : String(errors)}`,
     passesText(report),
     formatRunDuration(report.startedAt, report.finishedAt),
@@ -493,7 +493,8 @@ function expensiveTests(ctx: Ctx): SafeHtml | null {
   );
 }
 
-function moreFromThisRun(ctx: Ctx): SafeHtml {
+/** The rankings with the switch of the key kind. */
+function rankingsSection(ctx: Ctx): SafeHtml {
   const present = LINK_KINDS.filter((k) => ctx.order[k].length > 0);
   const toggle =
     present.length < 2
@@ -503,9 +504,16 @@ function moreFromThisRun(ctx: Ctx): SafeHtml {
             html`<button type="button" aria-pressed="${i === 0 ? 'true' : 'false'}" data-k="${k}">${KIND_NAME[k]}</button>`,
         )}</div>`;
   return join(
-    html`<details class="more" data-v=""><summary>More from this run: slowest, most called and failing ${present.length === 1 && present[0] === 'step' ? 'steps' : 'endpoints'}, most expensive tests</summary>`,
     html`<section aria-labelledby="rank-h">${heading('rank-h', 'Rankings', toggle)}`,
     html`<div class="grid4">${rankings(ctx).map((r) => rankingCard(ctx, r))}</div></section>`,
+  );
+}
+
+function moreFromThisRun(ctx: Ctx): SafeHtml {
+  const stepsOnly = LINK_KINDS.every((k) => k === 'step' || ctx.order[k].length === 0);
+  return join(
+    html`<details class="more" data-v=""><summary>More from this run: slowest, most called and failing ${stepsOnly ? 'steps' : 'endpoints'}, most expensive tests</summary>`,
+    rankingsSection(ctx),
     expensiveTests(ctx),
     html`</details>`,
   );
@@ -527,6 +535,8 @@ export function overview(ctx: Ctx, docsUrl: string): SafeHtml {
       ),
     );
   }
+  // Nothing was compared: the rankings come first (20-REQ-11).
+  if (ctx.measureOnly) return join(rankingsSection(ctx), list, expensiveTests(ctx));
   const slower = whatGotSlower(ctx);
   const added = newKeys(ctx);
   // A thresholds run has no table of slower keys, but it may have some (11-REQ-29).
