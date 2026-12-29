@@ -89,6 +89,8 @@ async function openAllDetails(page: Page): Promise<void> {
 }
 
 async function axe(page: Page): Promise<string[]> {
+  // Colours are checked after the short opening animation of the dialog.
+  await page.evaluate('Promise.all(document.getAnimations().map((a) => a.finished))');
   await page.evaluate(AXE);
   return (await page.evaluate(
     `axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
@@ -643,10 +645,6 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
           }
           await page.evaluate(`location.hash = '#key-api-1'`);
           await pw(dialog(page)).toBeVisible();
-          // Colours are checked after the short opening animation.
-          await page.evaluate(
-            'Promise.all(document.getElementById("key-dialog").getAnimations().map((a) => a.finished))',
-          );
           for (const v of await axe(page)) failures.push(`${colorScheme} ${width} dialog: ${v}`);
           await page.context().close();
         }
