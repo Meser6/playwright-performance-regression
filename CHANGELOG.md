@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-29
+
 ### Added
 
 - **Measure-only run: `PW_PERF_MODE=measure`.** Runs the tests once and writes the report with the
