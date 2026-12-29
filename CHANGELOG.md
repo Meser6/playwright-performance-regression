@@ -15,7 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   run. The console, `summary.md` and the HTML report show the slowest endpoints
   and steps, without limits and results. The exit code is 0, or 3 when the result
   is not trustworthy (for example too many failed tests). Useful to see your times before the first
-  thresholds run.
+  thresholds run. The help, the end of the guided setup and the quick start name it first; see
+  [Measure only](docs/cli.md#measure-only).
 
 ### Changed
 

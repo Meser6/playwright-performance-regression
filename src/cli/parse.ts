@@ -12,7 +12,7 @@ export function noArgumentsIssue(args: readonly string[]): CliIssue {
     message: `The package has no commands or options, got "${args.join(' ')}".`,
     hint: [
       'Run your test command with PW_PERF_MODE, e.g. PW_PERF_MODE=test <your test command>',
-      '(test, thresholds or check). Set up with ' +
+      '(measure, test, thresholds or check). Set up with ' +
         `${INIT_COMMAND}; its variables are PW_PERF_LANG, PW_PERF_DRY_RUN and PW_PERF_NO_TUTORIAL.`,
     ].join('\n'),
   };

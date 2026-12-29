@@ -45,11 +45,15 @@ Not installed yet? See [Install](#install) below. Then run your usual test comma
 `PW_PERF_MODE` in front of it. `npm run e2e` stands for your own script, or `npx playwright test`:
 
 ```sh
-PW_PERF_MODE=check npm run e2e        # dry run: what is measured and how long a run takes
+PW_PERF_MODE=measure npm run e2e      # one run: a report with the time of every endpoint
 PW_PERF_MODE=thresholds npm run e2e   # learn the usual times and write the thresholds files
 git add pw-perf-thresholds*.json && git commit -m "test: add performance thresholds"
 PW_PERF_MODE=test npm run e2e         # measure again and compare with the usual times
 ```
+
+The first command needs no thresholds and compares nothing ([Measure only](docs/cli.md#measure-only)).
+`PW_PERF_MODE=check npm run e2e` runs a few tests and shows what would be measured and how long a
+full run takes ([Dry run](docs/cli.md#dry-run-check)).
 
 On Windows: `npx cross-env PW_PERF_MODE=test npm run e2e` (PowerShell and cmd forms in
 [docs/cli.md](docs/cli.md#windows)). Without the variable the tests run as before, with no measuring.
@@ -61,7 +65,7 @@ config: perf runs then use the workers of your Playwright config (at most the CP
 The exit code is Playwright's own; the cause of a failure (a regression, failed tests, a config
 error) is in `reports/pw-perf/outcome.json`. The result is also printed in the terminal and written
 to `reports/pw-perf/report.html`, `report.json` and `summary.md` (a test run also writes
-`junit.xml`). Every `test` and `thresholds` run empties `reports/pw-perf/` first, so it holds only
+`junit.xml`). Every run except a check empties `reports/pw-perf/` first, so it holds only
 the last run. All variables are described in [Running](docs/cli.md).
 
 Derive thresholds on the same infrastructure that runs the check, usually a thresholds job in your

@@ -35,6 +35,13 @@ or `yarn`).
 Re-run the thresholds job after a deliberate change in performance or when the infrastructure
 changes; review the diff before committing.
 
+### Only the times, without thresholds
+
+To collect reports before you decide on thresholds, run the measurement job with
+`PW_PERF_MODE=measure` ([Measure only](cli.md#measure-only)): it needs no thresholds files and never
+fails on a slow endpoint. `exitCode` is 0, or 3 when the measurement cannot be trusted. It writes no
+`junit.xml`, so leave out the step that publishes it. Shards and the merge job work the same way.
+
 ## What every recipe does
 
 - **Sets `PW_PERF_MODE`** in the job environment and runs your usual test command, so its setup

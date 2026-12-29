@@ -1,5 +1,6 @@
 // Init wizard flow (04, chapter 4.10) with a fake host: default answers in a terminal, no
 // terminal, PW_PERF_DRY_RUN, scripted answers on stdin, Ctrl+C, a second run and the errors.
+import { LANGUAGES, MESSAGES } from '../../../src/cli/init/messages.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
@@ -97,6 +98,32 @@ describe('init wizard', () => {
     expect(out).toContain('reports/pw-perf/outcome.json');
     expect(out).toContain('3. Commit them: pw-perf-thresholds.json.');
     expect(out).not.toMatch(/warnOnly|warn-only/u);
+  });
+
+  test('20-AC-12 after a write one line with the measure command, before Docs and outside the box, in every language', async () => {
+    for (const lang of LANGUAGES) {
+      const dir = copyProject('init-esm-ts');
+      const fake = defaultsHost(dir, { env: { PW_PERF_LANG: lang } });
+      expect(await main([], fake.host), lang).toBe(0);
+      const out = fake.stdout.join('');
+      const line = MESSAGES[lang].measureNow.replace(
+        '{command}',
+        'PW_PERF_MODE=measure npx playwright test',
+      );
+      expect(out.replace(/\s+/gu, ' '), lang).toContain(line.replace(/\s+/gu, ' '));
+      expect(out.split('PW_PERF_MODE=measure'), lang).toHaveLength(2);
+      const at = out.indexOf('PW_PERF_MODE=measure');
+      expect(at, lang).toBeLessThan(out.indexOf('/docs/adoption.md', at));
+      expect(at, lang).toBeLessThan(out.lastIndexOf('╭─'));
+    }
+    const golden = join(INIT_GOLDEN, 'measure-now.txt');
+    const texts = LANGUAGES.map((lang) => `${lang}: ${MESSAGES[lang].measureNow}\n`).join('');
+    if (process.env['GOLDEN_UPDATE'] === '1') writeFileSync(golden, texts);
+    expect(texts).toBe(readFileSync(golden, 'utf8'));
+    const red = defaultsHost(boxProject());
+    expect(await main([], red.host)).toBe(0);
+    expect(red.stdout.join('')).toContain('Action needed');
+    expect(red.stdout.join('')).not.toContain('PW_PERF_MODE=measure');
   });
 
   test('04-AC-17 with tests tagged @perf the default is still all tests', async () => {
