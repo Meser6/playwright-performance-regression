@@ -107,7 +107,7 @@ function tabs(ctx: Ctx): Tab[] {
       label: 'Endpoints',
       count: endpoints,
       failing: failing(ctx, 'api'),
-      note: 'Browser requests and request calls to measured origins; what needs attention comes first.',
+      note: `Browser requests and request calls to measured origins; ${ctx.measureOnly ? 'the slowest come' : 'what needs attention comes'} first.`,
       content:
         endpoints > 0
           ? keyTable(ctx, 'api', 'Endpoints')

@@ -445,10 +445,15 @@ export function runTab(report: RunReport): SafeHtml {
     conditionsSection(report),
     html`</div></div>`,
     shardsSection(report),
-    thresholdsSection(report),
-    confirmationSection(report),
-    environmentSection(report),
-    countsSection(report),
+    // Sections of the evaluation: a measure-only run has none (20-REQ-11).
+    report.mode === 'measure'
+      ? null
+      : join(
+          thresholdsSection(report),
+          confirmationSection(report),
+          environmentSection(report),
+          countsSection(report),
+        ),
     configurationSection(report),
   );
 }

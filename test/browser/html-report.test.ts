@@ -917,6 +917,54 @@ describe('HTML report in Chromium', { timeout: 120_000 }, () => {
     }
   });
 
+  test('20-AC-07 a measure-only page: rankings open, slowest first, sorting works, no status colour in both themes', async () => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const { page } = await open(consoleCase('measure'), { colorScheme });
+      await pw(page.locator('#rank-slowest')).toBeVisible();
+      await pw(page.locator('.hero .status')).toContainText('MEASURED');
+      const colours = await page.evaluate(`(() => {
+        const root = getComputedStyle(document.documentElement);
+        const status = new Set();
+        const probe = document.createElement('i');
+        document.body.append(probe);
+        for (const t of ['bad', 'warn', 'ok']) {
+          for (const s of ['', '-mark']) {
+            probe.style.color = root.getPropertyValue('--' + t + s);
+            status.add(getComputedStyle(probe).color);
+          }
+        }
+        probe.remove();
+        return [...document.querySelectorAll('.hero, .hero *, #tab-overview *, #table-api *')]
+          .filter((e) => status.has(getComputedStyle(e).color))
+          .map((e) => e.tagName + '.' + (e.getAttribute('class') ?? ''));
+      })()`);
+      expect(colours, colorScheme).toEqual([]);
+      await page.evaluate("location.hash = '#tab=endpoints'");
+      const medians = async (): Promise<number[]> =>
+        (
+          await page
+            .locator('#table-api > tbody > tr:first-child > td:nth-child(3)')
+            .allTextContents()
+        )
+          .map(Number)
+          .filter((n) => !Number.isNaN(n));
+      const first = await medians();
+      expect(first).toHaveLength(11);
+      expect(first).toEqual([...first].sort((a, b) => b - a));
+      const header = page.locator('#table-api th[data-sort="median"]');
+      await header.getByRole('button').click();
+      await header.getByRole('button').click();
+      await pw(header).toHaveAttribute('aria-sort', 'ascending');
+      const again = await medians();
+      expect(again).toEqual([...again].sort((a, b) => a - b));
+      await page.locator('#table-api').getByRole('link').first().click();
+      await pw(dialog(page)).toBeVisible();
+      await pw(dialog(page).locator('.stats').first()).toBeVisible();
+      expect(await axe(page)).toEqual([]);
+      await page.context().close();
+    }
+  });
+
   test('11-AC-58 the rows of What got slower, information rows too, stay table rows', async () => {
     const { page } = await open(consoleCase('legacy-1x'), {
       viewport: { width: 1280, height: 900 },

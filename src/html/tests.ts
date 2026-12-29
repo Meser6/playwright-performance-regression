@@ -31,7 +31,6 @@ export function perRun(t: Pick<TestCost, 'totalMs' | 'executions'>): number {
 function testRow(ctx: Ctx, t: TestCost, i: number, most: number): SafeHtml {
   const share = (ms: number): string =>
     t.totalMs === 0 ? '0%' : `${String(Math.round((ms / t.totalMs) * 100))}%`;
-  const more = t.violatedKeyCount - t.violatedKeys.length;
   return join(
     html`<tr data-i="${i}"${t.violatedKeyCount > 0 ? html` data-v=""` : null}><th scope="row" class="tc"><span class="tn">${title(t.title)}</span><span class="sub mono">${where(t)}</span></th>`,
     html`<td class="num">${t.executions}</td><td class="num">${t.requestCount}</td>`,
@@ -41,11 +40,20 @@ function testRow(ctx: Ctx, t: TestCost, i: number, most: number): SafeHtml {
     html`<td class="num">${t.maxRequestMs === null ? DASH : formatMs(t.maxRequestMs)}</td><td class="num">${t.keyCount}</td>`,
     // Each key on its own line, its time and share below (F2 decision 12).
     html`<td class="tk tk2">${t.topKeys.map((k) => html`<span>${keyLink(ctx, 'api', k.key, KEY_MAX)} <span class="sub">${formatMs(k.totalMs)} · ${share(k.totalMs)}</span></span>`)}</td>`,
+    ctx.measureOnly ? null : slowerCell(ctx, t),
+    html`</tr>`,
+  );
+}
+
+/** Keys of the test that got slower. */
+function slowerCell(ctx: Ctx, t: TestCost): SafeHtml {
+  const more = t.violatedKeyCount - t.violatedKeys.length;
+  return join(
     html`<td class="tk">`,
     t.violatedKeyCount === 0
       ? null
       : html`<span>${plural(t.violatedKeyCount, 'key')}</span>${t.violatedKeys.map((k) => html`<span>${keyLink(ctx, 'api', k, KEY_MAX)}</span>`)}${more > 0 ? html`<span class="sub">+${more} more</span>` : null}`,
-    html`</td></tr>`,
+    html`</td>`,
   );
 }
 
@@ -60,7 +68,7 @@ function testsTable(ctx: Ctx, tests: readonly TestCost[], omitted: number): Safe
     ['longest', 'Longest request'],
     ['keys', 'Keys'],
     ['', 'Top keys'],
-    ['violations', 'Got slower'],
+    ...(ctx.measureOnly ? [] : [['violations', 'Got slower'] as [string, string]]),
   ];
   const numeric = new Set(['runs', 'requests', 'errors', 'avg', 'longest', 'keys']);
   const header = ([sort, label]: [string, string]): SafeHtml =>
@@ -71,7 +79,9 @@ function testsTable(ctx: Ctx, tests: readonly TestCost[], omitted: number): Safe
   return join(
     html`<div class="card" data-for="table-tests"><div class="toolbar js-only" hidden>`,
     searchBox('Search tests by title or file', 'Filter tests…'),
-    html`<div class="fg" role="group" aria-label="Got slower"><button type="button" class="flt" aria-pressed="false" data-f="v" data-v="">With slowdowns</button></div>`,
+    ctx.measureOnly
+      ? null
+      : html`<div class="fg" role="group" aria-label="Got slower"><button type="button" class="flt" aria-pressed="false" data-f="v" data-v="">With slowdowns</button></div>`,
     html`<span class="count" role="status" data-count>showing ${tests.length} of ${tests.length}</span></div>`,
     html`<div class="scroll" tabindex="0" role="region" aria-label="Tests table"><table class="tests" id="table-tests"><caption>Tests by total wait: ${plural(tests.length, 'test')}</caption>`,
     html`<thead><tr>${cols.map(header)}</tr></thead><tbody>${tests.map((t, i) => testRow(ctx, t, i, most))}</tbody></table></div>`,

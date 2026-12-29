@@ -56,6 +56,7 @@ export interface SlowestTable {
 /** The slowest keys of each kind by median, at most 10 (20-REQ-09); kinds without a row are left out. */
 export function slowestTables(
   report: Pick<RunReport, 'mode' | 'endpoints' | 'steps' | 'config'>,
+  max = MAX_SLOWEST_ROWS,
 ): SlowestTable[] {
   if (report.mode !== 'measure') return [];
   const statuses = report.config.checks?.errors?.statuses ?? DEFAULT_ERROR_STATUSES;
@@ -74,7 +75,7 @@ export function slowestTables(
     }
     if (all.length === 0) return [];
     all.sort((a, b) => b.median - a.median || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-    const rows = all.slice(0, MAX_SLOWEST_ROWS);
+    const rows = all.slice(0, max);
     const rest = all.length - rows.length;
     return [
       {

@@ -81,6 +81,8 @@ export interface Ctx {
   level: string;
   /** Report migrated from format version 1 (11-REQ-44). */
   migrated: boolean;
+  /** A measure-only run: no limits, checks or results are shown (20-REQ-11). */
+  measureOnly: boolean;
   /** Rows of "What got slower" (11-REQ-66), the same as in summary.md. */
   slower: KeyRow[];
   /** Texts of every key (11-REQ-65). */
@@ -137,6 +139,7 @@ export function context(report: RunReport): Ctx {
     data,
     level: report.config.checks?.time?.percentile?.level ?? DEFAULT_PERCENTILE,
     migrated: report.testBreakdown === null,
+    measureOnly: report.mode === 'measure',
     slower,
     text: { api: texts('api'), step: texts('step') },
     order: orders,

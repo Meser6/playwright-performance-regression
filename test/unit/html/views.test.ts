@@ -1084,3 +1084,45 @@ describe('a confirmed regression beside an unresolved confirmation (11-REQ-74, D
     ]);
   });
 });
+
+describe('20-AC-07 a measure-only run in the HTML report (20-REQ-11)', () => {
+  test('20-AC-07 rankings instead of a judgement; no limits, results or evaluation tables', () => {
+    const html = page(consoleCase('measure'));
+    const card = hero(html);
+    expect(card).toContain('MEASURED');
+    expect(card).toContain('12 endpoints and 2 steps; not compared with thresholds');
+    expect(card).toContain('Performance: not compared');
+    // The rankings are not inside the collapsed "More from this run".
+    expect(html).toContain('id="rank-h"');
+    expect(html).not.toContain('More from this run');
+    expect(html).toContain('id="exp-h"');
+    for (const id of ['slow-h', 'new-h', 'confirmation-h', 'environment-h', 'thresholds-h']) {
+      expect(html, id).not.toContain(`id="${id}"`);
+    }
+    for (const column of ['result', 'usual', 'limit', 'violations']) {
+      expect(html, column).not.toContain(`data-sort="${column}"`);
+    }
+    expect(html).toContain('data-sort="median"');
+    expect(html).toContain('class="search"');
+    expect(html).toContain('<details class="more" open>');
+    const visible = html
+      .replace(/<(script|style)\b.*?<\/\1>/gsu, '')
+      .replace(/<pre.*?<\/pre>/gsu, '')
+      // The next step may speak of slowdowns and usual times (20-REQ-09).
+      .replace(/<p class="next">.*?<\/p>/su, '')
+      .replace(/<[^>]+>/gu, ' ');
+    expect(visible).not.toMatch(
+      /slower|usual|\blimit|for information|not checked|not evaluated|Evaluation counts|slowdown|attention/iu,
+    );
+    // The same report of a test run keeps them.
+    expect(page(consoleCase('passed'))).toContain('data-sort="limit"');
+  });
+
+  test('20-AC-07 nothing measured and an error', () => {
+    expect(hero(page(consoleCase('measure-nothing')))).toContain('NOTHING MEASURED');
+    const error = hero(page(consoleCase('measure-error')));
+    expect(error).toContain('ERROR');
+    expect(error).toContain('TESTS_FAILED_TOO_MANY');
+    expect(error).toContain('Performance: not compared');
+  });
+});
